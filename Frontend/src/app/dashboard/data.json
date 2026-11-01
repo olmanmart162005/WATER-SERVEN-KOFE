@@ -1,0 +1,6 @@
+[
+  { "conexion": "A0052", "abonado": "Jorge Interiano", "calle": "Calle 1", "estado": "Activa", "meses": 4, "deuda": 440, "marca": "Debe suspenderse" },
+  { "conexion": "A0066", "abonado": "Elena Rivera", "calle": "Calle 5", "estado": "Activa", "meses": 3, "deuda": 330, "marca": "Debe suspenderse" },
+  { "conexion": "A0009", "abonado": "Marta Zelaya", "calle": "Calle 5", "estado": "Activa", "meses": 2, "deuda": 160, "marca": null },
+  { "conexion": "A0021", "abonado": "Dolores Banegas", "calle": "Callejón La Ceiba", "estado": "Suspendida", "meses": 5, "deuda": 425, "marca": "Ya suspendida" }
+]
