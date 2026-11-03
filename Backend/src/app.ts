@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import type { AppConfig } from './config/env.js';
 import { registerErrorHandling, sendError } from './errors/error-handler.js';
-import { registerCors } from './plugins/cors.js';
+import { applyCorsHeaders, registerCors } from './plugins/cors.js';
 import { registerOpenApi } from './plugins/openapi.js';
 import { healthRoutes } from './routes/health.js';
 
@@ -12,8 +12,11 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.nodeEnv !== 'test',
     bodyLimit: config.bodyLimit,
-    frameworkErrors: (_error, _request, reply) =>
-      sendError(reply, 'BAD_REQUEST', 'Petición mal formada'),
+    // Estos errores ocurren antes del ruteo: no pasan por los hooks de CORS ni por setErrorHandler.
+    frameworkErrors: (_error, request, reply) => {
+      applyCorsHeaders(request, reply, config.corsOrigins);
+      return sendError(reply, 'BAD_REQUEST', 'Petición mal formada');
+    },
   });
 
   app.setValidatorCompiler(validatorCompiler);

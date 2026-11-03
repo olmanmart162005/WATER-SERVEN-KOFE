@@ -67,7 +67,7 @@ export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingO
     opts.exposeInternalErrors ? { message: error.message } : undefined;
 
   app.setNotFoundHandler((request, reply) =>
-    sendError(reply, 'NOT_FOUND', `Ruta no encontrada: ${request.method} ${request.url}`),
+    sendError(reply, 'NOT_FOUND', `Ruta no encontrada: ${request.method} ${request.url.split('?')[0]}`),
   );
 
   app.setErrorHandler((error: FastifyError, request, reply) => {

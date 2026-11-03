@@ -1,10 +1,23 @@
 import { z } from 'zod';
 
+const emptyAsUnset = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema);
+
+const isOrigin = (value: string) => {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
+  } catch {
+    return false;
+  }
+};
+
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().min(1).default('0.0.0.0'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  CORS_ORIGINS: z
+  NODE_ENV: emptyAsUnset(z.enum(['development', 'test', 'production']).default('development')),
+  HOST: emptyAsUnset(z.string().min(1).default('0.0.0.0')),
+  PORT: emptyAsUnset(z.coerce.number().int().min(1).max(65535).default(3000)),
+  CORS_ORIGINS: emptyAsUnset(
+    z
     .string()
     .default('http://localhost:5173')
     .transform((value) =>
@@ -13,9 +26,14 @@ const envSchema = z.object({
         .map((origin) => origin.trim())
         .filter((origin) => origin.length > 0),
     )
-    .pipe(z.array(z.url()).min(1)),
-  BODY_LIMIT: z.coerce.number().int().positive().default(1048576),
-  EXPOSE_ERRORS: z.enum(['true', 'false']).default('false'),
+    .pipe(
+      z
+        .array(z.string().refine(isOrigin, 'Debe ser un origen http(s) sin ruta ni barra final'))
+        .min(1),
+    ),
+  ),
+  BODY_LIMIT: emptyAsUnset(z.coerce.number().int().positive().default(1048576)),
+  EXPOSE_ERRORS: emptyAsUnset(z.enum(['true', 'false']).default('false')),
 });
 
 export type AppConfig = {

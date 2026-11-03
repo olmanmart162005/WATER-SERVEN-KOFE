@@ -31,7 +31,7 @@ npm run dev            # servidor con recarga automática en http://localhost:30
 | `NODE_ENV`     | `development`           | `development`, `test` o `production`           |
 | `HOST`         | `0.0.0.0`               | Dirección donde escucha el servidor            |
 | `PORT`         | `3000`                  | Puerto                                         |
-| `CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos, separados por comas       |
+| `CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos, separados por comas y sin barra final |
 | `BODY_LIMIT`   | `1048576`               | Tamaño máximo del cuerpo de la petición, bytes |
 | `EXPOSE_ERRORS` | `false`                | `true` muestra el mensaje interno en los 500; solo para depurar en local |
 
