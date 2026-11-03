@@ -72,17 +72,29 @@ test("V13: login real, recarga con cookie y logout efectivo", async ({ page }) =
   expect(errors).toEqual([])
 })
 
-test("V14: lector cambia junta sin mostrar registros del contexto anterior", async ({ page }) => {
+test("V14/V20: lector cambia junta sin mostrar registros del contexto anterior", async ({ page }) => {
   await signIn(page, "demo.lector")
   await enterA(page)
   await expect(page.getByRole("row").filter({ hasText: "demo.admin_a@example.test" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Nuevo usuario", exact: true })).toHaveCount(0)
-  await page.route("**/juntas/2/usuarios*", async (route) => { await new Promise((resolve) => setTimeout(resolve, 400)); await route.continue() })
-  await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
-  await expect(page).toHaveURL(/junta=2/)
-  expect(await page.locator("tbody").innerText()).not.toContain("demo.admin_a@example.test")
+  let releaseResponse!: () => void
+  const responseGate = new Promise<void>((resolve) => { releaseResponse = resolve })
+  await page.route("**/juntas/2/usuarios*", async (route) => { await responseGate; await route.continue() })
+  const nextRequest = page.waitForRequest((request) => request.method() === "GET" && new URL(request.url()).pathname === "/juntas/2/usuarios")
+  try {
+    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await nextRequest
+    await expect(page).toHaveURL(/junta=2/)
+    // La URL puede cambiar antes del render. Verificamos la tabla mientras B sigue pendiente.
+    await expect(page.getByText("Cargando usuarios…", { exact: true })).toBeVisible()
+    await expect(page.getByRole("row").filter({ hasText: "demo.admin_a@example.test" })).toHaveCount(0)
+    await expect(page.getByRole("row").filter({ hasText: "demo.admin_b@example.test" })).toHaveCount(0)
+  } finally {
+    releaseResponse()
+  }
   await expect(page.getByRole("row").filter({ hasText: "demo.admin_b@example.test" })).toBeVisible()
+  await expect(page.getByRole("row").filter({ hasText: "demo.admin_a@example.test" })).toHaveCount(0)
   await page.getByRole("link", { name: "Roles y permisos", exact: true }).click()
   await expect(page.getByRole("button", { name: "Nuevo rol", exact: true })).toHaveCount(0)
 })

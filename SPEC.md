@@ -41,6 +41,7 @@ V16: integración limitada I.auth/I.admin; cero registro público, CRUD juntas/c
 V17: E2E usa PostgreSQL/puertos locales exclusivos; no consume cupos ni modifica cuentas de la demo manual; rate limit real permanece probado en backend.
 V18: actualizar cliente auth por HMR → cerrar canal anterior & recargar documento; contexto y cliente comparten sesión vigente; login posterior funcional.
 V19: pre-commit falla → commit rechazado; CI falla → check rojo; CI sin secretos/Neon, sin migraciones externas; E2E en datos aislados.
+V20: E2E transición asíncrona ! sincronizar petición & render; ausencia de datos anteriores probada con respuesta siguiente retenida, sin pausas fijas.
 
 ## §T
 id|status|task|cites
@@ -56,6 +57,7 @@ T9|x|11 E2E navegador, regresión 68 backend & guía actualizada|V13,V14,V15,V16
 T10|x|corregir sesión tras HMR & regresión aislada navegador|I.frontend,V13,V18
 T11|x|README repo, Husky verificado éxito/fallo, CI validado; 68 backend & 12 E2E Chromium modo CI|I.ci,V10,V17,V19
 T12|x|regla main importable & guía; esquema oficial/checks/enlaces verificados; activación remota pendiente admin/plan/publicación|I.protection,V19
+T13|x|E2E cambio junta: aislamiento durante carga, 15 repeticiones & suite 12/12 modo CI aprobados|I.frontend,V14,V17,V20
 
 ## §B
 id|date|cause|fix
@@ -68,3 +70,4 @@ B6|2026-11-03|token recuperación sin versión sobrevivía cambio externo creden
 B7|2026-11-03|E2E compartía demo manual & agotaba límite de sesiones; perfil bloqueado por 429|V17: puertos, DB & límite de pruebas aislados
 B8|2026-11-03|E2E paginaba antes de finalizar carga inicial de miembros|V15 existente: esperar carga antes de buscar/paginar; sin nueva regla producto
 B9|2026-11-03|HMR reemplazaba cliente auth mientras React conservaba suscripción anterior; login 200 volvía al formulario|V18: recarga controlada & cierre BroadcastChannel anterior
+B10|2026-11-03|E2E leía DOM una vez tras cambio URL, antes de render React; carrera intermitente CI|V20: retener respuesta B, esperar carga & aserciones reintentables; conservar V14
