@@ -52,8 +52,8 @@ describe('errores: casos límite', () => {
     expect(r404.statusCode).toBe(404);
     expect(r404.json().error.code).toBe('NOT_FOUND');
     const r429 = await app.inject({ method: 'GET', url: '/s429' });
-    expect(r429.statusCode).toBe(400);
-    expect(r429.json().error.code).toBe('BAD_REQUEST');
+    expect(r429.statusCode).toBe(429);
+    expect(r429.json().error.code).toBe('TOO_MANY_REQUESTS');
   });
 
   it('un error con code heredado del prototipo no rompe el formato', async () => {

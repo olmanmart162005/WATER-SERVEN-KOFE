@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { logout } from "@/lib/api"
 import {
   Avatar,
   AvatarFallback,
@@ -18,7 +20,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 import { EllipsisVerticalIcon, CircleUserRoundIcon, LogOutIcon } from "lucide-react"
 
 export function NavUser({
@@ -31,6 +33,17 @@ export function NavUser({
   }
 }) {
   const { isMobile } = useSidebar()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const initials = user.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()
+  const closeSession = async () => {
+    if (busy) return
+    setBusy(true); setError(null)
+    try { await logout(); navigate("/login", { replace: true }) }
+    catch (reason) { setError((reason as Error).message) }
+    finally { setBusy(false) }
+  }
 
   return (
     <SidebarMenu>
@@ -43,7 +56,7 @@ export function NavUser({
             >
               <Avatar className="h-8 w-8 rounded-lg grayscale">
                 <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-lg">CN</AvatarFallback>
+                <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user.name}</span>
@@ -64,7 +77,7 @@ export function NavUser({
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className="rounded-lg">CN</AvatarFallback>
+                  <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{user.name}</span>
@@ -84,11 +97,9 @@ export function NavUser({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link to="/login">
-                <LogOutIcon />
-                Cerrar sesión
-              </Link>
+            {error && <DropdownMenuLabel role="alert" className="max-w-64 whitespace-normal text-destructive">{error}</DropdownMenuLabel>}
+            <DropdownMenuItem disabled={busy} onSelect={(event) => { event.preventDefault(); void closeSession() }}>
+              <LogOutIcon />{busy ? "Cerrando sesión…" : "Cerrar sesión"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
