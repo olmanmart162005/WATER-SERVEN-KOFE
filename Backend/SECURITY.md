@@ -147,5 +147,22 @@ debe repetir concurrencia y permisos contra PostgreSQL/Neon con conexiones separ
 
 `npm audit` ya no reporta avisos altos/críticos después de actualizar Swagger UI y Vitest. Permanecen
 avisos moderados transitivos de herramientas y archivos estáticos; revisar soluciones compatibles sin
-aplicar downgrades automáticos. No se certifica el release hasta migración, integración frontend,
-pruebas API/E2E en QA y aprobación del equipo.
+aplicar downgrades automáticos. El frontend de seguridad ya está conectado y verificado mediante Playwright en local.
+No se certifica el release hasta migración DBA, pruebas API/E2E contra Neon en QA y aprobación del equipo.
+
+## Frontend conectado en este sprint
+
+React consume los endpoints de autenticación, perfil, usuarios, roles, permisos y membresías.
+`VITE_API_URL` configura el origen de la API. En local: frontend `http://localhost:5174`,
+API demo `http://localhost:3001`. Para el servidor real, ajustar también `CORS_ORIGINS`
+y `AUTH_FRONTEND_URL` al origen del frontend; configurar sus valores reales antes de desplegar.
+
+El access token vive en memoria; recargar restaura la sesión con la cookie HttpOnly. El cliente
+serializa refresh mediante Web Locks y sincroniza cierre/cambio de sesión entre pestañas con
+BroadcastChannel. No almacena credenciales ni JWT en localStorage/sessionStorage; solo recuerda
+el ID de junta, que valida contra las juntas accesibles al usuario. Guards y menús reflejan permisos;
+la autorización definitiva siempre se realiza en el servidor.
+
+No se habilita registro público. La creación de cuentas exige permisos de administración y obliga
+al primer cambio de contraseña. Juntas se consulta para elegir contexto; no se conecta su CRUD,
+catálogos, abonados ni pagos en este bloque. Ver la guía manual y `Frontend/e2e/security.spec.ts`.

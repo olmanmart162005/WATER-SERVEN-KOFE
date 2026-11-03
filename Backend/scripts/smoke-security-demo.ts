@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const credentials = JSON.parse(await readFile(new URL('../.local/security-demo/credentials.json', import.meta.url), 'utf8'));
 const base = `http://127.0.0.1:${Number(process.env.DEMO_PORT ?? 3001)}`;
-const origin = 'http://localhost:5173';
+const origin = new URL(process.env.DEMO_FRONTEND_URL ?? 'http://localhost:5174').origin;
 const login = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', origin },
   body: JSON.stringify({ login: 'demo.admin_a', password: credentials.password }) });
 assert.equal(login.status, 200, 'Login demo');

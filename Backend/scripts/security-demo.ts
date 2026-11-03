@@ -10,7 +10,10 @@ import { SecurityService } from '../src/security/service.js';
 import { LocalSecurityPool } from './local-security-db.js';
 
 if (process.env.NODE_ENV === 'production') throw new Error('La demo solo está disponible en desarrollo local');
-const directory = new URL('../.local/security-demo/', import.meta.url);
+const dataName = process.env.DEMO_DATA_NAME ?? 'security-demo';
+if (!/^[a-z0-9-]+$/.test(dataName)) throw new Error('DEMO_DATA_NAME debe ser un nombre de carpeta local');
+const directory = new URL(`../.local/${dataName}/`, import.meta.url);
+const frontendOrigin = new URL(process.env.DEMO_FRONTEND_URL ?? 'http://localhost:5174').origin;
 await mkdir(directory, { recursive: true });
 const credentialsPath = new URL('credentials.json', directory);
 let credentials: { password: string; jwtSecret: string; users: string[] };
@@ -51,20 +54,22 @@ if (!recoveryVersion.rows.length) {
     ALTER TABLE auth_recuperaciones ADD CONSTRAINT ck_demo_recovery_version CHECK(version_credencial>=0);`);
 }
 const port = Number(process.env.DEMO_PORT ?? 3001);
-const origins = ['http://localhost:5173', 'http://127.0.0.1:5173', `http://localhost:${port}`, `http://127.0.0.1:${port}`];
+const origins = [frontendOrigin, `http://localhost:${port}`, `http://127.0.0.1:${port}`];
 const service = await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)), credentials.jwtSecret, {
   async sendReset(email, token) {
     const mails = new URL('mail/', directory);
     await mkdir(mails, { recursive: true });
-    await writeFile(new URL(`${randomUUID()}.json`, mails), JSON.stringify({ email, url: `http://localhost:5173/cambiar-contrasena?token=${token}` }, null, 2), { mode: 0o600 });
+    await writeFile(new URL(`${randomUUID()}.json`, mails), JSON.stringify({ email, url: `${frontendOrigin}/cambiar-contrasena?token=${token}` }, null, 2), { mode: 0o600 });
   },
 });
 const config = loadConfig({ NODE_ENV: 'development', HOST: '127.0.0.1', PORT: String(port), CORS_ORIGINS: origins.join(',') });
-const app = await buildApp(config, { security: { service, secureCookie: false, sameSite: 'lax', allowedOrigins: origins } });
+const rateLimitMax = Number(process.env.DEMO_RATE_LIMIT_MAX ?? 10);
+if (!Number.isInteger(rateLimitMax) || rateLimitMax < 1 || rateLimitMax > 10000) throw new Error('DEMO_RATE_LIMIT_MAX inválido');
+const app = await buildApp(config, { security: { service, secureCookie: false, sameSite: 'lax', allowedOrigins: origins, rateLimitMax } });
 app.addHook('onClose', () => db.close());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void app.close(); });
 try {
   await app.listen({ host: config.host, port: config.port });
   console.log(`Demo local: http://localhost:${port}/docs`);
-  console.log('Usuarios y contraseña: Backend/.local/security-demo/credentials.json');
+  console.log(`Usuarios y contraseña: Backend/.local/${dataName}/credentials.json`);
 } catch (error) { await app.close(); throw error; }

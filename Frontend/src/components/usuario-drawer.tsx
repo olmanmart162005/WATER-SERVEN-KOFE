@@ -1,193 +1,38 @@
-import * as React from "react"
-import { CheckIcon } from "lucide-react"
-
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field"
+import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { useRoles } from "@/components/roles-provider"
-import { USUARIO_VACIO, type Usuario } from "@/lib/usuarios"
+import { PasswordInput } from "@/components/password-input"
+import { isPasswordLengthValid, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password-policy"
+import type { Account, ApiRole } from "@/lib/api"
 
-type Form = Omit<Usuario, "id">
-
-function Formulario({
-  usuario,
-  onGuardar,
-  onCancelar,
-}: {
-  usuario: Usuario | null
-  onGuardar: (usuario: Usuario) => void
-  onCancelar: () => void
-}) {
-  const { roles } = useRoles()
-  const esNuevo = usuario === null
-  const [form, setForm] = React.useState<Form>(() => {
-    const { id: _id, ...datos } = usuario ?? { id: "", ...USUARIO_VACIO }
-    return datos
-  })
-
-  const set = <K extends keyof Form>(campo: K, valor: Form[K]) =>
-    setForm((f) => ({ ...f, [campo]: valor }))
-
-  const valido =
-    [form.nombre, form.correo, form.usuario].every((v) => v.trim() !== "") &&
-    (!esNuevo || form.password.trim() !== "")
-
-  return (
-    <form
-      className="flex min-h-0 flex-1 flex-col"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (valido) onGuardar({ ...form, id: usuario?.id ?? crypto.randomUUID() })
-      }}
-    >
-      <div className="flex-1 overflow-y-auto px-4 pb-4">
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="nombre">Nombre completo *</FieldLabel>
-            <Input
-              id="nombre"
-              value={form.nombre}
-              onChange={(e) => set("nombre", e.target.value)}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="correo">Correo *</FieldLabel>
-            <Input
-              id="correo"
-              type="email"
-              placeholder="correo@ejemplo.hn"
-              value={form.correo}
-              onChange={(e) => set("correo", e.target.value)}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="usuario">Nombre de usuario *</FieldLabel>
-            <Input
-              id="usuario"
-              value={form.usuario}
-              onChange={(e) => set("usuario", e.target.value)}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="rol">Rol *</FieldLabel>
-            <Select value={form.rolId} onValueChange={(v) => set("rolId", v)}>
-              <SelectTrigger id="rol">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roles.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.nombre}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="password">
-              Contraseña temporal {esNuevo && "*"}
-            </FieldLabel>
-            <Input
-              id="password"
-              type="password"
-              placeholder={esNuevo ? undefined : "Dejar vacío para no cambiarla"}
-              value={form.password}
-              onChange={(e) => set("password", e.target.value)}
-            />
-          </Field>
-          <Field orientation="horizontal">
-            <Checkbox
-              id="pedirCambio"
-              checked={form.pedirCambioPassword}
-              onCheckedChange={(v) => set("pedirCambioPassword", v === true)}
-            />
-            <FieldLabel htmlFor="pedirCambio">
-              Pedir cambio de contraseña en el primer ingreso
-            </FieldLabel>
-          </Field>
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="activo">Usuario activo</FieldLabel>
-              <FieldDescription>
-                Un usuario inactivo no puede iniciar sesión.
-              </FieldDescription>
-            </FieldContent>
-            <Switch
-              id="activo"
-              checked={form.activo}
-              onCheckedChange={(v) => set("activo", v)}
-            />
-          </Field>
-        </FieldGroup>
-      </div>
-
-      <DrawerFooter className="flex-row justify-between border-t">
-        <Button type="button" variant="outline" onClick={onCancelar}>
-          Cancelar
-        </Button>
-        <Button type="submit" disabled={!valido}>
-          <CheckIcon /> {esNuevo ? "Registrar usuario" : "Guardar cambios"}
-        </Button>
-      </DrawerFooter>
-    </form>
-  )
+export type UserRow = Omit<Account, "superadmin"> & { superadmin?: boolean; roleIds?: number[]; membershipActive?: boolean }
+export type UserEditMode = "create" | "roles" | "account"
+export type UserFormValues = { name: string; username: string; email: string; password: string; roleIds: number[]; active: boolean; superadmin: boolean }
+function UserForm({ row, mode, roles, onSave, onCancel }: { row: UserRow | null; mode: UserEditMode; roles: ApiRole[]; onSave: (value: UserFormValues) => Promise<void>; onCancel: () => void }) {
+  const [form, setForm] = useState<UserFormValues>({ name: row?.name ?? "", username: row?.username ?? "", email: row?.email ?? "", password: "", roleIds: row?.roleIds ?? [], active: row?.active ?? true, superadmin: row?.superadmin ?? false })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const editable = mode !== "roles"
+  const valid = mode === "roles" ? form.roleIds.length > 0 : Boolean(form.name.trim() && form.email.trim() && form.username.trim()) && (mode !== "create" || (isPasswordLengthValid(form.password) && form.roleIds.length > 0))
+  return <form className="flex min-h-0 flex-1 flex-col" onSubmit={async (event) => {
+    event.preventDefault(); if (!valid || busy) return
+    setBusy(true); setError(null)
+    try { await onSave(form); setForm((previous) => ({ ...previous, password: "" })) }
+    catch (reason) { setError((reason as Error).message) } finally { setBusy(false) }
+  }}><div className="flex-1 overflow-y-auto px-4 pb-4"><FieldGroup>
+    <Field><FieldLabel htmlFor="nombre">Nombre completo</FieldLabel><Input id="nombre" required={editable} maxLength={150} readOnly={!editable} disabled={busy} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+    <Field><FieldLabel htmlFor="correo">Correo</FieldLabel><Input id="correo" type="email" required={editable} maxLength={120} readOnly={!editable} disabled={busy} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+    <Field><FieldLabel htmlFor="usuario">Nombre de usuario</FieldLabel><Input id="usuario" required={editable} pattern="[A-Za-z0-9_.-]{3,50}" maxLength={50} readOnly={!editable} disabled={busy} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></Field>
+    {mode !== "account" && <Field><FieldLabel>Roles en esta junta</FieldLabel>{roles.length ? roles.map((role) => <label key={role.id} className="flex items-center gap-3 rounded-md border p-3"><Checkbox disabled={busy} checked={form.roleIds.includes(role.id)} onCheckedChange={(checked) => setForm((previous) => ({ ...previous, roleIds: checked === true ? [...previous.roleIds, role.id] : previous.roleIds.filter((id) => id !== role.id) }))} /><span>{role.name}</span></label>) : <FieldDescription>No hay roles disponibles para asignar con tus permisos.</FieldDescription>}</Field>}
+    {mode === "create" && <Field><FieldLabel htmlFor="password">Contraseña temporal</FieldLabel><PasswordInput id="password" required showStrength disabled={busy} autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} maxLength={PASSWORD_MAX_LENGTH} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /><FieldDescription>La persona deberá cambiar esta contraseña al ingresar por primera vez.</FieldDescription></Field>}
+    {mode === "account" && <><Field orientation="horizontal"><FieldLabel htmlFor="global-active">Cuenta global activa</FieldLabel><Switch id="global-active" disabled={busy} checked={form.active} onCheckedChange={(active) => setForm({ ...form, active })} /></Field><Field orientation="horizontal"><FieldLabel htmlFor="global-admin">Superadministrador</FieldLabel><Switch id="global-admin" disabled={busy} checked={form.superadmin} onCheckedChange={(superadmin) => setForm({ ...form, superadmin })} /></Field><FieldDescription>Estos cambios afectan la cuenta en toda la plataforma y revocan sus sesiones.</FieldDescription></>}
+    {error && <FieldDescription role="alert" className="text-destructive">{error}</FieldDescription>}
+  </FieldGroup></div><DrawerFooter className="flex-row justify-between border-t"><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button><Button type="submit" disabled={!valid || busy}>{busy ? "Guardando…" : mode === "create" ? "Registrar usuario" : "Guardar cambios"}</Button></DrawerFooter></form>
 }
-
-export function UsuarioDrawer({
-  open,
-  onOpenChange,
-  usuario,
-  onGuardar,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** null = registrar un usuario nuevo; con valor = editar */
-  usuario: Usuario | null
-  onGuardar: (usuario: Usuario) => void
-}) {
-  return (
-    <Drawer open={open} onOpenChange={onOpenChange} direction="right">
-      <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md">
-        <DrawerHeader>
-          <DrawerTitle>{usuario ? "Editar usuario" : "Nuevo usuario"}</DrawerTitle>
-          <DrawerDescription>
-            {usuario
-              ? "Modifica los datos y el rol del usuario."
-              : "Registra un usuario y asígnale un rol en la junta."}
-          </DrawerDescription>
-        </DrawerHeader>
-        <Formulario
-          usuario={usuario}
-          onGuardar={(u) => {
-            onGuardar(u)
-            onOpenChange(false)
-          }}
-          onCancelar={() => onOpenChange(false)}
-        />
-      </DrawerContent>
-    </Drawer>
-  )
+export function UsuarioDrawer({ open, onOpenChange, usuario, mode, roles, onGuardar }: { open: boolean; onOpenChange: (open: boolean) => void; usuario: UserRow | null; mode: UserEditMode; roles: ApiRole[]; onGuardar: (value: UserFormValues) => Promise<void> }) {
+  return <Drawer open={open} onOpenChange={onOpenChange} direction="right"><DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md"><DrawerHeader><DrawerTitle>{mode === "create" ? "Nuevo usuario" : mode === "roles" ? "Asignar roles" : "Editar cuenta global"}</DrawerTitle><DrawerDescription>{mode === "account" ? "Actualizá los datos globales de la cuenta." : "Administrá el acceso dentro de la junta seleccionada."}</DrawerDescription></DrawerHeader><UserForm row={usuario} mode={mode} roles={roles} onSave={async (value) => { await onGuardar(value); onOpenChange(false) }} onCancel={() => onOpenChange(false)} /></DrawerContent></Drawer>
 }

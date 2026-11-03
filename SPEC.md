@@ -8,7 +8,7 @@ Auth, sesiones revocables, usuarios, RBAC multi-junta funcionales sobre API Fast
 - Rama `feature/auth-rbac-users`; API base Miguel integrada.
 - DBA revisa/aplica SQL en development/qa; agente prepara SQL, pruebas locales; cero DDL en Neon.
 - Roles globales: edición solo superadmin; asignación por junta limitada por catálogo habilitado & permisos actor.
-- Frontend integración & despliegue QA: otros equipos; SMTP producción requiere configuración.
+- Frontend: usuario autoriza conectar solo su bloque auth/RBAC/usuarios; CRUD juntas/catálogos & otros módulos fuera alcance. QA/despliegue pendientes; SMTP producción requiere configuración.
 - Usuario autoriza avance autónomo; sin push ni mensajes externos.
 
 ## §I
@@ -17,6 +17,7 @@ Auth, sesiones revocables, usuarios, RBAC multi-junta funcionales sobre API Fast
 - I.db: propuesta `Backend/database/proposals/001_security.sql`; repositorio PostgreSQL transaccional; tokens SHA-256; password Argon2id.
 - I.config: `DATABASE_URL`, `JWT_SECRET`, TTL configurables, cookie refresh HttpOnly, orígenes permitidos, SMTP o buzón local development.
 - I.errors: formato Miguel `{error:{code,message,details?}}`; OpenAPI Zod.
+- I.frontend: React/Vite; `VITE_API_URL`; sesión en memoria, refresh cookie, guards & contexto junta autorizado.
 
 ## §V
 V1: credencial inválida/inactivo → 401 genérico; hashes/tokens privados ausentes respuestas/logs.
@@ -31,6 +32,11 @@ V9: cookie refresh HttpOnly; Secure producción; mutaciones cookie validan Origi
 V10: migración probada en PostgreSQL local embebido; ninguna migración aplicada en Neon; constraints whitelist y tokens probadas.
 V11: FK compuestas e índices generados ! orden/expresiones canónicos pg_constraint/pg_index; snapshot SQL reconstruye PostgreSQL local.
 V12: enlace recuperación ! misma versión credencial vigente; cambios externos invalidan enlaces previos.
+V13: frontend guarda access token solo memoria; refresh serializado dentro/entre pestañas; logout invalida API & limpia estado; reload restaura cookie.
+V14: contexto junta cambia → descartar datos previos; UI muestra solo contexto autorizado; backend conserva V4.
+V15: formularios conectados esperan respuesta API; error conserva edición & muestra causa segura; éxito solo tras persistencia.
+V16: integración limitada I.auth/I.admin; cero registro público, CRUD juntas/catálogos o módulos futuros nuevos.
+V17: E2E usa PostgreSQL/puertos locales exclusivos; no consume cupos ni modifica cuentas de la demo manual; rate limit real permanece probado en backend.
 
 ## §T
 id|status|task|cites
@@ -39,6 +45,10 @@ T2|x|dependencias, cripto, config & repositorio SQL; typecheck verificado|I.conf
 T3|x|auth HTTP, sesiones, recuperación, cambio password; pruebas locales|I.auth,V1,V2,V3,V6,V8,V9,V12
 T4|x|usuarios, roles, permisos, asignaciones por junta; pruebas locales|I.admin,V4,V5,V7
 T5|x|68 pruebas DB/API, build, humo HTTP demo & documentación integración|V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12
+T6|x|cliente HTTP, sesión, refresh, guards & contexto junta|I.frontend,V2,V4,V8,V13,V14
+T7|x|conectar login, cambio, recuperación & perfil|I.auth,V1,V6,V8,V9,V15,V16
+T8|x|conectar usuarios, roles, permisos & asignaciones existentes|I.admin,V4,V5,V7,V14,V15,V16
+T9|x|11 E2E navegador, regresión 68 backend & guía actualizada|V13,V14,V15,V16,V17
 
 ## §B
 id|date|cause|fix
@@ -48,3 +58,5 @@ B3|2026-11-03|resultados SQL sin DTO genérico no satisfacían esquema Zod|I.err
 B4|2026-11-03|Drizzle pull desordenaba columnas FK compuestas & operator classes índices|V11: normalizar desde catálogo; probar reconstrucción SQL completa
 B5|2026-11-03|builder rate-limit sin statusCode llegaba como 500 al error handler|V9: usar error nativo 429 & serialización común
 B6|2026-11-03|token recuperación sin versión sobrevivía cambio externo credenciales|V12: vincular versión & prueba SQL externa
+B7|2026-11-03|E2E compartía demo manual & agotaba límite de sesiones; perfil bloqueado por 429|V17: puertos, DB & límite de pruebas aislados
+B8|2026-11-03|E2E paginaba antes de finalizar carga inicial de miembros|V15 existente: esperar carga antes de buscar/paginar; sin nueva regla producto
