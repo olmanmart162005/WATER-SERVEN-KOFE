@@ -1,4 +1,5 @@
 import type { FastifyError, FastifyInstance, FastifyReply } from 'fastify';
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import { AppError, errorStatus, type ErrorCode } from './app-error.js';
 import type { ErrorResponse } from './error-schema.js';
 
@@ -25,6 +26,20 @@ function send(reply: FastifyReply, code: ErrorCode, message: string, details?: u
   return reply.status(errorStatus[code]).send(body);
 }
 
+export type ValidationDetail = { path: string; message: string };
+
+/** Convierte los errores de Zod en `{ path, message }`, con `path` como "body.nombre" o "querystring.page". */
+function toValidationDetails(error: {
+  validation: Array<{ instancePath: string; message?: string }>;
+  validationContext?: string;
+}): ValidationDetail[] {
+  const location = error.validationContext ?? 'body';
+  return error.validation.map((issue) => ({
+    path: [location, ...issue.instancePath.split('/').filter(Boolean)].join('.'),
+    message: issue.message ?? 'Valor inválido',
+  }));
+}
+
 export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingOptions): void {
   app.setNotFoundHandler((request, reply) =>
     send(reply, 'NOT_FOUND', `Ruta no encontrada: ${request.method} ${request.url}`),
@@ -33,6 +48,10 @@ export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingO
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof AppError) {
       return send(reply, error.code, error.message, error.details);
+    }
+
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      return send(reply, 'VALIDATION_ERROR', 'Datos de entrada inválidos', toValidationDetails(error));
     }
 
     const mapped = error.code ? fastifyCodeMap[error.code] : undefined;
