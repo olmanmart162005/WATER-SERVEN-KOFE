@@ -14,7 +14,6 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
     bodyLimit: config.bodyLimit,
   });
 
-  // Los esquemas Zod de cada ruta validan la entrada y serializan la salida.
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 

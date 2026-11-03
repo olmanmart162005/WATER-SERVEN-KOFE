@@ -12,7 +12,6 @@ export const errorStatus = {
 
 export type ErrorCode = keyof typeof errorStatus;
 
-/** Error de negocio que el manejador global convierte en una respuesta estándar. */
 export class AppError extends Error {
   readonly code: ErrorCode;
   readonly statusCode: number;

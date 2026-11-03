@@ -4,7 +4,6 @@ import { AppError, errorStatus, type ErrorCode } from './app-error.js';
 import type { ErrorResponse } from './error-schema.js';
 
 type ErrorHandlingOptions = {
-  /** Si es verdadero, los errores 500 incluyen el mensaje original en `details`. Nunca en producción. */
   exposeInternalErrors: boolean;
 };
 
@@ -28,7 +27,6 @@ function send(reply: FastifyReply, code: ErrorCode, message: string, details?: u
 
 export type ValidationDetail = { path: string; message: string };
 
-/** Convierte los errores de Zod en `{ path, message }`, con `path` como "body.nombre" o "querystring.page". */
 function toValidationDetails(error: {
   validation: Array<{ instancePath: string; message?: string }>;
   validationContext?: string;

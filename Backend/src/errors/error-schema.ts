@@ -3,7 +3,6 @@ import { errorStatus, type ErrorCode } from './app-error.js';
 
 const errorCodes = Object.keys(errorStatus) as [ErrorCode, ...ErrorCode[]];
 
-/** Forma de toda respuesta de error. Se usa en `schema.response` de las rutas para documentarla en OpenAPI. */
 export const errorResponseSchema = z
   .object({
     error: z.object({

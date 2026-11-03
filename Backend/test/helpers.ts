@@ -12,7 +12,6 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   };
 }
 
-/** Crea la app de pruebas. `setup` permite registrar rutas exclusivas de la prueba antes de `ready()`. */
 export async function buildTestApp(
   overrides: Partial<AppConfig> = {},
   setup?: (app: FastifyInstance) => void | Promise<void>,

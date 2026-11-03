@@ -3,10 +3,7 @@ import swaggerUi from '@fastify/swagger-ui';
 import type { FastifyInstance } from 'fastify';
 import { jsonSchemaTransform, jsonSchemaTransformObject } from 'fastify-type-provider-zod';
 
-/**
- * Genera la especificación OpenAPI a partir de los esquemas Zod de las rutas.
- * Debe registrarse antes que las rutas para poder verlas.
- */
+// Debe registrarse antes que las rutas para que aparezcan en la especificación.
 export async function registerOpenApi(app: FastifyInstance): Promise<void> {
   await app.register(swagger, {
     openapi: {
