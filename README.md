@@ -129,6 +129,8 @@ Si fallan las pruebas de navegador, la ejecución conserva sus reportes, captura
 
 Para que un fallo **bloquee el merge**, un administrador debe configurar una regla de protección para la rama de destino y exigir los checks `Backend`, `Frontend` y `E2E`. El workflow por sí solo publica los resultados. Los hooks locales pueden omitirse; CI vuelve a verificar los cambios en GitHub.
 
+La regla está preparada para importar en [`.github/rulesets/main.json`](.github/rulesets/main.json). La [guía de activación y cierre del sprint](docs/CI_Y_CIERRE_SPRINT1.md) detalla el procedimiento y los bloqueos comprobados de permisos y plan del repositorio privado. Versionar el JSON no activa la protección remota.
+
 Referencias de configuración: [Husky](https://typicode.github.io/husky/get-started.html) y [Playwright en CI](https://playwright.dev/docs/ci-intro).
 
 ## Estructura y documentación

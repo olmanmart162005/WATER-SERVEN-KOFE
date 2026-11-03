@@ -19,6 +19,7 @@ Auth, sesiones revocables, usuarios, RBAC multi-junta funcionales sobre API Fast
 - I.errors: formato Miguel `{error:{code,message,details?}}`; OpenAPI Zod.
 - I.frontend: React/Vite; `VITE_API_URL`; sesión en memoria, refresh cookie, guards & contexto junta autorizado.
 - I.ci: Husky pre-commit → `npm run check:commit`; GitHub Actions push/PR → backend, frontend & E2E; instalación raíz + subproyectos.
+- I.protection: `.github/rulesets/main.json` importable; guía activación & cierre sprint; aplicación remota requiere admin & plan compatible.
 
 ## §V
 V1: credencial inválida/inactivo → 401 genérico; hashes/tokens privados ausentes respuestas/logs.
@@ -54,6 +55,7 @@ T8|x|conectar usuarios, roles, permisos & asignaciones existentes|I.admin,V4,V5,
 T9|x|11 E2E navegador, regresión 68 backend & guía actualizada|V13,V14,V15,V16,V17
 T10|x|corregir sesión tras HMR & regresión aislada navegador|I.frontend,V13,V18
 T11|x|README repo, Husky verificado éxito/fallo, CI validado; 68 backend & 12 E2E Chromium modo CI|I.ci,V10,V17,V19
+T12|x|regla main importable & guía; esquema oficial/checks/enlaces verificados; activación remota pendiente admin/plan/publicación|I.protection,V19
 
 ## §B
 id|date|cause|fix
