@@ -12,6 +12,7 @@ export async function registerOpenApi(app: FastifyInstance): Promise<void> {
         description: 'Backend del sistema de gestión de la Junta de Agua.',
         version: '0.1.0',
       },
+      components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
     },
     transform: jsonSchemaTransform,
     transformObject: jsonSchemaTransformObject,

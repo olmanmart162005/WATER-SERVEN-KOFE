@@ -9,8 +9,10 @@ API HTTP del sistema de gestión de la Junta de Agua, hecha con Fastify, TypeScr
 ## Puesta en marcha
 
 ```bash
-npm install
+npm ci
 cp .env.example .env   # ajustar valores si hace falta
+npm run security:key
+npm run security:check # requiere que DBA haya aplicado la propuesta de seguridad
 npm run dev            # servidor con recarga automática en http://localhost:3000
 ```
 
@@ -23,6 +25,12 @@ npm run dev            # servidor con recarga automática en http://localhost:30
 | `npm start`         | Ejecuta la versión compilada                              |
 | `npm test`          | Corre las pruebas (Vitest)                                |
 | `npm run typecheck` | Revisa los tipos sin compilar                             |
+| `npm run db:pull` | Obtiene el esquema de Neon y normaliza los imports para NodeNext |
+| `npm run db:check` | Comprueba la conexión y cuenta tablas y columnas en una transacción de lectura |
+| `npm run security:key` | Genera JWT_SECRET local si falta, sin imprimirlo |
+| `npm run security:check` | Comprueba la disponibilidad de tablas y columnas de la propuesta DBA |
+| `npm run dev:security-demo` | API funcional en 127.0.0.1:3001 con PostgreSQL embebido y datos sintéticos |
+| `npm run smoke:security-demo` | Humo HTTP de la demo que debe estar ejecutándose |
 
 ## Variables de entorno
 
@@ -36,6 +44,46 @@ npm run dev            # servidor con recarga automática en http://localhost:30
 | `EXPOSE_ERRORS` | `false`                | `true` muestra el mensaje interno en los 500; solo para depurar en local |
 
 Si alguna variable es inválida, el servidor no arranca y muestra cuál es.
+
+## Base de datos (Neon + Drizzle)
+
+Después de clonar, ejecutar `npm ci` en `Backend/`. Agregar a `.env` las conexiones de la rama
+`development`: `DATABASE_URL` con pooling para la aplicación y `DATABASE_URL_DIRECT` directa
+para introspección. `.env` está excluido de Git; `.env.example` contiene los nombres de las variables.
+Los comandos de base de datos comprueban sus variables al ejecutarse; `/health` y las pruebas
+de la API base pueden ejecutarse sin una conexión configurada.
+
+```bash
+npm run db:check
+npm run db:pull
+npm run typecheck
+npm run build
+npm test
+```
+
+`drizzle.config.ts` limita la introspección al esquema `public`. Las definiciones generadas
+están en `src/db/generated/`. Después de `pull`, el normalizador consulta `pg_constraint` y
+`pg_index` mediante una transacción de lectura para preservar el orden de las FK compuestas
+y las expresiones de los índices. También genera relaciones con imports `.js` para NodeNext.
+`catalog-constraints.json` conserva los metadatos comparados. Las pruebas verifican todas las
+FK TypeScript y reconstruyen las tablas, restricciones e índices en PostgreSQL embebido.
+Los cambios estructurales se coordinan con DBA,
+se aplican mediante SQL versionado en desarrollo y después se vuelve a obtener el esquema.
+Los archivos SQL y snapshots que produce la introspección son artefactos locales de referencia;
+no se aplicaron a Neon. Este proyecto no incluye scripts `db:push` o `db:migrate`.
+
+`src/db/client.ts` exporta `createDatabase(connectionString)`, que devuelve `{ db, pool }`,
+para los módulos que usen el esquema Drizzle. Seguridad utiliza SQL parametrizado y transacciones
+mediante `pg`, con su propio pool compartido y cierre en `onClose`; sus tablas propuestas todavía
+no forman parte de la introspección de Neon. `server.ts` activa seguridad cuando se configura
+`DATABASE_URL` o `JWT_SECRET` y exige ambos valores y la migración DBA. La API base y sus pruebas
+pueden construirse con `buildApp` sin dependencias de seguridad. Producción siempre exige seguridad.
+
+El contrato, endpoints, permisos y pendientes de integración están en [SECURITY.md](SECURITY.md).
+La solicitud para DBA está en [database/SOLICITUD_DBA_SPRINT1.md](database/SOLICITUD_DBA_SPRINT1.md).
+
+Verificación del 3 de noviembre de 2026: la rama de desarrollo expone 37 tablas y 293 columnas,
+en coincidencia con el diccionario recibido. La comprobación consulta metadatos y no imprime credenciales.
 
 ## Documentación de la API
 
@@ -60,6 +108,7 @@ Todas las respuestas de error tienen la misma forma:
 | `FORBIDDEN`              | 403  | Sin permisos                                          |
 | `NOT_FOUND`              | 404  | La ruta o el recurso no existe                        |
 | `CONFLICT`               | 409  | El recurso ya existe o choca con otro                 |
+| `TOO_MANY_REQUESTS`      | 429  | Se superó el límite de intentos de autenticación       |
 | `PAYLOAD_TOO_LARGE`      | 413  | El cuerpo supera `BODY_LIMIT`                         |
 | `UNSUPPORTED_MEDIA_TYPE` | 415  | El `Content-Type` no es JSON                          |
 | `INTERNAL_ERROR`         | 500  | Error inesperado; sin detalles salvo `EXPOSE_ERRORS=true` |

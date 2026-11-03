@@ -21,6 +21,7 @@ const statusCodeMap = new Map<number, ErrorCode>([
   [403, 'FORBIDDEN'],
   [404, 'NOT_FOUND'],
   [409, 'CONFLICT'],
+  [429, 'TOO_MANY_REQUESTS'],
   [413, 'PAYLOAD_TOO_LARGE'],
   [415, 'UNSUPPORTED_MEDIA_TYPE'],
 ]);
@@ -31,6 +32,7 @@ const defaultMessages: Record<Exclude<ErrorCode, 'VALIDATION_ERROR'>, string> = 
   FORBIDDEN: 'No tiene permisos para esta acción',
   NOT_FOUND: 'Recurso no encontrado',
   CONFLICT: 'El recurso entra en conflicto con otro existente',
+  TOO_MANY_REQUESTS: 'Demasiados intentos. Intente más tarde.',
   PAYLOAD_TOO_LARGE: 'El cuerpo de la petición es demasiado grande',
   UNSUPPORTED_MEDIA_TYPE: 'Tipo de contenido no soportado',
   INTERNAL_ERROR: 'Ocurrió un error interno',
