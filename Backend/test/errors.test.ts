@@ -40,7 +40,7 @@ describe('errores estándar', () => {
     expect(res.json()).toEqual({ error: { code: 'CONFLICT', message: 'Ya existe' } });
   });
 
-  it('error inesperado en producción no filtra detalles', async () => {
+  it('error inesperado sin EXPOSE_ERRORS no filtra detalles', async () => {
     await appWithTestRoutes({ nodeEnv: 'production' });
     const res = await app.inject({ method: 'GET', url: '/boom' });
     expect(res.statusCode).toBe(500);
@@ -50,8 +50,8 @@ describe('errores estándar', () => {
     expect(res.body).not.toContain('secreto');
   });
 
-  it('error inesperado fuera de producción incluye el mensaje en details', async () => {
-    await appWithTestRoutes({ nodeEnv: 'test' });
+  it('error inesperado con EXPOSE_ERRORS incluye el mensaje en details', async () => {
+    await appWithTestRoutes({ exposeErrors: true });
     const res = await app.inject({ method: 'GET', url: '/boom' });
     expect(res.statusCode).toBe(500);
     expect(res.json().error.details.message).toBe('secreto');

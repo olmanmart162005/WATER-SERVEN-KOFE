@@ -9,6 +9,7 @@ describe('loadConfig', () => {
       port: 3000,
       corsOrigins: ['http://localhost:5173'],
       bodyLimit: 1048576,
+      exposeErrors: false,
     });
   });
 

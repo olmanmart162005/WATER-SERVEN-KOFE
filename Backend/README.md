@@ -33,6 +33,7 @@ npm run dev            # servidor con recarga automática en http://localhost:30
 | `PORT`         | `3000`                  | Puerto                                         |
 | `CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos, separados por comas       |
 | `BODY_LIMIT`   | `1048576`               | Tamaño máximo del cuerpo de la petición, bytes |
+| `EXPOSE_ERRORS` | `false`                | `true` muestra el mensaje interno en los 500; solo para depurar en local |
 
 Si alguna variable es inválida, el servidor no arranca y muestra cuál es.
 
@@ -61,7 +62,7 @@ Todas las respuestas de error tienen la misma forma:
 | `CONFLICT`               | 409  | El recurso ya existe o choca con otro                 |
 | `PAYLOAD_TOO_LARGE`      | 413  | El cuerpo supera `BODY_LIMIT`                         |
 | `UNSUPPORTED_MEDIA_TYPE` | 415  | El `Content-Type` no es JSON                          |
-| `INTERNAL_ERROR`         | 500  | Error inesperado; en producción no se muestran detalles |
+| `INTERNAL_ERROR`         | 500  | Error inesperado; sin detalles salvo `EXPOSE_ERRORS=true` |
 
 En `VALIDATION_ERROR`, `details` es una lista de `{ path, message }`, donde `path` indica el campo, por ejemplo `body.nombre` o `querystring.page`.
 

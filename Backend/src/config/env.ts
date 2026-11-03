@@ -15,6 +15,7 @@ const envSchema = z.object({
     )
     .pipe(z.array(z.url()).min(1)),
   BODY_LIMIT: z.coerce.number().int().positive().default(1048576),
+  EXPOSE_ERRORS: z.enum(['true', 'false']).default('false'),
 });
 
 export type AppConfig = {
@@ -23,6 +24,7 @@ export type AppConfig = {
   port: number;
   corsOrigins: string[];
   bodyLimit: number;
+  exposeErrors: boolean;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -35,12 +37,13 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     throw new Error(`Configuración inválida: ${problems}`);
   }
 
-  const { NODE_ENV, HOST, PORT, CORS_ORIGINS, BODY_LIMIT } = result.data;
+  const { NODE_ENV, HOST, PORT, CORS_ORIGINS, BODY_LIMIT, EXPOSE_ERRORS } = result.data;
   return {
     nodeEnv: NODE_ENV,
     host: HOST,
     port: PORT,
     corsOrigins: CORS_ORIGINS,
     bodyLimit: BODY_LIMIT,
+    exposeErrors: EXPOSE_ERRORS === 'true',
   };
 }

@@ -7,25 +7,40 @@ type ErrorHandlingOptions = {
   exposeInternalErrors: boolean;
 };
 
-const fastifyCodeMap: Record<string, ErrorCode> = {
-  FST_ERR_CTP_INVALID_MEDIA_TYPE: 'UNSUPPORTED_MEDIA_TYPE',
-  FST_ERR_CTP_BODY_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
-  FST_ERR_CTP_EMPTY_JSON_BODY: 'BAD_REQUEST',
-};
+export type ValidationDetail = { path: string; message: string };
 
-const defaultMessages: Partial<Record<ErrorCode, string>> = {
-  UNSUPPORTED_MEDIA_TYPE: 'Tipo de contenido no soportado',
-  PAYLOAD_TOO_LARGE: 'El cuerpo de la petición es demasiado grande',
+const fastifyCodeMap = new Map<string, ErrorCode>([
+  ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 'UNSUPPORTED_MEDIA_TYPE'],
+  ['FST_ERR_CTP_BODY_TOO_LARGE', 'PAYLOAD_TOO_LARGE'],
+  ['FST_ERR_CTP_EMPTY_JSON_BODY', 'BAD_REQUEST'],
+]);
+
+const statusCodeMap = new Map<number, ErrorCode>([
+  [400, 'BAD_REQUEST'],
+  [401, 'UNAUTHORIZED'],
+  [403, 'FORBIDDEN'],
+  [404, 'NOT_FOUND'],
+  [409, 'CONFLICT'],
+  [413, 'PAYLOAD_TOO_LARGE'],
+  [415, 'UNSUPPORTED_MEDIA_TYPE'],
+]);
+
+const defaultMessages: Record<Exclude<ErrorCode, 'VALIDATION_ERROR'>, string> = {
   BAD_REQUEST: 'Petición mal formada',
+  UNAUTHORIZED: 'No autenticado',
+  FORBIDDEN: 'No tiene permisos para esta acción',
+  NOT_FOUND: 'Recurso no encontrado',
+  CONFLICT: 'El recurso entra en conflicto con otro existente',
+  PAYLOAD_TOO_LARGE: 'El cuerpo de la petición es demasiado grande',
+  UNSUPPORTED_MEDIA_TYPE: 'Tipo de contenido no soportado',
+  INTERNAL_ERROR: 'Ocurrió un error interno',
 };
 
-function send(reply: FastifyReply, code: ErrorCode, message: string, details?: unknown) {
+export function sendError(reply: FastifyReply, code: ErrorCode, message: string, details?: unknown) {
   const body: ErrorResponse = { error: { code, message } };
   if (details !== undefined) body.error.details = details;
   return reply.status(errorStatus[code]).send(body);
 }
-
-export type ValidationDetail = { path: string; message: string };
 
 function toValidationDetails(error: {
   validation: Array<{ instancePath: string; message?: string }>;
@@ -38,40 +53,38 @@ function toValidationDetails(error: {
   }));
 }
 
+function clientErrorCode(error: FastifyError): ErrorCode | undefined {
+  const byCode = typeof error.code === 'string' ? fastifyCodeMap.get(error.code) : undefined;
+  if (byCode) return byCode;
+
+  const status = error.statusCode;
+  if (typeof status !== 'number' || status < 400 || status >= 500) return undefined;
+  return statusCodeMap.get(status) ?? 'BAD_REQUEST';
+}
+
 export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingOptions): void {
+  const internalDetails = (error: FastifyError) =>
+    opts.exposeInternalErrors ? { message: error.message } : undefined;
+
   app.setNotFoundHandler((request, reply) =>
-    send(reply, 'NOT_FOUND', `Ruta no encontrada: ${request.method} ${request.url}`),
+    sendError(reply, 'NOT_FOUND', `Ruta no encontrada: ${request.method} ${request.url}`),
   );
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof AppError) {
-      return send(reply, error.code, error.message, error.details);
+      return sendError(reply, error.code, error.message, error.details);
     }
 
     if (hasZodFastifySchemaValidationErrors(error)) {
-      return send(reply, 'VALIDATION_ERROR', 'Datos de entrada inválidos', toValidationDetails(error));
+      return sendError(reply, 'VALIDATION_ERROR', 'Datos de entrada inválidos', toValidationDetails(error));
     }
 
-    const mapped = error.code ? fastifyCodeMap[error.code] : undefined;
-    if (mapped) {
-      return send(reply, mapped, defaultMessages[mapped] ?? error.message);
-    }
-
-    if (error.statusCode === 400) {
-      return send(
-        reply,
-        'BAD_REQUEST',
-        'Petición mal formada',
-        opts.exposeInternalErrors ? { message: error.message } : undefined,
-      );
+    const code = clientErrorCode(error);
+    if (code) {
+      return sendError(reply, code, defaultMessages[code as keyof typeof defaultMessages], internalDetails(error));
     }
 
     request.log.error(error);
-    return send(
-      reply,
-      'INTERNAL_ERROR',
-      'Ocurrió un error interno',
-      opts.exposeInternalErrors ? { message: error.message } : undefined,
-    );
+    return sendError(reply, 'INTERNAL_ERROR', defaultMessages.INTERNAL_ERROR, internalDetails(error));
   });
 }
