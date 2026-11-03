@@ -37,6 +37,7 @@ V14: contexto junta cambia → descartar datos previos; UI muestra solo contexto
 V15: formularios conectados esperan respuesta API; error conserva edición & muestra causa segura; éxito solo tras persistencia.
 V16: integración limitada I.auth/I.admin; cero registro público, CRUD juntas/catálogos o módulos futuros nuevos.
 V17: E2E usa PostgreSQL/puertos locales exclusivos; no consume cupos ni modifica cuentas de la demo manual; rate limit real permanece probado en backend.
+V18: actualizar cliente auth por HMR → cerrar canal anterior & recargar documento; contexto y cliente comparten sesión vigente; login posterior funcional.
 
 ## §T
 id|status|task|cites
@@ -49,6 +50,7 @@ T6|x|cliente HTTP, sesión, refresh, guards & contexto junta|I.frontend,V2,V4,V8
 T7|x|conectar login, cambio, recuperación & perfil|I.auth,V1,V6,V8,V9,V15,V16
 T8|x|conectar usuarios, roles, permisos & asignaciones existentes|I.admin,V4,V5,V7,V14,V15,V16
 T9|x|11 E2E navegador, regresión 68 backend & guía actualizada|V13,V14,V15,V16,V17
+T10|x|corregir sesión tras HMR & regresión aislada navegador|I.frontend,V13,V18
 
 ## §B
 id|date|cause|fix
@@ -60,3 +62,4 @@ B5|2026-11-03|builder rate-limit sin statusCode llegaba como 500 al error handle
 B6|2026-11-03|token recuperación sin versión sobrevivía cambio externo credenciales|V12: vincular versión & prueba SQL externa
 B7|2026-11-03|E2E compartía demo manual & agotaba límite de sesiones; perfil bloqueado por 429|V17: puertos, DB & límite de pruebas aislados
 B8|2026-11-03|E2E paginaba antes de finalizar carga inicial de miembros|V15 existente: esperar carga antes de buscar/paginar; sin nueva regla producto
+B9|2026-11-03|HMR reemplazaba cliente auth mientras React conservaba suscripción anterior; login 200 volvía al formulario|V18: recarga controlada & cierre BroadcastChannel anterior

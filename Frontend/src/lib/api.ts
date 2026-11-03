@@ -26,6 +26,12 @@ let refreshFlight: Promise<Session> | null = null
 const withRefreshLock = <T,>(work: () => Promise<T>) => navigator.locks ? navigator.locks.request("water7-refresh", work) : work()
 const listeners = new Set<(value: Session | null) => void>()
 const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("water7-auth")
+if (import.meta.hot) {
+  // Fast Refresh puede conservar componentes suscritos a la instancia anterior.
+  // Reiniciar el documento vuelve a unir cliente y contexto; la cookie restaura la sesión.
+  import.meta.hot.dispose(() => channel?.close())
+  import.meta.hot.accept(() => window.location.reload())
+}
 export const getSession = () => session
 export const getSessionRevision = () => generation
 export const subscribeSession = (listener: (value: Session | null) => void) => {

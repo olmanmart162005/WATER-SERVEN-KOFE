@@ -286,7 +286,7 @@ npm --prefix Frontend run test:e2e
 - La suite también comprueba vencimientos sin esperar 15 minutos, reutilización de refresh, concurrencia serializada,
   expiración y uso único de recuperación, invalidación por cambios externos, FK, índices y rollback si falla bitácora.
 - Frontend: build y lint deben finalizar sin errores; actualmente existen avisos de lint en otros archivos y de tamaño del bundle.
-- Frontend: **11 pruebas de navegador aprobadas**, incluyendo cuentas globales, permisos, membresías y sesión entre pestañas.
+- Frontend: **12 pruebas de navegador aprobadas**, incluyendo cuentas globales, permisos, membresías, sesión entre pestañas y actualización del cliente mediante HMR.
 - Playwright levanta y apaga su propia API (3101) y frontend (5184), con base aislada en `Backend/.local/security-e2e/`. No reutiliza la demo manual ni sus cuentas. Usa Chrome con el comando anterior; para Chromium de Playwright, entrá a `Frontend` e instalalo con `npx playwright install chromium` y omití `PLAYWRIGHT_CHANNEL`.
 - Las pruebas de concurrencia con conexiones PostgreSQL independientes, integración contra Neon y aprobación final corresponden al entorno QA.
 
