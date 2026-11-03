@@ -3,6 +3,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import type { AppConfig } from './config/env.js';
 import { registerErrorHandling } from './errors/error-handler.js';
 import { registerCors } from './plugins/cors.js';
+import { registerOpenApi } from './plugins/openapi.js';
 import { healthRoutes } from './routes/health.js';
 
 export type { AppConfig } from './config/env.js';
@@ -23,6 +24,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
   registerErrorHandling(app, { exposeInternalErrors: config.nodeEnv !== 'production' });
 
   await registerCors(app, config.corsOrigins);
+  await registerOpenApi(app);
 
   await app.register(healthRoutes);
 

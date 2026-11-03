@@ -6,6 +6,8 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
     '/health',
     {
       schema: {
+        tags: ['Sistema'],
+        summary: 'Estado del servidor',
         response: { 200: z.object({ status: z.literal('ok') }) },
       },
     },
