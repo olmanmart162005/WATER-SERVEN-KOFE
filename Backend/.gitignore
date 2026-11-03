@@ -1,4 +1,9 @@
 node_modules
 dist
-.env
 *.log
+
+.env
+.env.*
+!.env.example
+
+docs/
