@@ -18,6 +18,7 @@ Auth, sesiones revocables, usuarios, RBAC multi-junta funcionales sobre API Fast
 - I.config: `DATABASE_URL`, `JWT_SECRET`, TTL configurables, cookie refresh HttpOnly, orígenes permitidos, SMTP o buzón local development.
 - I.errors: formato Miguel `{error:{code,message,details?}}`; OpenAPI Zod.
 - I.frontend: React/Vite; `VITE_API_URL`; sesión en memoria, refresh cookie, guards & contexto junta autorizado.
+- I.ci: Husky pre-commit → `npm run check:commit`; GitHub Actions push/PR → backend, frontend & E2E; instalación raíz + subproyectos.
 
 ## §V
 V1: credencial inválida/inactivo → 401 genérico; hashes/tokens privados ausentes respuestas/logs.
@@ -38,6 +39,7 @@ V15: formularios conectados esperan respuesta API; error conserva edición & mue
 V16: integración limitada I.auth/I.admin; cero registro público, CRUD juntas/catálogos o módulos futuros nuevos.
 V17: E2E usa PostgreSQL/puertos locales exclusivos; no consume cupos ni modifica cuentas de la demo manual; rate limit real permanece probado en backend.
 V18: actualizar cliente auth por HMR → cerrar canal anterior & recargar documento; contexto y cliente comparten sesión vigente; login posterior funcional.
+V19: pre-commit falla → commit rechazado; CI falla → check rojo; CI sin secretos/Neon, sin migraciones externas; E2E en datos aislados.
 
 ## §T
 id|status|task|cites
@@ -51,6 +53,7 @@ T7|x|conectar login, cambio, recuperación & perfil|I.auth,V1,V6,V8,V9,V15,V16
 T8|x|conectar usuarios, roles, permisos & asignaciones existentes|I.admin,V4,V5,V7,V14,V15,V16
 T9|x|11 E2E navegador, regresión 68 backend & guía actualizada|V13,V14,V15,V16,V17
 T10|x|corregir sesión tras HMR & regresión aislada navegador|I.frontend,V13,V18
+T11|x|README repo, Husky verificado éxito/fallo, CI validado; 68 backend & 12 E2E Chromium modo CI|I.ci,V10,V17,V19
 
 ## §B
 id|date|cause|fix

@@ -1,32 +1,51 @@
-# React + TypeScript + Vite
+# Frontend — Juntas de Agua
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicación React y TypeScript construida con Vite, Tailwind CSS y componentes shadcn/ui. El bloque de seguridad del sprint 1 consume la API: login, perfil, recuperación, usuarios, roles, permisos y selección de junta.
 
-Currently, two official plugins are available:
+La instalación completa, las cuentas de demostración y las verificaciones de commits y pull requests están en el [README del repositorio](../README.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Desarrollo local
 
-## React Compiler
+Desde la raíz del repo, instalá las dependencias y levantá primero la API demo:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci
+npm run setup
+npm --prefix Backend run dev:security-demo
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Creá `Frontend/.env.local` a partir de `.env.example` si todavía no existe. La demo usa:
+
+```dotenv
+VITE_API_URL=http://localhost:3001
+```
+
+En otra terminal, desde la raíz:
+
+```sh
+npm --prefix Frontend run dev -- --host localhost --port 5174 --strictPort
+```
+
+Abrí http://localhost:5174/login. Los archivos `.env.local` y las credenciales generadas están excluidos de Git.
+
+## Scripts
+
+Estos comandos se ejecutan dentro de `Frontend`:
+
+| Comando | Uso |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo; agregá los argumentos de puerto indicados arriba para la demo |
+| `npm run build` | Revisión de tipos y compilación para producción |
+| `npm run lint` | Revisión de código con Oxlint |
+| `npm run preview` | Vista local de una compilación; necesita una API configurada |
+| `npm run test:e2e` | Pruebas Playwright con API y base local aisladas |
+
+Para instalar el navegador de pruebas: `npx playwright install chromium`. En Linux de CI se utiliza `npx playwright install --with-deps chromium`. Playwright gestiona sus servidores en los puertos 3101 y 5184; no utiliza la demo manual ni Neon.
+
+En CI se rechazan pruebas marcadas con `test.only` y se genera un reporte HTML. Si la suite falla, GitHub Actions conserva el diagnóstico durante 7 días.
+
+## Sesión y alcance
+
+El access token se conserva en memoria y la cookie HttpOnly restaura la sesión al recargar. Los menús y las rutas reflejan permisos; el backend verifica la autorización en cada operación.
+
+La selección de junta sirve para establecer contexto. El CRUD de juntas, catálogos y módulos de abonados y pagos no se conectan en esta entrega. El [contrato de seguridad](../Backend/SECURITY.md) y la [guía manual](../Backend/PRUEBAS_MANUALES_SPRINT1.md) describen los flujos disponibles.

@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test"
 
 export default defineConfig({
   testDir: "./e2e",
+  forbidOnly: Boolean(process.env.CI),
+  reporter: process.env.CI ? [["line"], ["html", { open: "never" }]] : "list",
   workers: 1,
   timeout: 45_000,
   expect: { timeout: 10_000 },

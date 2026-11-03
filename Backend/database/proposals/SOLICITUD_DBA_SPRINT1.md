@@ -1,6 +1,6 @@
 # Solicitud a DBA — seguridad y usuarios, sprint 1
 
-Equipo, para avanzar con autenticación, autorización y administración de usuarios necesitamos estos cambios en la base. Les dejo la propuesta en `proposals/001_security.sql` para que la revisen y la incorporen a sus scripts versionados.
+Equipo, para avanzar con autenticación, autorización y administración de usuarios necesitamos estos cambios en la base. Les dejo la propuesta en `001_security.sql` para que la revisen y la incorporen a sus scripts versionados.
 
 ## Objetivo de los cambios
 

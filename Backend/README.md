@@ -81,7 +81,7 @@ pueden construirse con `buildApp` sin dependencias de seguridad. Producción sie
 
 El contrato, endpoints, permisos y pendientes de integración están en [SECURITY.md](SECURITY.md).
 La guía paso a paso para probar Swagger y las pantallas está en [PRUEBAS_MANUALES_SPRINT1.md](PRUEBAS_MANUALES_SPRINT1.md).
-La solicitud para DBA está en [database/SOLICITUD_DBA_SPRINT1.md](database/SOLICITUD_DBA_SPRINT1.md).
+La solicitud para DBA está en [database/proposals/SOLICITUD_DBA_SPRINT1.md](database/proposals/SOLICITUD_DBA_SPRINT1.md).
 
 Verificación del 3 de noviembre de 2026: la rama de desarrollo expone 37 tablas y 293 columnas,
 en coincidencia con el diccionario recibido. La comprobación consulta metadatos y no imprime credenciales.
