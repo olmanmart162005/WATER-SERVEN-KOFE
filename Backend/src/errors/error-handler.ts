@@ -1,0 +1,90 @@
+import type { FastifyError, FastifyInstance, FastifyReply } from 'fastify';
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
+import { AppError, errorStatus, type ErrorCode } from './app-error.js';
+import type { ErrorResponse } from './error-schema.js';
+
+type ErrorHandlingOptions = {
+  exposeInternalErrors: boolean;
+};
+
+export type ValidationDetail = { path: string; message: string };
+
+const fastifyCodeMap = new Map<string, ErrorCode>([
+  ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 'UNSUPPORTED_MEDIA_TYPE'],
+  ['FST_ERR_CTP_BODY_TOO_LARGE', 'PAYLOAD_TOO_LARGE'],
+  ['FST_ERR_CTP_EMPTY_JSON_BODY', 'BAD_REQUEST'],
+]);
+
+const statusCodeMap = new Map<number, ErrorCode>([
+  [400, 'BAD_REQUEST'],
+  [401, 'UNAUTHORIZED'],
+  [403, 'FORBIDDEN'],
+  [404, 'NOT_FOUND'],
+  [409, 'CONFLICT'],
+  [413, 'PAYLOAD_TOO_LARGE'],
+  [415, 'UNSUPPORTED_MEDIA_TYPE'],
+]);
+
+const defaultMessages: Record<Exclude<ErrorCode, 'VALIDATION_ERROR'>, string> = {
+  BAD_REQUEST: 'Petición mal formada',
+  UNAUTHORIZED: 'No autenticado',
+  FORBIDDEN: 'No tiene permisos para esta acción',
+  NOT_FOUND: 'Recurso no encontrado',
+  CONFLICT: 'El recurso entra en conflicto con otro existente',
+  PAYLOAD_TOO_LARGE: 'El cuerpo de la petición es demasiado grande',
+  UNSUPPORTED_MEDIA_TYPE: 'Tipo de contenido no soportado',
+  INTERNAL_ERROR: 'Ocurrió un error interno',
+};
+
+export function sendError(reply: FastifyReply, code: ErrorCode, message: string, details?: unknown) {
+  const body: ErrorResponse = { error: { code, message } };
+  if (details !== undefined) body.error.details = details;
+  return reply.status(errorStatus[code]).send(body);
+}
+
+function toValidationDetails(error: {
+  validation: Array<{ instancePath: string; message?: string }>;
+  validationContext?: string;
+}): ValidationDetail[] {
+  const location = error.validationContext ?? 'body';
+  return error.validation.map((issue) => ({
+    path: [location, ...issue.instancePath.split('/').filter(Boolean)].join('.'),
+    message: issue.message ?? 'Valor inválido',
+  }));
+}
+
+function clientErrorCode(error: FastifyError): ErrorCode | undefined {
+  const byCode = typeof error.code === 'string' ? fastifyCodeMap.get(error.code) : undefined;
+  if (byCode) return byCode;
+
+  const status = error.statusCode;
+  if (typeof status !== 'number' || status < 400 || status >= 500) return undefined;
+  return statusCodeMap.get(status) ?? 'BAD_REQUEST';
+}
+
+export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingOptions): void {
+  const internalDetails = (error: FastifyError) =>
+    opts.exposeInternalErrors ? { message: error.message } : undefined;
+
+  app.setNotFoundHandler((request, reply) =>
+    sendError(reply, 'NOT_FOUND', `Ruta no encontrada: ${request.method} ${request.url.split('?')[0]}`),
+  );
+
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    if (error instanceof AppError) {
+      return sendError(reply, error.code, error.message, error.details);
+    }
+
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      return sendError(reply, 'VALIDATION_ERROR', 'Datos de entrada inválidos', toValidationDetails(error));
+    }
+
+    const code = clientErrorCode(error);
+    if (code) {
+      return sendError(reply, code, defaultMessages[code as keyof typeof defaultMessages], internalDetails(error));
+    }
+
+    request.log.error(error);
+    return sendError(reply, 'INTERNAL_ERROR', defaultMessages.INTERNAL_ERROR, internalDetails(error));
+  });
+}
