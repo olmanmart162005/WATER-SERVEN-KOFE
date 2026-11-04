@@ -9,7 +9,7 @@ Auth, sesiones revocables, usuarios, RBAC multi-junta funcionales sobre API Fast
 - DBA revisa/aplica SQL en development/qa; agente prepara SQL, pruebas locales; cero DDL en Neon.
 - Roles globales: edición solo superadmin; asignación por junta limitada por catálogo habilitado & permisos actor.
 - Frontend: usuario autoriza conectar solo su bloque auth/RBAC/usuarios; CRUD juntas/catálogos & otros módulos fuera alcance. QA/despliegue pendientes; SMTP producción requiere configuración.
-- Usuario autoriza avance autónomo; sin push ni mensajes externos.
+- Preparación local autorizada en `feature/auth-rbac-users`; pedir & esperar permiso antes de cada commit, creación de rama o cambio en GitHub; sin push automático.
 
 ## §I
 - I.auth: `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`, `/auth/change-password`, `/auth/forgot-password`, `/auth/reset-password`.
@@ -43,6 +43,8 @@ V18: actualizar cliente auth por HMR → cerrar canal anterior & recargar docume
 V19: pre-commit falla → commit rechazado; CI falla → check rojo; CI sin secretos/Neon, sin migraciones externas; E2E en datos aislados.
 V20: E2E transición asíncrona ! sincronizar petición & render; ausencia de datos anteriores probada con respuesta siguiente retenida, sin pausas fijas.
 
+V21: E2E avisos ! selector por rol & mensaje; éxito comprobado mientras tabla recarga con otro status visible.
+
 ## §T
 id|status|task|cites
 T1|x|solicitud DBA, SQL, contrato permisos; PostgreSQL embebido verificado|I.db,V5,V10
@@ -59,6 +61,8 @@ T11|x|README repo, Husky verificado éxito/fallo, CI validado; 68 backend & 12 E
 T12|x|regla main importable & guía; esquema oficial/checks/enlaces verificados; activación remota pendiente admin/plan/publicación|I.protection,V19
 T13|x|E2E cambio junta: aislamiento durante carga, 15 repeticiones & suite 12/12 modo CI aprobados|I.frontend,V14,V17,V20
 
+T14|~|preparar corrección avisos E2E en rama original; verificar antes de pedir permiso para commit|I.frontend,V15,V17,V21
+
 ## §B
 id|date|cause|fix
 B1|2026-11-03|fixture ejecutaba SQL introspectado comentado; cero tablas creadas|V10: extraer DDL solo en PostgreSQL embebido
@@ -71,3 +75,4 @@ B7|2026-11-03|E2E compartía demo manual & agotaba límite de sesiones; perfil b
 B8|2026-11-03|E2E paginaba antes de finalizar carga inicial de miembros|V15 existente: esperar carga antes de buscar/paginar; sin nueva regla producto
 B9|2026-11-03|HMR reemplazaba cliente auth mientras React conservaba suscripción anterior; login 200 volvía al formulario|V18: recarga controlada & cierre BroadcastChannel anterior
 B10|2026-11-03|E2E leía DOM una vez tras cambio URL, antes de render React; carrera intermitente CI|V20: retener respuesta B, esperar carga & aserciones reintentables; conservar V14
+B11|2026-11-04|selector status sin mensaje coincidía con confirmación & carga; strict mode CI|V21: filtrar por texto & retener recarga para regresión determinista
