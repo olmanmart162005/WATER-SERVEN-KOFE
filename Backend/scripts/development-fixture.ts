@@ -6,8 +6,15 @@ export async function initializeDevelopmentFixture(db: PGlite) {
   const start = raw.indexOf('/*'), end = raw.lastIndexOf('*/');
   if (start < 0 || end <= start) throw new Error('Snapshot DBA local inválido');
   await db.exec('CREATE EXTENSION IF NOT EXISTS btree_gist;');
-  await db.exec(raw.slice(start + 2, end));
-  await db.exec(await readFile(new URL('../database/reference/development-behavior.sql', import.meta.url), 'utf8'));
+  const ddl=raw.slice(start+2,end);
+  const views=[...ddl.matchAll(/^CREATE VIEW [^\n]+/gm)].map(match=>match[0]);
+  await db.exec(ddl.replace(/^CREATE VIEW [^\n]+/gm,''));
+  // Como pg_dump: las rutinas pueden referirse entre sí antes de estar creadas.
+  await db.exec('SET check_function_bodies=off;');
+  try {await db.exec(await readFile(new URL('../database/reference/development-behavior.sql', import.meta.url), 'utf8'));}
+  finally {await db.exec('SET check_function_bodies=on;');}
+  // Las vistas también dependen de funciones DBA, además de otras vistas.
+  if(views.length)await db.exec(views.join('\n'));
 }
 export async function seedDevelopmentFixture(db: PGlite, passwordHash: string) {
   await db.exec(`INSERT INTO juntas(nombre,estado) VALUES('Demo Junta A','activo'),('Demo Junta B','activo'),('Demo Inactiva','inactivo');

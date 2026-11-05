@@ -267,10 +267,10 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
       expect(blocked.json().error.code).toBe('TOO_MANY_REQUESTS');
     } finally { await limited.close(); }
   });
-  it('V10,V25: snapshot DBA verifica 28 tablas, triggers y FK que rechazan cruces',async()=>{
+  it('V10,V25: snapshot DBA verifica 31 tablas, triggers y FK que rechazan cruces',async()=>{
     expect((await inspectSecuritySchema(new EmbeddedPool())).ready).toBe(true);
     const count=await db.query<{n:number}>("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
-    expect(count.rows[0]!.n).toBe(28);
+    expect(count.rows[0]!.n).toBe(31);
     await expect(db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(2,2,4)')).rejects.toMatchObject({code:'23503'});
     await expect(db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(2,1,4)')).rejects.toMatchObject({code:'23503'});
     await expect(db.query("INSERT INTO usuarios(usuario,correo,junta_id,primer_nombre,primer_apellido,contrasena_hash) VALUES(' ADMIN ','new@example.test',1,'Dup','Usuario',$1)",[hash])).rejects.toMatchObject({code:'23505'});
@@ -338,7 +338,8 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
   it('V11,V25: bytea, vistas y exclusión de tarifas se reconstruyen',async()=>{
     expect(generatedSchema.juntas.logo.getSQLType()).toBe('bytea');
     const views=await db.query<{n:number}>("SELECT count(*)::int AS n FROM information_schema.views WHERE table_schema='public'");
-    expect(views.rows[0]!.n).toBe(7);
+    expect(views.rows[0]!.n).toBe(14);
+    expect((await db.query<{today:string}>('SELECT fn_hoy()::text AS today')).rows[0]!.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const exclusion=await db.query("SELECT 1 FROM pg_constraint WHERE conname='ex_tarifas_sin_traslape' AND contype='x'");
     expect(exclusion.rows).toHaveLength(1);
   });
