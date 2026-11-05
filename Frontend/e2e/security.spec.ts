@@ -1,10 +1,8 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
 import { readFile, readdir } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
+import {demoPassword,demoDirectory} from "./fixtures"
 
-async function demoPassword() {
-  return (JSON.parse(await readFile(new URL("../../Backend/.local/security-e2e-development/credentials.json", import.meta.url), "utf8")) as { password: string }).password
-}
 const apiBase = "http://localhost:3101"
 const origin = "http://localhost:5184"
 const temporary = "Temporal.Prueba.2026!"
@@ -154,7 +152,7 @@ test("V15: recupera una cuenta desde el correo local y el formulario real", asyn
   await page.getByLabel("Correo electrónico", { exact: true }).fill(account.email)
   await page.getByRole("button", { name: "Enviar enlace", exact: true }).click()
   await expect(page.getByRole("status").filter({ hasText: "Si la cuenta está disponible" })).toContainText("Si la cuenta está disponible")
-  const directory = new URL("../../Backend/.local/security-e2e-development/mail/", import.meta.url)
+  const directory = new URL("mail/", demoDirectory())
   let resetUrl: string | undefined
   await expect.poll(async () => {
     for (const file of await readdir(directory)) {

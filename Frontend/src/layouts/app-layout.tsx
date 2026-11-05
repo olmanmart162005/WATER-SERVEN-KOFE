@@ -9,6 +9,7 @@ const TITLES: Record<string, string> = {
   "/roles-y-permisos": "Roles y permisos",
   "/abonados": "Abonados y conexiones",
   "/catalogos": "Catálogos",
+  "/calendario": "Calendario de distribución",
   "/mi-perfil": "Mi perfil",
   "/bitacora": "Bitácora",
   "/usuarios": "Usuarios",
