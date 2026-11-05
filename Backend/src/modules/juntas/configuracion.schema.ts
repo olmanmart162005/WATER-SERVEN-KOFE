@@ -7,7 +7,7 @@ export const moneySchema = z.union([
 function aliases(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const result = { ...value } as Record<string, unknown>;
-  for (const [old, canonical] of Object.entries({ mesesMora:'mesesSuspension', diaVencimiento:'diaVencimientoMes', reposicionTalonario:'costoReposicionTalonario' })) {
+  for (const [old, canonical] of Object.entries({ mesesMora:'mesesSuspension', diaVencimiento:'diaVencimientoMes' })) {
     if (old in result) { if (canonical in result) return value; result[canonical] = result[old]; delete result[old]; }
   }
   return result;
@@ -17,7 +17,6 @@ const fields = {
   diaVencimientoMes: z.coerce.number().int().min(1).max(28),
   moneda: z.literal('HNL'),
   costoReconexion: moneySchema, costoPegue: moneySchema,
-  multaInasistencia: moneySchema, costoReposicionTalonario: moneySchema,
 };
 export const configuracionJuntaSchema = z.preprocess(aliases, z.strictObject({...fields,moneda:fields.moneda.default('HNL')}));
 export const updateConfiguracionJuntaSchema = z.preprocess(aliases, z.strictObject(fields).partial().refine(v => Object.keys(v).length > 0, 'Indique al menos un cambio'));

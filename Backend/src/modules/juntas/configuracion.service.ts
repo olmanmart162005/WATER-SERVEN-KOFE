@@ -46,9 +46,6 @@ export class ConfiguracionService {
       moneda: data.moneda ?? existing.moneda,
       costoReconexion: data.costoReconexion ?? existing.costoReconexion,
       costoPegue: data.costoPegue ?? existing.costoPegue,
-      multaInasistencia: data.multaInasistencia ?? existing.multaInasistencia,
-      costoReposicionTalonario:
-        data.costoReposicionTalonario ?? existing.costoReposicionTalonario,
     };
     return this.repository.save(juntaId, merged);
   }

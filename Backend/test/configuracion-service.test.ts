@@ -12,8 +12,6 @@ function createMockConfigRepository(initialConfig?: ConfiguracionJuntaInput): Co
     moneda: 'HNL',
     costoReconexion: '200.00',
     costoPegue: '6800.00',
-    multaInasistencia: '50.00',
-    costoReposicionTalonario: '50.00',
   };
 
   return {
@@ -55,8 +53,6 @@ describe('ConfiguracionService', () => {
       moneda: 'HNL',
       costoReconexion: '250.00',
       costoPegue: '7000.00',
-      multaInasistencia: '75.00',
-      costoReposicionTalonario: '60.00',
     };
 
     const updated = await service.update(1, newConfig);

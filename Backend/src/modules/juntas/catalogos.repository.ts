@@ -5,7 +5,7 @@ import type { SectorInput,UpdateSectorInput,CalleInput,UpdateCalleInput,TipoTari
 import type { CatalogosRepository,SectorRecord,CalleRecord,TipoTarifaRecord,TarifaRecord } from './catalogos.service.js';
 const sectorFields=`sector_id AS "sectorId",junta_id AS "juntaId",nombre,estado='activo' AS activo`;
 const calleFields=`c.calle_id AS "calleId",s.junta_id AS "juntaId",c.sector_id AS "sectorId",c.nombre,c.estado='activo' AS activa,s.nombre AS "sectorNombre"`;
-const tipoFields=`tipo_tarifa_id AS "tipoTarifaId",junta_id AS "juntaId",codigo,nombre,descripcion,estado='activo' AS activo`;
+const tipoFields=`tipo_tarifa_id AS "tipoTarifaId",junta_id AS "juntaId",codigo,nombre,descripcion,estado='activo' AS activo,requiere_tercera_edad AS "requiereTerceraEdad",requiere_cisterna AS "requiereCisterna"`;
 const tarifaFields=`t.tarifa_id AS "tarifaId",tt.junta_id AS "juntaId",t.tipo_tarifa_id AS "tipoTarifaId",t.monto_mensual::text AS "montoMensual",t.vigente_desde::text AS "vigenteDesde",t.vigente_hasta::text AS "vigenteHasta",tt.nombre AS "tipoTarifaNombre"`;
 export class PostgresCatalogosRepository implements CatalogosRepository {
  constructor(private readonly pool:SqlConnection) {}
@@ -34,8 +34,8 @@ export class PostgresCatalogosRepository implements CatalogosRepository {
  async cambiarEstadoCalle(junta:number,id:number,activa:boolean):Promise<void> {await this.actualizarCalle(junta,id,{activa});}
  async listarTiposTarifa(junta:number):Promise<TipoTarifaRecord[]> {return (await this.pool.query<TipoTarifaRecord>(`SELECT ${tipoFields} FROM public.tipos_tarifa WHERE junta_id=$1 ORDER BY nombre,tipo_tarifa_id`,[junta])).rows;}
  async findTipoTarifaById(junta:number,id:number):Promise<TipoTarifaRecord|null> {return (await this.pool.query<TipoTarifaRecord>(`SELECT ${tipoFields} FROM public.tipos_tarifa WHERE junta_id=$1 AND tipo_tarifa_id=$2`,[junta,id])).rows[0]??null;}
- async crearTipoTarifa(junta:number,d:TipoTarifaInput):Promise<TipoTarifaRecord> {return (await this.pool.query<TipoTarifaRecord>(`INSERT INTO public.tipos_tarifa(junta_id,codigo,nombre,descripcion,estado) VALUES($1,$2,$3,$4,$5) RETURNING ${tipoFields}`,[junta,d.codigo??`TT_${randomUUID().replaceAll('-','').slice(0,20)}`,d.nombre,d.descripcion??null,d.activo===false?'inactivo':'activo'])).rows[0]!;}
- async actualizarTipoTarifa(junta:number,id:number,d:UpdateTipoTarifaInput):Promise<TipoTarifaRecord> {await this.patch('tipos_tarifa','tipo_tarifa_id',id,junta,d,{codigo:'codigo',nombre:'nombre',descripcion:'descripcion',activo:'estado'},'junta_id=$2');return (await this.findTipoTarifaById(junta,id))!;}
+ async crearTipoTarifa(junta:number,d:TipoTarifaInput):Promise<TipoTarifaRecord> {return (await this.pool.query<TipoTarifaRecord>(`INSERT INTO public.tipos_tarifa(junta_id,codigo,nombre,descripcion,estado,requiere_tercera_edad,requiere_cisterna) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${tipoFields}`,[junta,d.codigo??`TT_${randomUUID().replaceAll('-','').slice(0,20)}`,d.nombre,d.descripcion??null,d.activo===false?'inactivo':'activo',d.requiereTerceraEdad??false,d.requiereCisterna??false])).rows[0]!;}
+ async actualizarTipoTarifa(junta:number,id:number,d:UpdateTipoTarifaInput):Promise<TipoTarifaRecord> {await this.patch('tipos_tarifa','tipo_tarifa_id',id,junta,d,{codigo:'codigo',nombre:'nombre',descripcion:'descripcion',activo:'estado',requiereTerceraEdad:'requiere_tercera_edad',requiereCisterna:'requiere_cisterna'},'junta_id=$2');return (await this.findTipoTarifaById(junta,id))!;}
  async cambiarEstadoTipoTarifa(junta:number,id:number,activo:boolean):Promise<void> {await this.actualizarTipoTarifa(junta,id,{activo});}
  private async selectTarifas(junta:number,id?:number,tipo?:number):Promise<TarifaRecord[]> {
    const clauses=['tt.junta_id=$1'];const values:unknown[]=[junta];
