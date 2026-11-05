@@ -109,6 +109,7 @@ export class SecurityRepository {
     } catch (error) {
       await client.query('ROLLBACK');
       const code = (error as { code?: string }).code;
+      if (code === '23505' && (error as {constraint?:string}).constraint === 'ux_tipos_tarifa_combinacion') throw new AppError('CONFLICT','Ya existe un tipo activo para esta combinación de tercera edad y cisterna en la junta');
       if (code === '23505') throw new AppError('CONFLICT', 'El usuario, correo, nombre o código ya existe');
       if (code === '23503') throw new AppError('CONFLICT', 'La relación solicitada no está disponible');
       if (code === '23P01') throw new AppError('CONFLICT', 'La vigencia se superpone con otra tarifa');

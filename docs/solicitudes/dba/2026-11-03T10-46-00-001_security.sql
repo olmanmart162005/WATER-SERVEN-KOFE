@@ -1,5 +1,3 @@
--- HISTÓRICO: propuesta para el modelo anterior; no aplicar al esquema DBA vigente.
--- Las pruebas actuales usan generated-development y database/reference.
 -- PROPUESTA para DBA. Aplicar primero en development; luego qa. No ejecutada en Neon por el agente.
 -- Transacción única: un error revierte todo. Ejecutar una vez; registrar en el historial SQL de DBA.
 BEGIN;

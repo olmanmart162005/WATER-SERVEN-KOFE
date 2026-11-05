@@ -1,4 +1,5 @@
 import * as React from "react"
+import { hoyLocal } from "@/lib/operaciones-api"
 import { CheckIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -59,12 +60,15 @@ export function FormDrawer({
   descripcion: string
   etiquetaGuardar: string
   valido: boolean
-  onSubmit: () => void
+  onSubmit: () => unknown
   ancho?: "md" | "3xl"
   children: React.ReactNode
 }) {
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const submitting = React.useRef(false)
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} direction="right">
+    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current) onOpenChange(value) }} direction="right">
       <DrawerContent
         className={`data-[vaul-drawer-direction=right]:w-full ${
           ancho === "3xl"
@@ -78,23 +82,27 @@ export function FormDrawer({
         </DrawerHeader>
         <form
           className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(e) => {
+          aria-busy={busy}
+          onSubmit={async (e) => {
             e.preventDefault()
-            if (valido) {
-              onSubmit()
-              onOpenChange(false)
-            }
+            if (!valido || submitting.current) return
+            submitting.current = true
+            setBusy(true)
+            setError(null)
+            try { await onSubmit(); onOpenChange(false) }
+            catch (reason) { setError((reason as Error).message) }
+            finally { submitting.current = false; setBusy(false) }
           }}
         >
           <div className="flex-1 overflow-y-auto px-4 pb-4">
-            <FieldGroup>{children}</FieldGroup>
+            <FieldGroup>{error && <p role="alert" className="text-destructive">{error}</p>}<fieldset disabled={busy} className="flex flex-col gap-6">{children}</fieldset></FieldGroup>
           </div>
           <DrawerFooter className="flex-row justify-between border-t">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={!valido}>
-              <CheckIcon /> {etiquetaGuardar}
+            <Button type="submit" disabled={!valido || busy}>
+              <CheckIcon /> {busy ? "Guardando…" : etiquetaGuardar}
             </Button>
           </DrawerFooter>
         </form>
@@ -131,7 +139,7 @@ export function CampoEstado({
   )
 }
 
-export const aNumero = (texto: string) => Number.parseFloat(texto.replace(",", "."))
+export const aNumero = (texto: string) => /^\d{1,10}([.,]\d{1,2})?$/.test(texto.trim()) ? Number(texto.replace(",", ".")) : Number.NaN
 
 // Cada drawer se remonta con una `key` nueva cada vez que se abre (lo hace la página),
 // así el formulario siempre parte de los datos correctos y conserva la animación de cierre.
@@ -143,7 +151,7 @@ export function SectorDrawer({
   onOpenChange,
   item,
   onGuardar,
-}: DrawerBase<Sector> & { onGuardar: (sector: Sector) => void }) {
+}: DrawerBase<Sector> & { onGuardar: (sector: Sector) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
   const [activo, setActivo] = React.useState(item?.activo ?? true)
 
@@ -167,7 +175,7 @@ export function SectorDrawer({
     >
       <Field>
         <FieldLabel htmlFor="sector-nombre">Nombre del sector *</FieldLabel>
-        <Input id="sector-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
       </Field>
       <CampoEstado id="sector-activo" etiqueta="Sector activo" checked={activo} onChange={setActivo} />
     </FormDrawer>
@@ -183,7 +191,7 @@ export function CalleDrawer({
   item,
   sectores,
   onGuardar,
-}: DrawerBase<Calle> & { sectores: Sector[]; onGuardar: (calle: Calle) => void }) {
+}: DrawerBase<Calle> & { sectores: Sector[]; onGuardar: (calle: Calle) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
   const [sectorId, setSectorId] = React.useState(item?.sectorId ?? SIN_SECTOR)
   const [activa, setActiva] = React.useState(item?.activa ?? true)
@@ -193,9 +201,9 @@ export function CalleDrawer({
       open={open}
       onOpenChange={onOpenChange}
       titulo={item ? "Editar calle" : "Nueva calle"}
-      descripcion="Cada calle puede pertenecer a un sector."
+      descripcion="Cada calle pertenece a un sector de esta junta."
       etiquetaGuardar={item ? "Guardar cambios" : "Crear calle"}
-      valido={nombre.trim() !== ""}
+      valido={nombre.trim() !== "" && sectorId !== SIN_SECTOR}
       onSubmit={() =>
         onGuardar({
           id: item?.id ?? crypto.randomUUID(),
@@ -208,16 +216,16 @@ export function CalleDrawer({
     >
       <Field>
         <FieldLabel htmlFor="calle-nombre">Nombre de la calle *</FieldLabel>
-        <Input id="calle-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
       </Field>
       <Field>
-        <FieldLabel htmlFor="calle-sector">Sector</FieldLabel>
+        <FieldLabel htmlFor="calle-sector">Sector *</FieldLabel>
         <Select value={sectorId} onValueChange={setSectorId}>
           <SelectTrigger id="calle-sector">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={SIN_SECTOR}>Sin sector</SelectItem>
+            <SelectItem value={SIN_SECTOR} disabled>Seleccion? un sector</SelectItem>
             {sectores.map((s) => (
               <SelectItem key={s.id} value={s.id}>
                 {s.nombre}
@@ -241,12 +249,14 @@ export function TipoDrawer({
   onOpenChange,
   item,
   onGuardar,
-}: DrawerBase<TipoTarifa> & { onGuardar: (resultado: NuevoTipo) => void }) {
+}: DrawerBase<TipoTarifa> & { onGuardar: (resultado: NuevoTipo) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
   const [descripcion, setDescripcion] = React.useState(item?.descripcion ?? "")
   const [activo, setActivo] = React.useState(item?.activo ?? true)
+  const [requiereTerceraEdad, setRequiereTerceraEdad] = React.useState(item?.requiereTerceraEdad ?? false)
+  const [requiereCisterna, setRequiereCisterna] = React.useState(item?.requiereCisterna ?? false)
   const [monto, setMonto] = React.useState("")
-  const [desde, setDesde] = React.useState(() => new Date().toISOString().slice(0, 10))
+  const [desde, setDesde] = React.useState(hoyLocal)
 
   const esNuevo = item === null
   const montoValido = Number.isFinite(aNumero(monto)) && aNumero(monto) > 0
@@ -265,13 +275,15 @@ export function TipoDrawer({
       valido={nombre.trim() !== "" && (!esNuevo || (montoValido && desde !== ""))}
       onSubmit={() => {
         const id = item?.id ?? crypto.randomUUID()
-        onGuardar({
+        return onGuardar({
           tipo: {
             id,
             conexiones: item?.conexiones ?? 0,
             nombre: nombre.trim(),
             descripcion: descripcion.trim(),
             activo,
+            requiereTerceraEdad,
+            requiereCisterna,
           },
           tarifaInicial: esNuevo
             ? { id: crypto.randomUUID(), tipoId: id, monto: aNumero(monto), desde, hasta: null }
@@ -281,12 +293,13 @@ export function TipoDrawer({
     >
       <Field>
         <FieldLabel htmlFor="tipo-nombre">Nombre *</FieldLabel>
-        <Input id="tipo-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
       </Field>
       <Field>
         <FieldLabel htmlFor="tipo-descripcion">Descripción</FieldLabel>
         <Textarea
           id="tipo-descripcion"
+          maxLength={200}
           value={descripcion}
           onChange={(e) => setDescripcion(e.target.value)}
         />
@@ -319,6 +332,9 @@ export function TipoDrawer({
         </>
       )}
       <CampoEstado id="tipo-activo" etiqueta="Tipo activo" checked={activo} onChange={setActivo} />
+      <CampoEstado id="tipo-tercera-edad" etiqueta="Requiere tercera edad" checked={requiereTerceraEdad} onChange={setRequiereTerceraEdad} />
+      <CampoEstado id="tipo-cisterna" etiqueta="Requiere cisterna" checked={requiereCisterna} onChange={setRequiereCisterna} />
+      <FieldDescription>Solo puede existir un tipo activo por cada combinación de tercera edad y cisterna en esta junta.</FieldDescription>
     </FormDrawer>
   )
 }
@@ -337,11 +353,11 @@ export function TarifaDrawer({
   onOpenChange: (open: boolean) => void
   tipos: TipoTarifa[]
   tipoInicialId: string
-  onGuardar: (tarifa: Omit<Tarifa, "id" | "hasta">) => void
+  onGuardar: (tarifa: Omit<Tarifa, "id" | "hasta">) => void | Promise<void>
 }) {
   const [tipoId, setTipoId] = React.useState(tipoInicialId)
   const [monto, setMonto] = React.useState("")
-  const [desde, setDesde] = React.useState(() => new Date().toISOString().slice(0, 10))
+  const [desde, setDesde] = React.useState(hoyLocal)
 
   const montoValido = Number.isFinite(aNumero(monto)) && aNumero(monto) > 0
 

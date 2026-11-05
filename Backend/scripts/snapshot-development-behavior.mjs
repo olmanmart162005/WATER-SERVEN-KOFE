@@ -8,7 +8,7 @@ if(databaseTarget(process.env).environment!=='development') throw new Error('La 
 const client=new pg.Client({connectionString:databaseUrl(process.env,true),connectionTimeoutMillis:10000});
 try {
   await client.connect();await client.query('BEGIN READ ONLY');
-  const functions=(await client.query("SELECT pg_get_functiondef(oid) AS ddl FROM pg_proc WHERE pronamespace='public'::regnamespace AND (proname LIKE 'fn_usuarios%' OR proname IN ('sp_usuario_cambiar_password','sp_admin_restaurar_password')) ORDER BY proname")).rows;
+  const functions=(await client.query("SELECT pg_get_functiondef(p.oid) AS ddl FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.prokind IN ('f','p') AND NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e') ORDER BY p.proname")).rows;
   const triggers=(await client.query("SELECT pg_get_triggerdef(oid,true) AS ddl FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN (SELECT oid FROM pg_class WHERE relnamespace='public'::regnamespace) ORDER BY tgname")).rows;
   const exclusions=(await client.query("SELECT conrelid::regclass::text AS table_name,conname,pg_get_constraintdef(oid,true) AS definition FROM pg_constraint WHERE connamespace='public'::regnamespace AND contype='x'")).rows;
   await client.query('ROLLBACK');

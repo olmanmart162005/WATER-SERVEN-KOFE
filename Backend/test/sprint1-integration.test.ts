@@ -52,10 +52,11 @@ it('V27: juntas usan campos vigentes, logo binario y estados protegidos',async()
 });
 it('V27: configuracion persiste en juntas con HNL, dia 1-28 e importes exactos',async()=>{
  const access=await token();const original=(await req('GET','/juntas/1/configuracion',access)).json();expect(original.moneda).toBe('HNL');
+ expect(original).not.toHaveProperty('multaInasistencia');expect(original).not.toHaveProperty('costoReposicionTalonario');
  await req('PATCH','/juntas/1/configuracion',access,{costoPegue:'1234.56',diaVencimientoMes:28});
  const stored=(await req('GET','/juntas/1/configuracion',access)).json();expect(stored.costoPegue).toBe('1234.56');expect(stored.mesesSuspension).toBe(original.mesesSuspension);
  expect((await db.query<{amount:string}>('SELECT costo_pegue::text AS amount FROM juntas WHERE junta_id=1')).rows[0]!.amount).toBe('1234.56');
- for(const body of [{diaVencimientoMes:29},{moneda:'USD'},{costoPegue:1.234},{costoPegue:1.0000001},{costoPegue:'10000000000.00'},{},{campoAjeno:true}]) await req('PATCH','/juntas/1/configuracion',access,body,400);
+ for(const body of [{diaVencimientoMes:29},{moneda:'USD'},{costoPegue:1.234},{costoPegue:1.0000001},{costoPegue:'10000000000.00'},{},{campoAjeno:true},{multaInasistencia:'10.00'},{costoReposicionTalonario:'10.00'},{reposicionTalonario:'10.00'}]) await req('PATCH','/juntas/1/configuracion',access,body,400);
  await req('PUT','/juntas/1/configuracion',access,{...stored,mesesSuspension:6});
 });
 it('V27: sectores/calles persisten, estados funcionan y consultas recorren pertenencia',async()=>{
@@ -113,8 +114,9 @@ it('V26: cambios de rol e inactivacion de junta se aplican en la siguiente opera
  await db.exec('DELETE FROM usuarios_roles WHERE usuario_id=2');await req('POST','/juntas/1/sectores',access,{nombre:'No permitido'},403);
  const root=await token('demo.root');await req('PATCH','/juntas/2/estado',root,{activa:false},204);await req('GET','/juntas/2/sectores',root,undefined,403);
 });
-it('V28: calendario pendiente no aparece como operacion funcional ni consulta tablas inexistentes',async()=>{
- const access=await token();await req('GET','/juntas/1/calendario',access,undefined,404);
+it('V28: calendario por fecha sustituye contrato semanal sin montar persistencia antigua',async()=>{
+ const access=await token();await req('GET','/juntas/1/calendario?desde=2026-11-01&hasta=2026-11-30',access);
+ await req('POST','/juntas/1/calendario',access,{sectorId:1,diaSemana:1,horaInicio:'06:00',horaFin:'08:00'},400);
  const repository=new PostgresCalendarioRepository(new LocalSecurityPool(db));await expect(repository.findByJunta()).rejects.toThrow('Calendario pendiente');
 });
 it('V27: comprobacion de arranque detecta columnas operativas y exclusion de tarifas faltantes',async()=>{
@@ -123,4 +125,108 @@ it('V27: comprobacion de arranque detecta columnas operativas y exclusion de tar
  try {
   const result=await inspectSecuritySchema(pool);expect(result.ready).toBe(false);expect(result.pending).toContain('sectores.estado');expect(result.pending).toContain('ex_tarifas_sin_traslape');
  } finally {await db.exec('ROLLBACK');}
+});
+it('V31: tipos conservan requisitos y no duplican combinaciones activas en una junta',async()=>{
+ const access=await token();
+ const general=(await req('POST','/juntas/1/tipos-tarifa',access,{nombre:'General'},201)).json();
+ expect(general).toMatchObject({requiereTerceraEdad:false,requiereCisterna:false});
+ const cisterna=(await req('POST','/juntas/1/tipos-tarifa',access,{nombre:'Con cisterna',requiereCisterna:true},201)).json();
+ const duplicate=await req('POST','/juntas/1/tipos-tarifa',access,{nombre:'Otro general'},409);expect(duplicate.json().error.message).toContain('combinación');
+ await req('PATCH',`/juntas/1/tipos-tarifa/${cisterna.tipoTarifaId}`,access,{requiereCisterna:false},409);
+ expect((await req('GET','/juntas/1/tipos-tarifa',access)).json().find((t:{tipoTarifaId:number})=>t.tipoTarifaId===cisterna.tipoTarifaId).requiereCisterna).toBe(true);
+ await req('PATCH',`/juntas/1/tipos-tarifa/${general.tipoTarifaId}`,access,{requiereTerceraEdad:true});
+ expect((await req('GET','/juntas/1/tipos-tarifa',access)).json().find((t:{tipoTarifaId:number})=>t.tipoTarifaId===general.tipoTarifaId).requiereTerceraEdad).toBe(true);
+});
+it('V30: tipo y tarifa inicial se crean juntos y auditoria fallida revierte ambos',async()=>{
+ const access=await token();
+ const value=(await req('POST','/juntas/1/tipos-tarifa',access,{nombre:'Con precio',tarifaInicial:{montoMensual:'125.50',vigenteDesde:'2026-01-01'}},201)).json();
+ expect((await req('GET',`/juntas/1/tipos-tarifa/${value.tipoTarifaId}/tarifas`,access)).json()[0].montoMensual).toBe(125.5);
+ await db.exec(`CREATE FUNCTION fail_initial_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.accion='CREAR_TARIFA' THEN RAISE EXCEPTION 'audit failed'; END IF; RETURN NEW; END; $$;CREATE TRIGGER fail_initial_audit BEFORE INSERT ON bitacora FOR EACH ROW EXECUTE FUNCTION fail_initial_audit();`);
+ try {
+  await req('POST','/juntas/1/tipos-tarifa',access,{nombre:'Sin parcial',requiereCisterna:true,tarifaInicial:{montoMensual:100,vigenteDesde:'2026-01-01'}},500);
+  expect((await req('GET','/juntas/1/tipos-tarifa',access)).json().some((r:{nombre:string})=>r.nombre==='Sin parcial')).toBe(false);
+ }finally{await db.exec('DROP TRIGGER fail_initial_audit ON bitacora;DROP FUNCTION fail_initial_audit();');}
+});
+it('V30: reemplazo cierra tarifa anterior y crea la nueva atomicamente',async()=>{
+ const access=await token(),id=await tipo(access);
+ const first=(await req('POST','/juntas/1/tarifas',access,{tipoTarifaId:id,montoMensual:100,vigenteDesde:'2026-01-01'},201)).json();
+ await req('POST','/juntas/1/tarifas',access,{tipoTarifaId:id,montoMensual:200,vigenteDesde:'2026-02-01',reemplazarVigente:true},201);
+ const rows=(await req('GET','/juntas/1/tarifas',access)).json();expect(rows).toHaveLength(2);expect(rows.find((r:{tarifaId:number})=>r.tarifaId===first.tarifaId).vigenteHasta).toBe('2026-01-31');
+ await req('POST','/juntas/1/tarifas',access,{tipoTarifaId:id,montoMensual:300,vigenteDesde:'2026-01-15',reemplazarVigente:true},409);
+ expect((await req('GET','/juntas/1/tarifas',access)).json()).toEqual(rows);
+});
+it('V30: fallo auditando reemplazo no cierra la tarifa vigente',async()=>{
+ const access=await token(),id=await tipo(access);
+ await req('POST','/juntas/1/tarifas',access,{tipoTarifaId:id,montoMensual:100,vigenteDesde:'2026-01-01'},201);
+ await db.exec(`CREATE FUNCTION fail_replacement_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.accion='CREAR_TARIFA' THEN RAISE EXCEPTION 'audit failed'; END IF; RETURN NEW; END; $$;CREATE TRIGGER fail_replacement_audit BEFORE INSERT ON bitacora FOR EACH ROW EXECUTE FUNCTION fail_replacement_audit();`);
+ try {
+  await req('POST','/juntas/1/tarifas',access,{tipoTarifaId:id,montoMensual:200,vigenteDesde:'2026-02-01',reemplazarVigente:true},500);
+  const rows=(await req('GET','/juntas/1/tarifas',access)).json();expect(rows).toHaveLength(1);expect(rows[0].vigenteHasta).toBeNull();
+ }finally{await db.exec('DROP TRIGGER fail_replacement_audit ON bitacora;DROP FUNCTION fail_replacement_audit();');}
+});
+
+const calendarioRange='desde=2026-11-01&hasta=2026-11-30';
+const ciclo={cicloDias:2,horasTurno:'2.00',fechaBase:'2026-11-01',horaInicio:'06:00'};
+it('V32: calendario conserva fecha civil, evita traslapes, edita y cancela sin borrar historial',async()=>{
+ const access=await token(),s=await sector(access);
+ const created=(await req('POST','/juntas/1/calendario',access,{sectorId:s,fecha:'2026-11-05',horaInicio:'06:00',horaFin:'08:00',observaciones:'Turno de prueba'},201)).json();
+ expect(created).toMatchObject({fecha:'2026-11-05',horaInicio:'06:00:00',estado:'programada',inicioReal:null});
+ await req('POST','/juntas/1/calendario',access,{sectorId:s,fecha:'2026-11-05',horaInicio:'07:59',horaFin:'09:00'},409);
+ await req('PATCH',`/juntas/1/calendario/${created.distribucionId}`,access,{horaInicio:'08:00'},400);
+ await req('PATCH',`/juntas/1/calendario/${created.distribucionId}`,access,{observaciones:'Editado',horaFin:'08:00:36'});
+ const list=(await req('GET',`/juntas/1/calendario?${calendarioRange}&sectorId=${s}&limit=1`,access)).json();expect(list[0]).toMatchObject({observaciones:'Editado',horaFin:'08:00:36'});
+ await req('PATCH',`/juntas/1/calendario/${created.distribucionId}/estado`,access,{estado:'cancelada'});
+ expect((await req('GET',`/juntas/1/calendario?${calendarioRange}&estado=cancelada`,access)).json()).toHaveLength(1);
+ await req('PATCH',`/juntas/1/calendario/${created.distribucionId}`,access,{observaciones:'No cambiar'},409);
+ expect((await db.query('SELECT 1 FROM distribucion_programada WHERE distribucion_id=$1',[created.distribucionId])).rows).toHaveLength(1);
+ const audit=(await req('GET','/juntas/1/bitacora?tabla=distribucion_programada',access)).json();expect(audit.map((r:{accion:string})=>r.accion)).toEqual(expect.arrayContaining(['CREAR_TURNO','EDITAR_TURNO','CANCELAR_TURNO']));
+});
+it('V4/V32: calendario requiere permiso y sector activo de su junta, incluso con root',async()=>{
+ const access=await token(),root=await token('demo.root'),other=await sector(root,2);
+ const body={sectorId:other,fecha:'2026-11-05',horaInicio:'06:00',horaFin:'08:00'};
+ await req('POST','/juntas/1/calendario',root,body,404);
+ await req('GET',`/juntas/2/calendario?${calendarioRange}`,access,undefined,403);
+ await req('GET',`/juntas/1/calendario?${calendarioRange}`,await token('demo.tesorero'),undefined,403);
+ const s=await sector(access);await req('PATCH',`/juntas/1/sectores/${s}/estado`,access,{activo:false},204);
+ await req('POST','/juntas/1/calendario',access,{...body,sectorId:s},404);
+ expect((await app.inject(`/juntas/1/calendario?${calendarioRange}`)).statusCode).toBe(401);
+ const row=(await req('POST','/juntas/2/calendario',root,body,201)).json();
+ await req('PATCH',`/juntas/1/calendario/${row.distribucionId}`,root,{observaciones:'Ajeno'},404);
+});
+it('V33: ciclo genera solo sectores activos y repetir rango no duplica turnos',async()=>{
+ const access=await token(),s=await sector(access),second=await sector(access,1,'Segundo'),inactive=await sector(access,1,'Inactivo');
+ await req('PATCH',`/juntas/1/sectores/${inactive}/estado`,access,{activo:false},204);
+ await req('PUT','/juntas/1/calendario/configuracion',access,ciclo);
+ expect((await req('GET','/juntas/1/calendario/configuracion',access)).json()).toMatchObject({cicloDias:2,horasTurno:'2.00',fechaBase:'2026-11-01'});
+ const range={desde:'2026-11-01',hasta:'2026-11-04'};
+ expect((await req('POST','/juntas/1/calendario/generar',access,range)).json().generados).toBe(4);
+ expect((await req('POST','/juntas/1/calendario/generar',access,range)).json().generados).toBe(0);
+ const rows=(await req('GET',`/juntas/1/calendario?${calendarioRange}`,access)).json();expect(rows).toHaveLength(4);expect(rows.map((r:{sectorId:number})=>r.sectorId)).toEqual([s,second,s,second]);
+ expect(rows.every((r:{horaInicio:string;horaFin:string})=>r.horaInicio==='06:00:00'&&r.horaFin==='08:00:00')).toBe(true);
+});
+it('V33: calendario rechaza configuración/rangos inválidos y turnos que llegan a medianoche',async()=>{
+ const access=await token();await sector(access);
+ await req('POST','/juntas/1/calendario/generar',access,{desde:'2026-11-01',hasta:'2026-11-02'},400);
+ for(const body of [{...ciclo,cicloDias:0},{...ciclo,horasTurno:'0.00'},{...ciclo,horasTurno:1.234},{...ciclo,fechaBase:'2026-02-30'},{...ciclo,horaInicio:'24:00'}])await req('PUT','/juntas/1/calendario/configuracion',access,body,400);
+ await req('PUT','/juntas/1/calendario/configuracion',access,{...ciclo,horasTurno:'18.00'});
+ await req('POST','/juntas/1/calendario/generar',access,{desde:'2026-11-01',hasta:'2026-11-02'},400);
+ await req('GET','/juntas/1/calendario?desde=2026-11-02&hasta=2026-11-01',access,undefined,400);
+ await req('GET','/juntas/1/calendario?desde=2025-01-01&hasta=2026-11-01',access,undefined,400);
+});
+it('V7/V33: conflicto o fallo de auditoría revierte lote completo de generación',async()=>{
+ const access=await token(),s=await sector(access);await req('PUT','/juntas/1/calendario/configuracion',access,ciclo);
+ await req('POST','/juntas/1/calendario',access,{sectorId:s,fecha:'2026-11-01',horaInicio:'07:00',horaFin:'09:00'},201);
+ await req('POST','/juntas/1/calendario/generar',access,{desde:'2026-11-01',hasta:'2026-11-04'},409);
+ expect((await db.query('SELECT 1 FROM distribucion_programada')).rows).toHaveLength(1);
+ await db.exec(`CREATE FUNCTION fail_calendar_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.accion='GENERAR_DISTRIBUCION' THEN RAISE EXCEPTION 'audit failed'; END IF; RETURN NEW; END; $$;CREATE TRIGGER fail_calendar_audit BEFORE INSERT ON bitacora FOR EACH ROW EXECUTE FUNCTION fail_calendar_audit();`);
+ try{await req('POST','/juntas/1/calendario/generar',access,{desde:'2026-11-05',hasta:'2026-11-08'},500);expect((await db.query('SELECT 1 FROM distribucion_programada')).rows).toHaveLength(1);}
+ finally{await db.exec('DROP TRIGGER fail_calendar_audit ON bitacora;DROP FUNCTION fail_calendar_audit();');}
+});
+it('V32: turnos iniciados/completados son de solo lectura en programación',async()=>{
+ const access=await token(),s=await sector(access);
+ const row=(await req('POST','/juntas/1/calendario',access,{sectorId:s,fecha:'2026-11-01',horaInicio:'06:00',horaFin:'08:00'},201)).json();
+ await db.query("UPDATE distribucion_programada SET estado='en_curso',inicio_real=now() WHERE distribucion_id=$1",[row.distribucionId]);
+ await req('PATCH',`/juntas/1/calendario/${row.distribucionId}`,access,{fecha:'2026-11-02'},409);
+ await req('PATCH',`/juntas/1/calendario/${row.distribucionId}/estado`,access,{estado:'cancelada'},409);
+ await req('PATCH',`/juntas/1/calendario/${row.distribucionId}/estado`,access,{estado:'completada'},400);
 });

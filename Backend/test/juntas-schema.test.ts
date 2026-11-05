@@ -35,8 +35,6 @@ describe('Validaciones del m¾dulo Juntas', () => {
       moneda: 'HNL',
       costoReconexion: '200.00',
       costoPegue: '6800.00',
-      multaInasistencia: '50.00',
-      reposicionTalonario: '50.00',
     });
 
     expect(result.success).toBe(true);
@@ -49,8 +47,6 @@ describe('Validaciones del m¾dulo Juntas', () => {
       moneda: 'HNL',
       costoReconexion: '200.00',
       costoPegue: '6800.00',
-      multaInasistencia: '50.00',
-      reposicionTalonario: '50.00',
     });
 
     expect(result.success).toBe(false);

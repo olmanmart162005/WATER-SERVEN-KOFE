@@ -1,50 +1,296 @@
-import { pgTable, customType, foreignKey, unique, check, integer, varchar, timestamp, smallint, numeric, uniqueIndex, boolean, index, date, bigint, uuid, jsonb, pgView, text } from "drizzle-orm/pg-core"
+import { pgTable, customType, index, foreignKey, unique, check, integer, varchar, smallint, text, boolean, timestamp, numeric, date, uniqueIndex, jsonb, bigint, time, uuid, primaryKey, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 
 
-export const calles = pgTable("calles", {
-	calleId: integer("calle_id").primaryKey().generatedAlwaysAsIdentity({ name: "calles_calle_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	sectorId: integer("sector_id").notNull(),
-	nombre: varchar({ length: 80 }).notNull(),
-	estado: varchar({ length: 10 }).default('activo').notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.sectorId],
-			foreignColumns: [sectores.sectorId],
-			name: "calles_sector_id_fkey"
-		}),
-	unique("uq_calles_sector_nombre").on(table.nombre, table.sectorId),
-	unique("uq_calles_id_sector").on(table.calleId, table.sectorId),
-	check("calles_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
-]);
-
-export const juntas = pgTable("juntas", {
-	juntaId: integer("junta_id").primaryKey().generatedAlwaysAsIdentity({ name: "juntas_junta_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	nombre: varchar({ length: 150 }).notNull(),
-	direccion: varchar({ length: 250 }),
-	personeriaJuridica: varchar("personeria_juridica", { length: 100 }),
+export const importacionAbonados = pgTable("importacion_abonados", {
+	importacionId: integer("importacion_id").primaryKey().generatedAlwaysAsIdentity({ name: "importacion_abonados_importacion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	lote: varchar({ length: 40 }).notNull(),
+	juntaId: integer("junta_id").notNull(),
+	fila: integer().notNull(),
+	codigo: varchar({ length: 10 }),
+	nombreCompleto: varchar("nombre_completo", { length: 200 }),
+	dni: varchar({ length: 20 }),
 	telefono: varchar({ length: 20 }),
 	correo: varchar({ length: 120 }),
-	logo: bytea("logo"),
-	estado: varchar({ length: 10 }).default('activo').notNull(),
-	fechaCreacion: timestamp("fecha_creacion", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	mesesSuspension: smallint("meses_suspension").default(3).notNull(),
-	costoReconexion: numeric("costo_reconexion", { precision: 12, scale:  2 }).default('0').notNull(),
-	costoPegue: numeric("costo_pegue", { precision: 12, scale:  2 }).default('0').notNull(),
-	multaInasistencia: numeric("multa_inasistencia", { precision: 12, scale:  2 }).default('0').notNull(),
-	costoReposicionTalonario: numeric("costo_reposicion_talonario", { precision: 12, scale:  2 }).default('0').notNull(),
-	diaVencimientoMes: smallint("dia_vencimiento_mes").default(15).notNull(),
+	calle: varchar({ length: 80 }),
+	mesesAdeudados: smallint("meses_adeudados").default(0).notNull(),
+	estado: varchar({ length: 10 }).default('pendiente').notNull(),
+	errores: text(),
+	revisarNombre: boolean("revisar_nombre").default(false).notNull(),
+	abonadoId: integer("abonado_id"),
+	conexionId: integer("conexion_id"),
+	creadoEn: timestamp("creado_en", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
-	check("juntas_costo_pegue_check", sql`costo_pegue >= (0)::numeric`),
-	check("juntas_costo_reconexion_check", sql`costo_reconexion >= (0)::numeric`),
-	check("juntas_costo_reposicion_talonario_check", sql`costo_reposicion_talonario >= (0)::numeric`),
-	check("juntas_dia_vencimiento_mes_check", sql`(dia_vencimiento_mes >= 1) AND (dia_vencimiento_mes <= 28)`),
-	check("juntas_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
-	check("juntas_meses_suspension_check", sql`meses_suspension > 0`),
-	check("juntas_multa_inasistencia_check", sql`multa_inasistencia >= (0)::numeric`),
+	index("ix_importacion_abonados_junta_id").using("btree", sql.raw("junta_id")),
+	index("ix_importacion_lote").using("btree", sql.raw("lote"), sql.raw("junta_id"), sql.raw("estado")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "importacion_abonados_junta_id_fkey"
+		}),
+	unique("uq_importacion_lote_fila").on(table.fila, table.juntaId, table.lote),
+	check("importacion_abonados_estado_check", sql`(estado)::text = ANY ((ARRAY['pendiente'::character varying, 'validada'::character varying, 'rechazada'::character varying, 'importada'::character varying])::text[])`),
+]);
+
+export const tarifas = pgTable("tarifas", {
+	tarifaId: integer("tarifa_id").primaryKey().generatedAlwaysAsIdentity({ name: "tarifas_tarifa_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	tipoTarifaId: integer("tipo_tarifa_id").notNull(),
+	montoMensual: numeric("monto_mensual", { precision: 12, scale:  2 }).notNull(),
+	vigenteDesde: date("vigente_desde").notNull(),
+	vigenteHasta: date("vigente_hasta"),
+}, (table) => [
+	foreignKey({
+			columns: [table.tipoTarifaId],
+			foreignColumns: [tiposTarifa.tipoTarifaId],
+			name: "tarifas_tipo_tarifa_id_fkey"
+		}),
+	check("ck_tarifas_vigencia", sql`(vigente_hasta IS NULL) OR (vigente_hasta >= vigente_desde)`),
+	check("tarifas_monto_mensual_check", sql`monto_mensual > (0)::numeric`),
+]);
+
+export const tiposTarifa = pgTable("tipos_tarifa", {
+	tipoTarifaId: integer("tipo_tarifa_id").primaryKey().generatedAlwaysAsIdentity({ name: "tipos_tarifa_tipo_tarifa_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	codigo: varchar({ length: 30 }).notNull(),
+	nombre: varchar({ length: 60 }).notNull(),
+	descripcion: varchar({ length: 200 }),
+	estado: varchar({ length: 10 }).default('activo').notNull(),
+	requiereTerceraEdad: boolean("requiere_tercera_edad").default(false).notNull(),
+	requiereCisterna: boolean("requiere_cisterna").default(false).notNull(),
+}, (table) => [
+	uniqueIndex("ux_tipos_tarifa_combinacion").using("btree", sql.raw("junta_id"), sql.raw("requiere_tercera_edad"), sql.raw("requiere_cisterna")).where(sql.raw("((estado)::text = 'activo'::text)")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "tipos_tarifa_junta_id_fkey"
+		}),
+	unique("uq_tipos_tarifa_junta_codigo").on(table.codigo, table.juntaId),
+	unique("uq_tipos_tarifa_junta_nombre").on(table.juntaId, table.nombre),
+	unique("uq_tipos_tarifa_id_junta").on(table.juntaId, table.tipoTarifaId),
+	check("tipos_tarifa_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
+]);
+
+export const abonados = pgTable("abonados", {
+	abonadoId: integer("abonado_id").primaryKey().generatedAlwaysAsIdentity({ name: "abonados_abonado_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	tipoTarifaId: integer("tipo_tarifa_id").notNull(),
+	dni: varchar({ length: 15 }),
+	telefono: varchar({ length: 20 }),
+	correo: varchar({ length: 120 }),
+	estado: varchar({ length: 10 }).default('activo').notNull(),
+	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	primerNombre: varchar("primer_nombre", { length: 150 }).notNull(),
+	segundoNombre: varchar("segundo_nombre", { length: 150 }),
+	primerApellido: varchar("primer_apellido", { length: 150 }).notNull(),
+	segundoApellido: varchar("segundo_apellido", { length: 150 }),
+	fechaNacimiento: date("fecha_nacimiento"),
+}, (table) => [
+	index("ix_abonados_tarifa").using("btree", sql.raw("tipo_tarifa_id")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "abonados_junta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.tipoTarifaId, table.juntaId],
+			foreignColumns: [tiposTarifa.tipoTarifaId, tiposTarifa.juntaId],
+			name: "fk_abonados_tipo_tarifa"
+		}),
+	unique("uq_abonados_junta_dni").on(table.dni, table.juntaId),
+	unique("uq_abonados_id_junta").on(table.abonadoId, table.juntaId),
+	check("abonados_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
+	check("ck_abonados_dni_formato", sql`(dni IS NULL) OR ((dni)::text ~ '^[0-9]{13}$'::text)`),
+]);
+
+export const conexiones = pgTable("conexiones", {
+	conexionId: integer("conexion_id").primaryKey().generatedAlwaysAsIdentity({ name: "conexiones_conexion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	sectorId: integer("sector_id").notNull(),
+	calleId: integer("calle_id"),
+	abonadoId: integer("abonado_id").notNull(),
+	codigo: varchar({ length: 10 }).notNull(),
+	direccion: varchar({ length: 200 }).notNull(),
+	estado: varchar({ length: 15 }).default('solicitada').notNull(),
+	fechaSolicitud: date("fecha_solicitud").default(sql`CURRENT_DATE`).notNull(),
+	fechaAlta: date("fecha_alta"),
+	requisitosCompletos: boolean("requisitos_completos").default(false).notNull(),
+	observaciones: varchar({ length: 300 }),
+	tieneCisterna: boolean("tiene_cisterna").default(false).notNull(),
+	tipoTarifaId: integer("tipo_tarifa_id"),
+	bloque: varchar({ length: 30 }),
+	numeroCasa: varchar("numero_casa", { length: 20 }),
+}, (table) => [
+	index("ix_conexiones_abonado").using("btree", sql.raw("abonado_id")),
+	index("ix_conexiones_calle").using("btree", sql.raw("calle_id")),
+	index("ix_conexiones_junta_estado").using("btree", sql.raw("junta_id"), sql.raw("estado")),
+	index("ix_conexiones_sector").using("btree", sql.raw("sector_id")),
+	index("ix_conexiones_tarifa").using("btree", sql.raw("tipo_tarifa_id")).where(sql.raw("(tipo_tarifa_id IS NOT NULL)")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "conexiones_junta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.abonadoId, table.juntaId],
+			foreignColumns: [abonados.abonadoId, abonados.juntaId],
+			name: "fk_conexiones_abonados"
+		}),
+	foreignKey({
+			columns: [table.calleId, table.sectorId],
+			foreignColumns: [calles.calleId, calles.sectorId],
+			name: "fk_conexiones_calles"
+		}),
+	foreignKey({
+			columns: [table.sectorId, table.juntaId],
+			foreignColumns: [sectores.sectorId, sectores.juntaId],
+			name: "fk_conexiones_sectores"
+		}),
+	foreignKey({
+			columns: [table.tipoTarifaId, table.juntaId],
+			foreignColumns: [tiposTarifa.tipoTarifaId, tiposTarifa.juntaId],
+			name: "fk_conexiones_tipo_tarifa"
+		}),
+	unique("uq_conexiones_junta_codigo").on(table.codigo, table.juntaId),
+	unique("uq_conexiones_id_junta").on(table.conexionId, table.juntaId),
+	check("ck_conexiones_alta_requerida", sql`((estado)::text <> ALL ((ARRAY['activa'::character varying, 'suspendida'::character varying])::text[])) OR (fecha_alta IS NOT NULL)`),
+	check("ck_conexiones_fechas", sql`(fecha_alta IS NULL) OR (fecha_alta >= fecha_solicitud)`),
+	check("conexiones_estado_check", sql`(estado)::text = ANY ((ARRAY['solicitada'::character varying, 'activa'::character varying, 'suspendida'::character varying, 'cancelada'::character varying])::text[])`),
+]);
+
+export const interrupciones = pgTable("interrupciones", {
+	interrupcionId: integer("interrupcion_id").primaryKey().generatedAlwaysAsIdentity({ name: "interrupciones_interrupcion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	calleId: integer("calle_id").notNull(),
+	motivo: varchar({ length: 250 }).notNull(),
+	programada: boolean().default(true).notNull(),
+	fechaInicio: timestamp("fecha_inicio", { withTimezone: true, mode: 'string' }).notNull(),
+	fechaFin: timestamp("fecha_fin", { withTimezone: true, mode: 'string' }),
+	notificada: boolean().default(false).notNull(),
+	medioNotificacion: varchar("medio_notificacion", { length: 80 }),
+	usuarioId: integer("usuario_id").notNull(),
+}, (table) => [
+	index("ix_interrupciones_calle").using("btree", sql.raw("calle_id")),
+	index("ix_interrupciones_usuario_id").using("btree", sql.raw("usuario_id")),
+	foreignKey({
+			columns: [table.calleId],
+			foreignColumns: [calles.calleId],
+			name: "interrupciones_calle_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.usuarioId],
+			foreignColumns: [usuarios.usuarioId],
+			name: "interrupciones_usuario_id_fkey"
+		}),
+	check("ck_interrupciones_fechas", sql`(fecha_fin IS NULL) OR (fecha_fin > fecha_inicio)`),
+]);
+
+export const reclamos = pgTable("reclamos", {
+	reclamoId: integer("reclamo_id").primaryKey().generatedAlwaysAsIdentity({ name: "reclamos_reclamo_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	conexionId: integer("conexion_id"),
+	tipo: varchar({ length: 10 }).notNull(),
+	descripcion: varchar({ length: 500 }).notNull(),
+	estado: varchar({ length: 12 }).default('abierto').notNull(),
+	fecha: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	respuesta: varchar({ length: 500 }),
+	fechaRespuesta: timestamp("fecha_respuesta", { withTimezone: true, mode: 'string' }),
+	foto: bytea("foto"),
+	usuarioId: integer("usuario_id").notNull(),
+	respondidoPor: integer("respondido_por"),
+	juntaId: integer("junta_id").notNull(),
+	categoria: varchar({ length: 10 }).default('reclamo').notNull(),
+	datosFormulario: jsonb("datos_formulario").default({}).notNull(),
+}, (table) => [
+	index("ix_reclamos_conexion_estado").using("btree", sql.raw("conexion_id"), sql.raw("estado")),
+	index("ix_reclamos_junta_estado").using("btree", sql.raw("junta_id"), sql.raw("estado")),
+	index("ix_reclamos_respondido_por").using("btree", sql.raw("respondido_por")),
+	index("ix_reclamos_usuario_id").using("btree", sql.raw("usuario_id")),
+	foreignKey({
+			columns: [table.conexionId, table.juntaId],
+			foreignColumns: [conexiones.conexionId, conexiones.juntaId],
+			name: "fk_reclamos_conexion_junta"
+		}),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "fk_reclamos_junta"
+		}),
+	foreignKey({
+			columns: [table.respondidoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "reclamos_respondido_por_fkey"
+		}),
+	foreignKey({
+			columns: [table.usuarioId],
+			foreignColumns: [usuarios.usuarioId],
+			name: "reclamos_usuario_id_fkey"
+		}),
+	check("ck_reclamos_categoria", sql`(categoria)::text = ANY ((ARRAY['reclamo'::character varying, 'solicitud'::character varying, 'consulta'::character varying])::text[])`),
+	check("ck_reclamos_resuelto_con_respuesta", sql`((estado)::text <> 'resuelto'::text) OR (respuesta IS NOT NULL) OR (fecha_respuesta IS NOT NULL)`),
+	check("reclamos_check", sql`(fecha_respuesta IS NULL) OR (fecha_respuesta >= fecha)`),
+	check("reclamos_estado_check", sql`(estado)::text = ANY ((ARRAY['abierto'::character varying, 'en_proceso'::character varying, 'resuelto'::character varying, 'rechazado'::character varying])::text[])`),
+	check("reclamos_tipo_check", sql`(tipo)::text = ANY ((ARRAY['fuga'::character varying, 'sin_agua'::character varying, 'calidad'::character varying, 'cobro'::character varying, 'derrame'::character varying, 'valvula'::character varying, 'distribucion'::character varying, 'otro'::character varying])::text[])`),
+]);
+
+export const cargos = pgTable("cargos", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	cargoId: bigint("cargo_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "cargos_cargo_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	conexionId: integer("conexion_id").notNull(),
+	tipo: varchar({ length: 25 }).notNull(),
+	periodo: date(),
+	descripcion: varchar({ length: 200 }),
+	monto: numeric({ precision: 12, scale:  2 }).notNull(),
+	fechaEmision: date("fecha_emision").default(sql`CURRENT_DATE`).notNull(),
+	fechaVencimiento: date("fecha_vencimiento").notNull(),
+	estado: varchar({ length: 10 }).default('pendiente').notNull(),
+	usuarioId: integer("usuario_id").notNull(),
+	tarifaId: integer("tarifa_id"),
+	anuladoPor: integer("anulado_por"),
+	anuladoEn: timestamp("anulado_en", { withTimezone: true, mode: 'string' }),
+	motivoAnulacion: varchar("motivo_anulacion", { length: 200 }),
+}, (table) => [
+	index("ix_cargos_anulado_por").using("btree", sql.raw("anulado_por")),
+	index("ix_cargos_conexion_estado_venc").using("btree", sql.raw("conexion_id"), sql.raw("estado"), sql.raw("fecha_vencimiento")),
+	index("ix_cargos_junta_vencimiento").using("btree", sql.raw("junta_id"), sql.raw("fecha_vencimiento")),
+	index("ix_cargos_tarifa").using("btree", sql.raw("tarifa_id")),
+	index("ix_cargos_usuario_id").using("btree", sql.raw("usuario_id")),
+	uniqueIndex("ux_cargo_mensualidad").using("btree", sql.raw("conexion_id"), sql.raw("periodo")).where(sql.raw("(((tipo)::text = 'mensualidad'::text) AND ((estado)::text <> 'anulado'::text))")),
+	uniqueIndex("ux_cargo_pegue").using("btree", sql.raw("conexion_id")).where(sql.raw("(((tipo)::text = 'pegue'::text) AND ((estado)::text <> 'anulado'::text))")),
+	foreignKey({
+			columns: [table.anuladoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "cargos_anulado_por_fkey"
+		}),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "cargos_junta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.tarifaId],
+			foreignColumns: [tarifas.tarifaId],
+			name: "cargos_tarifa_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.usuarioId],
+			foreignColumns: [usuarios.usuarioId],
+			name: "cargos_usuario_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.conexionId, table.juntaId],
+			foreignColumns: [conexiones.conexionId, conexiones.juntaId],
+			name: "fk_cargo_conexion"
+		}),
+	unique("cargos_cargo_id_conexion_id_key").on(table.cargoId, table.conexionId),
+	check("cargos_check", sql`fecha_vencimiento >= fecha_emision`),
+	check("cargos_check1", sql`((tipo)::text <> 'mensualidad'::text) OR (periodo IS NOT NULL)`),
+	check("cargos_estado_check", sql`(estado)::text = ANY ((ARRAY['pendiente'::character varying, 'parcial'::character varying, 'pagado'::character varying, 'anulado'::character varying])::text[])`),
+	check("cargos_monto_check", sql`monto > (0)::numeric`),
+	check("cargos_tipo_check", sql`(tipo)::text = ANY ((ARRAY['mensualidad'::character varying, 'reconexion'::character varying, 'pegue'::character varying, 'multa'::character varying])::text[])`),
+	check("ck_cargos_periodo_dia1", sql`(periodo IS NULL) OR (EXTRACT(day FROM periodo) = (1)::numeric)`),
+	check("ck_cargos_periodo_solo_mensual", sql`((tipo)::text = 'mensualidad'::text) OR (periodo IS NULL)`),
 ]);
 
 export const sectores = pgTable("sectores", {
@@ -76,8 +322,8 @@ export const roles = pgTable("roles", {
 			foreignColumns: [juntas.juntaId],
 			name: "roles_junta_id_fkey"
 		}),
-	unique("roles_codigo_key").on(table.codigo),
 	unique("uq_roles_id_junta").on(table.juntaId, table.rolId),
+	unique("uq_roles_junta_codigo").on(table.codigo, table.juntaId),
 	check("roles_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
 ]);
 
@@ -97,6 +343,7 @@ export const usuarios = pgTable("usuarios", {
 	fechaCreacion: timestamp("fecha_creacion", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	authVersion: integer("auth_version").default(1).notNull(),
 }, (table) => [
+	index("ix_usuarios_junta").using("btree", sql.raw("junta_id")),
 	uniqueIndex("ux_usuarios_correo_norm").using("btree", sql.raw("lower(btrim((correo)::text))")),
 	uniqueIndex("ux_usuarios_usuario_norm").using("btree", sql.raw("lower(btrim((usuario)::text))")),
 	foreignKey({
@@ -108,6 +355,23 @@ export const usuarios = pgTable("usuarios", {
 	unique("usuarios_correo_key").on(table.correo),
 	unique("uq_usuarios_id_junta").on(table.juntaId, table.usuarioId),
 	check("usuarios_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
+]);
+
+export const calles = pgTable("calles", {
+	calleId: integer("calle_id").primaryKey().generatedAlwaysAsIdentity({ name: "calles_calle_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	sectorId: integer("sector_id").notNull(),
+	nombre: varchar({ length: 80 }).notNull(),
+	estado: varchar({ length: 10 }).default('activo').notNull(),
+}, (table) => [
+	index("ix_calles_sector").using("btree", sql.raw("sector_id")),
+	foreignKey({
+			columns: [table.sectorId],
+			foreignColumns: [sectores.sectorId],
+			name: "calles_sector_id_fkey"
+		}),
+	unique("uq_calles_sector_nombre").on(table.nombre, table.sectorId),
+	unique("uq_calles_id_sector").on(table.calleId, table.sectorId),
+	check("calles_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
 ]);
 
 export const usuariosRoles = pgTable("usuarios_roles", {
@@ -130,164 +394,6 @@ export const usuariosRoles = pgTable("usuarios_roles", {
 	unique("uq_usuarios_roles").on(table.rolId, table.usuarioId),
 ]);
 
-export const tiposTarifa = pgTable("tipos_tarifa", {
-	tipoTarifaId: integer("tipo_tarifa_id").primaryKey().generatedAlwaysAsIdentity({ name: "tipos_tarifa_tipo_tarifa_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	juntaId: integer("junta_id").notNull(),
-	codigo: varchar({ length: 30 }).notNull(),
-	nombre: varchar({ length: 60 }).notNull(),
-	descripcion: varchar({ length: 200 }),
-	estado: varchar({ length: 10 }).default('activo').notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "tipos_tarifa_junta_id_fkey"
-		}),
-	unique("uq_tipos_tarifa_junta_codigo").on(table.codigo, table.juntaId),
-	unique("uq_tipos_tarifa_junta_nombre").on(table.juntaId, table.nombre),
-	unique("uq_tipos_tarifa_id_junta").on(table.juntaId, table.tipoTarifaId),
-	check("tipos_tarifa_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
-]);
-
-export const tarifas = pgTable("tarifas", {
-	tarifaId: integer("tarifa_id").primaryKey().generatedAlwaysAsIdentity({ name: "tarifas_tarifa_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	tipoTarifaId: integer("tipo_tarifa_id").notNull(),
-	montoMensual: numeric("monto_mensual", { precision: 12, scale:  2 }).notNull(),
-	vigenteDesde: date("vigente_desde").notNull(),
-	vigenteHasta: date("vigente_hasta"),
-}, (table) => [
-	foreignKey({
-			columns: [table.tipoTarifaId],
-			foreignColumns: [tiposTarifa.tipoTarifaId],
-			name: "tarifas_tipo_tarifa_id_fkey"
-		}),
-	check("ck_tarifas_vigencia", sql`(vigente_hasta IS NULL) OR (vigente_hasta >= vigente_desde)`),
-	check("tarifas_monto_mensual_check", sql`monto_mensual > (0)::numeric`),
-]);
-
-export const abonados = pgTable("abonados", {
-	abonadoId: integer("abonado_id").primaryKey().generatedAlwaysAsIdentity({ name: "abonados_abonado_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	juntaId: integer("junta_id").notNull(),
-	tipoTarifaId: integer("tipo_tarifa_id").notNull(),
-	primerNombre: varchar("primer_nombre", { length: 150 }).notNull(),
-	segundoNombre: varchar("segundo_nombre", { length: 150 }),
-	primerApellido: varchar("primer_apellido", { length: 150 }).notNull(),
-	segundoApellido: varchar("segundo_apellido", { length: 150 }),
-	dni: varchar({ length: 15 }).notNull(),
-	telefono: varchar({ length: 20 }),
-	correo: varchar({ length: 120 }),
-	estado: varchar({ length: 10 }).default('activo').notNull(),
-	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "abonados_junta_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.tipoTarifaId, table.juntaId],
-			foreignColumns: [tiposTarifa.tipoTarifaId, tiposTarifa.juntaId],
-			name: "fk_abonados_tipo_tarifa"
-		}),
-	unique("uq_abonados_junta_dni").on(table.dni, table.juntaId),
-	unique("uq_abonados_id_junta").on(table.abonadoId, table.juntaId),
-	check("abonados_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
-]);
-
-export const asambleas = pgTable("asambleas", {
-	asambleaId: integer("asamblea_id").primaryKey().generatedAlwaysAsIdentity({ name: "asambleas_asamblea_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	juntaId: integer("junta_id").notNull(),
-	titulo: varchar({ length: 150 }).notNull(),
-	tipo: varchar({ length: 15 }).notNull(),
-	fechaHora: timestamp("fecha_hora", { withTimezone: true, mode: 'string' }).notNull(),
-	lugar: varchar({ length: 150 }),
-	montoMulta: numeric("monto_multa", { precision: 12, scale:  2 }).default('0').notNull(),
-	qrToken: varchar("qr_token", { length: 64 }).notNull(),
-	estado: varchar({ length: 12 }).default('programada').notNull(),
-	multasGeneradas: boolean("multas_generadas").default(false).notNull(),
-	usuarioId: integer("usuario_id").notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "asambleas_junta_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.usuarioId],
-			foreignColumns: [usuarios.usuarioId],
-			name: "asambleas_usuario_id_fkey"
-		}),
-	unique("asambleas_qr_token_key").on(table.qrToken),
-	unique("asambleas_asamblea_id_junta_id_key").on(table.asambleaId, table.juntaId),
-	check("asambleas_estado_check", sql`(estado)::text = ANY ((ARRAY['programada'::character varying, 'en_curso'::character varying, 'cerrada'::character varying, 'cancelada'::character varying])::text[])`),
-	check("asambleas_monto_multa_check", sql`monto_multa >= (0)::numeric`),
-	check("asambleas_tipo_check", sql`(tipo)::text = ANY ((ARRAY['ordinaria'::character varying, 'extraordinaria'::character varying])::text[])`),
-]);
-
-export const conexiones = pgTable("conexiones", {
-	conexionId: integer("conexion_id").primaryKey().generatedAlwaysAsIdentity({ name: "conexiones_conexion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	juntaId: integer("junta_id").notNull(),
-	sectorId: integer("sector_id").notNull(),
-	calleId: integer("calle_id").notNull(),
-	abonadoId: integer("abonado_id").notNull(),
-	codigo: varchar({ length: 10 }).notNull(),
-	direccion: varchar({ length: 200 }).notNull(),
-	estado: varchar({ length: 15 }).default('solicitada').notNull(),
-	fechaSolicitud: date("fecha_solicitud").default(sql`CURRENT_DATE`).notNull(),
-	fechaAlta: date("fecha_alta"),
-	requisitosCompletos: boolean("requisitos_completos").default(false).notNull(),
-	observaciones: varchar({ length: 300 }),
-}, (table) => [
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "conexiones_junta_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.abonadoId, table.juntaId],
-			foreignColumns: [abonados.abonadoId, abonados.juntaId],
-			name: "fk_conexiones_abonados"
-		}),
-	foreignKey({
-			columns: [table.calleId, table.sectorId],
-			foreignColumns: [calles.calleId, calles.sectorId],
-			name: "fk_conexiones_calles"
-		}),
-	foreignKey({
-			columns: [table.sectorId, table.juntaId],
-			foreignColumns: [sectores.sectorId, sectores.juntaId],
-			name: "fk_conexiones_sectores"
-		}),
-	unique("uq_conexiones_junta_codigo").on(table.codigo, table.juntaId),
-	unique("uq_conexiones_id_junta").on(table.conexionId, table.juntaId),
-	check("ck_conexiones_fechas", sql`(fecha_alta IS NULL) OR (fecha_alta >= fecha_solicitud)`),
-	check("conexiones_estado_check", sql`(estado)::text = ANY ((ARRAY['solicitada'::character varying, 'activa'::character varying, 'suspendida'::character varying, 'cancelada'::character varying])::text[])`),
-]);
-
-export const interrupciones = pgTable("interrupciones", {
-	interrupcionId: integer("interrupcion_id").primaryKey().generatedAlwaysAsIdentity({ name: "interrupciones_interrupcion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	calleId: integer("calle_id").notNull(),
-	motivo: varchar({ length: 250 }).notNull(),
-	programada: boolean().default(true).notNull(),
-	fechaInicio: timestamp("fecha_inicio", { withTimezone: true, mode: 'string' }).notNull(),
-	fechaFin: timestamp("fecha_fin", { withTimezone: true, mode: 'string' }),
-	notificada: boolean().default(false).notNull(),
-	medioNotificacion: varchar("medio_notificacion", { length: 80 }),
-	usuarioId: integer("usuario_id").notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.calleId],
-			foreignColumns: [calles.calleId],
-			name: "interrupciones_calle_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.usuarioId],
-			foreignColumns: [usuarios.usuarioId],
-			name: "interrupciones_usuario_id_fkey"
-		}),
-	check("ck_interrupciones_fechas", sql`(fecha_fin IS NULL) OR (fecha_fin > fecha_inicio)`),
-]);
-
 export const suspensiones = pgTable("suspensiones", {
 	suspensionId: integer("suspension_id").primaryKey().generatedAlwaysAsIdentity({ name: "suspensiones_suspension_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	conexionId: integer("conexion_id").notNull(),
@@ -300,6 +406,10 @@ export const suspensiones = pgTable("suspensiones", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	cargoReconexionId: bigint("cargo_reconexion_id", { mode: "number" }),
 }, (table) => [
+	index("ix_suspensiones_cargo_reconexion_id").using("btree", sql.raw("cargo_reconexion_id")),
+	index("ix_suspensiones_conexion").using("btree", sql.raw("conexion_id")),
+	index("ix_suspensiones_usuario_id").using("btree", sql.raw("usuario_id")),
+	index("ix_suspensiones_usuario_reconexion_id").using("btree", sql.raw("usuario_reconexion_id")),
 	uniqueIndex("ux_suspension_abierta").using("btree", sql.raw("conexion_id")).where(sql.raw("(fecha_reconexion IS NULL)")),
 	foreignKey({
 			columns: [table.cargoReconexionId, table.conexionId],
@@ -325,216 +435,57 @@ export const suspensiones = pgTable("suspensiones", {
 	check("suspensiones_meses_adeudados_check", sql`(meses_adeudados IS NULL) OR (meses_adeudados >= 0)`),
 ]);
 
-export const talonarios = pgTable("talonarios", {
-	talonarioId: integer("talonario_id").primaryKey().generatedAlwaysAsIdentity({ name: "talonarios_talonario_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	conexionId: integer("conexion_id").notNull(),
-	anio: smallint().notNull(),
-	fechaEntrega: date("fecha_entrega").default(sql`CURRENT_DATE`).notNull(),
-	esReposicion: boolean("es_reposicion").default(false).notNull(),
-	observaciones: varchar({ length: 200 }),
-}, (table) => [
-	uniqueIndex("ux_talonario_normal_anio").using("btree", sql.raw("conexion_id"), sql.raw("anio")).where(sql.raw("(es_reposicion = false)")),
-	foreignKey({
-			columns: [table.conexionId],
-			foreignColumns: [conexiones.conexionId],
-			name: "talonarios_conexion_id_fkey"
-		}),
-	unique("talonarios_talonario_id_conexion_id_key").on(table.conexionId, table.talonarioId),
-]);
-
-export const cargos = pgTable("cargos", {
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	cargoId: bigint("cargo_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "cargos_cargo_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
-	juntaId: integer("junta_id").notNull(),
-	conexionId: integer("conexion_id").notNull(),
-	asambleaId: integer("asamblea_id"),
-	tipo: varchar({ length: 25 }).notNull(),
-	periodo: date(),
-	descripcion: varchar({ length: 200 }),
-	monto: numeric({ precision: 12, scale:  2 }).notNull(),
-	fechaEmision: date("fecha_emision").default(sql`CURRENT_DATE`).notNull(),
-	fechaVencimiento: date("fecha_vencimiento").notNull(),
-	estado: varchar({ length: 10 }).default('pendiente').notNull(),
-	usuarioId: integer("usuario_id").notNull(),
-}, (table) => [
-	uniqueIndex("ux_cargo_mensualidad").using("btree", sql.raw("conexion_id"), sql.raw("periodo")).where(sql.raw("(((tipo)::text = 'mensualidad'::text) AND ((estado)::text <> 'anulado'::text))")),
-	uniqueIndex("ux_cargo_multa").using("btree", sql.raw("conexion_id"), sql.raw("asamblea_id")).where(sql.raw("(((tipo)::text = 'multa'::text) AND ((estado)::text <> 'anulado'::text))")),
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "cargos_junta_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.usuarioId],
-			foreignColumns: [usuarios.usuarioId],
-			name: "cargos_usuario_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.asambleaId, table.juntaId],
-			foreignColumns: [asambleas.asambleaId, asambleas.juntaId],
-			name: "fk_cargo_asamblea"
-		}),
-	foreignKey({
-			columns: [table.conexionId, table.juntaId],
-			foreignColumns: [conexiones.conexionId, conexiones.juntaId],
-			name: "fk_cargo_conexion"
-		}),
-	unique("cargos_cargo_id_conexion_id_key").on(table.cargoId, table.conexionId),
-	check("cargos_check", sql`fecha_vencimiento >= fecha_emision`),
-	check("cargos_check1", sql`((tipo)::text <> 'mensualidad'::text) OR (periodo IS NOT NULL)`),
-	check("cargos_check2", sql`((tipo)::text <> 'multa'::text) OR (asamblea_id IS NOT NULL)`),
-	check("cargos_estado_check", sql`(estado)::text = ANY ((ARRAY['pendiente'::character varying, 'parcial'::character varying, 'pagado'::character varying, 'anulado'::character varying])::text[])`),
-	check("cargos_monto_check", sql`monto > (0)::numeric`),
-	check("cargos_tipo_check", sql`(tipo)::text = ANY ((ARRAY['mensualidad'::character varying, 'reconexion'::character varying, 'pegue'::character varying, 'multa'::character varying, 'reposicion_talonario'::character varying])::text[])`),
-]);
-
-export const asistencias = pgTable("asistencias", {
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	asistenciaId: bigint("asistencia_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "asistencias_asistencia_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
-	juntaId: integer("junta_id").notNull(),
-	asambleaId: integer("asamblea_id").notNull(),
-	conexionId: integer("conexion_id").notNull(),
-	estado: varchar({ length: 12 }).notNull(),
-	asistenteNombre: varchar("asistente_nombre", { length: 150 }),
-	metodo: varchar({ length: 10 }).default('manual').notNull(),
-	horaRegistro: timestamp("hora_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	motivoJustificacion: varchar("motivo_justificacion", { length: 250 }),
-	usuarioId: integer("usuario_id").notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "asistencias_junta_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.usuarioId],
-			foreignColumns: [usuarios.usuarioId],
-			name: "asistencias_usuario_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.asambleaId, table.juntaId],
-			foreignColumns: [asambleas.asambleaId, asambleas.juntaId],
-			name: "fk_asistencia_asamblea"
-		}),
-	foreignKey({
-			columns: [table.conexionId, table.juntaId],
-			foreignColumns: [conexiones.conexionId, conexiones.juntaId],
-			name: "fk_asistencia_conexion"
-		}),
-	unique("asistencias_asamblea_id_conexion_id_key").on(table.asambleaId, table.conexionId),
-	check("asistencias_estado_check", sql`(estado)::text = ANY ((ARRAY['presente'::character varying, 'ausente'::character varying, 'justificado'::character varying, 'tarde'::character varying])::text[])`),
-	check("asistencias_metodo_check", sql`(metodo)::text = ANY ((ARRAY['qr'::character varying, 'manual'::character varying])::text[])`),
-]);
-
-export const movimientos = pgTable("movimientos", {
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	movimientoId: bigint("movimiento_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "movimientos_movimiento_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
-	categoriaId: integer("categoria_id").notNull(),
+export const saldosBancarios = pgTable("saldos_bancarios", {
+	saldoId: integer("saldo_id").primaryKey().generatedAlwaysAsIdentity({ name: "saldos_bancarios_saldo_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	cuentaId: integer("cuenta_id").notNull(),
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	pagoId: bigint("pago_id", { mode: "number" }),
-	fecha: date().default(sql`CURRENT_DATE`).notNull(),
-	monto: numeric({ precision: 12, scale:  2 }).notNull(),
-	descripcion: varchar({ length: 250 }).notNull(),
-	comprobanteRef: varchar("comprobante_ref", { length: 60 }),
-	estado: varchar({ length: 10 }).default('registrado').notNull(),
+	fechaCorte: date("fecha_corte").notNull(),
+	saldo: numeric({ precision: 14, scale:  2 }).notNull(),
 	usuarioId: integer("usuario_id").notNull(),
-	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
-	uniqueIndex("ux_movimiento_pago").using("btree", sql.raw("pago_id")).where(sql.raw("(pago_id IS NOT NULL)")),
-	foreignKey({
-			columns: [table.categoriaId],
-			foreignColumns: [categoriasFinancieras.categoriaId],
-			name: "movimientos_categoria_id_fkey"
-		}),
+	index("ix_saldos_bancarios_usuario_id").using("btree", sql.raw("usuario_id")),
+	index("ix_saldos_cuenta_fecha").using("btree", sql.raw("cuenta_id"), sql.raw("fecha_corte")),
 	foreignKey({
 			columns: [table.cuentaId],
 			foreignColumns: [cuentasBancarias.cuentaId],
-			name: "movimientos_cuenta_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.pagoId],
-			foreignColumns: [pagos.pagoId],
-			name: "movimientos_pago_id_fkey"
+			name: "saldos_bancarios_cuenta_id_fkey"
 		}),
 	foreignKey({
 			columns: [table.usuarioId],
 			foreignColumns: [usuarios.usuarioId],
-			name: "movimientos_usuario_id_fkey"
+			name: "saldos_bancarios_usuario_id_fkey"
 		}),
-	check("movimientos_estado_check", sql`(estado)::text = ANY ((ARRAY['registrado'::character varying, 'anulado'::character varying])::text[])`),
-	check("movimientos_monto_check", sql`monto > (0)::numeric`),
+	unique("saldos_bancarios_cuenta_id_fecha_corte_key").on(table.cuentaId, table.fechaCorte),
 ]);
 
-export const reclamos = pgTable("reclamos", {
-	reclamoId: integer("reclamo_id").primaryKey().generatedAlwaysAsIdentity({ name: "reclamos_reclamo_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	conexionId: integer("conexion_id").notNull(),
-	tipo: varchar({ length: 10 }).notNull(),
-	descripcion: varchar({ length: 500 }).notNull(),
-	estado: varchar({ length: 12 }).default('abierto').notNull(),
-	fecha: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	respuesta: varchar({ length: 500 }),
-	fechaRespuesta: timestamp("fecha_respuesta", { withTimezone: true, mode: 'string' }),
-	foto: bytea("foto"),
-	usuarioId: integer("usuario_id").notNull(),
-	respondidoPor: integer("respondido_por"),
+export const juntas = pgTable("juntas", {
+	juntaId: integer("junta_id").primaryKey().generatedAlwaysAsIdentity({ name: "juntas_junta_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	nombre: varchar({ length: 150 }).notNull(),
+	direccion: varchar({ length: 250 }),
+	personeriaJuridica: varchar("personeria_juridica", { length: 100 }),
+	telefono: varchar({ length: 20 }),
+	correo: varchar({ length: 120 }),
+	logo: bytea("logo"),
+	estado: varchar({ length: 10 }).default('activo').notNull(),
+	fechaCreacion: timestamp("fecha_creacion", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	mesesSuspension: smallint("meses_suspension").default(3).notNull(),
+	costoReconexion: numeric("costo_reconexion", { precision: 12, scale:  2 }).default('0').notNull(),
+	costoPegue: numeric("costo_pegue", { precision: 12, scale:  2 }).default('0').notNull(),
+	diaVencimientoMes: smallint("dia_vencimiento_mes").default(15).notNull(),
+	etiquetaUbicacion: varchar("etiqueta_ubicacion", { length: 10 }).default('calle').notNull(),
+	distribucionCicloDias: smallint("distribucion_ciclo_dias"),
+	distribucionHorasTurno: numeric("distribucion_horas_turno", { precision: 4, scale:  2 }),
+	distribucionFechaBase: date("distribucion_fecha_base"),
+	distribucionHoraInicio: time("distribucion_hora_inicio").default('06:00:00').notNull(),
+	edadTerceraEdad: smallint("edad_tercera_edad").default(60).notNull(),
 }, (table) => [
-	foreignKey({
-			columns: [table.conexionId],
-			foreignColumns: [conexiones.conexionId],
-			name: "reclamos_conexion_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.respondidoPor],
-			foreignColumns: [usuarios.usuarioId],
-			name: "reclamos_respondido_por_fkey"
-		}),
-	foreignKey({
-			columns: [table.usuarioId],
-			foreignColumns: [usuarios.usuarioId],
-			name: "reclamos_usuario_id_fkey"
-		}),
-	check("reclamos_check", sql`(fecha_respuesta IS NULL) OR (fecha_respuesta >= fecha)`),
-	check("reclamos_estado_check", sql`(estado)::text = ANY ((ARRAY['abierto'::character varying, 'en_proceso'::character varying, 'resuelto'::character varying, 'rechazado'::character varying])::text[])`),
-	check("reclamos_tipo_check", sql`(tipo)::text = ANY ((ARRAY['fuga'::character varying, 'sin_agua'::character varying, 'calidad'::character varying, 'cobro'::character varying, 'otro'::character varying])::text[])`),
-]);
-
-export const pagos = pgTable("pagos", {
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	pagoId: bigint("pago_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "pagos_pago_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
-	conexionId: integer("conexion_id").notNull(),
-	talonarioId: integer("talonario_id"),
-	numeroRecibo: varchar("numero_recibo", { length: 30 }).notNull(),
-	fechaPago: date("fecha_pago").default(sql`CURRENT_DATE`).notNull(),
-	total: numeric({ precision: 12, scale:  2 }).notNull(),
-	metodo: varchar({ length: 15 }).notNull(),
-	referenciaComprobante: varchar("referencia_comprobante", { length: 60 }),
-	estado: varchar({ length: 10 }).default('registrado').notNull(),
-	descripcion: varchar({ length: 200 }),
-	usuarioId: integer("usuario_id").notNull(),
-	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	uniqueIndex("ux_pago_recibo_talonario").using("btree", sql.raw("talonario_id"), sql.raw("numero_recibo")).where(sql.raw("(talonario_id IS NOT NULL)")),
-	foreignKey({
-			columns: [table.talonarioId, table.conexionId],
-			foreignColumns: [talonarios.talonarioId, talonarios.conexionId],
-			name: "fk_pago_talonario"
-		}),
-	foreignKey({
-			columns: [table.conexionId],
-			foreignColumns: [conexiones.conexionId],
-			name: "pagos_conexion_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.usuarioId],
-			foreignColumns: [usuarios.usuarioId],
-			name: "pagos_usuario_id_fkey"
-		}),
-	unique("pagos_pago_id_conexion_id_key").on(table.conexionId, table.pagoId),
-	check("pagos_check", sql`((metodo)::text = 'efectivo'::text) OR (referencia_comprobante IS NOT NULL)`),
-	check("pagos_estado_check", sql`(estado)::text = ANY ((ARRAY['registrado'::character varying, 'anulado'::character varying])::text[])`),
-	check("pagos_metodo_check", sql`(metodo)::text = ANY ((ARRAY['efectivo'::character varying, 'transferencia'::character varying, 'deposito'::character varying, 'cheque'::character varying])::text[])`),
-	check("pagos_total_check", sql`total > (0)::numeric`),
+	check("ck_juntas_distribucion", sql`((distribucion_ciclo_dias IS NULL) OR ((distribucion_ciclo_dias >= 1) AND (distribucion_ciclo_dias <= 30))) AND ((distribucion_horas_turno IS NULL) OR ((distribucion_horas_turno > (0)::numeric) AND (distribucion_horas_turno <= (24)::numeric)))`),
+	check("ck_juntas_edad_tercera_edad", sql`(edad_tercera_edad >= 50) AND (edad_tercera_edad <= 90)`),
+	check("ck_juntas_etiqueta_ubicacion", sql`(etiqueta_ubicacion)::text = ANY ((ARRAY['calle'::character varying, 'bloque'::character varying])::text[])`),
+	check("juntas_costo_pegue_check", sql`costo_pegue >= (0)::numeric`),
+	check("juntas_costo_reconexion_check", sql`costo_reconexion >= (0)::numeric`),
+	check("juntas_dia_vencimiento_mes_check", sql`(dia_vencimiento_mes >= 1) AND (dia_vencimiento_mes <= 28)`),
+	check("juntas_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
+	check("juntas_meses_suspension_check", sql`meses_suspension > 0`),
 ]);
 
 export const pagoDetalle = pgTable("pago_detalle", {
@@ -547,6 +498,7 @@ export const pagoDetalle = pgTable("pago_detalle", {
 	conexionId: integer("conexion_id").notNull(),
 	montoAplicado: numeric("monto_aplicado", { precision: 12, scale:  2 }).notNull(),
 }, (table) => [
+	index("ix_pago_detalle_cargo").using("btree", sql.raw("cargo_id")),
 	foreignKey({
 			columns: [table.cargoId, table.conexionId],
 			foreignColumns: [cargos.cargoId, cargos.conexionId],
@@ -561,26 +513,6 @@ export const pagoDetalle = pgTable("pago_detalle", {
 	check("pago_detalle_monto_aplicado_check", sql`monto_aplicado > (0)::numeric`),
 ]);
 
-export const cuentasBancarias = pgTable("cuentas_bancarias", {
-	cuentaId: integer("cuenta_id").primaryKey().generatedAlwaysAsIdentity({ name: "cuentas_bancarias_cuenta_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	juntaId: integer("junta_id").notNull(),
-	banco: varchar({ length: 80 }),
-	numeroCuenta: varchar("numero_cuenta", { length: 30 }),
-	tipo: varchar({ length: 10 }).notNull(),
-	alias: varchar({ length: 60 }),
-	estado: varchar({ length: 10 }).default('activo').notNull(),
-}, (table) => [
-	uniqueIndex("ux_cuenta_junta_banco_numero").using("btree", sql.raw("junta_id"), sql.raw("banco"), sql.raw("numero_cuenta")).where(sql.raw("((banco IS NOT NULL) AND (numero_cuenta IS NOT NULL))")),
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "cuentas_bancarias_junta_id_fkey"
-		}),
-	check("cuentas_bancarias_check", sql`((tipo)::text = 'caja'::text) OR ((banco IS NOT NULL) AND (numero_cuenta IS NOT NULL))`),
-	check("cuentas_bancarias_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
-	check("cuentas_bancarias_tipo_check", sql`(tipo)::text = ANY ((ARRAY['ahorro'::character varying, 'corriente'::character varying, 'caja'::character varying])::text[])`),
-]);
-
 export const categoriasFinancieras = pgTable("categorias_financieras", {
 	categoriaId: integer("categoria_id").primaryKey().generatedAlwaysAsIdentity({ name: "categorias_financieras_categoria_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	nombre: varchar({ length: 80 }).notNull(),
@@ -590,26 +522,6 @@ export const categoriasFinancieras = pgTable("categorias_financieras", {
 	unique("categorias_financieras_nombre_tipo_key").on(table.nombre, table.tipo),
 	check("categorias_financieras_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
 	check("categorias_financieras_tipo_check", sql`(tipo)::text = ANY ((ARRAY['ingreso'::character varying, 'egreso'::character varying])::text[])`),
-]);
-
-export const saldosBancarios = pgTable("saldos_bancarios", {
-	saldoId: integer("saldo_id").primaryKey().generatedAlwaysAsIdentity({ name: "saldos_bancarios_saldo_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	cuentaId: integer("cuenta_id").notNull(),
-	fechaCorte: date("fecha_corte").notNull(),
-	saldo: numeric({ precision: 14, scale:  2 }).notNull(),
-	usuarioId: integer("usuario_id").notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.cuentaId],
-			foreignColumns: [cuentasBancarias.cuentaId],
-			name: "saldos_bancarios_cuenta_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.usuarioId],
-			foreignColumns: [usuarios.usuarioId],
-			name: "saldos_bancarios_usuario_id_fkey"
-		}),
-	unique("saldos_bancarios_cuenta_id_fecha_corte_key").on(table.cuentaId, table.fechaCorte),
 ]);
 
 export const mantenimientos = pgTable("mantenimientos", {
@@ -629,6 +541,10 @@ export const mantenimientos = pgTable("mantenimientos", {
 	foto: bytea("foto"),
 	usuarioId: integer("usuario_id").notNull(),
 }, (table) => [
+	index("ix_mantenimientos_junta").using("btree", sql.raw("junta_id"), sql.raw("estado")),
+	index("ix_mantenimientos_movimiento").using("btree", sql.raw("movimiento_id")),
+	index("ix_mantenimientos_sector_id").using("btree", sql.raw("sector_id")),
+	index("ix_mantenimientos_usuario_id").using("btree", sql.raw("usuario_id")),
 	foreignKey({
 			columns: [table.sectorId, table.juntaId],
 			foreignColumns: [sectores.sectorId, sectores.juntaId],
@@ -655,24 +571,25 @@ export const mantenimientos = pgTable("mantenimientos", {
 	check("mantenimientos_tipo_check", sql`(tipo)::text = ANY ((ARRAY['preventivo'::character varying, 'correctivo'::character varying])::text[])`),
 ]);
 
-export const authRefreshTokens = pgTable("auth_refresh_tokens", {
+export const authRecuperaciones = pgTable("auth_recuperaciones", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	refreshId: bigint("refresh_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "auth_refresh_tokens_refresh_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
-	sesionId: uuid("sesion_id").notNull(),
+	recuperacionId: bigint("recuperacion_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "auth_recuperaciones_recuperacion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	usuarioId: integer("usuario_id").notNull(),
+	authVersion: integer("auth_version").notNull(),
 	tokenHash: varchar("token_hash", { length: 64 }).notNull(),
 	creadoEn: timestamp("creado_en", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	expiraEn: timestamp("expira_en", { withTimezone: true, mode: 'string' }).notNull(),
-	consumidoEn: timestamp("consumido_en", { withTimezone: true, mode: 'string' }),
+	usadoEn: timestamp("usado_en", { withTimezone: true, mode: 'string' }),
 }, (table) => [
-	index("ix_auth_refresh_expira").using("btree", sql.raw("expira_en")),
-	index("ix_auth_refresh_sesion").using("btree", sql.raw("sesion_id")),
+	index("ix_auth_recuperaciones_expira").using("btree", sql.raw("expira_en")),
+	index("ix_auth_recuperaciones_usuario").using("btree", sql.raw("usuario_id")),
 	foreignKey({
-			columns: [table.sesionId],
-			foreignColumns: [authSesiones.sesionId],
-			name: "auth_refresh_tokens_sesion_id_fkey"
-		}).onDelete("cascade"),
-	unique("auth_refresh_tokens_token_hash_key").on(table.tokenHash),
-	check("ck_auth_refresh_vigencia", sql`expira_en > creado_en`),
+			columns: [table.usuarioId],
+			foreignColumns: [usuarios.usuarioId],
+			name: "auth_recuperaciones_usuario_id_fkey"
+		}),
+	unique("auth_recuperaciones_token_hash_key").on(table.tokenHash),
+	check("ck_auth_recuperaciones_vigencia", sql`expira_en > creado_en`),
 ]);
 
 export const authSesiones = pgTable("auth_sesiones", {
@@ -695,25 +612,137 @@ export const authSesiones = pgTable("auth_sesiones", {
 	check("ck_auth_sesiones_vigencia", sql`expira_en > creada_en`),
 ]);
 
-export const authRecuperaciones = pgTable("auth_recuperaciones", {
+export const pagos = pgTable("pagos", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	recuperacionId: bigint("recuperacion_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "auth_recuperaciones_recuperacion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	pagoId: bigint("pago_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "pagos_pago_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	conexionId: integer("conexion_id").notNull(),
+	numeroRecibo: varchar("numero_recibo", { length: 30 }).notNull(),
+	fechaPago: date("fecha_pago").default(sql`CURRENT_DATE`).notNull(),
+	total: numeric({ precision: 12, scale:  2 }).notNull(),
+	metodo: varchar({ length: 15 }).notNull(),
+	referenciaComprobante: varchar("referencia_comprobante", { length: 60 }),
+	estado: varchar({ length: 10 }).default('registrado').notNull(),
+	descripcion: varchar({ length: 200 }),
 	usuarioId: integer("usuario_id").notNull(),
-	authVersion: integer("auth_version").notNull(),
-	tokenHash: varchar("token_hash", { length: 64 }).notNull(),
-	creadoEn: timestamp("creado_en", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	expiraEn: timestamp("expira_en", { withTimezone: true, mode: 'string' }).notNull(),
-	usadoEn: timestamp("usado_en", { withTimezone: true, mode: 'string' }),
+	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	juntaId: integer("junta_id").notNull(),
+	serie: varchar({ length: 10 }).default('SIS').notNull(),
+	cuentaId: integer("cuenta_id"),
+	estadoVerificacion: varchar("estado_verificacion", { length: 12 }).default('no_requerida').notNull(),
+	verificadoPor: integer("verificado_por"),
+	verificadoEn: timestamp("verificado_en", { withTimezone: true, mode: 'string' }),
+	anuladoPor: integer("anulado_por"),
+	anuladoEn: timestamp("anulado_en", { withTimezone: true, mode: 'string' }),
+	motivoAnulacion: varchar("motivo_anulacion", { length: 200 }),
 }, (table) => [
-	index("ix_auth_recuperaciones_expira").using("btree", sql.raw("expira_en")),
-	index("ix_auth_recuperaciones_usuario").using("btree", sql.raw("usuario_id")),
+	index("ix_pagos_anulado_por").using("btree", sql.raw("anulado_por")),
+	index("ix_pagos_conexion_fecha").using("btree", sql.raw("conexion_id"), sql.raw("fecha_pago")),
+	index("ix_pagos_cuenta_id").using("btree", sql.raw("cuenta_id")),
+	index("ix_pagos_usuario_id").using("btree", sql.raw("usuario_id")),
+	index("ix_pagos_verificado_por").using("btree", sql.raw("verificado_por")),
+	uniqueIndex("ux_pagos_recibo").using("btree", sql.raw("junta_id"), sql.raw("serie"), sql.raw("numero_recibo")),
+	foreignKey({
+			columns: [table.conexionId, table.juntaId],
+			foreignColumns: [conexiones.conexionId, conexiones.juntaId],
+			name: "fk_pagos_conexion_junta"
+		}),
+	foreignKey({
+			columns: [table.cuentaId, table.juntaId],
+			foreignColumns: [cuentasBancarias.cuentaId, cuentasBancarias.juntaId],
+			name: "fk_pagos_cuenta_junta"
+		}),
+	foreignKey({
+			columns: [table.anuladoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "pagos_anulado_por_fkey"
+		}),
+	foreignKey({
+			columns: [table.conexionId],
+			foreignColumns: [conexiones.conexionId],
+			name: "pagos_conexion_id_fkey"
+		}),
 	foreignKey({
 			columns: [table.usuarioId],
 			foreignColumns: [usuarios.usuarioId],
-			name: "auth_recuperaciones_usuario_id_fkey"
+			name: "pagos_usuario_id_fkey"
 		}),
-	unique("auth_recuperaciones_token_hash_key").on(table.tokenHash),
-	check("ck_auth_recuperaciones_vigencia", sql`expira_en > creado_en`),
+	foreignKey({
+			columns: [table.verificadoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "pagos_verificado_por_fkey"
+		}),
+	unique("pagos_pago_id_conexion_id_key").on(table.conexionId, table.pagoId),
+	check("ck_pagos_anulacion", sql`((estado)::text <> 'anulado'::text) OR ((anulado_en IS NOT NULL) AND (motivo_anulacion IS NOT NULL))`),
+	check("ck_pagos_verificacion", sql`((estado_verificacion)::text = ANY ((ARRAY['no_requerida'::character varying, 'pendiente'::character varying, 'verificado'::character varying, 'rechazado'::character varying])::text[])) AND (((estado_verificacion)::text <> 'verificado'::text) OR ((verificado_por IS NOT NULL) AND (verificado_en IS NOT NULL)))`),
+	check("pagos_check", sql`((metodo)::text = 'efectivo'::text) OR (referencia_comprobante IS NOT NULL)`),
+	check("pagos_estado_check", sql`(estado)::text = ANY ((ARRAY['registrado'::character varying, 'anulado'::character varying])::text[])`),
+	check("pagos_metodo_check", sql`(metodo)::text = ANY ((ARRAY['efectivo'::character varying, 'transferencia'::character varying, 'deposito'::character varying, 'cheque'::character varying])::text[])`),
+	check("pagos_total_check", sql`total > (0)::numeric`),
+]);
+
+export const movimientos = pgTable("movimientos", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	movimientoId: bigint("movimiento_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "movimientos_movimiento_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	categoriaId: integer("categoria_id").notNull(),
+	cuentaId: integer("cuenta_id").notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	pagoId: bigint("pago_id", { mode: "number" }),
+	fecha: date().default(sql`CURRENT_DATE`).notNull(),
+	monto: numeric({ precision: 12, scale:  2 }).notNull(),
+	descripcion: varchar({ length: 250 }).notNull(),
+	comprobanteRef: varchar("comprobante_ref", { length: 60 }),
+	estado: varchar({ length: 10 }).default('registrado').notNull(),
+	usuarioId: integer("usuario_id").notNull(),
+	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	anuladoPor: integer("anulado_por"),
+	anuladoEn: timestamp("anulado_en", { withTimezone: true, mode: 'string' }),
+	motivoAnulacion: varchar("motivo_anulacion", { length: 200 }),
+}, (table) => [
+	index("ix_movimientos_anulado_por").using("btree", sql.raw("anulado_por")),
+	index("ix_movimientos_categoria").using("btree", sql.raw("categoria_id")),
+	index("ix_movimientos_cuenta_fecha").using("btree", sql.raw("cuenta_id"), sql.raw("fecha")),
+	index("ix_movimientos_usuario_id").using("btree", sql.raw("usuario_id")),
+	uniqueIndex("ux_movimiento_pago_categoria").using("btree", sql.raw("pago_id"), sql.raw("categoria_id")).where(sql.raw("((pago_id IS NOT NULL) AND ((estado)::text = 'registrado'::text))")),
+	foreignKey({
+			columns: [table.anuladoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "movimientos_anulado_por_fkey"
+		}),
+	foreignKey({
+			columns: [table.categoriaId],
+			foreignColumns: [categoriasFinancieras.categoriaId],
+			name: "movimientos_categoria_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.cuentaId],
+			foreignColumns: [cuentasBancarias.cuentaId],
+			name: "movimientos_cuenta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.pagoId],
+			foreignColumns: [pagos.pagoId],
+			name: "movimientos_pago_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.usuarioId],
+			foreignColumns: [usuarios.usuarioId],
+			name: "movimientos_usuario_id_fkey"
+		}),
+	check("movimientos_estado_check", sql`(estado)::text = ANY ((ARRAY['registrado'::character varying, 'anulado'::character varying])::text[])`),
+	check("movimientos_monto_check", sql`monto > (0)::numeric`),
+]);
+
+export const mapeoCargoCategoria = pgTable("mapeo_cargo_categoria", {
+	tipoCargo: varchar("tipo_cargo", { length: 25 }).primaryKey().notNull(),
+	categoriaId: integer("categoria_id").notNull(),
+}, (table) => [
+	index("ix_mapeo_cargo_categoria_categoria_id").using("btree", sql.raw("categoria_id")),
+	foreignKey({
+			columns: [table.categoriaId],
+			foreignColumns: [categoriasFinancieras.categoriaId],
+			name: "mapeo_cargo_categoria_categoria_id_fkey"
+		}),
+	check("mapeo_cargo_categoria_tipo_cargo_check", sql`(tipo_cargo)::text = ANY ((ARRAY['mensualidad'::character varying, 'reconexion'::character varying, 'pegue'::character varying, 'multa'::character varying])::text[])`),
 ]);
 
 export const bitacora = pgTable("bitacora", {
@@ -729,6 +758,8 @@ export const bitacora = pgTable("bitacora", {
 	ipOrigen: varchar("ip_origen", { length: 45 }),
 	fecha: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
+	index("ix_bitacora_junta_fecha").using("btree", sql.raw("junta_id"), sql.raw("fecha")),
+	index("ix_bitacora_usuario_id").using("btree", sql.raw("usuario_id")),
 	foreignKey({
 			columns: [table.juntaId],
 			foreignColumns: [juntas.juntaId],
@@ -740,12 +771,266 @@ export const bitacora = pgTable("bitacora", {
 			name: "bitacora_usuario_id_fkey"
 		}),
 ]);
-export const vwResumenFinancieroMensual = pgView("vw_resumen_financiero_mensual", {	juntaId: integer("junta_id"),
-	mes: date(),
-	ingresos: numeric(),
-	egresos: numeric(),
-	resultadoNeto: numeric("resultado_neto"),
-}).as(sql`SELECT junta_id, date_trunc('month'::text, fecha::timestamp with time zone)::date AS mes, sum( CASE WHEN tipo_movimiento::text = 'ingreso'::text THEN monto ELSE 0::numeric END) AS ingresos, sum( CASE WHEN tipo_movimiento::text = 'egreso'::text THEN monto ELSE 0::numeric END) AS egresos, sum( CASE WHEN tipo_movimiento::text = 'ingreso'::text THEN monto ELSE - monto END) AS resultado_neto FROM vw_movimientos_financieros GROUP BY junta_id, (date_trunc('month'::text, fecha::timestamp with time zone)::date)`);
+
+export const authRefreshTokens = pgTable("auth_refresh_tokens", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	refreshId: bigint("refresh_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "auth_refresh_tokens_refresh_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	sesionId: uuid("sesion_id").notNull(),
+	tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+	creadoEn: timestamp("creado_en", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	expiraEn: timestamp("expira_en", { withTimezone: true, mode: 'string' }).notNull(),
+	consumidoEn: timestamp("consumido_en", { withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("ix_auth_refresh_expira").using("btree", sql.raw("expira_en")),
+	index("ix_auth_refresh_sesion").using("btree", sql.raw("sesion_id")),
+	foreignKey({
+			columns: [table.sesionId],
+			foreignColumns: [authSesiones.sesionId],
+			name: "auth_refresh_tokens_sesion_id_fkey"
+		}).onDelete("cascade"),
+	unique("auth_refresh_tokens_token_hash_key").on(table.tokenHash),
+	check("ck_auth_refresh_vigencia", sql`expira_en > creado_en`),
+]);
+
+export const cuentasBancarias = pgTable("cuentas_bancarias", {
+	cuentaId: integer("cuenta_id").primaryKey().generatedAlwaysAsIdentity({ name: "cuentas_bancarias_cuenta_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	banco: varchar({ length: 80 }),
+	numeroCuenta: varchar("numero_cuenta", { length: 30 }),
+	tipo: varchar({ length: 10 }).notNull(),
+	alias: varchar({ length: 60 }),
+	estado: varchar({ length: 10 }).default('activo').notNull(),
+	saldoInicial: numeric("saldo_inicial", { precision: 14, scale:  2 }).default('0').notNull(),
+}, (table) => [
+	uniqueIndex("ux_cuenta_junta_banco_numero").using("btree", sql.raw("junta_id"), sql.raw("banco"), sql.raw("numero_cuenta")).where(sql.raw("((banco IS NOT NULL) AND (numero_cuenta IS NOT NULL))")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "cuentas_bancarias_junta_id_fkey"
+		}),
+	unique("uq_cuentas_id_junta").on(table.cuentaId, table.juntaId),
+	check("cuentas_bancarias_check", sql`((tipo)::text = 'caja'::text) OR ((banco IS NOT NULL) AND (numero_cuenta IS NOT NULL))`),
+	check("cuentas_bancarias_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
+	check("cuentas_bancarias_tipo_check", sql`(tipo)::text = ANY ((ARRAY['ahorro'::character varying, 'corriente'::character varying, 'caja'::character varying])::text[])`),
+]);
+
+export const distribucionProgramada = pgTable("distribucion_programada", {
+	distribucionId: integer("distribucion_id").primaryKey().generatedAlwaysAsIdentity({ name: "distribucion_programada_distribucion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	sectorId: integer("sector_id").notNull(),
+	fecha: date().notNull(),
+	horaInicio: time("hora_inicio").notNull(),
+	horaFin: time("hora_fin").notNull(),
+	estado: varchar({ length: 12 }).default('programada').notNull(),
+	inicioReal: timestamp("inicio_real", { withTimezone: true, mode: 'string' }),
+	finReal: timestamp("fin_real", { withTimezone: true, mode: 'string' }),
+	inicioMarcadoPor: integer("inicio_marcado_por"),
+	finMarcadoPor: integer("fin_marcado_por"),
+	observaciones: varchar({ length: 200 }),
+}, (table) => [
+	index("ix_distribucion_junta_fecha").using("btree", sql.raw("junta_id"), sql.raw("fecha")),
+	index("ix_distribucion_programada_fin_marcado_por").using("btree", sql.raw("fin_marcado_por")),
+	index("ix_distribucion_programada_inicio_marcado_por").using("btree", sql.raw("inicio_marcado_por")),
+	index("ix_distribucion_sector_fecha").using("btree", sql.raw("sector_id"), sql.raw("fecha")),
+	foreignKey({
+			columns: [table.finMarcadoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "distribucion_programada_fin_marcado_por_fkey"
+		}),
+	foreignKey({
+			columns: [table.inicioMarcadoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "distribucion_programada_inicio_marcado_por_fkey"
+		}),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "distribucion_programada_junta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.sectorId, table.juntaId],
+			foreignColumns: [sectores.sectorId, sectores.juntaId],
+			name: "fk_distribucion_sector"
+		}),
+	unique("uq_distribucion_turno").on(table.fecha, table.horaInicio, table.sectorId),
+	check("ck_distribucion_horas", sql`hora_fin > hora_inicio`),
+	check("ck_distribucion_real", sql`(fin_real IS NULL) OR ((inicio_real IS NOT NULL) AND (fin_real >= inicio_real))`),
+	check("distribucion_programada_estado_check", sql`(estado)::text = ANY ((ARRAY['programada'::character varying, 'en_curso'::character varying, 'completada'::character varying, 'cancelada'::character varying])::text[])`),
+]);
+
+export const tiposInfraccion = pgTable("tipos_infraccion", {
+	tipoInfraccionId: integer("tipo_infraccion_id").primaryKey().generatedAlwaysAsIdentity({ name: "tipos_infraccion_tipo_infraccion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	codigo: varchar({ length: 30 }).notNull(),
+	nombre: varchar({ length: 80 }).notNull(),
+	montoSugerido: numeric("monto_sugerido", { precision: 12, scale:  2 }),
+	estado: varchar({ length: 10 }).default('activo').notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "tipos_infraccion_junta_id_fkey"
+		}),
+	unique("uq_tipos_infraccion_id_junta").on(table.juntaId, table.tipoInfraccionId),
+	unique("uq_tipos_infraccion_junta_codigo").on(table.codigo, table.juntaId),
+	check("tipos_infraccion_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
+	check("tipos_infraccion_monto_sugerido_check", sql`(monto_sugerido IS NULL) OR (monto_sugerido > (0)::numeric)`),
+]);
+
+export const infracciones = pgTable("infracciones", {
+	infraccionId: integer("infraccion_id").primaryKey().generatedAlwaysAsIdentity({ name: "infracciones_infraccion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	conexionId: integer("conexion_id").notNull(),
+	tipoInfraccionId: integer("tipo_infraccion_id").notNull(),
+	fecha: date().default(sql`CURRENT_DATE`).notNull(),
+	descripcion: varchar({ length: 300 }),
+	evidenciaUrl: varchar("evidencia_url", { length: 300 }),
+	monto: numeric({ precision: 12, scale:  2 }).notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	cargoId: bigint("cargo_id", { mode: "number" }),
+	estado: varchar({ length: 10 }).default('cobrada').notNull(),
+	usuarioId: integer("usuario_id").notNull(),
+	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("ix_infracciones_conexion").using("btree", sql.raw("conexion_id"), sql.raw("fecha")),
+	index("ix_infracciones_junta").using("btree", sql.raw("junta_id"), sql.raw("fecha")),
+	index("ix_infracciones_tipo_infraccion_id").using("btree", sql.raw("tipo_infraccion_id")),
+	index("ix_infracciones_usuario_id").using("btree", sql.raw("usuario_id")),
+	foreignKey({
+			columns: [table.cargoId, table.conexionId],
+			foreignColumns: [cargos.cargoId, cargos.conexionId],
+			name: "fk_infracciones_cargo"
+		}),
+	foreignKey({
+			columns: [table.conexionId, table.juntaId],
+			foreignColumns: [conexiones.conexionId, conexiones.juntaId],
+			name: "fk_infracciones_conexion"
+		}),
+	foreignKey({
+			columns: [table.tipoInfraccionId, table.juntaId],
+			foreignColumns: [tiposInfraccion.tipoInfraccionId, tiposInfraccion.juntaId],
+			name: "fk_infracciones_tipo"
+		}),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "infracciones_junta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.usuarioId],
+			foreignColumns: [usuarios.usuarioId],
+			name: "infracciones_usuario_id_fkey"
+		}),
+	unique("uq_infracciones_cargo").on(table.cargoId),
+	check("infracciones_estado_check", sql`(estado)::text = ANY ((ARRAY['registrada'::character varying, 'cobrada'::character varying, 'anulada'::character varying])::text[])`),
+	check("infracciones_monto_check", sql`monto > (0)::numeric`),
+]);
+
+export const contadoresRecibo = pgTable("contadores_recibo", {
+	juntaId: integer("junta_id").notNull(),
+	serie: varchar({ length: 10 }).notNull(),
+	ultimo: integer().default(0).notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "contadores_recibo_junta_id_fkey"
+		}),
+	primaryKey({ columns: [table.juntaId, table.serie], name: "contadores_recibo_pkey"}),
+	check("contadores_recibo_ultimo_check", sql`ultimo >= 0`),
+]);
+export const vwImportacionRechazos = pgView("vw_importacion_rechazos", {	lote: varchar({ length: 40 }),
+	juntaId: integer("junta_id"),
+	fila: integer(),
+	codigo: varchar({ length: 10 }),
+	nombreCompleto: varchar("nombre_completo", { length: 200 }),
+	dni: varchar({ length: 20 }),
+	calle: varchar({ length: 80 }),
+	mesesAdeudados: smallint("meses_adeudados"),
+	errores: text(),
+}).as(sql`SELECT lote, junta_id, fila, codigo, nombre_completo, dni, calle, meses_adeudados, errores FROM importacion_abonados WHERE estado::text = 'rechazada'::text ORDER BY lote, junta_id, fila`);
+
+export const vwReporteMorosos = pgView("vw_reporte_morosos", {	juntaId: integer("junta_id"),
+	conexionId: integer("conexion_id"),
+	codigo: varchar({ length: 10 }),
+	abonadoId: integer("abonado_id"),
+	dni: varchar({ length: 15 }),
+	nombreCompleto: text("nombre_completo"),
+	sector: varchar({ length: 80 }),
+	calle: varchar({ length: 80 }),
+	bloque: varchar({ length: 30 }),
+	numeroCasa: varchar("numero_casa", { length: 20 }),
+	estadoConexion: varchar("estado_conexion", { length: 15 }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	mesesAdeudados: bigint("meses_adeudados", { mode: "number" }),
+	deudaMensualidades: numeric("deuda_mensualidades"),
+	deudaOtros: numeric("deuda_otros"),
+	deudaTotal: numeric("deuda_total"),
+	desdePeriodo: date("desde_periodo"),
+	hastaPeriodo: date("hasta_periodo"),
+	umbralMeses: smallint("umbral_meses"),
+	candidataSuspension: boolean("candidata_suspension"),
+}).as(sql`WITH aplicado AS ( SELECT pd.cargo_id, sum(pd.monto_aplicado) AS pagado FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado::text = 'registrado'::text GROUP BY pd.cargo_id ), pend AS ( SELECT c.conexion_id, c.tipo, c.periodo, c.monto - COALESCE(a_1.pagado, 0::numeric) AS saldo FROM cargos c LEFT JOIN aplicado a_1 ON a_1.cargo_id = c.cargo_id WHERE c.estado::text <> 'anulado'::text AND c.fecha_vencimiento < fn_hoy() AND (c.monto - COALESCE(a_1.pagado, 0::numeric)) > 0::numeric ), res AS ( SELECT pend.conexion_id, count(DISTINCT pend.periodo) FILTER (WHERE pend.tipo::text = 'mensualidad'::text) AS meses_adeudados, COALESCE(sum(pend.saldo) FILTER (WHERE pend.tipo::text = 'mensualidad'::text), 0::numeric) AS deuda_mensualidades, COALESCE(sum(pend.saldo) FILTER (WHERE pend.tipo::text <> 'mensualidad'::text), 0::numeric) AS deuda_otros, sum(pend.saldo) AS deuda_total, min(pend.periodo) FILTER (WHERE pend.tipo::text = 'mensualidad'::text) AS desde_periodo, max(pend.periodo) FILTER (WHERE pend.tipo::text = 'mensualidad'::text) AS hasta_periodo FROM pend GROUP BY pend.conexion_id ) SELECT co.junta_id, co.conexion_id, co.codigo, co.abonado_id, a.dni, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS nombre_completo, se.nombre AS sector, ca.nombre AS calle, co.bloque, co.numero_casa, co.estado AS estado_conexion, r.meses_adeudados, r.deuda_mensualidades, r.deuda_otros, r.deuda_total, r.desde_periodo, r.hasta_periodo, j.meses_suspension AS umbral_meses, co.estado::text = 'activa'::text AND r.meses_adeudados >= j.meses_suspension AS candidata_suspension FROM res r JOIN conexiones co ON co.conexion_id = r.conexion_id JOIN juntas j ON j.junta_id = co.junta_id JOIN abonados a ON a.abonado_id = co.abonado_id AND a.junta_id = co.junta_id JOIN sectores se ON se.sector_id = co.sector_id LEFT JOIN calles ca ON ca.calle_id = co.calle_id`);
+
+export const vwCandidatasSuspensionPorMeses = pgView("vw_candidatas_suspension_por_meses", {	juntaId: integer("junta_id"),
+	conexionId: integer("conexion_id"),
+	codigo: varchar({ length: 10 }),
+	abonadoId: integer("abonado_id"),
+	nombreCompleto: text("nombre_completo"),
+	calle: varchar({ length: 80 }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	mesesAdeudados: bigint("meses_adeudados", { mode: "number" }),
+	umbralMeses: smallint("umbral_meses"),
+	deudaMensualidades: numeric("deuda_mensualidades"),
+}).as(sql`SELECT junta_id, conexion_id, codigo, abonado_id, nombre_completo, calle, meses_adeudados, umbral_meses, deuda_mensualidades FROM vw_reporte_morosos WHERE candidata_suspension`);
+
+export const vwPagosSinVerificar = pgView("vw_pagos_sin_verificar", {	juntaId: integer("junta_id"),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	pagoId: bigint("pago_id", { mode: "number" }),
+	numeroRecibo: varchar("numero_recibo", { length: 30 }),
+	fechaPago: date("fecha_pago"),
+	metodo: varchar({ length: 15 }),
+	referenciaComprobante: varchar("referencia_comprobante", { length: 60 }),
+	total: numeric({ precision: 12, scale:  2 }),
+	conexion: varchar({ length: 10 }),
+	diasPendiente: integer("dias_pendiente"),
+}).as(sql`SELECT p.junta_id, p.pago_id, p.numero_recibo, p.fecha_pago, p.metodo, p.referencia_comprobante, p.total, co.codigo AS conexion, fn_hoy() - p.fecha_pago AS dias_pendiente FROM pagos p JOIN conexiones co ON co.conexion_id = p.conexion_id WHERE p.estado::text = 'registrado'::text AND p.estado_verificacion::text = 'pendiente'::text`);
+
+export const vwResumenTrimestral = pgView("vw_resumen_trimestral", {	juntaId: integer("junta_id"),
+	anio: integer(),
+	trimestre: integer(),
+	inicio: date(),
+	fin: date(),
+	saldoInicial: numeric("saldo_inicial"),
+	ingresosMensualidades: numeric("ingresos_mensualidades"),
+	otrosIngresos: numeric("otros_ingresos"),
+	gastos: numeric(),
+	saldoCalculado: numeric("saldo_calculado"),
+	saldoRegistrado: numeric("saldo_registrado"),
+	diferencia: numeric(),
+}).as(sql`WITH mov AS ( SELECT cu.junta_id, m.cuenta_id, m.fecha, m.monto, cf.tipo, m.categoria_id FROM movimientos m JOIN cuentas_bancarias cu ON cu.cuenta_id = m.cuenta_id JOIN categorias_financieras cf ON cf.categoria_id = m.categoria_id WHERE m.estado::text = 'registrado'::text ), "trim" AS ( SELECT DISTINCT mov.junta_id, EXTRACT(year FROM mov.fecha)::integer AS anio, EXTRACT(quarter FROM mov.fecha)::integer AS trimestre FROM mov ), per AS ( SELECT t.junta_id, t.anio, t.trimestre, make_date(t.anio, (t.trimestre - 1) * 3 + 1, 1) AS inicio, (make_date(t.anio, (t.trimestre - 1) * 3 + 1, 1) + '3 mons'::interval - '1 day'::interval)::date AS fin FROM "trim" t ), calc AS ( SELECT p.junta_id, p.anio, p.trimestre, p.inicio, p.fin, (( SELECT COALESCE(sum(c.saldo_inicial), 0::numeric) AS "coalesce" FROM cuentas_bancarias c WHERE c.junta_id = p.junta_id)) + COALESCE(( SELECT sum( CASE WHEN mov.tipo::text = 'ingreso'::text THEN mov.monto ELSE - mov.monto END) AS sum FROM mov WHERE mov.junta_id = p.junta_id AND mov.fecha < p.inicio), 0::numeric) AS saldo_inicial, COALESCE(( SELECT sum(mov.monto) AS sum FROM mov WHERE mov.junta_id = p.junta_id AND mov.tipo::text = 'ingreso'::text AND mov.fecha >= p.inicio AND mov.fecha <= p.fin AND mov.categoria_id = (( SELECT mapeo_cargo_categoria.categoria_id FROM mapeo_cargo_categoria WHERE mapeo_cargo_categoria.tipo_cargo::text = 'mensualidad'::text))), 0::numeric) AS ingresos_mensualidades, COALESCE(( SELECT sum(mov.monto) AS sum FROM mov WHERE mov.junta_id = p.junta_id AND mov.tipo::text = 'ingreso'::text AND mov.fecha >= p.inicio AND mov.fecha <= p.fin AND mov.categoria_id <> (( SELECT mapeo_cargo_categoria.categoria_id FROM mapeo_cargo_categoria WHERE mapeo_cargo_categoria.tipo_cargo::text = 'mensualidad'::text))), 0::numeric) AS otros_ingresos, COALESCE(( SELECT sum(mov.monto) AS sum FROM mov WHERE mov.junta_id = p.junta_id AND mov.tipo::text = 'egreso'::text AND mov.fecha >= p.inicio AND mov.fecha <= p.fin), 0::numeric) AS gastos, ( SELECT sum(x.saldo) AS sum FROM ( SELECT DISTINCT ON (sb.cuenta_id) sb.saldo FROM saldos_bancarios sb JOIN cuentas_bancarias c ON c.cuenta_id = sb.cuenta_id WHERE c.junta_id = p.junta_id AND sb.fecha_corte <= (make_date(p.anio, (p.trimestre - 1) * 3 + 1, 1) + '3 mons'::interval - '1 day'::interval)::date ORDER BY sb.cuenta_id, sb.fecha_corte DESC) x) AS saldo_registrado FROM per p ) SELECT junta_id, anio, trimestre, inicio, fin, saldo_inicial, ingresos_mensualidades, otros_ingresos, gastos, saldo_inicial + ingresos_mensualidades + otros_ingresos - gastos AS saldo_calculado, saldo_registrado, saldo_registrado - (saldo_inicial + ingresos_mensualidades + otros_ingresos - gastos) AS diferencia FROM calc`);
+
+export const vwAbonadosTerceraEdadSinFecha = pgView("vw_abonados_tercera_edad_sin_fecha", {	juntaId: integer("junta_id"),
+	abonadoId: integer("abonado_id"),
+	dni: varchar({ length: 15 }),
+	abonado: text(),
+	tarifa: varchar({ length: 30 }),
+}).as(sql`SELECT a.junta_id, a.abonado_id, a.dni, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS abonado, t.codigo AS tarifa FROM abonados a JOIN tipos_tarifa t ON t.tipo_tarifa_id = a.tipo_tarifa_id WHERE a.fecha_nacimiento IS NULL AND t.requiere_tercera_edad`);
+
+export const vwConexionesTarifa = pgView("vw_conexiones_tarifa", {	juntaId: integer("junta_id"),
+	conexionId: integer("conexion_id"),
+	codigo: varchar({ length: 10 }),
+	abonadoId: integer("abonado_id"),
+	abonado: text(),
+	fechaNacimiento: date("fecha_nacimiento"),
+	edad: integer(),
+	esTerceraEdad: boolean("es_tercera_edad"),
+	tieneCisterna: boolean("tiene_cisterna"),
+	tieneExcepcion: boolean("tiene_excepcion"),
+	tipoTarifaId: integer("tipo_tarifa_id"),
+	tarifa: varchar({ length: 30 }),
+	montoVigente: numeric("monto_vigente", { precision: 12, scale:  2 }),
+}).as(sql`SELECT co.junta_id, co.conexion_id, co.codigo, co.abonado_id, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS abonado, a.fecha_nacimiento, CASE WHEN a.fecha_nacimiento IS NOT NULL THEN fn_edad(a.fecha_nacimiento) ELSE NULL::integer END AS edad, COALESCE(fn_abonado_es_tercera_edad(a.abonado_id), false) AS es_tercera_edad, co.tiene_cisterna, co.tipo_tarifa_id IS NOT NULL AS tiene_excepcion, t.tipo_tarifa_id, t.codigo AS tarifa, tf.monto_mensual AS monto_vigente FROM conexiones co JOIN abonados a ON a.abonado_id = co.abonado_id LEFT JOIN tipos_tarifa t ON t.tipo_tarifa_id = fn_tarifa_conexion(co.conexion_id) LEFT JOIN tarifas tf ON tf.tipo_tarifa_id = t.tipo_tarifa_id AND fn_hoy() >= tf.vigente_desde AND (tf.vigente_hasta IS NULL OR fn_hoy() <= tf.vigente_hasta)`);
 
 export const vwUsuariosRoles = pgView("vw_usuarios_roles", {	juntaId: integer("junta_id"),
 	juntaNombre: varchar("junta_nombre", { length: 150 }),
@@ -758,16 +1043,6 @@ export const vwUsuariosRoles = pgView("vw_usuarios_roles", {	juntaId: integer("j
 	rolNombre: varchar("rol_nombre", { length: 60 }),
 	estadoRol: varchar("estado_rol", { length: 10 }),
 }).as(sql`SELECT u.junta_id, j.nombre AS junta_nombre, u.usuario_id, u.usuario, concat_ws(' '::text, u.primer_nombre, u.segundo_nombre, u.primer_apellido, u.segundo_apellido) AS nombre_completo, u.estado AS estado_usuario, r.rol_id, r.codigo AS codigo_rol, r.nombre AS rol_nombre, r.estado AS estado_rol FROM usuarios u JOIN juntas j ON j.junta_id = u.junta_id LEFT JOIN usuarios_roles ur ON ur.usuario_id = u.usuario_id LEFT JOIN roles r ON r.rol_id = ur.rol_id AND r.junta_id = u.junta_id`);
-
-export const vwAbonadosMorosos = pgView("vw_abonados_morosos", {	juntaId: integer("junta_id"),
-	abonadoId: integer("abonado_id"),
-	dni: varchar({ length: 15 }),
-	nombreCompleto: text("nombre_completo"),
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	cargosVencidos: bigint("cargos_vencidos", { mode: "number" }),
-	deudaTotal: numeric("deuda_total"),
-	vencimientoMasAntiguo: date("vencimiento_mas_antiguo"),
-}).as(sql`WITH pagos_validos AS ( SELECT pd.cargo_id, sum(pd.monto_aplicado) AS pagado FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado::text = 'registrado'::text GROUP BY pd.cargo_id ), vencidos AS ( SELECT c.conexion_id, c.fecha_vencimiento, c.monto - COALESCE(pv.pagado, 0::numeric) AS saldo FROM cargos c LEFT JOIN pagos_validos pv ON pv.cargo_id = c.cargo_id WHERE c.estado::text <> 'anulado'::text AND c.fecha_vencimiento < CURRENT_DATE AND (c.monto - COALESCE(pv.pagado, 0::numeric)) > 0::numeric ) SELECT a.junta_id, a.abonado_id, a.dni, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS nombre_completo, count(*) AS cargos_vencidos, sum(v.saldo) AS deuda_total, min(v.fecha_vencimiento) AS vencimiento_mas_antiguo FROM abonados a JOIN conexiones co ON co.abonado_id = a.abonado_id AND co.junta_id = a.junta_id JOIN vencidos v ON v.conexion_id = co.conexion_id GROUP BY a.junta_id, a.abonado_id, a.dni, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido`);
 
 export const vwConexionesCandidatasSuspension = pgView("vw_conexiones_candidatas_suspension", {	juntaId: integer("junta_id"),
 	conexionId: integer("conexion_id"),
@@ -818,3 +1093,20 @@ export const vwGastosPorMesCategoria = pgView("vw_gastos_por_mes_categoria", {	j
 	cantidadMovimientos: bigint("cantidad_movimientos", { mode: "number" }),
 	totalEgresos: numeric("total_egresos"),
 }).as(sql`SELECT junta_id, date_trunc('month'::text, fecha::timestamp with time zone)::date AS mes, categoria_id, categoria, count(*) AS cantidad_movimientos, sum(monto) AS total_egresos FROM vw_movimientos_financieros WHERE tipo_movimiento::text = 'egreso'::text GROUP BY junta_id, (date_trunc('month'::text, fecha::timestamp with time zone)::date), categoria_id, categoria`);
+
+export const vwResumenFinancieroMensual = pgView("vw_resumen_financiero_mensual", {	juntaId: integer("junta_id"),
+	mes: date(),
+	ingresos: numeric(),
+	egresos: numeric(),
+	resultadoNeto: numeric("resultado_neto"),
+}).as(sql`SELECT junta_id, date_trunc('month'::text, fecha::timestamp with time zone)::date AS mes, sum( CASE WHEN tipo_movimiento::text = 'ingreso'::text THEN monto ELSE 0::numeric END) AS ingresos, sum( CASE WHEN tipo_movimiento::text = 'egreso'::text THEN monto ELSE 0::numeric END) AS egresos, sum( CASE WHEN tipo_movimiento::text = 'ingreso'::text THEN monto ELSE - monto END) AS resultado_neto FROM vw_movimientos_financieros GROUP BY junta_id, (date_trunc('month'::text, fecha::timestamp with time zone)::date)`);
+
+export const vwAbonadosMorosos = pgView("vw_abonados_morosos", {	juntaId: integer("junta_id"),
+	abonadoId: integer("abonado_id"),
+	dni: varchar({ length: 15 }),
+	nombreCompleto: text("nombre_completo"),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	cargosVencidos: bigint("cargos_vencidos", { mode: "number" }),
+	deudaTotal: numeric("deuda_total"),
+	vencimientoMasAntiguo: date("vencimiento_mas_antiguo"),
+}).as(sql`WITH pagos_validos AS ( SELECT pd.cargo_id, sum(pd.monto_aplicado) AS pagado FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado::text = 'registrado'::text GROUP BY pd.cargo_id ), vencidos AS ( SELECT c.conexion_id, c.fecha_vencimiento, c.monto - COALESCE(pv.pagado, 0::numeric) AS saldo FROM cargos c LEFT JOIN pagos_validos pv ON pv.cargo_id = c.cargo_id WHERE c.estado::text <> 'anulado'::text AND c.fecha_vencimiento < CURRENT_DATE AND (c.monto - COALESCE(pv.pagado, 0::numeric)) > 0::numeric ) SELECT a.junta_id, a.abonado_id, a.dni, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS nombre_completo, count(*) AS cargos_vencidos, sum(v.saldo) AS deuda_total, min(v.fecha_vencimiento) AS vencimiento_mas_antiguo FROM abonados a JOIN conexiones co ON co.abonado_id = a.abonado_id AND co.junta_id = a.junta_id JOIN vencidos v ON v.conexion_id = co.conexion_id GROUP BY a.junta_id, a.abonado_id, a.dni, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido`);

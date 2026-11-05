@@ -2,12 +2,19 @@
 
 Proyecto universitario de Seminario de Vinculación. Contiene frontend React, API Fastify y acceso a PostgreSQL en Neon. El plan de entregas Water 7 sigue siendo la referencia del equipo.
 
-La documentación de Backend y operación queda centralizada en **dos archivos**:
+## Documentación
 
-- **Este README:** instalación, inicio rápido y estado general.
-- **[Guía técnica](docs/GUIA_TECNICA.md):** API, seguridad, BD, pruebas, pendientes y despliegue.
+| Documento | Para qué sirve |
+| --- | --- |
+| **Este README** | Instalación, inicio rápido y estado general |
+| **[RULES.md](RULES.md)** | Reglas de trabajo del equipo: carriles por área, permisos, pull requests, QA. **Leer antes de contribuir** |
+| **[Guía técnica](docs/GUIA_TECNICA.md)** | API, seguridad, BD, pruebas, pendientes y despliegue |
+| **[SPEC.md](SPEC.md)** | Contrato del producto: objetivo, restricciones, interfaces, invariantes y bugs |
+| **[Bitácora](docs/BITACORA.md)** | Historial de cambios, lo más reciente arriba |
+| **[docs/solicitudes/](docs/solicitudes/)** | Solicitudes de traspaso entre áreas, una carpeta por área destino |
+| **[docs/analisis/](docs/analisis/)** | Análisis completos, una carpeta por área, con timestamp en el nombre |
 
-`SPEC.md`, `FORMAT.md`, `Frontend/CLAUDE.md` y las carpetas de skills conservan instrucciones para las herramientas de desarrollo.
+`CLAUDE.md`, `AGENTS.md`, `FORMAT.md`, `Frontend/CLAUDE.md` y las carpetas de skills son instrucciones para herramientas de IA.
 
 La documentación propia de [Frontend](Frontend/README.md) y sus lineamientos se conservan por separado.
 
@@ -17,15 +24,21 @@ La documentación propia de [Frontend](Frontend/README.md) y sus lineamientos se
 | --- | --- |
 | API base | Fastify, Zod, CORS, errores estándar y OpenAPI integrados |
 | Seguridad | Login/logout, refresh, recuperación, cambio inicial, perfil, usuarios y roles por junta |
-| Operaciones Backend | Juntas, configuración, sectores, calles, tipos de tarifa, tarifas y consulta de bitácora integrados |
+| Operaciones Backend | Juntas, configuración, sectores, calles, tipos/tarifas, calendario de distribución y bitácora integrados |
 | Auditoría | Escritor común; modificación y bitácora en una transacción, con actor/junta/IP |
-| Frontend conectado | Autenticación, perfil y administración de usuarios/roles |
-| Base de development | Contrato adaptado: 28 tablas, 237 columnas de tablas y 7 vistas; metadatos verificados en solo lectura |
-| Última verificación registrada | 153 pruebas backend y 12 E2E aprobadas; tipos, lint y compilaciones correctos, con advertencias existentes de frontend |
+| Frontend conectado | Autenticación, perfil, usuarios/roles, juntas/configuración, catálogos, calendario y bitácora |
+| Base de development | Referencia del 5 de noviembre: 31 tablas, 291 columnas de tablas y 14 vistas; introspección y comprobación de arranque en solo lectura |
+| Última verificación registrada | 163 pruebas backend y 20 E2E aprobadas; tipos, lint y compilaciones correctos, con advertencias existentes de frontend |
 
-**No está cerrada todavía la aceptación del sprint.** Falta validar los recorridos con las cuentas de Neon, el login de aplicación, el correo real, la concurrencia y QA. Las pantallas operativas de juntas/catálogos/bitácora aún requieren conexión al backend. Calendario y registro público siguen pendientes de definición; abonados y pagos corresponden a otros sprints.
+**No está cerrada todavía la aceptación del sprint.** Falta validar los recorridos con las cuentas de Neon, el login de aplicación, el correo real, la concurrencia y QA. Las pantallas operativas y la programación del calendario ya consumen la API; su validación automática usa una base local aislada. Registro público sigue pendiente de definición; abonados y pagos corresponden a otros sprints.
 
-El usuario asumió completar también los bloques pendientes de Astrid y Miguel. La adaptación actual permanece local, pendiente de commits autorizados y publicación por el usuario. Ver [lista única de pendientes y orden de cierre](docs/GUIA_TECNICA.md#cierre).
+El usuario asumió completar también los bloques pendientes de Astrid y Miguel. La integración anterior se fusionó en `develop`; la nueva conexión de pantallas (incluido el calendario) permanece local, pendiente de commit y PR a `develop`. Ver [lista única de pendientes y orden de cierre](docs/GUIA_TECNICA.md#cierre).
+
+## Cómo trabajamos
+
+- **Carriles:** Frontend, Backend, DBA, QA y Docs/CI. Cada quien modifica solo su área; si necesita algo de otra, abre una solicitud en `docs/solicitudes/<area>/`.
+- **Ramas y PR:** todo desarrollo entra por pull request a `develop`, aceptado por el coordinador de Backend o Frontend. Solo la coordinadora de QA abre y acepta el PR de `develop` a `main`, tras validar. Nadie hace push directo.
+- **IA:** no hace commits, PR ni cambios de infraestructura; pregunta ante la duda y planea antes de ejecutar. Detalle en [RULES.md](RULES.md).
 
 ## Stack
 
@@ -106,11 +119,14 @@ Backend/src/                    API, seguridad, módulos y auditoría
 Backend/test/                   Pruebas unitarias y SQL/HTTP
 Backend/src/db/generated-development/  Contrato DBA vigente
 Backend/database/reference/     Comportamiento SQL para fixtures
-Backend/database/proposals/     SQL histórico; no aplicar al modelo vigente
 Frontend/src/                   Interfaz React
 Frontend/e2e/                   Pruebas Playwright
 .github/workflows/              CI
 .husky/                         Verificación antes del commit
-docs/GUIA_TECNICA.md             Referencia central del equipo
-SPEC.md                         Invariantes, tareas y bugs de implementación
+RULES.md                        Reglas de trabajo del equipo
+SPEC.md                         Contrato del producto: invariantes, tareas pendientes y bugs
+docs/GUIA_TECNICA.md            Referencia técnica central
+docs/BITACORA.md                Historial de cambios
+docs/solicitudes/<area>/        Traspasos entre áreas
+docs/analisis/<area>/           Análisis completos con timestamp
 ```

@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router"
-import { ChevronsUpDownIcon, CircleUserRoundIcon, DropletIcon, ShieldIcon, UserCogIcon } from "lucide-react"
+import { ChevronsUpDownIcon, CircleUserRoundIcon, DropletIcon, ShieldIcon, UserCogIcon, ListIcon, HistoryIcon, CalendarIcon } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { NavUser } from "@/components/nav-user"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -15,6 +15,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     { title: "Mi perfil", url: "/mi-perfil", icon: CircleUserRoundIcon, allowed: true },
     { title: "Usuarios", url: "/usuarios", icon: UserCogIcon, allowed: auth.can("usuarios.ver") },
     { title: "Roles y permisos", url: "/roles-y-permisos", icon: ShieldIcon, allowed: auth.can("roles.ver") },
+    { title: "Catálogos", url: "/catalogos", icon: ListIcon, allowed: auth.can("catalogos.ver") },
+    { title: "Calendario", url: "/calendario", icon: CalendarIcon, allowed: auth.can("catalogos.ver") },
+    { title: "Bitácora", url: "/bitacora", icon: HistoryIcon, allowed: auth.can("bitacora.ver") },
   ]
   return <Sidebar collapsible="offcanvas" {...props}>
     <SidebarHeader><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild><Link to="/juntas"><DropletIcon /><span className="text-base font-semibold">JuntasAgua</span></Link></SidebarMenuButton></SidebarMenuItem>

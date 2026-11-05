@@ -4,9 +4,10 @@ export async function inspectSecuritySchema(connection: SqlConnection) {
     usuarios: ['usuario_id','junta_id','usuario','correo','contrasena_hash','primer_nombre','primer_apellido','estado','debe_cambiar_password','auth_version'],
     roles: ['rol_id','junta_id','codigo','nombre','descripcion','estado'], usuarios_roles: ['usuario_id','rol_id','junta_id'],
     juntas: ['junta_id','nombre','direccion','personeria_juridica','telefono','correo','logo','estado','fecha_creacion',
-      'meses_suspension','dia_vencimiento_mes','costo_reconexion','costo_pegue','multa_inasistencia','costo_reposicion_talonario'],
+      'meses_suspension','dia_vencimiento_mes','costo_reconexion','costo_pegue','distribucion_ciclo_dias','distribucion_horas_turno','distribucion_fecha_base','distribucion_hora_inicio'],
+    distribucion_programada:['distribucion_id','junta_id','sector_id','fecha','hora_inicio','hora_fin','estado','observaciones','inicio_real','fin_real','inicio_marcado_por','fin_marcado_por'],
     sectores: ['sector_id','junta_id','nombre','estado'], calles: ['calle_id','sector_id','nombre','estado'],
-    tipos_tarifa: ['tipo_tarifa_id','junta_id','codigo','nombre','descripcion','estado'],
+    tipos_tarifa: ['tipo_tarifa_id','junta_id','codigo','nombre','descripcion','estado','requiere_tercera_edad','requiere_cisterna'],
     tarifas: ['tarifa_id','tipo_tarifa_id','monto_mensual','vigente_desde','vigente_hasta'],
     bitacora: ['bitacora_id','junta_id','usuario_id','accion','tabla','registro_id','detalle','ip_origen','fecha'],
     auth_sesiones: ['sesion_id','usuario_id','auth_version','creada_en','ultimo_uso','expira_en','revocada_en'],
@@ -23,5 +24,7 @@ export async function inspectSecuritySchema(connection: SqlConnection) {
   }
   const exclusions = (await connection.query<{ name: string }>("SELECT conname AS name FROM pg_constraint WHERE conrelid=to_regclass('public.tarifas') AND contype='x'", [])).rows;
   if (!exclusions.some(c => c.name === 'ex_tarifas_sin_traslape')) pending.push('ex_tarifas_sin_traslape');
+  const routines=(await connection.query<{exists:boolean}>("SELECT to_regprocedure('public.sp_distribucion_generar(integer,date,date)') IS NOT NULL AS exists",[])).rows;
+  if(!routines[0]?.exists)pending.push('sp_distribucion_generar(integer,date,date)');
   return { ready: pending.length === 0, pending };
 }

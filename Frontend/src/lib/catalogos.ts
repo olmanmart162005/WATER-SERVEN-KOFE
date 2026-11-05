@@ -16,6 +16,8 @@ export type Calle = {
 }
 
 export type TipoTarifa = {
+  requiereTerceraEdad?: boolean
+  requiereCisterna?: boolean
   id: string
   nombre: string
   descripcion: string

@@ -34,8 +34,6 @@ function buildTestApp() {
         moneda: 'HNL' as const,
         costoReconexion: '200.00',
         costoPegue: '6800.00',
-        multaInasistencia: '50.00',
-        costoReposicionTalonario: '50.00',
       } : null),
     save: vi.fn(async (_id, data) => data),
   };
@@ -148,8 +146,6 @@ describe('Rutas HTTP: Juntas y Catálogos', () => {
         moneda: 'HNL',
         costoReconexion: '210.00',
         costoPegue: '7000.00',
-        multaInasistencia: '60.00',
-        costoReposicionTalonario: '55.00',
       },
     });
     expect(res.statusCode).toBe(200);

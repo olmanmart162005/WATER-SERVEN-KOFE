@@ -7,7 +7,7 @@ export const sectorSchema = z.strictObject({ juntaId:resourceId.optional(), nomb
 export const updateSectorSchema = sectorSchema.omit({juntaId:true}).partial().refine(notEmpty, 'Indique al menos un cambio');
 export const calleSchema = z.strictObject({ juntaId:resourceId.optional(), sectorId:resourceId, nombre:name.max(80), activa:z.boolean().optional() });
 export const updateCalleSchema = calleSchema.omit({juntaId:true}).partial().refine(notEmpty, 'Indique al menos un cambio');
-export const tipoTarifaSchema = z.strictObject({ juntaId:resourceId.optional(), codigo:z.string().trim().regex(/^[A-Za-z0-9_.-]{1,30}$/).optional(), nombre:name.max(60), descripcion:z.string().trim().max(200).nullable().optional(), activo:z.boolean().optional() });
+export const tipoTarifaSchema = z.strictObject({ juntaId:resourceId.optional(), codigo:z.string().trim().regex(/^[A-Za-z0-9_.-]{1,30}$/).optional(), nombre:name.max(60), descripcion:z.string().trim().max(200).nullable().optional(), activo:z.boolean().optional(), requiereTerceraEdad:z.boolean().optional(), requiereCisterna:z.boolean().optional() });
 export const updateTipoTarifaSchema = tipoTarifaSchema.omit({juntaId:true}).partial().refine(notEmpty, 'Indique al menos un cambio');
 const amount = moneySchema.refine(v => Number(v) > 0, 'El monto debe ser mayor que cero').transform(Number);
 function aliases(value: unknown) {
@@ -18,10 +18,10 @@ function aliases(value: unknown) {
   }
   return result;
 }
-const tariff = z.strictObject({juntaId:resourceId.optional(), tipoTarifaId:resourceId, montoMensual:amount, vigenteDesde:z.iso.date(), vigenteHasta:z.iso.date().nullable().optional()});
+const tariff = z.strictObject({reemplazarVigente:z.boolean().optional(),juntaId:resourceId.optional(), tipoTarifaId:resourceId, montoMensual:amount, vigenteDesde:z.iso.date(), vigenteHasta:z.iso.date().nullable().optional()});
 const validRange = (v: {vigenteDesde?:string; vigenteHasta?:string|null}) => !v.vigenteDesde || !v.vigenteHasta || v.vigenteHasta >= v.vigenteDesde;
 export const tarifaSchema = z.preprocess(aliases, tariff.refine(validRange, 'Vigencia invalida'));
-export const updateTarifaSchema = z.preprocess(aliases, tariff.omit({juntaId:true}).partial().refine(notEmpty, 'Indique al menos un cambio').refine(validRange, 'Vigencia invalida'));
+export const updateTarifaSchema = z.preprocess(aliases, tariff.omit({juntaId:true,reemplazarVigente:true}).partial().refine(notEmpty, 'Indique al menos un cambio').refine(validRange, 'Vigencia invalida'));
 export const estadoCatalogoSchema = z.preprocess(value => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const result={...value} as Record<string, unknown>;

@@ -48,7 +48,7 @@ En CI se rechazan pruebas marcadas con `test.only` y se genera un reporte HTML. 
 
 El access token se conserva en memoria y la cookie HttpOnly restaura la sesión al recargar. Los menús y las rutas reflejan permisos; el backend verifica la autorización en cada operación.
 
-La selección de junta sirve para establecer contexto. El CRUD de juntas, catálogos y módulos de abonados y pagos no se conectan en esta entrega. El [contrato de seguridad](../docs/GUIA_TECNICA.md#seguridad) y la [guía manual](../docs/GUIA_TECNICA.md#pruebas-manuales) describen los flujos disponibles.
+La selección de junta establece el contexto. Las pantallas de juntas/configuración, catálogos, calendario de distribución y bitácora ya consumen la API, con accesos según permisos y sin datos simulados en esas pantallas. Calendario permite programar/editar/cancelar turnos por fecha y generarlos desde el ciclo DBA; la ejecución real de turnos queda fuera de esta integración. Abonados y pagos también quedan fuera. El [contrato de seguridad](../docs/GUIA_TECNICA.md#seguridad) y la [guía manual](../docs/GUIA_TECNICA.md#pruebas-manuales) describen los flujos disponibles.
 
 ## Modelo DBA vigente
 
@@ -58,4 +58,4 @@ Superadmin administra la plataforma y admin_jN administra usuarios de N. Tesorer
 fontanero, cobrador y códigos desconocidos no tienen administración de usuarios/roles.
 
 La demo actual usa `Backend/.local/security-demo-development/` y los E2E usan
-`Backend/.local/security-e2e-development/`. Las carpetas anteriores se conservan y no se convierten automáticamente.
+`Backend/.local/security-e2e-<UUID>/`, nueva por ejecución. Las carpetas anteriores se conservan y no se convierten automáticamente.

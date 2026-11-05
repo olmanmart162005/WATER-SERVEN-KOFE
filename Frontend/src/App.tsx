@@ -11,6 +11,7 @@ import AppLayout from "@/layouts/app-layout"
 import ConexionPage from "@/pages/conexion"
 import AbonadosPage from "@/pages/abonados"
 import CatalogosPage from "@/pages/catalogos"
+import CalendarioPage from "@/pages/calendario"
 import ChangePasswordPage from "@/pages/change-password"
 import ForgotPasswordPage from "@/pages/forgot-password"
 import JuntasPage from "@/pages/juntas"
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="abonados/conexiones/:codigo" element={<ConexionPage />} />
           </Route>
           <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="catalogos" element={<CatalogosPage />} /></Route>
+          <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="calendario" element={<CalendarioPage />} /></Route>
           <Route path="mi-perfil" element={<MiPerfilPage />} />
           <Route path="preferencias" element={<PreferencesPage />} />
           <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>
