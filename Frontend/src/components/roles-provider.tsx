@@ -14,7 +14,7 @@ export function RolesProvider({ children }: { children: React.ReactNode }) {
   const allowed = useApiResource<ApiRole[]>(enabled && auth.juntaId && auth.can("roles.ver") ? `/juntas/${auth.juntaId}/roles` : null, auth.identityKey)
   const global = useApiResource<ApiRole[]>(enabled && root ? "/roles" : null, auth.identityKey)
   const permissions = useApiResource<Permission[]>(enabled && root ? "/permisos" : null, auth.identityKey)
-  return <RolesContext.Provider value={{ roles: root ? global.data ?? [] : allowed.data ?? [], allowedRoles: allowed.data ?? [], permissions: permissions.data ?? [],
+  return <RolesContext.Provider value={{ roles: root ? global.data ?? [] : allowed.data ?? [], allowedRoles: (allowed.data ?? []).filter(role => role.active), permissions: permissions.data ?? [],
     loading: allowed.loading || global.loading || permissions.loading, error: allowed.error || global.error || permissions.error,
     reload: () => { allowed.reload(); global.reload(); permissions.reload() } }}>{children}</RolesContext.Provider>
 }

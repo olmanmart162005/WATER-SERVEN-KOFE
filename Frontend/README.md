@@ -48,4 +48,14 @@ En CI se rechazan pruebas marcadas con `test.only` y se genera un reporte HTML. 
 
 El access token se conserva en memoria y la cookie HttpOnly restaura la sesión al recargar. Los menús y las rutas reflejan permisos; el backend verifica la autorización en cada operación.
 
-La selección de junta sirve para establecer contexto. El CRUD de juntas, catálogos y módulos de abonados y pagos no se conectan en esta entrega. El [contrato de seguridad](../Backend/SECURITY.md) y la [guía manual](../Backend/PRUEBAS_MANUALES_SPRINT1.md) describen los flujos disponibles.
+La selección de junta sirve para establecer contexto. El CRUD de juntas, catálogos y módulos de abonados y pagos no se conectan en esta entrega. El [contrato de seguridad](../docs/GUIA_TECNICA.md#seguridad) y la [guía manual](../docs/GUIA_TECNICA.md#pruebas-manuales) describen los flujos disponibles.
+
+## Modelo DBA vigente
+
+Cada cuenta pertenece a una sola junta. Los formularios separan primer/segundo nombre y primer/segundo
+apellido. La edición de roles muestra capacidades de solo lectura; no hay catálogo mutable de permisos.
+Superadmin administra la plataforma y admin_jN administra usuarios de N. Tesorero, secretario,
+fontanero, cobrador y códigos desconocidos no tienen administración de usuarios/roles.
+
+La demo actual usa `Backend/.local/security-demo-development/` y los E2E usan
+`Backend/.local/security-e2e-development/`. Las carpetas anteriores se conservan y no se convierten automáticamente.

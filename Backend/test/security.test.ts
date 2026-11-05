@@ -1,5 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
+import { initializeDevelopmentFixture,seedDevelopmentFixture } from '../scripts/development-fixture.js';
+import { is } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { inspectSecuritySchema } from '../src/security/schema-readiness.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { QueryResultRow } from 'pg';
@@ -9,7 +14,7 @@ import { SecurityRepository, type SqlPool } from '../src/security/repository.js'
 import { defaultSecuritySettings, SecurityService } from '../src/security/service.js';
 import { testConfig } from './helpers.js';
 import { getTableConfig } from 'drizzle-orm/pg-core';
-import * as generatedSchema from '../src/db/generated/schema.js';
+import * as generatedSchema from '../src/db/generated-development/schema.js';
 
 const password = 'Temporal.segura.2026!';
 const nextPassword = 'Nueva.segura.2026!!';
@@ -43,14 +48,8 @@ async function login(username = 'admin') {
 const refresh = (cookie: string, reqOrigin = origin) => app.inject({ method: 'POST', url: '/auth/refresh', headers: { origin: reqOrigin, cookie } });
 
 beforeAll(async () => {
-  db = new PGlite();
-  const schema = await readFile(new URL('../src/db/generated/0000_eager_dragon_lord.sql', import.meta.url), 'utf8');
-  // Drizzle protege el SQL introspectado con un comentario exterior. Solo el fixture local lo ejecuta.
-  const start = schema.indexOf('/*');
-  const end = schema.lastIndexOf('*/');
-  if (start < 0 || end <= start) throw new Error('El snapshot SQL de pruebas cambió de formato');
-  await db.exec(schema.slice(start + 2, end));
-  await db.exec(await readFile(new URL('../database/proposals/001_security.sql', import.meta.url), 'utf8'));
+  db = new PGlite({extensions:{btree_gist}});
+  await initializeDevelopmentFixture(db);
   hash = await hashPassword(password);
   service = await SecurityService.create(new SecurityRepository(new EmbeddedPool()), 'testing-secret-with-at-least-thirty-two-bytes', {
     async sendReset(email, token) { if (mailFails) throw new Error('offline'); mails.push({ email, token }); },
@@ -63,21 +62,11 @@ beforeEach(async () => {
   now = new Date();
   mails.length = 0;
   mailFails = false;
-  await db.exec(`TRUNCATE public.usuarios,public.juntas,public.roles,public.permisos RESTART IDENTITY CASCADE;
-    INSERT INTO public.juntas(junta_id,nombre,activa) VALUES(1,'Junta A',true),(2,'Junta B',true),(3,'Inactiva',false);
-    INSERT INTO public.roles(rol_id,codigo,nombre) VALUES(1,'ADMIN','Administrador'),(2,'LECTOR','Lector'),(3,'FINANZAS','Finanzas');
-    INSERT INTO public.permisos(permiso_id,codigo) VALUES(1,'usuarios.ver'),(2,'usuarios.crear'),(3,'usuarios.editar'),(4,'usuarios.asignar_roles'),(5,'roles.ver'),(6,'finanzas.editar');
-    INSERT INTO public.rol_permiso(rol_id,permiso_id) SELECT 1,generate_series(1,5);
-    INSERT INTO public.rol_permiso VALUES(2,1),(2,5),(3,6);
-    INSERT INTO public.junta_roles_asignables VALUES(1,1),(1,2),(1,3),(2,1),(2,2),(3,1);`);
-  for (const [id, username, superadmin, active] of [[1, 'root', true, true], [2, 'admin', false, true], [3, 'lector', false, true], [4, 'otra', false, true], [5, 'inactivo', false, false]] as const) {
-    await db.query(`INSERT INTO public.usuarios(usuario_id,nombre_usuario,correo,nombre_completo,password_hash,es_superadmin,activo)
-      VALUES($1,$2,$3,$2,$4,$5,$6)`, [id, username, `${username}@example.test`, hash, superadmin, active]);
-  }
-  await db.exec(`SELECT setval(pg_get_serial_sequence('usuarios','usuario_id'),5);
-    SELECT setval(pg_get_serial_sequence('roles','rol_id'),3);
-    SELECT setval(pg_get_serial_sequence('permisos','permiso_id'),6);
-    INSERT INTO public.usuario_junta_rol(usuario_id,junta_id,rol_id) VALUES(2,1,1),(3,1,2),(3,2,2),(4,2,1);`);
+  await db.exec('TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE');
+  await seedDevelopmentFixture(db,hash);
+  await db.exec(`UPDATE usuarios SET usuario=CASE usuario_id WHEN 1 THEN 'root' WHEN 2 THEN 'admin' WHEN 3 THEN 'lector' WHEN 4 THEN 'otra' WHEN 5 THEN 'inactivo' ELSE usuario END;
+    UPDATE usuarios SET correo=usuario||'@example.test';`);
+
 });
 afterAll(async () => { await app?.close(); await db?.close(); });
 
@@ -157,45 +146,51 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
     const session = await login();
     expect((await app.inject({ url: '/juntas/1/usuarios', headers: headers(session.accessToken) })).statusCode).toBe(200);
     expect((await app.inject({ url: '/juntas/2/usuarios', headers: headers(session.accessToken) })).statusCode).toBe(403);
-    expect((await app.inject({ method: 'PATCH', url: '/juntas/2/usuarios/4/membresia', headers: headers(session.accessToken), payload: { active: false } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'PATCH', url: '/juntas/2/usuarios/4/estado', headers: headers(session.accessToken), payload: { active: false } })).statusCode).toBe(403);
   });
-  it('V4: membresía revocada y cuenta global desactivada surten efecto inmediato', async () => {
-    const session = await login();
-    await db.exec('UPDATE usuario_junta_rol SET activo=false WHERE usuario_id=2');
-    expect((await app.inject({ url: '/juntas/1/usuarios', headers: headers(session.accessToken) })).statusCode).toBe(403);
-    await db.exec('UPDATE usuarios SET activo=false WHERE usuario_id=2');
-    expect((await app.inject({ url: '/auth/me', headers: headers(session.accessToken) })).statusCode).toBe(401);
+  it('V4: rol revocado y cuenta desactivada surten efecto inmediato', async()=>{
+    const session=await login();
+    await db.exec('DELETE FROM usuarios_roles WHERE usuario_id=2');
+    expect((await app.inject({url:'/juntas/1/usuarios',headers:headers(session.accessToken)})).statusCode).toBe(403);
+    await db.exec("UPDATE usuarios SET estado='inactivo' WHERE usuario_id=2");
+    expect((await app.inject({url:'/auth/me',headers:headers(session.accessToken)})).statusCode).toBe(401);
   });
-  it('V4: permisos retirados no permanecen en el JWT', async () => {
-    const session = await login();
-    await db.exec('DELETE FROM rol_permiso WHERE rol_id=1 AND permiso_id=1');
-    expect((await app.inject({ url: '/juntas/1/usuarios', headers: headers(session.accessToken) })).statusCode).toBe(403);
+
+  it('V4,V23: rol inactivo pierde privilegios sin confiar en JWT',async()=>{
+    const session=await login();
+    await db.exec("UPDATE roles SET estado='inactivo' WHERE rol_id=2");
+    expect((await app.inject({url:'/juntas/1/usuarios',headers:headers(session.accessToken)})).statusCode).toBe(403);
   });
-  it('V4,V5: baja local conserva acceso a la otra junta', async () => {
-    const admin = await login();
-    const reader = await login('lector');
-    expect((await app.inject({ method: 'PATCH', url: '/juntas/1/usuarios/3/membresia', headers: headers(admin.accessToken), payload: { active: false } })).statusCode).toBe(200);
-    expect((await app.inject({ url: '/juntas/1/usuarios', headers: headers(reader.accessToken) })).statusCode).toBe(403);
-    expect((await app.inject({ url: '/juntas/2/usuarios', headers: headers(reader.accessToken) })).statusCode).toBe(200);
+
+  it('V4,V24: tesorero conserva perfil pero no administra ni cambia de junta',async()=>{
+    const session=await login('lector');
+    expect((await app.inject({url:'/auth/me',headers:headers(session.accessToken)})).statusCode).toBe(200);
+    for(const id of [1,2]) expect((await app.inject({url:`/juntas/${id}/usuarios`,headers:headers(session.accessToken)})).statusCode).toBe(403);
+    expect((await app.inject({url:'/juntas',headers:headers(session.accessToken)})).json().map((j:{id:number})=>j.id)).toEqual([1]);
+    const inactive=await app.inject({method:'POST',url:'/auth/login',payload:{login:'demo.junta_inactiva',password}});
+    expect(inactive.statusCode).toBe(401);
   });
-  it('V5: admin no edita roles globales ni se autoasigna privilegios', async () => {
-    const admin = await login();
-    expect((await app.inject({ method: 'PUT', url: '/roles/1/permisos', headers: headers(admin.accessToken), payload: { permissionIds: [6] } })).statusCode).toBe(403);
-    expect((await app.inject({ method: 'PUT', url: '/juntas/1/usuarios/2/roles', headers: headers(admin.accessToken), payload: { roleIds: [3] } })).statusCode).toBe(403);
-    expect((await app.inject({ method: 'PUT', url: '/juntas/1/usuarios/3/roles', headers: headers(admin.accessToken), payload: { roleIds: [3] } })).statusCode).toBe(403);
+
+  it('V5: admin no edita catálogo, se autoasigna ni concede superadmin',async()=>{
+    const admin=await login();
+    expect((await app.inject({method:'POST',url:'/roles',headers:headers(admin.accessToken),payload:{code:'test',name:'Test',juntaId:1}})).statusCode).toBe(403);
+    for(const [user,roles] of [[2,[3]],[3,[1]],[3,[4]]] as const) expect((await app.inject({method:'PUT',url:`/juntas/1/usuarios/${user}/roles`,headers:headers(admin.accessToken),payload:{roleIds:roles}})).statusCode).toBe(403);
+    expect((await app.inject({method:'PUT',url:'/juntas/1/usuarios/3/roles',headers:headers(admin.accessToken),payload:{roleIds:[2]}})).statusCode).toBe(200);
   });
-  it('V5: superadmin administra roles, permisos y whitelist', async () => {
-    const root = await login('root');
-    const role = await app.inject({ method: 'POST', url: '/roles', headers: headers(root.accessToken), payload: { code: 'NUEVO', name: 'Nuevo' } });
-    expect(role.statusCode, role.body).toBe(201);
-    expect((await app.inject({ method: 'PUT', url: `/roles/${role.json().id}/permisos`, headers: headers(root.accessToken), payload: { permissionIds: [1] } })).statusCode).toBe(200);
-    expect((await app.inject({ method: 'PUT', url: '/juntas/1/roles', headers: headers(root.accessToken), payload: { roleIds: [1, 2, 3, role.json().id] } })).statusCode).toBe(200);
-    expect((await app.inject({ url: '/permisos', headers: headers(root.accessToken) })).statusCode).toBe(200);
-    expect((await app.inject({ url: '/roles', headers: headers(root.accessToken) })).statusCode).toBe(200);
+
+  it('V5,V23: superadmin crea rol por junta; desconocido no obtiene permisos',async()=>{
+    const root=await login('root');
+    const role=await app.inject({method:'POST',url:'/roles',headers:headers(root.accessToken),payload:{code:'nuevo',name:'Nuevo',juntaId:1}});
+    expect(role.statusCode,role.body).toBe(201);
+    const roles=(await app.inject({url:'/juntas/1/roles',headers:headers(root.accessToken)})).json();
+    expect(roles.find((r:{id:number})=>r.id===role.json().id).permissions).toEqual([]);
+    expect((await app.inject({method:'PUT',url:'/juntas/2/usuarios/3/roles',headers:headers(root.accessToken),payload:{roleIds:[4]}})).statusCode).toBe(404);
+    expect((await app.inject({method:'PUT',url:'/juntas/1/usuarios/1/roles',headers:headers(root.accessToken),payload:{roleIds:[2]}})).statusCode).toBe(409);
   });
+
   it('V5,V8: crear usuario fuerza cambio inicial y rechaza campos de elevación', async () => {
     const admin = await login();
-    const body = { username: 'nuevo', email: 'nuevo@example.test', name: 'Nuevo', password, roleIds: [2] };
+    const body = { username: 'nuevo', email: 'nuevo@example.test', firstName: 'Nuevo', lastName: 'Usuario', password, roleIds: [2] };
     expect((await app.inject({ method: 'POST', url: '/juntas/1/usuarios', headers: headers(admin.accessToken), payload: { ...body, superadmin: true } })).statusCode).toBe(400);
     const created = await app.inject({ method: 'POST', url: '/juntas/1/usuarios', headers: headers(admin.accessToken), payload: body });
     expect(created.statusCode, created.body).toBe(201);
@@ -238,7 +233,7 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
   });
   it('V6: cambiar credenciales fuera de la API invalida enlaces de recuperación previos', async () => {
     await service.forgotPassword('admin@example.test');
-    await db.query('UPDATE usuarios SET password_hash=$1 WHERE usuario_id=2', [await hashPassword(nextPassword)]);
+    await db.query('UPDATE usuarios SET contrasena_hash=$1 WHERE usuario_id=2', [await hashPassword(nextPassword)]);
     await expect(service.resetPassword(mails[0]!.token, 'Otra.segura.2026!!!')).rejects.toMatchObject({ statusCode: 400 });
   });
   it('V6: cambio de contraseña exige la actual y no permite repetirla', async () => {
@@ -251,9 +246,9 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
     await db.exec(`CREATE FUNCTION test_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit offline'; END $$;
       CREATE TRIGGER test_audit BEFORE INSERT ON bitacora FOR EACH ROW EXECUTE FUNCTION test_reject_audit();`);
     try {
-      const result = await app.inject({ method: 'POST', url: '/juntas/1/usuarios', headers: headers(admin.accessToken), payload: { username: 'rollback', email: 'rollback@example.test', name: 'Rollback', password, roleIds: [2] } });
+      const result = await app.inject({ method: 'POST', url: '/juntas/1/usuarios', headers: headers(admin.accessToken), payload: { username: 'rollback', email: 'rollback@example.test', firstName: 'Rollback', lastName: 'Usuario', password, roleIds: [2] } });
       expect(result.statusCode).toBe(500);
-      expect((await db.query("SELECT 1 FROM usuarios WHERE nombre_usuario='rollback'")).rows).toHaveLength(0);
+      expect((await db.query("SELECT 1 FROM usuarios WHERE usuario='rollback'")).rows).toHaveLength(0);
     } finally { await db.exec('DROP TRIGGER test_audit ON bitacora; DROP FUNCTION test_reject_audit();'); }
   });
   it('V9: refresh exige Origin permitido y no admite origen externo', async () => {
@@ -272,13 +267,18 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
       expect(blocked.json().error.code).toBe('TOO_MANY_REQUESTS');
     } finally { await limited.close(); }
   });
-  it('V10: FK impide roles no habilitados y unicidad normalizada impide duplicados', async () => {
-    await expect(db.query('INSERT INTO usuario_junta_rol(usuario_id,junta_id,rol_id) VALUES(2,2,3)')).rejects.toMatchObject({ code: '23503' });
-    await expect(db.query(`INSERT INTO usuarios(nombre_usuario,correo,nombre_completo,password_hash) VALUES(' ADMIN ','new@example.test','Duplicado',$1)`, [hash])).rejects.toMatchObject({ code: '23505' });
+  it('V10,V25: snapshot DBA verifica 28 tablas, triggers y FK que rechazan cruces',async()=>{
+    expect((await inspectSecuritySchema(new EmbeddedPool())).ready).toBe(true);
+    const count=await db.query<{n:number}>("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
+    expect(count.rows[0]!.n).toBe(28);
+    await expect(db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(2,2,4)')).rejects.toMatchObject({code:'23503'});
+    await expect(db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(2,1,4)')).rejects.toMatchObject({code:'23503'});
+    await expect(db.query("INSERT INTO usuarios(usuario,correo,junta_id,primer_nombre,primer_apellido,contrasena_hash) VALUES(' ADMIN ','new@example.test',1,'Dup','Usuario',$1)",[hash])).rejects.toMatchObject({code:'23505'});
   });
+
   it('V2,V10: el trigger invalida sesiones ante cambios externos de contraseña', async () => {
     const session = await login();
-    await db.query('UPDATE usuarios SET password_hash=$1 WHERE usuario_id=2', [await hashPassword(nextPassword)]);
+    await db.query('CALL sp_usuario_cambiar_password(2,$1)', [await hashPassword(nextPassword)]);
     expect((await app.inject({ url: '/auth/me', headers: headers(session.accessToken) })).statusCode).toBe(401);
   });
   it('contrato OpenAPI publica seguridad y rutas del módulo', async () => {
@@ -288,8 +288,9 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
     expect(spec.paths['/juntas/{juntaId}/usuarios']).toBeDefined();
   });
   it('V11: todas las FK TypeScript coinciden con el catálogo canónico', async () => {
-    const catalog = JSON.parse(await readFile(new URL('../src/db/generated/catalog-constraints.json', import.meta.url), 'utf8'));
+    const catalog = JSON.parse(await readFile(new URL('../src/db/generated-development/catalog-constraints.json', import.meta.url), 'utf8'));
     for (const table of Object.values(generatedSchema)) {
+      if (!is(table,PgTable)) continue;
       const metadata = getTableConfig(table);
       for (const key of metadata.foreignKeys) {
         const reference = key.reference();
@@ -300,24 +301,46 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
       }
     }
   });
-  it('V5: solo superadmin edita cuentas globales y no retira su propio acceso', async () => {
-    const admin = await login();
-    const root = await login('root');
-    expect((await app.inject({ method: 'PATCH', url: '/usuarios/3', headers: headers(admin.accessToken), payload: { superadmin: true } })).statusCode).toBe(403);
-    expect((await app.inject({ method: 'PATCH', url: '/usuarios/1', headers: headers(root.accessToken), payload: { active: false } })).statusCode).toBe(409);
-    const reader = await login('lector');
-    expect((await app.inject({ method: 'PATCH', url: '/usuarios/3', headers: headers(root.accessToken), payload: { name: 'Nombre corregido' } })).statusCode).toBe(200);
-    expect((await app.inject({ url: '/auth/me', headers: headers(reader.accessToken) })).statusCode).toBe(401);
-    expect((await app.inject({ url: '/usuarios', headers: headers(root.accessToken) })).statusCode).toBe(200);
+  it('V5: solo superadmin edita datos de cuentas y no desactiva su propio acceso',async()=>{
+    const admin=await login();const root=await login('root');const other=await login('lector');
+    expect((await app.inject({method:'PATCH',url:'/usuarios/3',headers:headers(admin.accessToken),payload:{firstName:'Cambio'}})).statusCode).toBe(403);
+    expect((await app.inject({method:'PATCH',url:'/usuarios/1',headers:headers(root.accessToken),payload:{active:false}})).statusCode).toBe(409);
+    expect((await app.inject({method:'PATCH',url:'/usuarios/3',headers:headers(root.accessToken),payload:{firstName:'Corregido'}})).statusCode).toBe(200);
+    expect((await app.inject({url:'/auth/me',headers:headers(other.accessToken)})).statusCode).toBe(401);
   });
-  it('V5: editar perfil propio conserva sesión; los permisos globales tienen códigos inmutables', async () => {
-    const admin = await login();
-    expect((await app.inject({ method: 'PATCH', url: '/auth/me', headers: headers(admin.accessToken), payload: { name: 'Mi nombre' } })).statusCode).toBe(200);
-    expect((await app.inject({ url: '/auth/me', headers: headers(admin.accessToken) })).json().user.name).toBe('Mi nombre');
-    const root = await login('root');
-    const created = await app.inject({ method: 'POST', url: '/permisos', headers: headers(root.accessToken), payload: { code: 'catalogos.ver', description: 'Consultar' } });
-    expect(created.statusCode).toBe(201);
-    expect((await app.inject({ method: 'PATCH', url: `/permisos/${created.json().id}`, headers: headers(root.accessToken), payload: { code: 'otro' } })).statusCode).toBe(400);
-    expect((await app.inject({ method: 'PATCH', url: `/permisos/${created.json().id}`, headers: headers(root.accessToken), payload: { description: 'Catálogos' } })).statusCode).toBe(200);
+
+  it('V5,V24: perfil usa nombres separados y no existe catálogo mutable de permisos',async()=>{
+    const admin=await login();
+    expect((await app.inject({method:'PATCH',url:'/auth/me',headers:headers(admin.accessToken),payload:{firstName:'Mi',lastName:'Nombre'}})).statusCode).toBe(200);
+    expect((await app.inject({url:'/auth/me',headers:headers(admin.accessToken)})).json().user.name).toBe('Mi Nombre');
+    const root=await login('root');
+    expect((await app.inject({method:'POST',url:'/permisos',headers:headers(root.accessToken),payload:{code:'test'}})).statusCode).toBe(404);
   });
+
+  it('V5,V24: edición de cuenta por admin solo en su junta y sin traslado ni superadmin',async()=>{
+    const admin=await login();
+    const request=(junta:number,id:number,payload:unknown)=>app.inject({method:'PATCH',url:`/juntas/${junta}/usuarios/${id}`,headers:headers(admin.accessToken),payload:payload as Record<string,unknown>});
+    expect((await request(1,3,{firstName:'Editado'})).statusCode).toBe(200);
+    expect((await request(1,4,{firstName:'Ajeno'})).statusCode).toBe(404);
+    expect((await request(2,4,{firstName:'Ajeno'})).statusCode).toBe(403);
+    expect((await request(1,3,{juntaId:2})).statusCode).toBe(400);
+    expect((await request(1,3,{superadmin:true})).statusCode).toBe(400);
+  });
+  it('V2,V23: trigger de asignación y retiro de superadmin invalida sesiones externas',async()=>{
+    const session=await login('lector');
+    await db.exec('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(3,1,1)');
+    expect((await app.inject({url:'/auth/me',headers:headers(session.accessToken)})).statusCode).toBe(401);
+    const elevated=await login('lector');
+    expect((await app.inject({url:'/auth/me',headers:headers(elevated.accessToken)})).json().user.superadmin).toBe(true);
+    await db.exec('DELETE FROM usuarios_roles WHERE usuario_id=3 AND rol_id=1');
+    expect((await app.inject({url:'/auth/me',headers:headers(elevated.accessToken)})).statusCode).toBe(401);
+  });
+  it('V11,V25: bytea, vistas y exclusión de tarifas se reconstruyen',async()=>{
+    expect(generatedSchema.juntas.logo.getSQLType()).toBe('bytea');
+    const views=await db.query<{n:number}>("SELECT count(*)::int AS n FROM information_schema.views WHERE table_schema='public'");
+    expect(views.rows[0]!.n).toBe(7);
+    const exclusion=await db.query("SELECT 1 FROM pg_constraint WHERE conname='ex_tarifas_sin_traslape' AND contype='x'");
+    expect(exclusion.rows).toHaveLength(1);
+  });
+
 });

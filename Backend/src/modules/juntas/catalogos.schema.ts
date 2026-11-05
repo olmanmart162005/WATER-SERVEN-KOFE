@@ -1,145 +1,33 @@
 import { z } from 'zod';
-
-const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-const nombreSchema = z.string().trim().min(1, 'El nombre es obligatorio');
-const idSchema = z.union([z.number().int().positive(), z.string().regex(/^\d+$/).transform(Number)]);
-const montoValueSchema = z.union([
-  z.number().nonnegative('El monto mensual debe ser mayor o igual a 0'),
-  z.string().regex(/^\d+(\.\d{1,2})?$/, 'Debe ser un monto numérico válido').transform(Number),
-]);
-
-// ========================
-// SECTORES
-// ========================
-export const sectorSchema = z.object({
-  juntaId: idSchema.optional(),
-  nombre: nombreSchema.max(80, 'El nombre del sector no puede exceder 80 caracteres'),
-  activo: z.boolean().optional(),
-});
-
-export const updateSectorSchema = z.object({
-  nombre: nombreSchema.max(80).optional(),
-  activo: z.boolean().optional(),
-});
-
-// ========================
-// CALLES
-// ========================
-export const calleSchema = z.object({
-  juntaId: idSchema.optional(),
-  sectorId: idSchema.nullable().optional(),
-  nombre: nombreSchema.max(80, 'El nombre de la calle no puede exceder 80 caracteres'),
-  activa: z.boolean().optional(),
-});
-
-export const updateCalleSchema = z.object({
-  sectorId: idSchema.nullable().optional(),
-  nombre: nombreSchema.max(80).optional(),
-  activa: z.boolean().optional(),
-});
-
-// ========================
-// TIPOS DE TARIFA
-// ========================
-export const tipoTarifaSchema = z.object({
-  juntaId: idSchema.optional(),
-  nombre: nombreSchema.max(60, 'El nombre del tipo de tarifa no puede exceder 60 caracteres'),
-  descripcion: z.string().trim().max(200, 'La descripción no puede exceder 200 caracteres').nullable().optional(),
-  activo: z.boolean().optional(),
-});
-
-export const updateTipoTarifaSchema = z.object({
-  nombre: nombreSchema.max(60).optional(),
-  descripcion: z.string().trim().max(200).nullable().optional(),
-  activo: z.boolean().optional(),
-});
-
-// ========================
-// TARIFAS CON VIGENCIA
-// ========================
-export const tarifaSchema = z.preprocess(
-  (val: any) => {
-    if (typeof val === 'object' && val !== null) {
-      return {
-        juntaId: val.juntaId,
-        tipoTarifaId: val.tipoTarifaId ?? val.tipoId,
-        montoMensual: val.montoMensual ?? val.monto,
-        vigenteDesde: val.vigenteDesde ?? val.desde,
-        vigenteHasta: val.vigenteHasta ?? val.hasta ?? null,
-      };
-    }
-    return val;
-  },
-  z.object({
-    juntaId: idSchema.optional(),
-    tipoTarifaId: idSchema,
-    montoMensual: montoValueSchema,
-    vigenteDesde: z.string().regex(dateRegex, 'Formato de fecha vigenteDesde debe ser AAAA-MM-DD'),
-    vigenteHasta: z.string().regex(dateRegex, 'Formato de fecha vigenteHasta debe ser AAAA-MM-DD').nullable().optional(),
-  }).refine(
-    (data) => !data.vigenteHasta || data.vigenteHasta >= data.vigenteDesde,
-    {
-      message: 'La fecha final no puede ser anterior a la inicial',
-      path: ['vigenteHasta'],
-    },
-  ),
-);
-
-export const updateTarifaSchema = z.preprocess(
-  (val: any) => {
-    if (typeof val === 'object' && val !== null) {
-      const res: Record<string, any> = {};
-      if (val.tipoTarifaId !== undefined || val.tipoId !== undefined) {
-        res.tipoTarifaId = val.tipoTarifaId ?? val.tipoId;
-      }
-      if (val.montoMensual !== undefined || val.monto !== undefined) {
-        res.montoMensual = val.montoMensual ?? val.monto;
-      }
-      if (val.vigenteDesde !== undefined || val.desde !== undefined) {
-        res.vigenteDesde = val.vigenteDesde ?? val.desde;
-      }
-      if (val.vigenteHasta !== undefined || val.hasta !== undefined) {
-        res.vigenteHasta = val.vigenteHasta ?? val.hasta;
-      }
-      return res;
-    }
-    return val;
-  },
-  z.object({
-    tipoTarifaId: idSchema.optional(),
-    montoMensual: montoValueSchema.optional(),
-    vigenteDesde: z.string().regex(dateRegex, 'Formato de fecha vigenteDesde debe ser AAAA-MM-DD').optional(),
-    vigenteHasta: z.string().regex(dateRegex, 'Formato de fecha vigenteHasta debe ser AAAA-MM-DD').nullable().optional(),
-  }).refine(
-    (data) => {
-      if (data.vigenteDesde && data.vigenteHasta) {
-        return data.vigenteHasta >= data.vigenteDesde;
-      }
-      return true;
-    },
-    {
-      message: 'La fecha final no puede ser anterior a la inicial',
-      path: ['vigenteHasta'],
-    },
-  ),
-);
-
-// ========================
-// ESTADO Y PARÁMETROS
-// ========================
-export const estadoCatalogoSchema = z.preprocess(
-  (val: any) => {
-    if (typeof val === 'object' && val !== null) {
-      const activeVal = val.activo ?? val.activa;
-      return { activo: activeVal };
-    }
-    return val;
-  },
-  z.object({
-    activo: z.boolean({ message: 'Debe especificar el estado booleano (activo/activa)' }),
-  }),
-);
-
+import { resourceId } from './juntas.schema.js';
+import { moneySchema } from './configuracion.schema.js';
+const name = z.string().trim().min(1);
+const notEmpty = (v: object) => Object.keys(v).length > 0;
+export const sectorSchema = z.strictObject({ juntaId:resourceId.optional(), nombre:name.max(80), activo:z.boolean().optional() });
+export const updateSectorSchema = sectorSchema.omit({juntaId:true}).partial().refine(notEmpty, 'Indique al menos un cambio');
+export const calleSchema = z.strictObject({ juntaId:resourceId.optional(), sectorId:resourceId, nombre:name.max(80), activa:z.boolean().optional() });
+export const updateCalleSchema = calleSchema.omit({juntaId:true}).partial().refine(notEmpty, 'Indique al menos un cambio');
+export const tipoTarifaSchema = z.strictObject({ juntaId:resourceId.optional(), codigo:z.string().trim().regex(/^[A-Za-z0-9_.-]{1,30}$/).optional(), nombre:name.max(60), descripcion:z.string().trim().max(200).nullable().optional(), activo:z.boolean().optional() });
+export const updateTipoTarifaSchema = tipoTarifaSchema.omit({juntaId:true}).partial().refine(notEmpty, 'Indique al menos un cambio');
+const amount = moneySchema.refine(v => Number(v) > 0, 'El monto debe ser mayor que cero').transform(Number);
+function aliases(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const result = {...value} as Record<string, unknown>;
+  for (const [old, canonical] of Object.entries({tipoId:'tipoTarifaId', monto:'montoMensual', desde:'vigenteDesde', hasta:'vigenteHasta'})) {
+    if (old in result) { if (canonical in result) return value; result[canonical]=result[old]; delete result[old]; }
+  }
+  return result;
+}
+const tariff = z.strictObject({juntaId:resourceId.optional(), tipoTarifaId:resourceId, montoMensual:amount, vigenteDesde:z.iso.date(), vigenteHasta:z.iso.date().nullable().optional()});
+const validRange = (v: {vigenteDesde?:string; vigenteHasta?:string|null}) => !v.vigenteDesde || !v.vigenteHasta || v.vigenteHasta >= v.vigenteDesde;
+export const tarifaSchema = z.preprocess(aliases, tariff.refine(validRange, 'Vigencia invalida'));
+export const updateTarifaSchema = z.preprocess(aliases, tariff.omit({juntaId:true}).partial().refine(notEmpty, 'Indique al menos un cambio').refine(validRange, 'Vigencia invalida'));
+export const estadoCatalogoSchema = z.preprocess(value => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const result={...value} as Record<string, unknown>;
+  if ('activa' in result && !('activo' in result)) {result.activo=result.activa;delete result.activa;}
+  return result;
+}, z.strictObject({activo:z.boolean()}));
 export type SectorInput = z.infer<typeof sectorSchema>;
 export type UpdateSectorInput = z.infer<typeof updateSectorSchema>;
 export type CalleInput = z.infer<typeof calleSchema>;

@@ -16,7 +16,7 @@ export default function MiPerfilPage() {
   const auth = useAuth()
   const navigate = useNavigate()
   const user = auth.session!.user
-  const [name, setName] = useState(user.name)
+  const [names, setNames] = useState({firstName:user.firstName,middleName:user.middleName,lastName:user.lastName,secondLastName:user.secondLastName})
   const [password, setPassword] = useState({ actual: "", nueva: "", confirmar: "" })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -30,15 +30,15 @@ export default function MiPerfilPage() {
     <div className="space-y-6 lg:col-span-2">
       {message && <p role="status" className="text-success">{message}</p>}{error && <p role="alert" className="text-destructive">{error}</p>}
       <Card><CardContent><h2 className="mb-4 text-lg font-semibold">Datos personales</h2><form className="space-y-4" onSubmit={async (event) => {
-        event.preventDefault(); if (busy || !name.trim()) return
+        event.preventDefault(); if (busy || (!names.firstName.trim() || !names.lastName.trim())) return
         setBusy(true); setMessage(null); setError(null)
-        try { await api("/auth/me", { method: "PATCH", body: jsonBody({ name }) }); await syncProfile(); setMessage("Nombre actualizado") }
+        try { await api("/auth/me", { method: "PATCH", body: jsonBody(names) }); await syncProfile(); setMessage("Nombre actualizado") }
         catch (reason) { setError((reason as Error).message) } finally { setBusy(false) }
       }}><div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2"><Label htmlFor="nombre">Nombre completo</Label><Input id="nombre" required maxLength={150} disabled={busy} value={name} onChange={(event) => setName(event.target.value)} /></div>
+        {([{key:"firstName",label:"Primer nombre",required:true},{key:"middleName",label:"Segundo nombre",required:false},{key:"lastName",label:"Primer apellido",required:true},{key:"secondLastName",label:"Segundo apellido",required:false}] as const).map(field=><div key={field.key} className="space-y-2"><Label htmlFor={field.key}>{field.label}</Label><Input id={field.key} required={field.required} maxLength={150} disabled={busy} value={names[field.key]} onChange={e=>setNames({...names,[field.key]:e.target.value})} /></div>)}
         <div className="space-y-2"><Label htmlFor="correo">Correo</Label><Input id="correo" type="email" value={user.email} readOnly /></div>
         <div className="space-y-2"><Label htmlFor="usuario">Nombre de usuario</Label><Input id="usuario" value={user.username} readOnly /></div>
-      </div><p className="text-sm text-muted-foreground">Los cambios de correo y nombre de usuario los gestiona un superadministrador.</p><div className="flex justify-end"><Button type="submit" disabled={busy || !name.trim() || name === user.name}><CheckIcon />Guardar datos</Button></div></form></CardContent></Card>
+      </div><p className="text-sm text-muted-foreground">Los cambios de correo y nombre de usuario los gestiona un superadministrador.</p><div className="flex justify-end"><Button type="submit" disabled={busy || (!names.firstName.trim() || !names.lastName.trim()) || Object.entries(names).every(([key,value])=>value===user[key as keyof typeof names])}><CheckIcon />Guardar datos</Button></div></form></CardContent></Card>
       <Card><CardContent><h2 className="mb-4 text-lg font-semibold">Cambiar contraseña</h2><form className="space-y-4" onSubmit={async (event) => {
         event.preventDefault(); if (busy || !passwordValid) return
         setBusy(true); setMessage(null); setError(null)

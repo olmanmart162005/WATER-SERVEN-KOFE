@@ -32,6 +32,7 @@ export type CalleRecord = {
 };
 
 export type TipoTarifaRecord = {
+  codigo?: string;
   tipoTarifaId: number;
   juntaId: number;
   nombre: string;
