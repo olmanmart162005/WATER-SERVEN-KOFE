@@ -4,13 +4,13 @@ import type { CreateJuntaInput, UpdateJuntaInput } from './juntas.schema.js';
 export type JuntaRecord = {
   id: number;
   nombre: string;
-  departamento: string | null;
-  municipio: string | null;
+  departamento?: string | null;
+  municipio?: string | null;
   direccion?: string | null;
   personeriaJuridica?: string | null;
   telefono?: string | null;
   correo?: string | null;
-  logoUrl?: string | null;
+  logoBase64?: string | null;
   activa: boolean;
   fechaCreacion?: string;
 };

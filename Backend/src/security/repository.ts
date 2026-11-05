@@ -1,3 +1,5 @@
+import { administrationPermissions, permissionsForRole } from './policy.js';
+import { writeAudit, type AuditDetail } from '../audit/write-audit.js';
 import type { QueryResultRow } from 'pg';
 import { AppError } from '../errors/app-error.js';
 
@@ -10,79 +12,83 @@ export interface SqlPool extends SqlConnection {
 export type User = {
   id: number; username: string; email: string; name: string; passwordHash: string;
   active: boolean; superadmin: boolean; mustChangePassword: boolean; authVersion: number;
+  juntaId: number; juntaActive: boolean; firstName: string; middleName: string; lastName: string; secondLastName: string;
 };
 export type Session = {
   id: string; userId: number; version: number; expiresAt: Date; lastUsed: Date; revokedAt: Date | null;
 };
-export type Identity = { userId: number; sessionId: string };
-export const userColumns = `usuario_id AS id, nombre_usuario AS username, correo AS email,
-  nombre_completo AS name, password_hash AS "passwordHash", activo AS active,
-  es_superadmin AS superadmin, debe_cambiar_password AS "mustChangePassword", auth_version AS "authVersion"`;
+export type Identity = { userId: number; sessionId: string; ip?: string };
+export const userColumns = `u.usuario_id AS id,u.usuario AS username,u.correo AS email,
+  concat_ws(' ',u.primer_nombre,u.segundo_nombre,u.primer_apellido,u.segundo_apellido) AS name,
+  u.primer_nombre AS "firstName",coalesce(u.segundo_nombre,'') AS "middleName",
+  u.primer_apellido AS "lastName",coalesce(u.segundo_apellido,'') AS "secondLastName",
+  u.contrasena_hash AS "passwordHash",u.estado='activo' AS active,u.junta_id AS "juntaId",
+  j.estado='activo' AS "juntaActive",
+  EXISTS(SELECT 1 FROM public.usuarios_roles ur JOIN public.roles r ON r.rol_id=ur.rol_id AND r.junta_id=ur.junta_id
+    WHERE ur.usuario_id=u.usuario_id AND ur.junta_id=u.junta_id AND r.codigo='superadmin' AND r.estado='activo') AS superadmin,
+  u.debe_cambiar_password AS "mustChangePassword",u.auth_version AS "authVersion"`;
 export function publicUser(user: User) {
-  const { passwordHash: _hash, authVersion: _version, ...safe } = user;
+  const { passwordHash: _hash, authVersion: _version, juntaActive: _juntaActive, ...safe } = user;
   return safe;
 }
 
 export class SecurityTx {
+  auditIp: string | null = null;
   constructor(readonly connection: SqlConnection) {}
   async rows<T extends QueryResultRow = QueryResultRow>(query: string, args: unknown[] = []): Promise<T[]> {
     return (await this.connection.query<T>(query, args)).rows;
   }
   async user(id: number, lock = false): Promise<User | undefined> {
-    return (await this.rows<User>(`SELECT ${userColumns} FROM public.usuarios WHERE usuario_id=$1 ${lock ? 'FOR UPDATE' : ''}`, [id]))[0];
+    return (await this.rows<User>(`SELECT ${userColumns} FROM public.usuarios u JOIN public.juntas j USING(junta_id) WHERE u.usuario_id=$1 ${lock ? 'FOR UPDATE OF u' : ''}`, [id]))[0];
   }
   async loginUser(login: string): Promise<User | undefined> {
     // Dos identidades podrían cruzar nombre_usuario y correo: el login con @ se interpreta como correo.
-    const column = login.includes('@') ? 'correo' : 'nombre_usuario';
-    return (await this.rows<User>(`SELECT ${userColumns} FROM public.usuarios WHERE lower(btrim(${column}))=lower(btrim($1)) FOR UPDATE`, [login]))[0];
+    const column = login.includes('@') ? 'correo' : 'usuario';
+    return (await this.rows<User>(`SELECT ${userColumns} FROM public.usuarios u JOIN public.juntas j USING(junta_id) WHERE lower(btrim(u.${column}))=lower(btrim($1)) FOR UPDATE OF u`, [login]))[0];
   }
   async session(id: string): Promise<Session | undefined> {
-    return (await this.rows<Session>(`SELECT sesion_id AS id, usuario_id AS "userId", version_credencial AS version,
-      vence_en AS "expiresAt", ultimo_uso AS "lastUsed", revocada_en AS "revokedAt"
+    return (await this.rows<Session>(`SELECT sesion_id AS id, usuario_id AS "userId", auth_version AS version,
+      expira_en AS "expiresAt", ultimo_uso AS "lastUsed", revocada_en AS "revokedAt"
       FROM public.auth_sesiones WHERE sesion_id=$1 FOR UPDATE`, [id]))[0];
   }
   async audit(userId: number, juntaId: number | null, action: string, table: string, recordId: number | null = null,
-    detail: Record<string, string | number | boolean | number[] | string[] | null> = {}) {
-    await this.rows(`INSERT INTO public.bitacora(usuario_id,junta_id,accion,tabla,registro_id,detalle)
-      VALUES($1,$2,$3,$4,$5,$6)`, [userId, juntaId, action, table, recordId, JSON.stringify({ module: 'security', ...detail })]);
+    detail: AuditDetail = {}, module = 'security', ip: string | null = this.auditIp) {
+    await writeAudit(this.connection, { userId, juntaId, action, table, recordId, detail, module, ip });
   }
   async memberships(userId: number) {
-    const rows = await this.rows<{ id: number; name: string; roleId: number; role: string; permission: string | null }>(`
-      SELECT j.junta_id AS id,j.nombre AS name,r.rol_id AS "roleId",r.nombre AS role,p.codigo AS permission
-      FROM public.usuario_junta_rol m JOIN public.juntas j USING(junta_id)
-      JOIN public.roles r USING(rol_id) LEFT JOIN public.rol_permiso rp USING(rol_id)
-      LEFT JOIN public.permisos p USING(permiso_id)
-      WHERE m.usuario_id=$1 AND m.activo AND j.activa ORDER BY j.junta_id,r.rol_id,p.codigo`, [userId]);
-    const juntas = new Map<number, { id: number; name: string; roles: { id: number; name: string }[]; permissions: string[] }>();
-    for (const row of rows) {
-      const junta = juntas.get(row.id) ?? { id: row.id, name: row.name, roles: [], permissions: [] };
-      if (!junta.roles.some((r) => r.id === row.roleId)) junta.roles.push({ id: row.roleId, name: row.role });
-      if (row.permission && !junta.permissions.includes(row.permission)) junta.permissions.push(row.permission);
-      juntas.set(row.id, junta);
-    }
-    return [...juntas.values()];
+    const rows = await this.rows<{ id: number; name: string; roleId: number | null; role: string; code: string }>(`
+      SELECT j.junta_id AS id,j.nombre AS name,r.rol_id AS "roleId",r.nombre AS role,r.codigo AS code
+      FROM public.usuarios u JOIN public.juntas j USING(junta_id)
+      LEFT JOIN public.usuarios_roles ur ON ur.usuario_id=u.usuario_id AND ur.junta_id=u.junta_id
+      LEFT JOIN public.roles r ON r.rol_id=ur.rol_id AND r.junta_id=u.junta_id AND r.estado='activo'
+      WHERE u.usuario_id=$1 AND u.estado='activo' AND j.estado='activo' ORDER BY r.rol_id`, [userId]);
+    if (!rows.length) return [];
+    const roles = rows.filter(r => r.roleId !== null).map(r => ({ id: r.roleId!, name: r.role }));
+    return [{ id: rows[0]!.id, name: rows[0]!.name, roles,
+      permissions: [...new Set(rows.flatMap(r => r.roleId === null ? [] : permissionsForRole(r.code, r.id)))] }];
   }
   async authorize(user: User, juntaId: number, permission: string) {
-    const junta = (await this.rows<{ active: boolean }>('SELECT activa AS active FROM public.juntas WHERE junta_id=$1', [juntaId]))[0];
+    if (!(administrationPermissions as readonly string[]).includes(permission)) {
+      throw new AppError('FORBIDDEN', 'Capacidad no definida');
+    }
+    const junta = (await this.rows<{ active: boolean }>("SELECT estado='activo' AS active FROM public.juntas WHERE junta_id=$1", [juntaId]))[0];
     if (!junta?.active) throw new AppError('FORBIDDEN', 'Junta no disponible o acceso no autorizado');
     if (user.superadmin) return;
-    const memberships = await this.memberships(user.id);
-    if (!memberships.find((j) => j.id === juntaId)?.permissions.includes(permission)) {
+    if (user.juntaId !== juntaId || !(await this.memberships(user.id))[0]?.permissions.includes(permission)) {
       throw new AppError('FORBIDDEN', 'No tiene permisos para esta acción en la junta');
     }
   }
   async rolePermissions(roleId: number): Promise<string[]> {
-    return (await this.rows<{ code: string }>(`SELECT p.codigo AS code FROM public.permisos p
-      JOIN public.rol_permiso rp USING(permiso_id) WHERE rp.rol_id=$1`, [roleId])).map((r) => r.code);
+    const role = (await this.rows<{ code: string; juntaId: number }>(`SELECT codigo AS code,junta_id AS "juntaId"
+      FROM public.roles WHERE rol_id=$1 AND estado='activo'`, [roleId]))[0];
+    return role ? permissionsForRole(role.code, role.juntaId) : [];
   }
   async checkRoles(actor: User, juntaId: number, roleIds: number[]) {
-    const allowed = await this.rows<{ id: number }>('SELECT rol_id AS id FROM public.junta_roles_asignables WHERE junta_id=$1', [juntaId]);
-    const own = new Set((await this.memberships(actor.id)).find((j) => j.id === juntaId)?.permissions ?? []);
+    const allowed = await this.rows<{ id: number; code: string }>("SELECT rol_id AS id,codigo AS code FROM public.roles WHERE junta_id=$1 AND estado='activo'", [juntaId]);
     for (const roleId of roleIds) {
-      if (!allowed.some((r) => r.id === roleId)) throw new AppError('FORBIDDEN', 'Rol no habilitado para la junta');
-      if (!actor.superadmin && (await this.rolePermissions(roleId)).some((p) => !own.has(p))) {
-        throw new AppError('FORBIDDEN', 'No puede conceder permisos superiores a los propios');
-      }
+      const role = allowed.find(r => r.id === roleId);
+      if (!role) throw new AppError('FORBIDDEN', 'Rol no disponible en esta junta');
+      if (!actor.superadmin && role.code === 'superadmin') throw new AppError('FORBIDDEN', 'No puede conceder superadministración');
     }
   }
   async revokeUserSessions(userId: number, now: Date) {
@@ -103,8 +109,10 @@ export class SecurityRepository {
     } catch (error) {
       await client.query('ROLLBACK');
       const code = (error as { code?: string }).code;
-      if (code === '23505') throw new AppError('CONFLICT', 'El usuario, correo o código ya existe');
+      if (code === '23505') throw new AppError('CONFLICT', 'El usuario, correo, nombre o código ya existe');
       if (code === '23503') throw new AppError('CONFLICT', 'La relación solicitada no está disponible');
+      if (code === '23P01') throw new AppError('CONFLICT', 'La vigencia se superpone con otra tarifa');
+      if (code === '23514' || code === '22003' || code === '22007' || code === '22008') throw new AppError('BAD_REQUEST', 'Los valores no cumplen las restricciones del registro');
       throw error;
     } finally {
       client.release();

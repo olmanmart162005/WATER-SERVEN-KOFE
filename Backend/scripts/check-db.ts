@@ -1,3 +1,4 @@
+import { databaseUrl, databaseTarget } from './database-target.mjs';
 import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
 import { sql } from 'drizzle-orm';
@@ -5,7 +6,7 @@ import { createDatabase } from '../src/db/client.js';
 
 config({ path: fileURLToPath(new URL('../.env', import.meta.url)), quiet: true });
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = databaseUrl(process.env);
 if (!connectionString) {
   console.error('Falta DATABASE_URL en Backend/.env');
   process.exit(1);
@@ -25,7 +26,7 @@ try {
     `);
   });
 
-  console.log(JSON.stringify({ connection: 'OK', schema: 'public', ...result.rows[0] }, null, 2));
+  console.log(JSON.stringify({ connection: 'OK', environment: databaseTarget(process.env).environment, schema: 'public', ...result.rows[0] }, null, 2));
 } catch {
   console.error('No se pudo verificar PostgreSQL. Revisá la conexión y los permisos de development.');
   process.exitCode = 1;

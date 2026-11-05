@@ -6,8 +6,8 @@ function createRepository(): JuntasRepository {
     {
       id: 1,
       nombre: 'Junta El Mirador',
-      departamento: 'Choluteca',
-      municipio: 'Choluteca',
+
+
       activa: true,
     },
   ];
@@ -56,8 +56,8 @@ describe('JuntasService', () => {
 
     const result = await service.create({
       nombre: 'Junta Nueva',
-      departamento: 'Choluteca',
-      municipio: 'Choluteca',
+
+
     });
 
     expect(result.id).toBe(2);

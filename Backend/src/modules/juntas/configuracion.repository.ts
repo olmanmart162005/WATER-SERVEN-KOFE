@@ -1,75 +1,15 @@
-import type { Pool } from 'pg';
+import type { SqlConnection } from '../../security/repository.js';
+import { AppError } from '../../errors/app-error.js';
 import type { ConfiguracionJuntaInput } from './configuracion.schema.js';
 import type { ConfiguracionRepository } from './configuracion.service.js';
-
-type ConfiguracionRow = {
-  meses_suspension: number;
-  dia_vencimiento_mes: number;
-  moneda: string;
-  costo_reconexion: string;
-  costo_pegue: string;
-  multa_inasistencia: string;
-  costo_reposicion_talonario: string;
-};
-
+const fields = `meses_suspension AS "mesesSuspension",dia_vencimiento_mes AS "diaVencimientoMes",'HNL' AS moneda,
+ costo_reconexion::text AS "costoReconexion",costo_pegue::text AS "costoPegue",multa_inasistencia::text AS "multaInasistencia",costo_reposicion_talonario::text AS "costoReposicionTalonario"`;
 export class PostgresConfiguracionRepository implements ConfiguracionRepository {
-  constructor(private readonly pool: Pool) {}
-
-  async findByJuntaId(juntaId: number): Promise<ConfiguracionJuntaInput | null> {
-    const result = await this.pool.query<ConfiguracionRow>(
-      `SELECT meses_suspension, dia_vencimiento_mes, moneda,
-              costo_reconexion, costo_pegue, multa_inasistencia,
-              costo_reposicion_talonario
-       FROM public.junta_configuracion
-       WHERE junta_id = $1`,
-      [juntaId],
-    );
-
-    const row = result.rows[0];
-    if (!row) return null;
-
-    return {
-      mesesSuspension: Number(row.meses_suspension),
-      diaVencimientoMes: Number(row.dia_vencimiento_mes),
-      moneda: row.moneda.trim() as 'HNL' | 'USD',
-      costoReconexion: String(row.costo_reconexion),
-      costoPegue: String(row.costo_pegue),
-      multaInasistencia: String(row.multa_inasistencia),
-      costoReposicionTalonario: String(row.costo_reposicion_talonario),
-    };
-  }
-
-  async save(
-    juntaId: number,
-    data: ConfiguracionJuntaInput,
-  ): Promise<ConfiguracionJuntaInput> {
-    await this.pool.query(
-      `INSERT INTO public.junta_configuracion (
-         junta_id, meses_suspension, dia_vencimiento_mes, moneda,
-         costo_reconexion, costo_pegue, multa_inasistencia,
-         costo_reposicion_talonario
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (junta_id) DO UPDATE SET
-         meses_suspension = EXCLUDED.meses_suspension,
-         dia_vencimiento_mes = EXCLUDED.dia_vencimiento_mes,
-         moneda = EXCLUDED.moneda,
-         costo_reconexion = EXCLUDED.costo_reconexion,
-         costo_pegue = EXCLUDED.costo_pegue,
-         multa_inasistencia = EXCLUDED.multa_inasistencia,
-         costo_reposicion_talonario = EXCLUDED.costo_reposicion_talonario`,
-      [
-        juntaId,
-        data.mesesSuspension,
-        data.diaVencimientoMes,
-        data.moneda,
-        data.costoReconexion,
-        data.costoPegue,
-        data.multaInasistencia,
-        data.costoReposicionTalonario,
-      ],
-    );
-
-    return data;
-  }
+ constructor(private readonly pool:SqlConnection) {}
+ async findByJuntaId(id:number):Promise<ConfiguracionJuntaInput|null> {return (await this.pool.query<ConfiguracionJuntaInput>(`SELECT ${fields} FROM public.juntas WHERE junta_id=$1`,[id])).rows[0]??null;}
+ async save(id:number,data:ConfiguracionJuntaInput):Promise<ConfiguracionJuntaInput> {
+   const rows=(await this.pool.query<ConfiguracionJuntaInput>(`UPDATE public.juntas SET meses_suspension=$2,dia_vencimiento_mes=$3,costo_reconexion=$4,costo_pegue=$5,multa_inasistencia=$6,costo_reposicion_talonario=$7 WHERE junta_id=$1 RETURNING ${fields}`,
+    [id,data.mesesSuspension,data.diaVencimientoMes,data.costoReconexion,data.costoPegue,data.multaInasistencia,data.costoReposicionTalonario])).rows;
+   if(!rows[0]) throw new AppError('NOT_FOUND','La junta no existe'); return rows[0];
+ }
 }
