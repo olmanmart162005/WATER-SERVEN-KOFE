@@ -1,6 +1,6 @@
 # Water 7 — Guía técnica del proyecto
 
-Documento de consulta de Backend y operación. Reúne API, seguridad, base de datos, configuración, pruebas, cierre del sprint y propuesta de despliegue. El [README](../README.md) contiene la instalación rápida y el estado resumido. Consolidación: 5 de noviembre de 2026; evidencias de implementación registradas el 4 de noviembre.
+Documento de consulta de Backend y operación. Reúne API, seguridad, base de datos, configuración, pruebas, cierre del sprint y propuesta de despliegue. El [README](../README.md) contiene la instalación rápida y el estado resumido. Actualización y evidencias locales: 5 de noviembre de 2026.
 
 ## Índice
 
@@ -153,21 +153,46 @@ Todas estas rutas requieren bearer. `:registroId` representa el ID del recurso n
 | `PATCH /juntas/:juntaId/tarifas/:registroId` | Editar tarifa y/o vigencia |
 | `GET /juntas/:juntaId/bitacora` | Consulta filtrada por junta |
 | `GET /bitacora` | Consulta global exclusiva de superadmin |
+| `GET /juntas/:juntaId/calendario` | Turnos por fecha; filtros y paginación |
+| `POST /juntas/:juntaId/calendario` | Programar turno de un sector activo, 201 |
+| `PATCH /juntas/:juntaId/calendario/:registroId` | Editar turno que sigue programado |
+| `PATCH /juntas/:juntaId/calendario/:registroId/estado` | `{estado:"cancelada"}`; conserva historial |
+| `GET/PUT /juntas/:juntaId/calendario/configuracion` | Consultar/guardar ciclo de distribución |
+| `POST /juntas/:juntaId/calendario/generar` | `{desde,hasta}`; respuesta `{generados}` |
 
 Altas de catálogos: 201. Cambios de estado: 204. El resto: 200. Swagger declara respuestas y errores por operación.
 
 | Recurso | Campos y reglas de persistencia |
 | --- | --- |
 | Junta | `nombre`, `direccion`, `personeriaJuridica`, `telefono`, `correo`, `logoBase64`, `activa`. Logo base64 hasta 350000 caracteres, almacenado como `bytea`. Se rechazan `departamento`, `municipio` y `logoUrl`, ausentes de la BD vigente. |
-| Configuración | `mesesSuspension` positivo, `diaVencimientoMes` de 1–28 y costos `costoReconexion,costoPegue,multaInasistencia,costoReposicionTalonario`. Se guarda dentro de `juntas`; importes `numeric(12,2)`, respuestas como cadenas decimales. `moneda` es HNL fijo; USD se rechaza. |
+| Configuración | `mesesSuspension` positivo, `diaVencimientoMes` de 1–28 y costos `costoReconexion,costoPegue`. Se guarda dentro de `juntas`; importes `numeric(12,2)`, respuestas como cadenas decimales. `moneda` es HNL fijo; USD se rechaza. DBA eliminó multa por inasistencia y reposición de talonario; el usuario confirmó su retiro el 5 de noviembre. Sus campos/alias se rechazan y ya no aparecen en el formulario. |
 | Sector | `nombre`, `activo?`; pertenece a la junta de la ruta. |
 | Calle | `nombre`, `sectorId` obligatorio, `activa?`. La junta se verifica mediante el sector; no existe `calles.junta_id`. |
-| Tipo de tarifa | `nombre`, `codigo?`, `descripcion?`, `activo?`. Código estable autogenerado si se omite. |
+| Tipo de tarifa | `nombre`, `codigo?`, `descripcion?`, `activo?`, `requiereTerceraEdad?`, `requiereCisterna?`. Los requisitos son booleanos, inicialmente false, y aparecen en el formulario. DBA permite solo un tipo activo por cada combinación de ambos requisitos dentro de una junta; duplicados devuelven 409. Código estable autogenerado si se omite. |
 | Tarifa | `tipoTarifaId`, `montoMensual` positivo y de hasta dos decimales, `vigenteDesde`, `vigenteHasta?` o null. La junta se verifica mediante el tipo; fechas reales y ordenadas, sin periodos superpuestos. Los extremos de vigencia son inclusivos. |
 
-Se normalizan alias antiguos de configuración (`mesesMora`, `diaVencimiento`, `reposicionTalonario`) y tarifa (`tipoId`, `monto`, `desde`, `hasta`). Se rechaza mezclar alias y nombre canónico, campos desconocidos y PATCH vacío. Aunque sea superadmin, el actor no puede introducir relaciones entre recursos de distintas juntas ni otro `juntaId` en el cuerpo.
+Se normalizan alias antiguos de configuración (`mesesMora`, `diaVencimiento`) y tarifa (`tipoId`, `monto`, `desde`, `hasta`). Se rechaza mezclar alias y nombre canónico, campos desconocidos y PATCH vacío. Aunque sea superadmin, el actor no puede introducir relaciones entre recursos de distintas juntas ni otro `juntaId` en el cuerpo.
 
 Bitácora: filtros `limit` (1–100; inicial 25), `offset`, `usuarioId`, `accion`, `tabla`, `desde`, `hasta`; fechas ISO con zona y rango ordenado. Orden descendente por ID; bigint como cadenas. `detalle` solo devuelve `module`, `fields`, `roleIds` y `active`. No hay API de edición/borrado de auditoría.
+
+La pantalla de alta de tipo envía `tarifaInicial:{montoMensual,vigenteDesde}` opcional en el mismo POST: tipo, tarifa y auditoría se guardan en una transacción. Para una nueva tarifa, `reemplazarVigente:true` cierra la tarifa abierta del tipo el día anterior al nuevo inicio; exige una fecha posterior y la nueva tarifa sin fecha final. Si falla la creación o la auditoría, se revierte también el cierre. El POST sin esa opción conserva la validación habitual contra traslapes.
+
+### Calendario de distribución del Sprint 1
+
+El Plan de Sprints Water 7 incluye calendario dentro de catálogos del Sprint 1 (páginas 5–6). La integración usa `distribucion_programada` y `sp_distribucion_generar(integer,date,date)`, presentes en la referencia DBA actual; sustituye el contrato semanal antiguo sin crear tablas ni aplicar SQL a Neon.
+
+- Permisos: `catalogos.ver` para consulta y `catalogos.editar` para programación; política administrativa vigente, sin conceder permisos nuevos a fontanero/tesorero.
+- Turno: `sectorId`, `fecha` real `YYYY-MM-DD`, `horaInicio`, `horaFin` (`HH:MM` o `HH:MM:SS`) y `observaciones?` hasta 200 caracteres. Sector activo de la junta; final posterior al inicio dentro del mismo día. Fechas y horas civiles se mantienen sin convertirlas a UTC. Momentos de ejecución real conservan `timestamptz` de DBA, solo lectura aquí.
+- Consulta: `desde`/`hasta` obligatorios, ordenados y hasta 366 días inclusivos; `sectorId?`, `estado?`, `limit` 1–100 (25 inicial) y `offset`. Estados consultables: programada, en_curso, completada, cancelada. UI pagina de 25 en 25.
+- Edición/cancelación solo para estado `programada`. Cancelar no borra ni reactiva el registro. La combinación exacta sector/fecha/inicio permanece reservada por el índice DBA incluso después de cancelar.
+- Ciclo: `cicloDias` entero 1–30, `horasTurno` decimal positivo hasta 24 y dos decimales, `fechaBase`, `horaInicio`. Guardar configuración no recalcula ni reemplaza turnos existentes.
+- Generación: función DBA distribuye sectores activos en orden de ID, un turno por sector en cada ciclo, desde la fecha base. Repetir el mismo ciclo/rango no duplica turnos. Una configuración nueva puede generar horarios distintos: si se superponen con turnos no cancelados, se rechaza y revierte el lote completo.
+- Los turnos generados deben terminar antes de medianoche; se valida este límite antes de llamar la función, porque el cast DBA de 24:00 a `time` daría 00:00 y violaría el orden de horas.
+- Las rutas serializan cambios por junta y auditan dentro de la misma transacción: CONFIGURAR_DISTRIBUCION, CREAR_TURNO, EDITAR_TURNO, CANCELAR_TURNO y GENERAR_DISTRIBUCION. Las comprobaciones de arranque incluyen las columnas y función utilizadas.
+
+Alcance completado: programación y administración del calendario. Registrar inicio/finalización real de suministro y conceder acceso a operadores requiere el bloque de operaciones; no se habilita automáticamente por existir funciones DBA para ello.
+
+Frontend ofrece edición de datos/configuración desde Mis juntas y accesos Catálogos/Bitácora en el menú según permisos. Los formularios esperan la respuesta de guardado, conservan campos ante errores y ocultan datos del contexto anterior al cambiar junta. La bitácora muestra IDs de usuario reales, filtros, páginas de 25 y exportación de la página visible; no inventa nombres ni roles históricos. El logo sigue disponible mediante API, sin editor de imagen en esta pantalla.
 
 ### Errores y desarrollo de rutas
 
@@ -223,13 +248,13 @@ Sin SMTP, development escribe correos `.eml` en `Backend/.local/mail/`; la demo 
 
 ## Base de datos y coordinación DBA
 
-Referencia verificada en Neon development: **28 tablas, 237 columnas de tablas y 7 vistas**; 295 columnas contando vistas. El esquema local vigente está en [generated-development](../Backend/src/db/generated-development/schema.ts), con relaciones, SQL y `catalog-constraints.json`.
+Referencia introspectada en Neon development el 5 de noviembre: **31 tablas, 291 columnas de tablas y 14 vistas**; 425 columnas contando vistas. El esquema local vigente está en [generated-development](../Backend/src/db/generated-development/schema.ts), con relaciones, SQL y `catalog-constraints.json`. Sustituye la referencia anterior de 28 tablas; obtener el modelo no significa implementar los módulos de sprints futuros que ya existan en la BD.
 
 `db:pull` se limita a development y no aplica migraciones. El normalizador contrasta FK/índices con `pg_constraint`/`pg_index`, corrige `bytea` y ordena vistas por dependencias. [development-behavior.sql](../Backend/database/reference/development-behavior.sql) conserva funciones, procedimientos, triggers y exclusión de tarifas para reconstruir PostgreSQL local. Solo los fixtures ejecutan estos artefactos.
 
 Seguridad y repositorios integrados usan `pg` con SQL parametrizado. [client.ts](../Backend/src/db/client.ts) exporta `{db,pool}` de Drizzle para otros consumidores del esquema. El runtime exige el contrato vigente; `security:check` lo verifica mediante metadatos en una transacción de solo lectura. La API base se puede probar mediante `buildApp` sin seguridad; producción exige seguridad.
 
-La estructura anterior en `Backend/src/db/generated/` y la propuesta [001_security.sql](../Backend/database/proposals/001_security.sql) son históricas. **No aplicar esa propuesta al modelo actual.** DBA adaptó el pedido original a cuentas/roles de una junta y capacidades fijas en backend, sin tablas globales de permisos ni membresías compartidas.
+La estructura anterior en `Backend/src/db/generated/` y la [solicitud original a DBA y su SQL](solicitudes/dba/2026-11-03T11-04-00-solicitud-dba-sprint1.md) son históricas. **No aplicar esa propuesta al modelo actual.** DBA adaptó el pedido original a cuentas/roles de una junta y capacidades fijas en backend, sin tablas globales de permisos ni membresías compartidas.
 
 El pedido original buscaba sesiones revocables, refresh rotatorio, recuperación de un uso, cambio inicial, índices normalizados, integridad entre roles y juntas, semillas y un login de aplicación sin DDL. DBA implementó `auth_version`, `debe_cambiar_password`, `auth_sesiones`, `auth_refresh_tokens`, `auth_recuperaciones`, sus triggers e índices con nombres adaptados (`expira_en`, `creado_en`, `consumido_en`, `usado_en`). El backend ya fue adaptado; no corresponde repetir el SQL antiguo.
 
@@ -241,14 +266,14 @@ Las credenciales iniciales de development ya fueron entregadas al usuario; su pr
 
 ## Pruebas automáticas y CI
 
-Última evidencia registrada, anterior a esta reorganización documental: **153 pruebas backend en 19 archivos y 12 E2E Chromium aprobadas**; tipos, lint y compilaciones correctos. Hay advertencias existentes de frontend y tamaño de bundle. La comprobación de metadatos de Neon respondió `ready:true,pending:[]`. Eso no acredita escrituras, login o correo real en Neon/QA.
+Última verificación local del 5 de noviembre: **163 pruebas backend en 19 archivos y 20 E2E Chromium aprobadas**; tipos, lint y compilaciones correctos. Hay advertencias existentes de frontend y tamaño de bundle. Tras adaptar el contrato DBA, la comprobación de metadatos de Neon respondió `ready:true,pending:[]`. Las pruebas usan datos locales; no acreditan escrituras, login o correo real en Neon/QA.
 
 | Grupo | Qué comprueba |
 | --- | --- |
 | Backend | Vitest: validaciones, errores, CORS, OpenAPI, configuración, seguridad y módulos. Hay repositorios simulados y pruebas SQL/HTTP con PGlite y esquema/triggers DBA. |
-| Integración Backend | 13 casos en [sprint1-integration.test.ts](../Backend/test/sprint1-integration.test.ts): app ensamblada, JWT, repositorios reales, persistencia, aislamiento, conflictos, rollback, bitácora y readiness/OpenAPI. |
+| Integración Backend | 23 casos en [sprint1-integration.test.ts](../Backend/test/sprint1-integration.test.ts): app ensamblada, JWT, repositorios reales, persistencia, aislamiento, conflictos, rollback, bitácora, readiness/OpenAPI, tipos/tarifas y calendario por fecha con generación idempotente. |
 | Frontend | Oxlint, tipos TypeScript y compilación. No abre navegador ni comprueba todos los botones. |
-| E2E | Playwright/Chromium: login/logout, cuenta nueva, cambio/recuperación, perfil, roles, contexto de junta, refresh, varias pestañas y HMR. No prueba todas las pantallas operativas. |
+| E2E | Playwright/Chromium: 12 recorridos de seguridad y 8 operativos. Incluye juntas/configuración/estado, catálogos, calendario manual/automático/cancelación, bitácora, error/reintento, persistencia tras recarga y aislamiento al cambiar junta. No cubre todos los botones ni sustituye QA. |
 
 Instalar Chromium una vez:
 
@@ -259,11 +284,13 @@ cd ..
 npm run test:e2e
 ```
 
-Para usar Chrome instalado, definir `$env:PLAYWRIGHT_CHANNEL="chrome"` en PowerShell. E2E gestiona API 3101 y frontend 5184; datos en `Backend/.local/security-e2e-development/`, sin compartir demo manual ni Neon. No iniciar esos servidores a mano. El modo CI rechaza `test.only` y genera HTML; capturas/trazas se conservan si hay fallo. Si `tsx` falla con `uv_os_get_passwd` dentro de un sandbox Windows, ejecutar desde una terminal normal; no cambiar el producto para eludir ese problema del entorno.
+Para usar Chrome instalado, definir `$env:PLAYWRIGHT_CHANNEL="chrome"` en PowerShell. E2E gestiona API 3101 y frontend 5184; datos en `Backend/.local/security-e2e-<UUID>/`, sin compartir demo manual ni Neon. No iniciar esos servidores a mano. El modo CI rechaza `test.only` y genera HTML; capturas/trazas se conservan si hay fallo. Si `tsx` falla con `uv_os_get_passwd` dentro de un sandbox Windows, ejecutar desde una terminal normal; no cambiar el producto para eludir ese problema del entorno.
 
 [Husky](../.husky/pre-commit) ejecuta `check:commit` antes del commit; un error cancela el commit. Revisa el árbol de trabajo completo, no solo lo seleccionado. E2E se ejecuta en CI y manualmente, no en ese hook.
 
 [GitHub Actions](../.github/workflows/ci.yml) se activa por push, PR y ejecución manual; Node 24, Ubuntu, instalación desde lockfiles. Jobs `Backend`, `Frontend` y `E2E`; E2E espera a los otros dos. Usa datos locales, sin secretos Neon/SMTP. En fallos conserva `playwright-failure` durante 7 días. La siguiente publicación debe verificar los checks remotos del commit final.
+
+Playwright usa una carpeta `Backend/.local/security-e2e-<UUID>` nueva por ejecución; workers, API y lector de correos comparten su nombre mediante `WATER7_E2E_DATA_NAME`. Evita heredar catálogos únicos, cuentas o esquemas de una corrida anterior. Las carpetas ignoradas se conservan para diagnóstico; no se cambia la demo manual ni Neon.
 
 El workflow no bloquea por sí solo un merge. La regla [main.json](../.github/rulesets/main.json) es una plantilla: un administrador debe importarla desde Settings → Rules → Rulesets, exigir Backend/Frontend/E2E y comprobar bloqueo de merge, force push y eliminación. El archivo actual apunta solo a `main`; proteger `develop` requiere configurar también su destino. La consulta remota del 3 de noviembre encontró limitación de permisos/plan para rulesets del repo privado; no se verificó nuevamente su estado. No asumir que esa configuración está activa por estar versionada.
 
@@ -295,6 +322,17 @@ Para Neon usar `VITE_API_URL=http://localhost:3000` y credenciales DBA. Las cuen
 7. Recuperar una cuenta nueva. En demo abrir el correo JSON en `Backend/.local/security-demo-development/mail/` y usar su `url`; en QA comprobar recepción real. Reset debe invalidar sesiones y no permitir reutilizar el enlace.
 8. Abrir otra pestaña, recargar y cerrar sesión; ambas deben reflejar el cierre.
 
+### Recorrido operativo desde la web
+
+1. Ingresar con la cuenta DBA o una cuenta demo del rol adecuado. En Mis juntas, superadmin puede crear juntas y activar/desactivar otras; administrador puede editar datos y configuración de su junta activa. Guardar, recargar y comprobar los valores.
+2. Entrar a la junta y abrir Catálogos desde el menú. Crear/editar sector y calle; elegir un sector es obligatorio. Cambiar estado y recargar para comprobar persistencia.
+3. Crear un tipo con tarifa inicial. En Tarifas, seleccionar el tipo, agregar una vigencia posterior y comprobar que la anterior termina el día previo. Una tarifa futura se muestra como programada.
+4. Abrir Bitácora: filtrar acción/usuario/tabla/fechas, recorrer páginas, consultar detalle y exportar la página visible. Superadmin puede cambiar al alcance global.
+5. Cambiar de junta y comprobar que desaparecen los registros y formularios del contexto previo durante la carga. Con un rol sin administración no deben aparecer los accesos Catálogos/Bitácora y las URLs directas deben rechazarse.
+6. Ante un error al guardar, comprobar que el formulario sigue abierto con sus campos y permite reintentar. Las pruebas automáticas simulan ese error en la base local; no provocar fallos en Neon para ensayarlo.
+7. Abrir Calendario. Crear un turno para un sector activo, editar observaciones, recargar y verificar persistencia. Intentar otro horario superpuesto del mismo sector/fecha: debe rechazarse y conservar el formulario. Cancelar el turno; debe seguir visible como cancelado, con edición deshabilitada.
+8. Configurar ciclo, horas por turno, fecha base y hora inicial. Generar un rango corto; revisar distribución por sector. Repetir el rango con el mismo ciclo: cero turnos nuevos. Cambiar de junta y verificar que no quedan registros o formularios del contexto anterior. Registrar ejecución real de turnos queda fuera de este recorrido.
+
 ### Recorrido operativo desde Swagger
 
 1. Ejecutar login y pegar `accessToken` en Authorize sin agregar manualmente `Bearer`. Actualizarlo al cambiar cuenta o renovar acceso. Completar antes el cambio temporal si lo pide.
@@ -318,7 +356,9 @@ Para Neon usar `VITE_API_URL=http://localhost:3000` y credenciales DBA. Las cuen
 | Contraseña actual incorrecta al cambiarla | 401; permite corregirla |
 | Duplicado normalizado de usuario/correo o vigencias superpuestas | 409 |
 | Logout seguido de uso del JWT anterior | 200 y luego 401 |
-| `POST /permisos`, edición de permisos o calendario no montado | 404 |
+| `POST /permisos` o edición de permisos | 404 |
+| Calendario con contrato semanal antiguo, rango inválido o fin anterior al inicio | 400 |
+| Calendario superpuesto o edición de turno cancelado/iniciado/completado | 409 |
 
 La rotación, reutilización, vencimientos y rollback de bitácora tienen pruebas automáticas. La concurrencia con conexiones PostgreSQL independientes sigue pendiente. No incluir contraseñas, JWT, cookies, enlaces de recuperación o conexiones privadas en capturas/evidencia.
 
@@ -335,15 +375,15 @@ El usuario asumió completar también los bloques de Astrid y Miguel. La integra
 | 3 | Confirmar login de aplicación sin DDL | Flujos aprobados con permisos de datos/secuencias acordados por DBA |
 | 4 | Correo real y concurrencia | Mensaje recibido, token válido/único/vencido, revocación y refresh con conexiones independientes |
 | 5 | Aceptación del equipo y QA | Contratos/permisos/bitácora revisados; casos y defectos registrados para una versión |
-| 6 | Publicar adaptación pendiente | Commits autorizados, push/PR/merge del usuario y checks remotos aprobados |
-| 7 | Conectar pantallas operativas | Frontend de juntas/catálogos/bitácora consumiendo la API; requiere trabajo de integración UI |
+| 6 | Publicar conexión de pantallas | Integración anterior fusionada en develop; nuevos cambios locales requieren commit autorizado, publicación del usuario y checks remotos aprobados |
+| 7 | Validar pantallas en el entorno compartido | Conexión local completada y probada; falta recorrido con cuentas/datos autorizados de Neon y aprobación de QA |
 | 8 | Aprobar y preparar despliegues | Dos entornos, secretos/URLs, presupuesto y ensayo de la versión publicada |
 
-**Decisiones de alcance:** calendario de distribución sin almacenamiento en la BD nueva; el usuario indicó que todavía no está definido y autorizó avanzar con el resto. No se monta ni se simula persistencia. Registro desde landing pendiente de decidir invitación o creación de cuenta/junta; el alta actual es administrativa. Abonados y pagos pertenecen a otros sprints. Rate limit compartido se prepara antes de varias réplicas, no como condición de una demo de una instancia por entorno.
+**Decisiones de alcance:** calendario de programación incorporado el 5 de noviembre a solicitud del usuario, conforme al alcance del Sprint 1. La ejecución real de turnos queda para operaciones. Registro desde landing pendiente de decidir invitación o creación de cuenta/junta; el alta actual es administrativa. Abonados y pagos pertenecen a otros sprints. Rate limit compartido se prepara antes de varias réplicas, no como condición de una demo de una instancia por entorno.
 
 Registrar cada caso con requisito, entorno, rol/cuenta sintética, precondición, pasos, esperado, obtenido, fecha, SHA, responsable y evidencia sin secretos. «Funcional» exige operaciones integradas, persistencia en el esquema vigente, permisos/auditoría comprobados y aceptación QA reproducible; los tests locales no sustituyen esas comprobaciones.
 
-Mantener la rama actual hasta una decisión del usuario. Pedir y esperar permiso antes de cada commit o nueva rama. El usuario realiza las operaciones de GitHub. No se crean servicios, se contratan planes ni se cambian datos/esquema Neon como parte de documentar o probar localmente.
+Commits, ramas, PR y operaciones de GitHub siguen [RULES.md](../RULES.md) (§2 y §11). No se crean servicios, se contratan planes ni se cambian datos/esquema Neon como parte de documentar o probar localmente.
 
 <a id="despliegue"></a>
 
@@ -386,8 +426,8 @@ Referencias técnicas: [Render deploys](https://render.com/docs/deploys), [servi
 
 ## Mantenimiento y antecedentes
 
-Se consolidaron el README de Backend, seguridad, pruebas manuales, API integrada, solicitud DBA, listas de cierre, plan y propuesta de despliegue. Esta guía es la referencia de Backend; evitar crear otro documento para repetir estado, comandos o pendientes. Actualizar las secciones existentes y la especificación cuando cambien contratos o reglas. El [README propio de Frontend](../Frontend/README.md), sus lineamientos y skills se conservan; solo se actualizaron sus enlaces hacia la documentación trasladada.
+Se consolidaron el README de Backend, seguridad, pruebas manuales, API integrada, solicitud DBA, listas de cierre, plan y propuesta de despliegue. Esta guía es la referencia de Backend; evitar crear otro documento para repetir estado, comandos o pendientes. Actualizar las secciones existentes y la especificación cuando cambien contratos o reglas. El [README propio de Frontend](../Frontend/README.md), sus lineamientos y skills se conservan; se actualizaron sus enlaces y la descripción del alcance conectado.
 
-`SPEC.md` conserva objetivos, invariantes, tareas y causas de fallos para implementación. `FORMAT.md`, `Frontend/CLAUDE.md` y `.agents/skills/` son instrucciones de herramientas, no guías adicionales de Backend para el equipo. Se conservan sus reglas y contenidos.
+Las reglas de trabajo del equipo están en [RULES.md](../RULES.md) y el historial de cambios en [BITACORA.md](BITACORA.md). `SPEC.md` conserva objetivos, restricciones técnicas, invariantes, tareas pendientes y causas de fallos para implementación. `FORMAT.md`, `CLAUDE.md`, `AGENTS.md`, `Frontend/CLAUDE.md` y `.agents/skills/` son instrucciones de herramientas, no guías adicionales de Backend para el equipo. Se conservan sus reglas y contenidos.
 
 Los antecedentes técnicos incluyen correcciones de FK/índices/bytea/vistas de Drizzle, rate limit y errores, recuperación ligada a versión, aislamiento de datos E2E, sincronización de cambios de contexto, selectores de avisos y HMR. Los detalles de defectos permanecen en la sección de bugs de `SPEC.md`; no se sustituyen por afirmaciones de QA aprobada.
