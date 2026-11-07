@@ -14,7 +14,7 @@ export default function JuntasPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   return <div className="min-h-svh bg-background">
-    <header className="flex items-center justify-between gap-3 border-b px-6 py-4"><Link to="/juntas" className="font-semibold">JuntasAgua</Link><div className="flex items-center gap-3"><span className="text-sm">{auth.session?.user.name}</span><Button variant="outline" disabled={busy} onClick={async () => { setBusy(true); setError(null); try { await logout(); navigate("/login", { replace: true }) } catch (reason) { setError((reason as Error).message) } finally { setBusy(false) } }}>Cerrar sesión</Button></div></header>
+    <header className="flex items-center justify-between gap-3 border-b px-6 py-4"><Link to="/juntas" className="font-semibold">Water Seven</Link><div className="flex items-center gap-3"><span className="text-sm">{auth.session?.user.name}</span><Button variant="outline" disabled={busy} onClick={async () => { setBusy(true); setError(null); try { await logout(); navigate("/login", { replace: true }) } catch (reason) { setError((reason as Error).message) } finally { setBusy(false) } }}>Cerrar sesión</Button></div></header>
     <main className="mx-auto max-w-5xl space-y-6 p-6"><h1 className="text-3xl font-semibold">Mis juntas</h1><p className="text-muted-foreground">Seleccioná la junta con la que vas a trabajar.</p>
       <Input aria-label="Buscar junta" placeholder="Buscar junta" value={search} onChange={(event) => setSearch(event.target.value)} />
       {(error || auth.error) && <p role="alert" className="text-destructive">{error || auth.error}</p>}

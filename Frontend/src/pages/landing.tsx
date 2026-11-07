@@ -6,14 +6,16 @@ import {
 } from "@/components/landing/cierre"
 import { FuncionesSection } from "@/components/landing/funciones"
 import { HeroSection } from "@/components/landing/hero"
+import { ModulosSection } from "@/components/landing/modulos"
 import { LandingNavbar } from "@/components/landing/navbar"
 
 export default function LandingPage() {
   return (
-    <div className="min-h-svh bg-background">
+    <div className="min-h-svh overflow-x-clip bg-background">
       <LandingNavbar />
       <main>
         <HeroSection />
+        <ModulosSection />
         <FuncionesSection />
         <PasosSection />
         <PreguntasSection />
