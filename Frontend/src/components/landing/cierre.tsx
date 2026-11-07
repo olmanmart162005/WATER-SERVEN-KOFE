@@ -1,5 +1,13 @@
-import { DropletIcon } from "lucide-react"
-import { Link } from "react-router"
+import {
+  HeadsetIcon,
+  LinkIcon,
+  PlusIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+} from "lucide-react"
+import { motion } from "motion/react"
+import { Link, useNavigate } from "react-router"
 
 import {
   Accordion,
@@ -9,14 +17,8 @@ import {
 } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ShimmerButton } from "@/components/ui/shimmer-button"
 
 const PASOS = [
   {
@@ -40,21 +42,25 @@ const PASOS = [
 
 const PREGUNTAS = [
   {
+    icono: LinkIcon,
     pregunta: "¿Puedo gestionar más de una junta?",
     respuesta:
       "Sí. Un usuario puede tener acceso a varias juntas y cambiar entre ellas desde el selector de junta. En cada una puede tener un rol distinto.",
   },
   {
+    icono: ShieldCheckIcon,
     pregunta: "¿Cómo se controla quién puede hacer qué?",
     respuesta:
       "Con roles y permisos. Cada rol define, módulo por módulo, si puede ver, crear, editar o eliminar. Los roles se asignan al registrar o editar un usuario.",
   },
   {
+    icono: SparklesIcon,
     pregunta: "¿Se guarda el historial de cambios?",
     respuesta:
       "Sí. La bitácora registra la fecha, el usuario, la acción, la tabla y el registro afectado. Se puede filtrar por fechas, usuario, acción y tabla, y exportar a CSV.",
   },
   {
+    icono: SettingsIcon,
     pregunta: "¿Qué parámetros puedo configurar?",
     respuesta:
       "Los meses de mora para suspender, el día de vencimiento mensual, la moneda, el costo de reconexión y de pegue, la multa por inasistencia y la reposición de talonario. Se editan en cualquier momento desde la junta.",
@@ -63,25 +69,39 @@ const PREGUNTAS = [
 
 export function PasosSection() {
   return (
-    <section id="pasos" className="container mx-auto flex flex-col gap-10 px-4 py-16">
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
-        <h2 className="text-3xl font-bold tracking-tight">Primeros pasos</h2>
-        <p className="text-muted-foreground">
+    <section id="pasos" className="mx-auto max-w-7xl px-6 py-16">
+      <motion.div
+        className="mb-16 text-center"
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.5 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <h2 className="mb-4 text-4xl font-bold md:text-5xl">Primeros pasos</h2>
+        <p className="mx-auto max-w-3xl text-lg text-muted-foreground md:text-xl">
           Una junta nueva se crea en 4 pasos.
         </p>
-      </div>
+      </motion.div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {PASOS.map((p, i) => (
-          <Card key={p.titulo}>
-            <CardHeader>
-              <Badge variant="outline" className="w-fit">
-                Paso {i + 1}
-              </Badge>
-              <CardTitle>{p.titulo}</CardTitle>
-              <CardDescription>{p.texto}</CardDescription>
-            </CardHeader>
-          </Card>
+          <motion.div
+            key={p.titulo}
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.6, delay: i * 0.15, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Card className="h-full transition-all duration-300 hover:shadow-lg">
+              <CardHeader>
+                <Badge variant="outline" className="w-fit">
+                  Paso {i + 1}
+                </Badge>
+                <CardTitle className="text-xl">{p.titulo}</CardTitle>
+                <CardDescription>{p.texto}</CardDescription>
+              </CardHeader>
+            </Card>
+          </motion.div>
         ))}
       </div>
     </section>
@@ -90,71 +110,84 @@ export function PasosSection() {
 
 export function PreguntasSection() {
   return (
-    <section id="preguntas" className="bg-muted py-16">
-      <div className="container mx-auto flex max-w-3xl flex-col gap-10 px-4">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <h2 className="text-3xl font-bold tracking-tight">Preguntas frecuentes</h2>
-        </div>
-
-        <Accordion type="single" collapsible defaultValue="p0">
-          {PREGUNTAS.map((p, i) => (
-            <AccordionItem key={p.pregunta} value={`p${i}`}>
-              <AccordionTrigger>{p.pregunta}</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground">
-                {p.respuesta}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
+    <section id="preguntas" className="mx-auto max-w-7xl px-6 py-24 sm:py-32">
+      <div className="mb-16 text-center">
+        <h2 className="mb-4 text-4xl font-bold md:text-5xl">Preguntas frecuentes</h2>
+        <p className="mx-auto max-w-3xl text-lg text-muted-foreground md:text-xl">
+          Lo que más se pregunta sobre cómo se administra una junta en el sistema.
+        </p>
       </div>
+      <Accordion type="single" collapsible defaultValue="p0" className="mx-auto max-w-4xl">
+        {PREGUNTAS.map(({ icono: Icono, pregunta, respuesta }, i) => (
+          <AccordionItem key={pregunta} value={`p${i}`}>
+            <AccordionTrigger className="py-4 **:data-[slot=accordion-trigger-icon]:hidden">
+              <span className="flex items-center gap-4">
+                <Icono className="size-4 shrink-0" />
+                <span>{pregunta}</span>
+              </span>
+              <PlusIcon className="pointer-events-none ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-aria-expanded/accordion-trigger:rotate-45" />
+            </AccordionTrigger>
+            <AccordionContent className="text-muted-foreground">{respuesta}</AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>
     </section>
   )
 }
 
 export function LlamadoSection() {
+  const navigate = useNavigate()
   return (
-    <section className="container mx-auto px-4 py-16">
-      <Card className="mx-auto max-w-3xl text-center">
-        <CardHeader>
-          <CardTitle className="text-2xl">Empieza a administrar tu junta</CardTitle>
-          <CardDescription>
-            Crea una cuenta, registra tu junta y configura sus parámetros.
-          </CardDescription>
-        </CardHeader>
-        <CardFooter className="justify-center gap-3">
-          <Button asChild>
-            <Link to="/registro">Crear cuenta</Link>
-          </Button>
-          <Button variant="outline" asChild>
+    <section className="mx-auto max-w-7xl px-6 pb-24">
+      <div className="rounded-xl border bg-muted/40 px-6 py-16 text-center">
+        <HeadsetIcon className="mx-auto mb-4 size-8 text-muted-foreground" />
+        <h2 className="mb-3 text-3xl font-bold tracking-tight sm:text-4xl">
+          Empieza a administrar tu junta
+        </h2>
+        <p className="mx-auto mb-8 max-w-xl text-lg text-muted-foreground">
+          Crea una cuenta, registra tu junta y configura sus parámetros.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <ShimmerButton onClick={() => navigate("/registro")}>Crear cuenta</ShimmerButton>
+          <Button variant="outline" className="h-11 rounded-full px-6 text-foreground" asChild>
             <Link to="/login">Iniciar sesión</Link>
           </Button>
-        </CardFooter>
-      </Card>
+        </div>
+      </div>
     </section>
   )
 }
 
 export function LandingFooter() {
   return (
-    <footer>
-      <Separator />
-      <div className="container mx-auto flex flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground">
-        <Link to="/" className="flex items-center gap-2 font-semibold text-foreground">
-          <DropletIcon className="size-5" />
-          JuntasAgua
-        </Link>
-        <nav className="flex gap-1">
-          <Button variant="link" size="sm" asChild>
-            <a href="#funciones">Funciones</a>
-          </Button>
-          <Button variant="link" size="sm" asChild>
-            <a href="#preguntas">Preguntas</a>
-          </Button>
-          <Button variant="link" size="sm" asChild>
-            <Link to="/login">Iniciar sesión</Link>
-          </Button>
-        </nav>
-        <p>© 2026 JuntasAgua</p>
+    <footer className="border-t">
+      <div className="mx-auto max-w-7xl px-6 py-12">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+          <div>
+            <h3 className="mb-4 text-xl font-bold">Water Seven</h3>
+            <p className="text-sm text-muted-foreground">
+              Gestión de juntas de agua: abonados, cobros, morosidad, asambleas y finanzas.
+            </p>
+          </div>
+          <div>
+            <h4 className="mb-4 text-sm font-semibold">Sistema</h4>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li><a href="#funciones" className="transition-colors hover:text-foreground">Funciones</a></li>
+              <li><a href="#pasos" className="transition-colors hover:text-foreground">Primeros pasos</a></li>
+              <li><a href="#preguntas" className="transition-colors hover:text-foreground">Preguntas</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4 className="mb-4 text-sm font-semibold">Cuenta</h4>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li><Link to="/login" className="transition-colors hover:text-foreground">Iniciar sesión</Link></li>
+              <li><Link to="/registro" className="transition-colors hover:text-foreground">Crear cuenta</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div className="mt-12 border-t pt-8 text-center text-sm text-muted-foreground">
+          © 2026 Water Seven
+        </div>
       </div>
     </footer>
   )
