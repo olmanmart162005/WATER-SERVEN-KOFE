@@ -1,4 +1,4 @@
-import { administrationPermissions, permissionsForRole } from './policy.js';
+import { knownPermissions, permissionsForRole } from './policy.js';
 import { writeAudit, type AuditDetail } from '../audit/write-audit.js';
 import type { QueryResultRow } from 'pg';
 import { AppError } from '../errors/app-error.js';
@@ -68,7 +68,7 @@ export class SecurityTx {
       permissions: [...new Set(rows.flatMap(r => r.roleId === null ? [] : permissionsForRole(r.code, r.id)))] }];
   }
   async authorize(user: User, juntaId: number, permission: string) {
-    if (!(administrationPermissions as readonly string[]).includes(permission)) {
+    if (!(knownPermissions as readonly string[]).includes(permission)) {
       throw new AppError('FORBIDDEN', 'Capacidad no definida');
     }
     const junta = (await this.rows<{ active: boolean }>("SELECT estado='activo' AS active FROM public.juntas WHERE junta_id=$1", [juntaId]))[0];

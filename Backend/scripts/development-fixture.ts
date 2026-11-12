@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import type { PGlite } from '@electric-sql/pglite';
-// Este módulo solo reconstruye PostgreSQL embebido; nunca acepta una conexión Neon.
-export async function initializeDevelopmentFixture(db: PGlite) {
+import type { SqlConnection } from '../src/security/repository.js';
+export interface DevelopmentDatabase extends SqlConnection {
+  exec(text: string): Promise<unknown>;
+}
+// Reconstrucción de fixtures locales; el adaptador controla el destino desechable.
+export async function initializeDevelopmentFixture(db: DevelopmentDatabase) {
   const raw = await readFile(new URL('../src/db/generated-development/0000_tired_richard_fisk.sql', import.meta.url), 'utf8');
   const start = raw.indexOf('/*'), end = raw.lastIndexOf('*/');
   if (start < 0 || end <= start) throw new Error('Snapshot DBA local inválido');
@@ -16,7 +19,7 @@ export async function initializeDevelopmentFixture(db: PGlite) {
   // Las vistas también dependen de funciones DBA, además de otras vistas.
   if(views.length)await db.exec(views.join('\n'));
 }
-export async function seedDevelopmentFixture(db: PGlite, passwordHash: string) {
+export async function seedDevelopmentFixture(db: DevelopmentDatabase, passwordHash: string) {
   await db.exec(`INSERT INTO juntas(nombre,estado) VALUES('Demo Junta A','activo'),('Demo Junta B','activo'),('Demo Inactiva','inactivo');
     INSERT INTO roles(junta_id,codigo,nombre) VALUES(1,'superadmin','Superadministrador'),(1,'admin_j1','Administrador demo'),
       (1,'tesorero_j1','Tesorero demo'),(2,'admin_j2','Administrador demo B'),(2,'tesorero_j2','Tesorero demo B'),(3,'admin_j3','Administrador inactivo');`);

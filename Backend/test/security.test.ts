@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { PGlite } from '@electric-sql/pglite';
-import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
-import { initializeDevelopmentFixture,seedDevelopmentFixture } from '../scripts/development-fixture.js';
+import { seedDevelopmentFixture } from '../scripts/development-fixture.js';
+import { createIntegrationDatabase, type IntegrationDatabase } from './integration-database.js';
 import { is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { inspectSecuritySchema } from '../src/security/schema-readiness.js';
@@ -19,7 +18,7 @@ import * as generatedSchema from '../src/db/generated-development/schema.js';
 const password = 'Temporal.segura.2026!';
 const nextPassword = 'Nueva.segura.2026!!';
 const origin = 'http://localhost:5173';
-let db: PGlite;
+let db: IntegrationDatabase;
 let app: FastifyInstance;
 let service: SecurityService;
 let now: Date;
@@ -48,10 +47,10 @@ async function login(username = 'admin') {
 const refresh = (cookie: string, reqOrigin = origin) => app.inject({ method: 'POST', url: '/auth/refresh', headers: { origin: reqOrigin, cookie } });
 
 beforeAll(async () => {
-  db = new PGlite({extensions:{btree_gist}});
-  await initializeDevelopmentFixture(db);
+  const fixture = await createIntegrationDatabase();
+  db = fixture.db;
   hash = await hashPassword(password);
-  service = await SecurityService.create(new SecurityRepository(new EmbeddedPool()), 'testing-secret-with-at-least-thirty-two-bytes', {
+  service = await SecurityService.create(new SecurityRepository(fixture.mode === 'postgres' ? fixture.pool : new EmbeddedPool()), 'testing-secret-with-at-least-thirty-two-bytes', {
     async sendReset(email, token) { if (mailFails) throw new Error('offline'); mails.push({ email, token }); },
   }, defaultSecuritySettings, () => now);
   app = await buildApp(testConfig(), { security: { service, secureCookie: true, sameSite: 'lax', allowedOrigins: [origin], rateLimitMax: 1000 } });
