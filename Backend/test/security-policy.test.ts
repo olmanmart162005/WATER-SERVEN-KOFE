@@ -7,3 +7,10 @@ it('V23: solo códigos exactos de administración conceden privilegios', () => {
     expect(permissionsForRole(code, 2), code).toEqual([]);
   }
 });
+it('cobros: admin y superadmin reciben cobros.ver y cobros.suspender; otros roles nada', () => {
+  for (const [code, junta] of [['superadmin', 1], ['admin_j2', 2]] as const) {
+    expect(permissionsForRole(code, junta)).toEqual(expect.arrayContaining(['cobros.ver', 'cobros.suspender']));
+  }
+  expect(permissionsForRole('tesorero_j1', 1)).toEqual([]);
+  expect(permissionsForRole('admin_j2', 1)).toEqual([]);
+});
