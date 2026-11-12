@@ -1,3 +1,4 @@
+import { registerOperacion } from '../modules/operacion/index.js';
 import { registerSprint1 } from '../modules/juntas/integrated.routes.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -132,6 +133,10 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
         querystring: z.object({ limit: z.coerce.number().int().min(1).max(100).default(25), offset: z.coerce.number().int().min(0).max(1_000_000).default(0) }),
         response: { 200: z.array(user.extend({ roleIds: z.array(z.number()) })), ...errors } },
     }, async (request) => service.listUsers(await identity(request), request.params.juntaId, request.query.limit, request.query.offset));
+    api.get('/juntas/:juntaId/usuarios/:usuarioId', {
+      schema: { tags: ['Usuarios'], summary: 'Detalle de una cuenta de la junta', security: bearerSecurity, params: memberParams,
+        response: { 200: user.extend({ roleIds: z.array(z.number()) }), ...errors } },
+    }, async (request) => service.getJuntaUser(await identity(request), request.params.juntaId, request.params.usuarioId));
     api.post('/juntas/:juntaId/usuarios', {
       schema: { tags: ['Usuarios'], summary: 'Crear cuenta en esta junta con contraseña temporal', security: bearerSecurity, params: juntaParams,
         body: z.strictObject({ username: z.string().trim().regex(/^[A-Za-z0-9_.-]{3,50}$/), email: z.email().max(120), ...nameFields,
@@ -143,6 +148,14 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
     }, async (request) => {
       await service.setAccountState(await identity(request), request.params.juntaId, request.params.usuarioId, request.body.active);
       return { message: 'Estado de cuenta actualizado' };
+    });
+    api.post('/juntas/:juntaId/usuarios/:usuarioId/reset-password', {
+      config: authLimit,
+      schema: { tags: ['Usuarios'], summary: 'Asignar contraseña temporal; la cuenta debe cambiarla al ingresar', security: bearerSecurity, params: memberParams,
+        body: z.strictObject({ password }), response: { 200: message, ...errors } },
+    }, async (request) => {
+      await service.resetJuntaUserPassword(await identity(request), request.params.juntaId, request.params.usuarioId, request.body.password);
+      return { message: 'Contraseña temporal asignada. La cuenta deberá cambiarla al ingresar.' };
     });
     api.put('/juntas/:juntaId/usuarios/:usuarioId/roles', {
       schema: { tags: ['Usuarios'], summary: 'Reemplazar roles de una cuenta de esta junta', security: bearerSecurity,
@@ -164,6 +177,13 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
       schema: { tags: ['Roles'], summary: 'Superadmin: editar nombre y descripción del rol', security: bearerSecurity, params: z.object({ rolId: id }), body: roleInput,
         response: { 200: z.object({ id: z.number() }), ...errors } },
     }, async (request) => service.saveRole(await identity(request), request.body, request.params.rolId));
+    api.patch('/roles/:rolId/estado', {
+      schema: { tags: ['Roles'], summary: 'Superadmin: activar o desactivar un rol', security: bearerSecurity, params: z.object({ rolId: id }),
+        body: z.strictObject({ active: z.boolean() }), response: { 200: message, ...errors } },
+    }, async (request) => {
+      await service.setRoleState(await identity(request), request.params.rolId, request.body.active);
+      return { message: 'Estado del rol actualizado' };
+    });
     api.get('/permisos', {
       schema: { tags: ['Roles'], summary: 'Superadmin: política de permisos de solo lectura', security: bearerSecurity,
         response: { 200: z.array(z.object({ id: z.number(), code: z.string(), description: z.string().nullable() })), ...errors } },
@@ -188,4 +208,5 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
   };
   await app.register(routes);
   await registerSprint1(app, service);
+  await registerOperacion(app, service);
 }

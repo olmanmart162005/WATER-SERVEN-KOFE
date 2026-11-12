@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../errors/app-error.js';
 import { AccessTokens, hashPassword, randomToken, tokenHash, verifyPassword } from './crypto.js';
-import { permissionsForRole, administrationPermissions } from './policy.js';
+import { permissionsForRole, knownPermissions } from './policy.js';
 import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type User, userColumns } from './repository.js';
 
 export interface ResetMailer { sendReset(email: string, token: string): Promise<void> }
@@ -185,6 +185,16 @@ export class SecurityService {
       return users.map(u => ({ ...publicUser(u), roleIds: u.roleIds }));
     });
   }
+  getJuntaUser(identity: Identity, juntaId: number, targetId: number) {
+    return this.withActor(identity, async (tx, actor) => {
+      await tx.authorize(actor, juntaId, 'usuarios.ver');
+      const rows = await tx.rows<User & { roleIds: number[] }>(`SELECT ${userColumns},
+        ARRAY(SELECT ur.rol_id FROM public.usuarios_roles ur WHERE ur.usuario_id=u.usuario_id AND ur.junta_id=u.junta_id ORDER BY ur.rol_id) AS "roleIds"
+        FROM public.usuarios u JOIN public.juntas j USING(junta_id) WHERE u.junta_id=$1 AND u.usuario_id=$2`, [juntaId, targetId]);
+      if (!rows[0]) throw new AppError('NOT_FOUND', 'Usuario no encontrado en la junta');
+      return { ...publicUser(rows[0]), roleIds: rows[0].roleIds };
+    });
+  }
   createUser(identity: Identity, juntaId: number, input: NewUser) {
     return this.withActor(identity, async (tx, actor) => {
       await tx.authorize(actor,juntaId,'usuarios.crear');
@@ -213,6 +223,17 @@ export class SecurityService {
       await tx.rows("UPDATE public.usuarios SET estado=$2 WHERE usuario_id=$1",[targetId,active?'activo':'inactivo']);
       await tx.revokeUserSessions(targetId,this.now());
       await tx.audit(actor.id,juntaId,'ESTADO_USUARIO','usuarios',targetId,{active});
+    });
+  }
+  resetJuntaUserPassword(identity: Identity, juntaId: number, targetId: number, temporaryPassword: string) {
+    return this.withActor(identity, async (tx, actor) => {
+      await tx.authorize(actor, juntaId, 'usuarios.editar');
+      await this.checkTarget(tx, actor, juntaId, targetId);
+      if (actor.id === targetId) throw new AppError('CONFLICT', 'Use el cambio de contraseña de su perfil');
+      const hash = await hashPassword(temporaryPassword);
+      await tx.rows('UPDATE public.usuarios SET contrasena_hash=$2,debe_cambiar_password=true WHERE usuario_id=$1', [targetId, hash]);
+      await tx.revokeUserSessions(targetId, this.now());
+      await tx.audit(actor.id, juntaId, 'RESET_PASSWORD_ADMIN', 'usuarios', targetId);
     });
   }
   setRoles(identity: Identity,juntaId:number,targetId:number,roleIds:number[]) {
@@ -254,7 +275,18 @@ export class SecurityService {
       return rows[0]!;
     });
   }
-  permissions(identity:Identity){return this.withActor(identity,async(_tx,actor)=>{globalOnly(actor);return administrationPermissions.map((code,i)=>({id:i+1,code,description:'Política fija del backend'}));});}
+  setRoleState(identity: Identity, roleId: number, active: boolean) {
+    return this.withActor(identity, async (tx, actor) => {
+      globalOnly(actor);
+      const role = (await tx.rows<{ code: string; juntaId: number }>('SELECT codigo AS code,junta_id AS "juntaId" FROM public.roles WHERE rol_id=$1 FOR UPDATE', [roleId]))[0];
+      if (!role) throw new AppError('NOT_FOUND', 'Rol no encontrado');
+      await tx.authorize(actor, role.juntaId, 'roles.ver');
+      if (role.code === 'superadmin') throw new AppError('CONFLICT', 'El rol superadmin no se puede desactivar');
+      await tx.rows('UPDATE public.roles SET estado=$2 WHERE rol_id=$1', [roleId, active ? 'activo' : 'inactivo']);
+      await tx.audit(actor.id, role.juntaId, 'ESTADO_ROL', 'roles', roleId, { active });
+    });
+  }
+  permissions(identity:Identity){return this.withActor(identity,async(_tx,actor)=>{globalOnly(actor);return knownPermissions.map((code,i)=>({id:i+1,code,description:'Política fija del backend'}));});}
   listAccounts(identity:Identity,limit:number,offset:number){return this.withActor(identity,async(tx,actor)=>{
     globalOnly(actor);
     return (await tx.rows<User>(`SELECT ${userColumns} FROM public.usuarios u JOIN public.juntas j USING(junta_id) ORDER BY u.usuario_id LIMIT $1 OFFSET $2`,[limit,offset])).map(publicUser);

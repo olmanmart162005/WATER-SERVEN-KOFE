@@ -266,13 +266,31 @@ Las credenciales iniciales de development ya fueron entregadas al usuario; su pr
 
 ## Pruebas automáticas y CI
 
-Última verificación local del 5 de noviembre: **163 pruebas backend en 19 archivos y 20 E2E Chromium aprobadas**; tipos, lint y compilaciones correctos. Hay advertencias existentes de frontend y tamaño de bundle. Tras adaptar el contrato DBA, la comprobación de metadatos de Neon respondió `ready:true,pending:[]`. Las pruebas usan datos locales; no acreditan escrituras, login o correo real en Neon/QA.
+Última verificación local del 12 de noviembre: **248 pruebas backend aprobadas y 7 omitidas por requerir PostgreSQL real** (253 aprobadas contra PostgreSQL real); última ejecución registrada de E2E Chromium del 5 de noviembre: **20 aprobadas**; tipos, lint y compilaciones correctos. Hay advertencias existentes de frontend y tamaño de bundle. Tras adaptar el contrato DBA, la comprobación de metadatos de Neon respondió `ready:true,pending:[]`. Las pruebas usan datos locales; no acreditan escrituras, login o correo real en Neon/QA.
 
 | Grupo | Qué comprueba |
 | --- | --- |
 | Backend | Vitest: validaciones, errores, CORS, OpenAPI, configuración, seguridad y módulos. Hay repositorios simulados y pruebas SQL/HTTP con PGlite y esquema/triggers DBA. |
 | Integración Backend | 23 casos en [sprint1-integration.test.ts](../Backend/test/sprint1-integration.test.ts): app ensamblada, JWT, repositorios reales, persistencia, aislamiento, conflictos, rollback, bitácora, readiness/OpenAPI, tipos/tarifas y calendario por fecha con generación idempotente. |
 | Frontend | Oxlint, tipos TypeScript y compilación. No abre navegador ni comprueba todos los botones. |
+
+### Pruebas contra PostgreSQL real (opcional)
+
+Por defecto las pruebas usan PostgreSQL embebido (PGlite). Para comprobar concurrencia entre conexiones reales hay un modo opcional contra un PostgreSQL 17 local y desechable. Solo acepta `localhost:55432` con usuario `postgres`; cualquier otro destino se rechaza antes de conectar, así que no puede apuntar a una base compartida. La contraseña `water7test` es sintética y solo sirve para ese contenedor.
+
+Con Docker, desde la raíz del repositorio (Símbolo del sistema):
+
+```
+docker run -d --name water7-pg-test -e POSTGRES_PASSWORD=water7test -p 127.0.0.1:55432:5432 postgres:17-alpine
+docker exec water7-pg-test pg_isready -U postgres
+set TEST_DATABASE_URL=postgres://postgres:water7test@127.0.0.1:55432/postgres
+npm --prefix Backend test
+set TEST_DATABASE_URL=
+docker stop water7-pg-test
+docker rm water7-pg-test
+```
+
+Esperar a que `pg_isready` responda «accepting connections» antes de ejecutar las pruebas. En PowerShell, la variable se define con `$env:TEST_DATABASE_URL='…'` y se retira con `Remove-Item Env:TEST_DATABASE_URL`. Sin la variable, las 7 pruebas del modo real (incluidos los cinco escenarios de concurrencia de `operacion-concurrencia.test.ts`) se omiten.
 | E2E | Playwright/Chromium: 12 recorridos de seguridad y 8 operativos. Incluye juntas/configuración/estado, catálogos, calendario manual/automático/cancelación, bitácora, error/reintento, persistencia tras recarga y aislamiento al cambiar junta. No cubre todos los botones ni sustituye QA. |
 
 Instalar Chromium una vez:

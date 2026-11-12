@@ -1,8 +1,7 @@
-import { PGlite } from '@electric-sql/pglite';
-import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
+import { createIntegrationDatabase, type IntegrationDatabase } from './integration-database.js';
 import { beforeAll,beforeEach,afterAll,expect,it } from 'vitest';
 import type { FastifyInstance,HTTPMethods } from 'fastify';
-import { initializeDevelopmentFixture,seedDevelopmentFixture } from '../scripts/development-fixture.js';
+import { seedDevelopmentFixture } from '../scripts/development-fixture.js';
 import { LocalSecurityPool } from '../scripts/local-security-db.js';
 import { buildApp } from '../src/app.js';
 import { SecurityRepository } from '../src/security/repository.js';
@@ -11,11 +10,11 @@ import { hashPassword } from '../src/security/crypto.js';
 import { testConfig } from './helpers.js';
 import { PostgresCalendarioRepository } from '../src/modules/juntas/calendario.repository.js';
 import { inspectSecuritySchema } from '../src/security/schema-readiness.js';
-let db:PGlite,app:FastifyInstance,hash:string;
+let db:IntegrationDatabase,app:FastifyInstance,hash:string;
 const password='Temporal.segura.2026!';
 beforeAll(async()=>{
- db=new PGlite({extensions:{btree_gist}});await initializeDevelopmentFixture(db);hash=await hashPassword(password);
- const service=await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)),'testing-secret-with-at-least-thirty-two-bytes',{async sendReset(){}});
+ const fixture=await createIntegrationDatabase();db=fixture.db;hash=await hashPassword(password);
+ const service=await SecurityService.create(new SecurityRepository(fixture.pool),'testing-secret-with-at-least-thirty-two-bytes',{async sendReset(){}});
  app=await buildApp(testConfig(),{security:{service,secureCookie:false,sameSite:'lax',allowedOrigins:['http://localhost:5173'],rateLimitMax:1000}});await app.ready();
 },60000);
 beforeEach(async()=>{await db.exec('TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE');await seedDevelopmentFixture(db,hash);});
