@@ -17,6 +17,13 @@ Cuando este archivo crezca, archivar meses anteriores en `docs/bitacora/AAAA-MM.
 
 ---
 
+### 2026-11-12 · Frontend · Navbar de landing sin traslape y menos carga del hero
+- Qué cambió: la barra encogida al hacer scroll pasa de `max-w-4xl` a `max-w-5xl` (el botón de tema ya no se encima con «Preguntas»); se quita `backdrop-blur-lg` y el fondo pasa a `bg-background/90`. El LaserFlow del hero usa `dpr={1}` para reducir píxeles a renderizar.
+- Por qué / quién lo pidió: usuario; traslape visual en la barra y lag en equipos modestos sin cargador.
+- Archivos: Frontend/src/components/landing/navbar.tsx, Frontend/src/components/landing/hero.tsx.
+- Verificación: ver reporte de la tarea (typecheck local). Mejora de rendimiento sin medir aún en el equipo del usuario.
+- Bloqueos / solicitudes abiertas: ninguna. Si el lag persiste: pausar shader fuera de vista y bajar fog/dust.
+
 ### 2026-11-05 · Docs/CI · Limpieza de propuesta histórica y README
 - Qué cambió: se elimina `Backend/database/proposals/` (SQL histórico sin uso en código, pruebas ni CI; el original queda en `docs/solicitudes/dba/`). README y guía técnica actualizados con RULES.md, bitácora, flujo de ramas/PR y estructura.
 - Por qué / quién lo pidió: usuario; dejar el repositorio ordenado antes de seguir trabajando.
