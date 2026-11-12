@@ -66,6 +66,7 @@ V33: generación usa función DBA, rango acotado & ciclo completo; repetición m
 ## §T
 id|status|task|cites
 T24|.|aceptación Neon/correo/QA con cuentas autorizadas; depende entorno/equipo|I.config,I.sprint1,V6,V9,V10
+T32|.|retirar datos de demostración del frontend (Cobros, Finanzas, Tarifa por conexión, Servicio) módulo por módulo al publicar Backend cada endpoint; excepción temporal a V29 solo en desarrollo, ver bitácora 2026-11-12|V29,V16
 
 ## §B
 id|date|cause|fix
