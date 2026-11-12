@@ -66,6 +66,7 @@ V33: generación usa función DBA, rango acotado & ciclo completo; repetición m
 ## §T
 id|status|task|cites
 T24|.|aceptación Neon/correo/QA con cuentas autorizadas; depende entorno/equipo|I.config,I.sprint1,V6,V9,V10
+T32|.|retirar datos de demostración del frontend (Cobros, Finanzas, Tarifa por conexión, Servicio) módulo por módulo al publicar Backend cada endpoint; excepción temporal a V29 solo en desarrollo, ver bitácora 2026-11-12|V29,V16
 
 ## §B
 id|date|cause|fix
@@ -95,3 +96,4 @@ B23|2026-11-05|fixture nuevo creó vistas antes de fn_hoy; captura anterior omit
 B24|2026-11-05|nueva referencia tiene 14 vistas y tipo activo único por combinación; fixture esperaba 7 y API omitía requisitos|V31: exponer flags y comprobar persistencia/conflictos; actualizar conteo contra referencia DBA
 B25|2026-11-05|E2E conservaba catálogo entre corridas; tipo activo único colisionaría al repetir suite|V17 existente: carpeta UUID por ejecución y credenciales/correo asociados a esa corrida
 B26|2026-11-05|generación heredó filtros sector/estado del objeto inicial; API estricta rechazó campos ajenos|V15/V33 existentes: construir DTO solo desde/hasta; recorrido E2E conserva validación estricta
+B27|2026-11-12|menú lateral movió «Calendario» a un submenú cerrado y lo renombró «Calendario de turnos»; los 2 E2E de calendario buscan el enlace exacto «Calendario» visible → CI rojo|V20 existente: enlace plano «Calendario» restaurado; mover/renombrar enlaces que usan los E2E exige ajustar E2E con QA. Propuesta de V nuevo pendiente de autorización (RULES §1.2)
