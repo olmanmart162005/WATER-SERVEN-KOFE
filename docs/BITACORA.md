@@ -17,6 +17,14 @@ Cuando este archivo crezca, archivar meses anteriores en `docs/bitacora/AAAA-MM.
 
 ---
 
+### 2026-11-12 · Frontend · Corrección de CI: enlace «Calendario» del menú (B27)
+- Qué cambió: «Calendario» vuelve a ser un **ítem plano con ese nombre exacto** en Administración (entre Catálogos y Bitácora); el submenú Servicio queda con Interrupciones y Mantenimientos. Docs de QA ajustados (servicio.md y mejoras-de-flujo.md, con una sección de dependencias entre menú y E2E). SPEC §B27 registra la causa.
+- Por qué / quién lo pidió: usuario; fallaban en CI los 2 E2E de `calendario.spec.ts` (`getByRole("link", { name: "Calendario", exact: true })`, 45 s de espera). Causa: el commit del menú en lista desplegable (`11d391f`) movió y renombró el enlace dentro de un submenú cerrado; el commit de documentación **no** intervino.
+- Archivos: Frontend/src/components/app-sidebar.tsx, Frontend/docs/qa/{servicio,mejoras-de-flujo}.md, SPEC.md (§B27), docs/BITACORA.md.
+- Verificación: `tsc -b --noEmit` y `oxlint` sin hallazgos; revisión de los selectores de los 20 E2E: solo «Calendario», «Usuarios» y «Roles y permisos» dependen del menú y los tres vuelven a ser enlaces planos visibles con su nombre original. **No se ejecutó la suite E2E** (pendiente de permiso del usuario; levanta API y frontend locales).
+- Límites: la entrada de bitácora de la Fase 4 dice que Calendario pasó a Servicio; esa decisión queda revertida aquí.
+- Bloqueos / solicitudes abiertas: propuesta de regla nueva (V34: los enlaces de navegación que usan los E2E conservan nombre accesible y visibilidad sin abrir submenús), pendiente de tu autorización según RULES §1.2.
+
 ### 2026-11-12 · Frontend/QA · Documentación para QA de los módulos nuevos
 - Qué cambió: nueva carpeta `Frontend/docs/` (guía para el equipo de QA): índice; **cómo probar** (entorno de demostración local, qué es la demostración, dependencia de la fecha, plantilla de defecto y 15 pruebas transversales); un documento por módulo (**Cobros, Finanzas, Tarifas, Servicio**) con mapa de pantallas, flujo paso a paso, reglas de negocio, datos de demostración y criterios de aceptación con ID (COB-, FIN-, TAR-, SER-) y casos negativos; **7 flujos entre módulos** con los números esperados; glosario; **matriz de cobertura del diccionario de datos** (31 tablas, 14 vistas, 15 procedimientos) con las brechas por impacto; y un registro de **mejoras de flujo** (M-01…M-14, estructura de menú propuesta por tarea y preguntas para QA). Enlace desde `Frontend/README.md`.
 - Por qué / quién lo pidió: usuario; que QA lea, entienda lo que hace cada función y el flujo, abierto a mejorarlo con foco en la experiencia de usuario.

@@ -11,7 +11,7 @@ Registra lo que afecta el servicio de agua: **cortes por calle** (Interrupciones
 | **Interrupciones** | `/servicio/interrupciones` | `servicio.ver` · editar: `servicio.editar` | Registrar y seguir cortes del agua por calle | `interrupciones` |
 | **Mantenimientos** | `/servicio/mantenimientos` | `servicio.ver` · editar: `servicio.editar` | Registrar trabajos preventivos y correctivos con su costo | `mantenimientos` |
 
-El **Calendario de turnos** (también en el grupo Servicio del menú) **ya existía** y no se modificó. **Fuera de alcance:** marcar el inicio y el fin reales de un turno (`sp_distribucion_iniciar` / `sp_distribucion_finalizar`) todavía no tiene pantalla.
+El **Calendario de turnos** **ya existía** y no se modificó: sigue en el menú **Administración → Calendario** (las pruebas E2E dependen de ese enlace). **Fuera de alcance:** marcar el inicio y el fin reales de un turno (`sp_distribucion_iniciar` / `sp_distribucion_finalizar`) todavía no tiene pantalla.
 
 **Quién lo usa:** el administrador y la persona encargada del servicio.
 

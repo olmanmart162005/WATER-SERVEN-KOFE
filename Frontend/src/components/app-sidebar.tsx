@@ -67,6 +67,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         { title: "Usuarios", url: "/usuarios", icon: UserCogIcon, allowed: auth.can("usuarios.ver") },
         { title: "Roles y permisos", url: "/roles-y-permisos", icon: ShieldIcon, allowed: auth.can("roles.ver") },
         { title: "Catálogos", url: "/catalogos", icon: ListIcon, allowed: catalogos },
+        // Las pruebas E2E (calendario.spec.ts) buscan este enlace plano y con este nombre exacto: no moverlo ni renombrarlo sin avisar a QA.
+        { title: "Calendario", url: "/calendario", icon: CalendarIcon, allowed: catalogos },
         { title: "Bitácora", url: "/bitacora", icon: HistoryIcon, allowed: auth.can("bitacora.ver") },
       ],
     },
@@ -97,7 +99,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         {
           title: "Servicio", icon: DropletIcon,
           hijos: [
-            { title: "Calendario de turnos", url: "/calendario", icon: CalendarIcon, allowed: catalogos },
             { title: "Interrupciones", url: "/servicio/interrupciones", icon: ZapOffIcon, allowed: servicio },
             { title: "Mantenimientos", url: "/servicio/mantenimientos", icon: WrenchIcon, allowed: servicio },
           ],

@@ -8,11 +8,11 @@ Propuestas para que la experiencia sea **más simple y se entienda sin explicaci
 
 | Grupo del menú | Pantallas |
 |---|---|
-| Administración | Mis juntas · Mi perfil · Usuarios · Roles y permisos · Catálogos · Bitácora |
+| Administración | Mis juntas · Mi perfil · Usuarios · Roles y permisos · Catálogos · **Calendario** · Bitácora |
 | Módulos | Tarifa por conexión |
 | Cobros *(lista desplegable)* | Cargos · Emisión masiva · Caja · Pagos por verificar · Morosos |
 | Finanzas *(lista desplegable)* | Cuentas · Libro de movimientos · Saldos de corte · Categorías y mapeo · Informes |
-| Servicio *(lista desplegable)* | Calendario de turnos · Interrupciones · Mantenimientos |
+| Servicio *(lista desplegable)* | Interrupciones · Mantenimientos |
 
 **Por qué está así (justificación):** respeta los **módulos del diseño (Figma) y del diccionario de datos**, lo que facilita rastrear cada pantalla a su tabla, probarla y repartir permisos por módulo. Es una base sólida y **trazable**. Su límite: agrupa por **datos**, no por **tarea**, y las pantallas que la misma persona usa en un mismo momento (por ejemplo, cobrar y verificar) quedan a la misma distancia que las que casi no se usan (categorías y mapeo).
 
@@ -49,6 +49,10 @@ Misma información, agrupada por **tarea** y con orden por **frecuencia**:
 | **Administración** | Catálogos · Usuarios · Roles y permisos · Bitácora · Mis juntas · Mi perfil |
 
 **A favor:** cada grupo responde a «¿qué voy a hacer?»; lo más usado queda arriba; Tarifa por conexión (que define lo que se cobra) deja de estar suelta. **En contra:** se aleja de los nombres del Figma y del diccionario (se mitiga con la tabla de [cobertura](cobertura-diccionario.md)); el menú agrupa funciones de módulos distintos, por lo que los **permisos** siguen siendo por módulo.
+
+## Dependencias a tener en cuenta antes de cambiar el menú
+
+Las pruebas **E2E** (Playwright, carril de QA) buscan algunos enlaces del menú por su **nombre exacto** y esperan que estén **visibles sin abrir ningún submenú**: hoy «Calendario», «Usuarios» y «Roles y permisos». Mover o renombrar uno de ellos (por ejemplo, en M-01 o M-02, o llevar el Calendario a «Servicio») **rompe el CI** hasta que QA actualice esas pruebas. Cada cambio de menú debe ir acompañado de su ajuste de E2E, acordado con QA. Ya ocurrió una vez (ver SPEC §B27).
 
 ## Qué le pedimos a QA
 
