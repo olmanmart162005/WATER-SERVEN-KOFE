@@ -47,7 +47,7 @@ export function LandingNavbar() {
       <div
         className={cn(
           "mx-auto mt-2 max-w-6xl px-6 transition-all duration-300 lg:px-12",
-          scrolled && "max-w-4xl rounded-full border bg-background/60 backdrop-blur-lg lg:px-6"
+          scrolled && "max-w-5xl rounded-full border bg-background/90 lg:px-6"
         )}
       >
         <div className="relative flex flex-wrap items-center justify-between gap-6 py-2 lg:gap-0 lg:py-2.5">

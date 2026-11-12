@@ -78,6 +78,7 @@ export function HeroSection() {
       >
         <LaserFlow
           surfaceRef={frameRef}
+          dpr={1}
           beamPosition={0.5}
           color={color}
           theme={dark ? "dark" : "light"}
