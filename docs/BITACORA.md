@@ -17,6 +17,15 @@ Cuando este archivo crezca, archivar meses anteriores en `docs/bitacora/AAAA-MM.
 
 ---
 
+### 2026-11-12 · Frontend/QA · Documentación para QA de los módulos nuevos
+- Qué cambió: nueva carpeta `Frontend/docs/` (guía para el equipo de QA): índice; **cómo probar** (entorno de demostración local, qué es la demostración, dependencia de la fecha, plantilla de defecto y 15 pruebas transversales); un documento por módulo (**Cobros, Finanzas, Tarifas, Servicio**) con mapa de pantallas, flujo paso a paso, reglas de negocio, datos de demostración y criterios de aceptación con ID (COB-, FIN-, TAR-, SER-) y casos negativos; **7 flujos entre módulos** con los números esperados; glosario; **matriz de cobertura del diccionario de datos** (31 tablas, 14 vistas, 15 procedimientos) con las brechas por impacto; y un registro de **mejoras de flujo** (M-01…M-14, estructura de menú propuesta por tarea y preguntas para QA). Enlace desde `Frontend/README.md`.
+- Por qué / quién lo pidió: usuario; que QA lea, entienda lo que hace cada función y el flujo, abierto a mejorarlo con foco en la experiencia de usuario.
+- Archivos: Frontend/docs/README.md, Frontend/docs/qa/{00-como-probar,cobros,finanzas,tarifas,servicio,flujos-entre-modulos,glosario,cobertura-diccionario,mejoras-de-flujo}.md, Frontend/README.md.
+- Verificación: los importes y recorridos documentados se comprobaron ejecutando la lógica de la demostración (los 7 flujos coinciden con el documento) y también para otras fechas (después del día 15 y cambio de mes), lo que quedó anotado como advertencia; sin código de producto modificado.
+- Hallazgos que quedan documentados (no corregidos): (1) rechazar un pago **no** lo anula ni revierte sus ingresos (propuesta M-12); (2) el Dashboard sigue con cifras de ejemplo fijas (M-05); (3) no se localizó en la interfaz restablecer la contraseña de otra persona; (4) Calendario no marca inicio/fin reales de turnos.
+- Límites: los valores absolutos dependen de la fecha (12-nov-2026 como referencia); no se vio la interfaz en navegador; las propuestas de mejora no están implementadas ni aprobadas.
+- Bloqueos / solicitudes abiertas: decisión del equipo sobre las propuestas M-01…M-14 y sobre la adaptación de Abonados/Conexiones.
+
 ### 2026-11-12 · Frontend · Fase 4: Tarifa por conexión, Interrupciones y Mantenimientos; menú en lista desplegable
 - Qué cambió:
   - **Menú lateral:** los módulos con varias pantallas (Cobros, Finanzas, Servicio) se despliegan **en línea**, como una lista dentro del sidebar (`SidebarMenuSub*` de shadcn, botón con `aria-expanded`/`aria-controls`; abierto por defecto si la pantalla actual es del módulo). Sustituye al submenú flotante de la Fase 3. **Calendario** pasa de «Administración» a **Servicio**, que es su módulo en el Figma; «Tarifa por conexión» queda como ítem del grupo «Módulos».
