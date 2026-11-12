@@ -24,6 +24,7 @@ Cerrar Backend sprint 1: seguridad + juntas/configuración/catálogos + bitácor
 - I.protection: `.github/rulesets/main.json` importable; guía activación & cierre sprint; aplicación remota requiere admin & plan compatible.
 - I.sprint1: juntas/configuración/sectores/calles/tipos-tarifa/tarifas, calendario por fecha & bitácora HTTP; servicios/repositorios SQL dentro transacción autenticada.
 - I.calendario: `/juntas/:juntaId/calendario` GET/POST, `/:registroId` PATCH, `/:registroId/estado` PATCH cancelación; `/configuracion` GET/PUT; `/generar` POST; distribución_programada y sp_distribucion_generar existentes; permisos catalogos.ver/editar.
+- I.cobros: `/juntas/:juntaId/morosos` GET (vw_reporte_morosos, `{items,total,resumen}`), `/suspensiones` GET (`?conexionId&abiertas&limit&offset`), `/conexiones/:conexionId/suspension` POST → `{suspensionId}`, `/conexiones/:conexionId/reconexion` POST; sp_suspender_conexion & sp_reconectar_conexion existentes; permisos cobros.ver/cobros.suspender solo superadmin & admin_jN; contrato Frontend docs/solicitudes/backend 2026-11-12T05-53-30/31.
 - I.docs: README.md inicio/estado; docs/GUIA_TECNICA.md contratos/pruebas/cierre/despliegue; reglas Frontend conservadas, README Frontend actualizado en enlaces/alcance.
 
 ## §V
@@ -62,6 +63,8 @@ V30: alta tipo+tarifa inicial & reemplazo vigencia → cambios/auditoría en una
 V31: tipo tarifa conserva requisitos tercera edad/cisterna; una combinación activa por junta; conflicto 409 sin estado parcial.
 V32: calendario → junta/sector autorizados, fechas civiles & horas locales; edición/cancelación solo programada; sin traslapes por sector/fecha ni pérdida de historial.
 V33: generación usa función DBA, rango acotado & ciclo completo; repetición misma configuración no duplica; conflicto revierte lote y auditoría; turnos no cruzan medianoche.
+V34: suspensión/reconexión → conexión de la junta bloqueada antes del SP; regla de mora = fn_meses_adeudados vs juntas.meses_suspension; forzar ! motivo; cargo reconexión único por suspensión; bitácora del SP misma transacción, sin doble auditoría; errores SP sin texto interno; repetición/concurrencia → 409 sin estado parcial.
+V35: listas cobros paginadas limit 1–100 & `{items,total}`; dinero texto 2 decimales; resumen morosos independiente de filtros; DNI enmascarado servidor (4 últimos), null se conserva null.
 
 ## §T
 id|status|task|cites
