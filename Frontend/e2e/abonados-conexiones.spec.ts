@@ -1,0 +1,391 @@
+import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
+import { createRequire } from "node:module"
+import { demoPassword } from "./fixtures"
+import { buildApp } from "../../Backend/src/app"
+import { hashPassword } from "../../Backend/src/security/crypto"
+import { SecurityRepository } from "../../Backend/src/security/repository"
+import { SecurityService } from "../../Backend/src/security/service"
+import { LocalSecurityPool } from "../../Backend/scripts/local-security-db"
+import { initializeDevelopmentFixture, seedDevelopmentFixture } from "../../Backend/scripts/development-fixture"
+
+const backendRequire = createRequire(new URL("../../Backend/package.json", import.meta.url))
+const { PGlite } = backendRequire("@electric-sql/pglite") as typeof import("../../Backend/node_modules/@electric-sql/pglite/dist/index.js")
+const { btree_gist } = backendRequire("@electric-sql/pglite/contrib/btree_gist") as typeof import("../../Backend/node_modules/@electric-sql/pglite/dist/contrib/btree_gist.js")
+let db: InstanceType<typeof PGlite>
+let app: Awaited<ReturnType<typeof buildApp>>
+let apiBase: string
+let access: string
+let hash: string
+let tipoId: number
+let sectorId: number
+
+test.beforeAll(async () => {
+  db = new PGlite({ extensions: { btree_gist } })
+  await initializeDevelopmentFixture(db)
+  hash = await hashPassword(await demoPassword())
+  const service = await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)), "testing-secret-with-at-least-thirty-two-bytes", { async sendReset() {} })
+  app = await buildApp({ nodeEnv: "test", host: "127.0.0.1", port: 0, corsOrigins: ["http://localhost:5184"], bodyLimit: 1048576, exposeErrors: false }, {
+    security: { service, secureCookie: false, sameSite: "lax", allowedOrigins: ["http://localhost:5184"], rateLimitMax: 1000 },
+  })
+  apiBase = (await app.listen({ host: "127.0.0.1", port: 0 })).replace("127.0.0.1", "localhost")
+})
+test.afterAll(async () => { try { await app?.close() } finally { await db?.close() } })
+test.beforeEach(async ({ page, request }) => {
+  await db.exec("TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE")
+  await seedDevelopmentFixture(db, hash)
+  await db.exec("TRUNCATE public.categorias_financieras,public.mapeo_cargo_categoria RESTART IDENTITY CASCADE")
+  await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias) VALUES($1,$2,$3)", [1, "caja", "Caja de prueba"])
+  const categoria = (await db.query<{ id: number }>("INSERT INTO categorias_financieras(nombre,tipo) VALUES($1,$2) RETURNING categoria_id AS id", ["Ingresos de prueba", "ingreso"])).rows[0]!
+  for (const tipo of ["mensualidad", "reconexion", "pegue", "multa"]) await db.query("INSERT INTO mapeo_cargo_categoria(tipo_cargo,categoria_id) VALUES($1,$2)", [tipo, categoria.id])
+  await page.route("http://localhost:3101/**", route => route.continue({ url: route.request().url().replace("http://localhost:3101", apiBase) }))
+  const response = await request.post(`${apiBase}/auth/login`, { data: { login: "demo.admin_a", password: await demoPassword() } })
+  expect(response.status()).toBe(200)
+  access = (await response.json()).accessToken
+  sectorId = (await crear(request, "/sectores", { nombre: "Centro real" })).sectorId
+  tipoId = (await crear(request, "/tipos-tarifa", { codigo: "GEN", nombre: "General real" })).tipoTarifaId
+  await crear(request, "/tarifas", { tipoTarifaId: tipoId, montoMensual: "150.00", vigenteDesde: "2026-01-01" })
+  const config = await request.put(`${apiBase}/juntas/1/configuracion`, { headers: { Authorization: `Bearer ${access}` }, data: {
+    mesesSuspension: 2, diaVencimientoMes: 10, moneda: "HNL", costoReconexion: "200.00", costoPegue: "1000.00",
+  } })
+  expect(config.status(), await config.text()).toBe(200)
+})
+
+async function crear(request: APIRequestContext, path: string, data: object, status = 201) {
+  const response = await request.post(`${apiBase}/juntas/1${path}`, { headers: { Authorization: `Bearer ${access}` }, data })
+  expect(response.status(), await response.text()).toBe(status)
+  return response.json()
+}
+async function tarifaTercera(request: APIRequestContext) {
+  const tipo = await crear(request, "/tipos-tarifa", { codigo: "TER", nombre: "Tercera real", requiereTerceraEdad: true })
+  await crear(request, "/tarifas", { tipoTarifaId: tipo.tipoTarifaId, montoMensual: "75.00", vigenteDesde: "2026-01-01" })
+}
+async function entrar(page: Page, user = "demo.admin_a") {
+  await page.goto("/login")
+  await page.getByLabel("Usuario o correo").fill(user)
+  await page.getByLabel("Contraseña", { exact: true }).fill(await demoPassword())
+  await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click()
+  await page.getByRole("button", { name: "Entrar a Demo Junta A", exact: true }).click()
+  await page.goto("/abonados?junta=1")
+}
+
+test("V24/V29 alta con nombres separados y error que conserva el formulario", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Primer nombre", { exact: false }).fill("Ana")
+  await dialog.getByLabel("Segundo nombre", { exact: true }).fill("Maria")
+  await dialog.getByLabel("Primer apellido", { exact: false }).fill("Lopez")
+  await dialog.getByLabel("Segundo apellido", { exact: true }).fill("Perez")
+  await dialog.getByLabel("Fecha de nacimiento", { exact: true }).fill("1950-01-01")
+  await dialog.getByLabel("DNI", { exact: true }).fill("123")
+  await expect(dialog.getByRole("button", { name: "Guardar abonado", exact: true })).toBeDisabled()
+  await expect(dialog.getByLabel("DNI", { exact: true })).toHaveAttribute("aria-invalid", "true")
+  await dialog.getByLabel("DNI", { exact: true }).fill("0801195012345")
+  await dialog.getByRole("combobox", { name: /Tipo de tarifa/ }).click()
+  await page.getByRole("option", { name: "General real", exact: true }).click()
+  await page.route("**/juntas/1/abonados", route => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "No se pudo guardar el abonado" } }) }) : route.fallback())
+  await dialog.getByRole("button", { name: "Guardar abonado", exact: true }).click()
+  await expect(dialog.getByRole("alert")).toContainText("No se pudo guardar")
+  await expect(dialog.getByLabel("Primer nombre", { exact: false })).toHaveValue("Ana")
+  await expect(dialog.getByLabel("Fecha de nacimiento", { exact: true })).toHaveValue("1950-01-01")
+  await page.unroute("**/juntas/1/abonados")
+  await dialog.getByRole("button", { name: "Guardar abonado", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("row").filter({ hasText: "Ana Maria Lopez Perez" })).toContainText("Tercera edad")
+  expect((await db.query("SELECT primer_nombre,segundo_nombre,primer_apellido,segundo_apellido FROM abonados")).rows).toEqual([{ primer_nombre: "Ana", segundo_nombre: "Maria", primer_apellido: "Lopez", segundo_apellido: "Perez" }])
+  await page.reload()
+  await expect(page.getByRole("row").filter({ hasText: "Ana Maria Lopez Perez" })).toBeVisible()
+})
+
+test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ page, request }) => {
+  for (let i = 0; i < 9; i++) await crear(request, "/abonados", { primerNombre: `Persona${i}`, primerApellido: "Real", tipoTarifaId: tipoId })
+  await entrar(page)
+  await expect(page.getByRole("status").filter({ hasText: "Mostrando 1–8 de 9 abonados" })).toBeVisible()
+  await page.getByRole("button", { name: "Siguiente", exact: true }).click()
+  await expect(page.getByRole("status").filter({ hasText: "Mostrando 9–9 de 9 abonados" })).toBeVisible()
+  const consulta = page.waitForResponse(r => r.url().includes("/abonados?") && r.url().includes("search=Persona4"))
+  await page.getByRole("textbox", { name: "Buscar abonado", exact: true }).fill("Persona4")
+  await consulta
+  await page.getByRole("button", { name: "Editar Persona4 Real", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Teléfono", { exact: true }).fill("99992222")
+  await dialog.getByRole("button", { name: "Guardar cambios", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  expect((await db.query("SELECT telefono FROM abonados WHERE primer_nombre=$1", ["Persona4"])).rows).toEqual([{ telefono: "99992222" }])
+  await page.getByRole("button", { name: "Desactivar Persona4 Real", exact: true }).click()
+  await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("row").filter({ hasText: "Persona4 Real" })).toContainText("Inactivo")
+  await page.getByRole("button", { name: "Ver Persona4 Real", exact: true }).click()
+  await expect(dialog).toContainText("Sin conexiones registradas.")
+})
+
+test("V36/V38 conexión real, activación, suspensión forzada, reconexión pendiente y cancelación", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Diego", primerApellido: "Real", tipoTarifaId: tipoId })
+  await entrar(page)
+  await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+  await page.getByRole("button", { name: "Nueva conexión", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("combobox", { name: "Abonado *", exact: true }).click()
+  await page.getByRole("option", { name: "Diego Real", exact: true }).click()
+  await dialog.getByLabel("Código *", { exact: true }).fill("REAL01")
+  await dialog.getByLabel("Dirección *", { exact: true }).fill("Dirección real")
+  await dialog.getByRole("combobox", { name: "Sector *", exact: true }).click()
+  await page.getByRole("option", { name: "Centro real", exact: true }).click()
+  await dialog.getByRole("switch", { name: "Requisitos completos", exact: true }).click()
+  await page.route("**/juntas/1/conexiones", route => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "No se pudo guardar la conexión" } }) }) : route.fallback())
+  await dialog.getByRole("button", { name: "Crear conexión", exact: true }).click()
+  await expect(dialog.getByRole("alert")).toContainText("No se pudo guardar")
+  await expect(dialog.getByLabel("Código *", { exact: true })).toHaveValue("REAL01")
+  await expect(dialog.getByLabel("Dirección *", { exact: true })).toHaveValue("Dirección real")
+  await page.unroute("**/juntas/1/conexiones")
+  const creada = page.waitForResponse(r => r.url().endsWith("/juntas/1/conexiones") && r.request().method() === "POST")
+  await dialog.getByRole("button", { name: "Crear conexión", exact: true }).click()
+  const response = await creada
+  expect(response.status()).toBe(201)
+  expect(response.request().postDataJSON()).toMatchObject({ abonadoId: abonado.abonadoId, sectorId, codigo: "REAL01" })
+  await expect(dialog).toBeHidden()
+  await page.getByRole("link", { name: "REAL01", exact: true }).click()
+  await page.getByRole("button", { name: "Activar", exact: true }).click()
+  await dialog.getByRole("button", { name: "Confirmar activación", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Suspender", exact: true }).click()
+  await dialog.getByRole("button", { name: "Confirmar suspensión", exact: true }).click()
+  await expect(dialog.getByRole("alert")).toContainText("la junta suspende desde")
+  await dialog.getByRole("switch", { name: "Confirmo suspender sin alcanzar el umbral de mora", exact: true }).click()
+  await dialog.getByRole("button", { name: "Confirmar suspensión forzada", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Reconectar", exact: true }).click()
+  await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("alert").filter({ hasText: "Reconexión pendiente" })).toContainText("200.00")
+  await page.getByRole("button", { name: "Cancelar conexión", exact: true }).click()
+  await dialog.getByLabel("Motivo", { exact: true }).fill("Cierre definitivo")
+  await dialog.getByRole("button", { name: "Confirmar cancelación", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("button", { name: "Activar", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Editar", exact: true })).toHaveCount(0)
+  expect((await db.query("SELECT estado FROM conexiones WHERE codigo=$1", ["REAL01"])).rows).toEqual([{ estado: "cancelada" }])
+})
+
+test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Cuenta", primerApellido: "Real", tipoTarifaId: tipoId })
+  const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "CUENTA01", direccion: "Dirección real", requisitosCompletos: true })
+  await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
+  const hoy = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Tegucigalpa" }).format(new Date())
+  await crear(request, "/mensualidades/generar", { periodo: `${hoy.slice(0, 7)}-01` }, 200)
+  await entrar(page)
+  await page.goto("/abonados/conexiones/CUENTA01?junta=1&tab=cuenta")
+  await expect(page.getByRole("table")).toContainText("150.00")
+  await page.getByRole("button", { name: "Registrar pago", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Monto", { exact: true }).fill("25.50")
+  await page.route("**/juntas/1/pagos", route => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "No se pudo guardar el pago" } }) }) : route.fallback())
+  await dialog.getByRole("button", { name: "Registrar pago", exact: true }).click()
+  await expect(dialog.getByRole("alert")).toContainText("No se pudo guardar")
+  await expect(dialog.getByLabel("Monto", { exact: true })).toHaveValue("25.50")
+  await page.unroute("**/juntas/1/pagos")
+  let envios = 0
+  let liberar!: () => void
+  const gate = new Promise<void>(resolve => { liberar = resolve })
+  await page.route("**/juntas/1/pagos", async route => {
+    if (route.request().method() === "POST") { envios++; await gate }
+    await route.fallback()
+  })
+  try {
+    await dialog.locator("form").evaluate(form => {
+      if (!(form instanceof HTMLFormElement)) throw new Error("Se esperaba el formulario de pago")
+      form.requestSubmit()
+      form.requestSubmit()
+    })
+    await expect.poll(() => envios).toBe(1)
+    await expect(dialog.getByRole("button", { name: "Guardando…", exact: true })).toBeDisabled()
+    liberar()
+    await expect(page.getByRole("article", { name: "Recibo", exact: true })).toContainText("25.50")
+  } finally { liberar() }
+  await dialog.getByRole("button", { name: "Cerrar", exact: true }).click()
+  await expect(page.getByRole("table")).toContainText("124.50")
+  expect((await db.query("SELECT total::text AS total FROM pagos")).rows).toEqual([{ total: "25.50" }])
+  for (const tab of ["Historial de estados", "Asistencias", "Reclamos", "Talonarios"]) {
+    await page.getByRole("tab", { name: tab, exact: true }).click()
+    await expect(page.getByRole("status").filter({ hasText: /no está disponible/ })).toBeVisible()
+    await expect(page.getByRole("button", { name: /Registrar entrega|Nuevo reclamo/ })).toHaveCount(0)
+  }
+})
+
+test("V36 pago de reconexión y reconexión efectiva desde el formulario", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Reconectar", primerApellido: "Real", tipoTarifaId: tipoId })
+  const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "RECON01", direccion: "Dirección real", requisitosCompletos: true })
+  await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
+  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true }, 200)
+  await entrar(page)
+  await page.goto("/abonados/conexiones/RECON01?junta=1")
+  const dialog = page.getByRole("dialog")
+  await page.getByRole("button", { name: "Reconectar", exact: true }).click()
+  await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
+  await expect(page.getByRole("alert").filter({ hasText: "Reconexión pendiente" })).toBeVisible()
+  await page.getByRole("button", { name: "Registrar pago", exact: true }).click()
+  await dialog.getByLabel("Monto", { exact: true }).fill("200.00")
+  const pago = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
+  await dialog.getByRole("button", { name: "Registrar pago", exact: true }).click()
+  const registrado = await pago
+  expect(registrado.status()).toBe(201)
+  expect(registrado.request().headers()["idempotency-key"]).toBeUndefined()
+  await expect(page.getByRole("article", { name: "Recibo", exact: true })).toContainText("200.00")
+  await dialog.getByRole("button", { name: "Cerrar", exact: true }).click()
+  await page.getByRole("button", { name: "Reconectar", exact: true }).click()
+  await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
+  await expect(page.getByRole("alert").filter({ hasText: "Conexión reconectada" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Suspender", exact: true })).toBeVisible()
+  expect((await db.query("SELECT estado FROM conexiones WHERE codigo=$1", ["RECON01"])).rows).toEqual([{ estado: "activa" }])
+})
+
+test("V38 edición de sector descarta la calle anterior y conserva los identificadores", async ({ page, request }) => {
+  const otro = await crear(request, "/sectores", { nombre: "Otro sector" })
+  const calleA = await crear(request, "/calles", { sectorId, nombre: "Calle A" })
+  const calleB = await crear(request, "/calles", { sectorId: otro.sectorId, nombre: "Calle B" })
+  const abonado = await crear(request, "/abonados", { primerNombre: "Editar", primerApellido: "Real", tipoTarifaId: tipoId })
+  const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, calleId: calleA.calleId, codigo: "EDIT01", direccion: "Dirección real" })
+  await entrar(page)
+  await page.goto("/abonados/conexiones/EDIT01?junta=1")
+  await page.getByRole("button", { name: "Editar", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByLabel("Código *", { exact: true })).toHaveAttribute("readonly", "")
+  await dialog.getByRole("combobox", { name: "Sector *", exact: true }).click()
+  await page.getByRole("option", { name: "Otro sector", exact: true }).click()
+  await expect(dialog.getByRole("combobox", { name: "Calle", exact: true })).toContainText("Sin calle")
+  await dialog.getByRole("combobox", { name: "Calle", exact: true }).click()
+  await expect(page.getByRole("option", { name: "Calle A", exact: true })).toHaveCount(0)
+  await page.getByRole("option", { name: "Calle B", exact: true }).click()
+  const guardado = page.waitForResponse(r => r.url().endsWith(`/conexiones/${conexion.conexionId}`) && r.request().method() === "PATCH")
+  await dialog.getByRole("button", { name: "Guardar cambios", exact: true }).click()
+  const body = (await guardado).request().postDataJSON()
+  expect(body).toMatchObject({ sectorId: otro.sectorId, calleId: calleB.calleId })
+  expect(body).not.toHaveProperty("codigo")
+  expect(body).not.toHaveProperty("abonadoId")
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText("Calle B", { exact: true })).toBeVisible()
+})
+
+test("V14 cambio de junta oculta abonados mientras llega la siguiente respuesta", async ({ page, request }) => {
+  await crear(request, "/abonados", { primerNombre: "PrivadoA", primerApellido: "Real", tipoTarifaId: tipoId })
+  await entrar(page, "demo.root")
+  await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toBeVisible()
+  let liberar!: () => void
+  const gate = new Promise<void>(resolve => { liberar = resolve })
+  await page.route("**/juntas/2/abonados?*", async route => { await gate; await route.fallback() })
+  try {
+    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await expect(page.getByRole("status").filter({ hasText: "Cargando los abonados" })).toBeVisible()
+    await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toHaveCount(0)
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    liberar()
+    await expect(page.getByText("Ningún abonado coincide con los filtros.", { exact: true })).toBeVisible()
+  } finally { liberar() }
+})
+
+test("V4 rol sin permiso recibe 403 y no puede abrir el padrón", async ({ page, request }) => {
+  const login = await request.post(`${apiBase}/auth/login`, { data: { login: "demo.tesorero", password: await demoPassword() } })
+  const token = (await login.json()).accessToken as string
+  const denegado = await request.get(`${apiBase}/juntas/1/abonados`, { headers: { Authorization: `Bearer ${token}` } })
+  expect(denegado.status()).toBe(403)
+  await entrar(page, "demo.tesorero")
+  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+  await expect(page.getByRole("button", { name: "Nuevo abonado", exact: true })).toHaveCount(0)
+  await page.goto("/abonados/conexiones/NO-EXISTE?junta=1")
+  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+})
+
+test("V40 desactivar abonado con conexión muestra el conflicto del servidor", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Conectado", primerApellido: "Real", tipoTarifaId: tipoId })
+  await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "VIVO01", direccion: "Dirección real" })
+  await entrar(page)
+  await page.getByRole("button", { name: "Desactivar Conectado Real", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()
+  await expect(dialog.getByRole("alert")).toContainText("conexiones")
+  await expect(dialog).toBeVisible()
+  expect((await db.query("SELECT estado FROM abonados WHERE abonado_id=$1", [abonado.abonadoId])).rows).toEqual([{ estado: "activo" }])
+})
+
+test("V20 teclado recorre el formulario y las pestañas", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Teclado", primerApellido: "Real", tipoTarifaId: tipoId })
+  await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "TECLA01", direccion: "Dirección real" })
+  await entrar(page)
+  const nuevo = page.getByRole("button", { name: "Nuevo abonado", exact: true })
+  await nuevo.focus()
+  await page.keyboard.press("Enter")
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByLabel("Primer nombre", { exact: false })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(dialog.getByLabel("Segundo nombre", { exact: true })).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(dialog.getByLabel("Primer nombre", { exact: false })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  await page.goto("/abonados/conexiones/TECLA01?junta=1")
+  await page.getByRole("tab", { name: "Datos", exact: true }).focus()
+  await page.keyboard.press("ArrowRight")
+  await expect(page.getByRole("tab", { name: "Estado de cuenta", exact: true })).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("End")
+  await expect(page.getByRole("tab", { name: "Talonarios", exact: true })).toHaveAttribute("aria-selected", "true")
+})
+
+test("V29 el padrón muestra la tarifa aplicada por el servidor según el perfil", async ({ page, request }) => {
+  const tipo = await crear(request, "/tipos-tarifa", { codigo: "CIS", nombre: "Cisterna real", requiereCisterna: true })
+  await crear(request, "/tarifas", { tipoTarifaId: tipo.tipoTarifaId, montoMensual: "225.00", vigenteDesde: "2026-01-01" })
+  const abonado = await crear(request, "/abonados", { primerNombre: "Perfil", primerApellido: "Real", tipoTarifaId: tipoId })
+  await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "PERFIL01", direccion: "Dirección real", tieneCisterna: true })
+  await entrar(page)
+  await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+  await expect(page.getByRole("row").filter({ hasText: "PERFIL01" })).toContainText("Cisterna real")
+})
+
+for (const width of [375, 768, 1024, 1440]) {
+  for (const mode of ["light", "dark"] as const) {
+    test(`revisión visual ${width}px ${mode}`, async ({ page, request }, testInfo) => {
+      await tarifaTercera(request)
+      const abonado = await crear(request, "/abonados", { primerNombre: "Visual", primerApellido: "Real", tipoTarifaId: tipoId, fechaNacimiento: "1950-01-01" })
+      const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "VISUAL01", direccion: "Dirección de integración", requisitosCompletos: true })
+      await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
+      const hoy = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Tegucigalpa" }).format(new Date())
+      await crear(request, "/mensualidades/generar", { periodo: `${hoy.slice(0, 7)}-01` }, 200)
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(({ mode }) => localStorage.setItem("preferencias-diseno", JSON.stringify({ mode, preset: "blue" })), { mode })
+      await entrar(page)
+      async function captura(name: string) {
+        const imagePath = testInfo.outputPath(`${name}-${width}-${mode}.png`)
+        await page.screenshot({ path: imagePath, fullPage: true, animations: "disabled" })
+        await testInfo.attach(name, { path: imagePath, contentType: "image/png" })
+      }
+      await expect(page.getByRole("row").filter({ hasText: "Visual Real" })).toBeVisible()
+      if (mode === "dark") await expect(page.locator("html")).toHaveClass(/dark/)
+      else await expect(page.locator("html")).not.toHaveClass(/dark/)
+      await captura("abonados")
+      await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+      await expect(page.getByRole("dialog")).toBeVisible()
+      await captura("formulario-abonado")
+      await page.getByRole("dialog").getByRole("combobox", { name: /Tipo de tarifa/ }).scrollIntoViewIfNeeded()
+      await captura("formulario-abonado-final")
+      await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click()
+      await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+      await expect(page.getByRole("row").filter({ hasText: "VISUAL01" })).toContainText("75.00")
+      await expect(page.getByRole("row").filter({ hasText: "VISUAL01" })).toContainText("Tercera real")
+      await captura("conexiones")
+      await page.getByRole("button", { name: "Nueva conexión", exact: true }).click()
+      await expect(page.getByRole("dialog").getByLabel("Código *", { exact: true })).toBeVisible()
+      await captura("formulario-conexion")
+      await page.getByRole("dialog").getByLabel("Observaciones", { exact: true }).scrollIntoViewIfNeeded()
+      await captura("formulario-conexion-final")
+      await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click()
+      await page.goto("/abonados/conexiones/VISUAL01?junta=1")
+      await expect(page.getByRole("heading", { name: "Conexión VISUAL01", exact: true })).toBeVisible()
+      await expect(page.getByText("Tercera real", { exact: true })).toBeVisible()
+      await captura("detalle-conexion")
+      await page.getByRole("tab", { name: "Estado de cuenta", exact: true }).click()
+      await expect(page.getByRole("table")).toContainText("75.00")
+      await captura("cuenta-conexion")
+    })
+  }
+}
