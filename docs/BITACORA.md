@@ -1,5 +1,46 @@
 # Bitácora
 
+### 2026-11-13 · Backend · Morosos y suspensiones apartados del PR
+- Qué cambió: se retiraron `GET /morosos` y `GET /suspensiones` del trabajo pendiente de subir (Sprint 3, a cargo de otro integrante; su rama `feature/suspensiones-reconexiones` registra además POST suspension/reconexion, ya existentes en develop). Operaciones OpenAPI operativas: 32 → 30. Código apartado en una carpeta que Git ignora.
+- Por qué / quién lo pidió: coordinación Backend, para evitar rutas duplicadas y dejar Sprint 3 a sus responsables.
+- Archivos: operacion.route.ts, cobros-nuevos.test.ts, operacion-flujo.test.ts; SPEC I.operacion.cargos; bitácora.
+- Verificación: typecheck correcto; suite completa 283 aprobadas y 8 omisiones previstas (PGlite). Sin PostgreSQL real en esta corrida.
+- Bloqueos / solicitudes abiertas: la rama de Sprint 3 debe traer develop y quitar rutas duplicadas antes de su PR; contrato de Frontend para morosos/suspensiones sigue sin servidor.
+
+### 2026-11-13 · Docs · Trazabilidad de solicitudes, propuesta de SPEC unificada y pendientes maestros
+- Qué cambió: RULES §5 y anexo con trazabilidad de solicitudes (nombre inmutable, estado en la línea `Estado:`/`Resolución:`, índice); nuevo `docs/solicitudes/INDICE.md`; una sola solicitud consolidada al DBA (registro de juntas + RBAC); propuesta de SPEC unificada y documento de pendientes maestros. **SPEC.md actualizado el mismo día con confirmación escrita del responsable:** §G, I.config/I.admin y nuevas interfaces (I.api.prefijo, I.despliegue, I.operacion.*, I.registro), V9/V16/V22 reemplazados, V34–V53, T24 ajustada y T33–T35, B28–B33. Encabezados de solicitudes alineados y `docs/solicitudes/generar-indice.mjs` (solo lectura, escribe INDICE.md).
+- Por qué / quién lo pidió: coordinación Backend. El cambio a RULES lo confirmó el responsable el 2026-11-13 (RULES §1.2) tras explicar alcance, riesgos y beneficio.
+- Archivos: RULES.md; docs/solicitudes/INDICE.md y dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md; docs/analisis/backend/2026-11-13T09-10-00-propuesta-spec-unificada.md y 2026-11-13T09-30-00-pendientes-maestro.md; plan de «Acerca de» ajustado (sin «Qué viene»).
+- Bloqueos / solicitudes abiertas: el responsable borra las solicitudes DBA reemplazadas y confirma la propuesta de SPEC; referencias históricas a los nombres borrados se resuelven con el mapa del índice.
+
+### 2026-11-12 · Backend · Registro de juntas con aprobación del superadmin
+- Qué cambió: cinco endpoints detrás de REGISTRO_JUNTAS_HABILITADO, apagado por defecto; solicitud pública genérica limitada a tres por hora, revisión privada, aprobación atómica y rechazo con motivo. La aprobación crea junta, rol admin_jN y administrador con cambio inicial obligatorio; contraseña solo en correo posterior al commit y aviso de correo pendiente si falla.
+- Por qué / quién lo pidió: coordinación Backend; ejecución desatendida del plan aprobado T1–T6. La autorización permite implementar el flujo condicionado, sin editar la exclusión histórica de registro en SPEC; propuesta de enmienda pendiente.
+- Archivos: Backend/src/modules/registro/registro.*; app.ts y config/env.ts; .env.example solo nombre nuevo; helper, fixture SQL pendiente DBA y registro-juntas.test.ts; solicitudes DBA/Frontend, propuesta de SPEC y reporte de ejecución de 23:21:19.
+- Verificación: TDD y tipos/suite completa por tarea; 267 pruebas iniciales a 284 aprobadas y ocho omisiones previstas con PGlite; 290 aprobadas y dos omisiones de plantilla con PostgreSQL real. Build correcto, OpenAPI +5 solo activo, guardias negativas, rollback, cambio de contraseña, aislamiento y concurrencia aprobados; recurso desechable eliminado, sin correo real.
+- Bloqueos / solicitudes abiertas: tabla y permisos de aplicación pendientes del DBA; formulario/revisión pendientes de Frontend; confirmación de SPEC, SMTP real y QA pendientes. Implementado localmente; CI verde no verificado; aceptación QA pendiente. Cambios de fases anteriores conservados; Fases 4 y 5 siguen en espera.
+
+### 2026-11-12 · Backend · Preparación de despliegue en un solo servicio
+- Qué cambió: prefijo opcional de API/documentación y cookie; entrega del Frontend compilado con fallback HTML, caché y protección de rutas; selección QA independiente del modo de ejecución; confianza de proxy opcional. Sin variables nuevas, se conserva el comportamiento anterior.
+- Por qué / quién lo pidió: coordinación Backend; bloque C autorizado para preparar un servicio por entorno sin publicar ni conectar bases compartidas.
+- Archivos: app.ts, config/env.ts, plugins/{openapi,frontend}.ts, security/{routes,runtime}.ts, scripts/database-target.{mjs,d.mts}, .env.example solo nombres nuevos; pruebas de despliegue/destinos; docs/GUIA_TECNICA.md y reporte de ejecución de 14:08:47.
+- Verificación: tipos y suite completa después de cada tarea; compilación Backend correcta y tres corridas finales consecutivas con 267 aprobadas y siete omisiones previstas. Aplicación en memoria: salud, API, SPA, cookie y Origin; traversal, caché, IP auditada y selección QA sintética comprobados. Sin recursos desechables pendientes.
+- Bloqueos / solicitudes abiertas: publicación, secretos/configuración compartida, correo y aceptación QA pendientes; cambios a SPEC propuestos en el reporte, sin aplicarlos. Implementado localmente; CI verde no verificado; QA pendiente.
+
+### 2026-11-12 · Backend · Tarifa aplicada por conexión y excepciones
+- Qué cambió: lista y detalle contractuales con filtros y resumen de conexiones activas; excepción de tarifa con bloqueo, validación por junta y auditoría atómica de tarifa anterior/nueva. El padrón conserva también conexiones no activas; la proyección no las cuenta.
+- Por qué / quién lo pidió: coordinación Backend; bloque B del plan aprobado para habilitar la pantalla de tarifas aplicadas.
+- Archivos: nuevos tarifa-conexion.{schema,repository,service,routes}.ts y operacion-tarifa-conexion.test.ts; registro y flujo operativo; respuesta a Frontend de 13:51:44.
+- Verificación: tipos y suite después de cada tarea; cierre con 258 aprobadas y siete omisiones previstas en PGlite, 263 aprobadas y dos omisiones de plantilla en PostgreSQL real. Resumen consistente, 30 operaciones/guardias tras retirar morosos y suspensiones (antes 32), tipos ajenos/inactivos, canceladas, rechazo del trigger y rollback de auditoría comprobados; contenedor desechable retirado.
+- Bloqueos / solicitudes abiertas: integración Frontend, CI y QA pendientes. Implementado localmente; sin modificaciones de cargos, pagos, conexiones o política de permisos en este bloque.
+
+### 2026-11-12 · Backend · Cobros: consultas, previa y reportes disponibles
+- Qué cambió: cinco endpoints nuevos de cargos globales/detalle, previa de mensualidades, pagos por verificar y búsqueda de caja; retiro de cargos por conexión. Respuestas contractuales, resúmenes SQL, DNI enmascarado y 27 operaciones documentadas. **Morosos y suspensiones (GET) se retiraron de este bloque el 2026-11-13** por ser alcance del Sprint 3 que trabaja otro integrante; el código quedó apartado fuera del repositorio.
+- Por qué / quién lo pidió: coordinación Backend; bloque A del plan aprobado, para conectar las pantallas de Cobros.
+- Archivos: cargos.*, pagos.*, nuevos módulos emision-previa y caja-conexiones; registro operativo y pruebas; respuesta a Frontend de 13:44:30.
+- Verificación: tipos y suite completa después de cada tarea; cierre con 254 aprobadas y siete omisiones previstas en PGlite, 259 aprobadas y dos omisiones de plantilla en PostgreSQL real. Previa equivalente a generación, 29 guardias negativas y aislamiento; concurrencia vigente aprobada. Contenedor desechable retirado.
+- Bloqueos / solicitudes abiertas: integración Frontend y aceptación externa pendientes; no se cambia política de permisos ni esquema DBA. Implementado localmente; CI verde no verificado; QA pendiente.
+
 Registro cronológico del trabajo. **Lo más reciente va arriba.** Reglas en `RULES.md` §10.
 
 Formato de entrada nueva:

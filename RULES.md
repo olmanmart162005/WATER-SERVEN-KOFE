@@ -53,6 +53,8 @@ Cada persona (o IA trabajando para ella) modifica **solo su carril**. Si detecta
 
 **Solicitud de traspaso:** archivo en `docs/solicitudes/<area-destino>/AAAA-MM-DDTHH-MM-SS-titulo.md` (timestamp completo, hora local 24 h) con la plantilla del [anexo](#plantilla-solicitud). Mientras no sea atendida, el trabajo que depende de ella queda marcado como bloqueado en la bitácora.
 
+**Trazabilidad de solicitudes:** el nombre del archivo **no cambia nunca** (así los enlaces en bitácora, planes y reportes siguen válidos). El estado vive en la línea `Estado:` de la propia solicitud, con uno de estos valores: `pendiente`, `en curso`, `atendida` o `rechazada`; al cambiarlo se anota fecha y motivo en una línea `Resolución:`. Cada cambio de estado se refleja en `docs/solicitudes/INDICE.md` (archivo, carril destino, urgencia, estado, fecha), que se mantiene al día en la misma tarea. Una solicitud que se reemplaza o se consolida en otra se marca con la nota «reemplazada por <archivo>» en el índice. No se responde por archivo a otro carril una solicitud ya atendida: basta cambiar el estado y avisar por el canal del equipo.
+
 **Mejoras detectadas durante el trabajo:** no se implementan fuera del carril. Se anotan agrupadas por área destino en la solicitud o en la bitácora, para decidirlas después.
 
 ## 6. Seguridad y acceso
@@ -128,6 +130,7 @@ Archivo: `docs/solicitudes/<area-destino>/AAAA-MM-DDTHH-MM-SS-titulo.md` (timest
 - Para (área):
 - Urgencia: baja | media | alta
 - Estado: pendiente | en curso | atendida | rechazada
+- Resolución: (fecha y motivo al cambiar de estado; se refleja en `docs/solicitudes/INDICE.md`)
 
 ## Qué se necesita
 ## Para qué (qué desbloquea)

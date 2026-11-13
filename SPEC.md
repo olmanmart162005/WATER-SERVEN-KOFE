@@ -1,9 +1,9 @@
-# Water 7 — Sprint 1: backend security
+# Water 7 — Backend sprints 1–2: seguridad, operación y registro de juntas
 
 > Proceso y reglas de trabajo: `RULES.md`. Historial y tareas terminadas: `docs/BITACORA.md`. Este archivo: contrato del producto (§V modificables solo según `RULES.md` §1.2).
 
 ## §G
-Cerrar Backend sprint 1: seguridad + juntas/configuración/catálogos + bitácora integrados contra contrato DBA vigente.
+Cerrar Backend sprint 1 & entregar Backend sprint 2: abonados, conexiones, cargos/mensualidades, pagos, tarifa por conexión & registro supervisado de juntas sobre contrato DBA vigente; autorización estática & auditoría atómica; despliegue en un servicio por entorno.
 
 ## §C
 - Node 24, TypeScript, Fastify, Zod, Drizzle, PostgreSQL/Neon.
@@ -15,9 +15,9 @@ Cerrar Backend sprint 1: seguridad + juntas/configuración/catálogos + bitácor
 
 ## §I
 - I.auth: `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`, `/auth/change-password`, `/auth/forgot-password`, `/auth/reset-password`.
-- I.admin: cuentas de una junta, estado en `/juntas/:juntaId/usuarios/:usuarioId/estado`, asignación local de roles, roles por junta & `/permisos` solo lectura; perfiles con nombres separados.
+- I.admin: cuentas de una junta, estado en `/juntas/:juntaId/usuarios/:usuarioId/estado`, asignación local de roles, roles por junta & `/permisos` solo lectura; perfiles con nombres separados; GET `/juntas/:juntaId/usuarios/:usuarioId`; POST `/juntas/:juntaId/usuarios/:usuarioId/reset-password` {password:12–128}; PATCH `/roles/:rolId/estado` {active:boolean}.
 - I.db: `Backend/src/db/generated-development/` + `Backend/database/reference/development-behavior.sql`; referencia development 5 noviembre: 31 tablas; consultas parametrizadas y transacciones; sin DDL/DML cloud del agente.
-- I.config: `NODE_ENV` selecciona `DATABASE_URL_DEV`/`DATABASE_URL_PROD` y sus `DATABASE_URL_DIRECT_DEV`/`DATABASE_URL_DIRECT_PROD`; `JWT_SECRET`, TTL, cookies y correo por entorno.
+- I.config: `DB_TARGET` (dev|qa|prod; si se omite se deriva de `NODE_ENV`) selecciona `DATABASE_URL_*` y sus `DATABASE_URL_DIRECT_*`; opcionales `API_PREFIX`, `FRONTEND_DIST`, `TRUST_PROXY` y `REGISTRO_JUNTAS_HABILITADO` (apagado por defecto); `JWT_SECRET`, TTL, cookies y correo por entorno; ver V22.
 - I.errors: formato Miguel `{error:{code,message,details?}}`; OpenAPI Zod.
 - I.frontend: React/Vite; `VITE_API_URL`; sesión en memoria, refresh cookie, guards & contexto junta autorizado.
 - I.ci: Husky pre-commit → `npm run check:commit`; GitHub Actions push/PR → backend, frontend & E2E; instalación raíz + subproyectos.
@@ -25,6 +25,21 @@ Cerrar Backend sprint 1: seguridad + juntas/configuración/catálogos + bitácor
 - I.sprint1: juntas/configuración/sectores/calles/tipos-tarifa/tarifas, calendario por fecha & bitácora HTTP; servicios/repositorios SQL dentro transacción autenticada.
 - I.calendario: `/juntas/:juntaId/calendario` GET/POST, `/:registroId` PATCH, `/:registroId/estado` PATCH cancelación; `/configuracion` GET/PUT; `/generar` POST; distribución_programada y sp_distribucion_generar existentes; permisos catalogos.ver/editar.
 - I.docs: README.md inicio/estado; docs/GUIA_TECNICA.md contratos/pruebas/cierre/despliegue; reglas Frontend conservadas, README Frontend actualizado en enlaces/alcance.
+- I.api.prefijo: rutas I.auth, I.admin, I.sprint1, I.calendario, I.operacion e I.registro relativas a API_PREFIX; /health siempre en raíz; OpenAPI bajo prefijo; mensaje 404 «Ruta no encontrada:» intacto.
+- I.despliegue: en despliegue de un servicio, Backend sirve el Frontend compilado (FRONTEND_DIST) con caché y nosniff y fallback HTML limitado a navegación; la aceptación de despliegue es externa.
+- I.operacion: Backend/src/modules/operacion/; createGuardedRoute → withActor → tx.authorize → trabajo/auditoría misma transacción; OpenAPI bearerAuth; errores I.errors.
+- I.operacion.abonados: GET/POST /juntas/:juntaId/abonados; GET/PATCH /:registroId; PATCH /:registroId/estado.
+- I.operacion.conexiones: GET/POST /juntas/:juntaId/conexiones; GET/PATCH /:registroId; POST /:registroId/activar|suspension|reconexion|cancelar. Activar/cancelar → conexiones.estado; suspension/reconexion → cobros.suspender.
+- I.operacion.cargos: GET /juntas/:juntaId/cargos y /cargos/:registroId (cobros.ver, filtros, resumen); POST /juntas/:juntaId/conexiones/:registroId/cargo-pegue|cargos-anticipados & /juntas/:juntaId/mensualidades/generar (cobros.editar); POST /juntas/:juntaId/cargos/:registroId/anulacion (cobros.anular); vista previa de emisión, caja por conexión de solo lectura (cobros.ver); morosos y listado de suspensiones quedan fuera (Sprint 3). Cargos anidados antiguos retirados.
+- I.operacion.pagos: GET/POST /juntas/:juntaId/pagos; GET /juntas/:juntaId/pagos/:registroId; POST /juntas/:juntaId/pagos/:registroId/anulacion|verificacion. Lecturas → cobros.ver; registro → cobros.editar; acciones → cobros.anular/verificar. Sin rutas anidadas ni alias antiguos.
+- I.operacion.tarifa: GET /juntas/:juntaId/conexiones-tarifa y /:registroId (catalogos.ver); PATCH /juntas/:juntaId/conexiones/:registroId/excepcion-tarifa {tipoTarifaId:number|null} (catalogos.editar).
+- I.operacion.permisos: abonados.ver/crear/editar; conexiones.ver/crear/editar/estado; cobros.ver/editar/verificar/anular/suspender; finanzas.ver/editar; servicio.ver/editar. knownPermissions = 10 administración + 16 operación = 26; Finanzas/Servicio sin endpoints.
+- I.operacion.listas: GET abonados/conexiones/pagos/cargos → {items,total[,resumen]}; total COUNT con mismos filtros, incluso página vacía; fecha DESC, ID DESC.
+- I.operacion.pago.input: POST /pagos {conexionId,monto,metodo,referenciaComprobante?,fecha?,cuentaId?,anticipar?,serie?,numeroRecibo?,descripcion?}; 201 pagoDetalleSchema de contratos.ts.
+- I.operacion.pago.output: pagoId,conexionId,conexionCodigo,abonadoNombre,numeroRecibo,serie,fechaPago,total,metodo,referenciaComprobante,estado,estadoVerificacion,cuentaId,descripcion,usuarioId,fechaRegistro,verificadoPor,verificadoEn,anulado; detalle agrega {cargoId,descripcion,tipo,periodo,montoAplicado}[]; anulado=null|{por,en,motivo}; nulos explícitos, instantes ISO con zona, fechas civiles AAAA-MM-DD, dinero texto 2 decimales.
+- I.operacion.suspension: POST → {suspensionId}; reconexion → {reconectada,mensualidadesAdeudadas,deudaMensualidades,cargoReconexionId|null,saldoReconexion}; deuda pendiente no es error HTTP.
+- I.operacion.reintentos: Idempotency-Key no implementado; mismo numeroRecibo explícito/serie en junta → 409 sin duplicado. Sin recibo explícito cada envío es operación nueva.
+- I.registro: Backend/src/modules/registro/; solo activo con REGISTRO_JUNTAS_HABILITADO=true (apagado: no registra rutas ni aparecen en OpenAPI). POST /registro-juntas (público, 202 genérico) · GET /solicitudes-registro?estado&q&limit&offset · GET /solicitudes-registro/:solicitudId · POST /solicitudes-registro/:solicitudId/aprobacion · POST /solicitudes-registro/:solicitudId/rechazo {motivo:1–200} (las cuatro últimas, superadmin exacto).
 
 ## §V
 V1: credencial inválida/inactivo → 401 genérico; hashes/tokens privados ausentes respuestas/logs.
@@ -35,14 +50,14 @@ V5: roles pertenecen a junta; solo superadmin crea/edita catálogo; admin asigna
 V6: recuperación respuesta genérica, token hash, expiración, uso único; cambio/reset revoca sesiones & tokens reset.
 V7: cambios sensibles & bitácora misma transacción; fallo revierte operación; no secretos en detalle.
 V8: flag cambio inicial bloquea operaciones hasta cambiar contraseña; login/refresh/me/logout/cambio permiten completar flujo.
-V9: cookie refresh HttpOnly; Secure producción; mutaciones cookie validan Origin; login/recuperación limitados; respuestas auth no-store.
+V9: cookie refresh HttpOnly con path `${API_PREFIX}/auth` (igual al fijar y borrar); Secure según NODE_ENV; mutaciones con cookie validan Origin público configurado; login/recuperación limitados; respuestas auth no-store.
 V10: snapshot DBA probado en PostgreSQL embebido; agente no aplica DDL/DML a Neon; FK compuestas de usuarios_roles y tokens verificadas.
 V11: FK compuestas e índices generados ! orden/expresiones canónicos pg_constraint/pg_index; snapshot SQL reconstruye PostgreSQL local.
 V12: enlace recuperación ! misma versión credencial vigente; cambios externos invalidan enlaces previos.
 V13: frontend guarda access token solo memoria; refresh serializado dentro/entre pestañas; logout invalida API & limpia estado; reload restaura cookie.
 V14: contexto junta cambia → descartar datos previos; UI muestra solo contexto autorizado; backend conserva V4.
 V15: formularios conectados esperan respuesta API; error conserva edición & muestra causa segura; éxito solo tras persistencia.
-V16: integración Backend y frontend I.auth/I.admin/I.sprint1; cero registro público ni módulos futuros; calendario de programación autorizado 5 noviembre, ejecución real fuera de este bloque.
+V16: integración I.auth/I.admin/I.sprint1 vigente; backend I.operacion & I.registro autorizados; Frontend operativo, QA y despliegue compartido aceptados aparte. Registro público solo para solicitudes de alta de junta (no crea juntas, roles ni cuentas hasta aprobación del superadmin; ninguna adhesión o invitación pública a juntas existentes), apagado por defecto y activable solo con tabla entregada por DBA y aceptación. Sin multas nuevas, RBAC dinámico ni módulos ajenos al alcance aprobado (Finanzas y Servicio quedan fuera). Calendario conserva su alcance vigente.
 V17: E2E usa PostgreSQL nuevo por ejecución y puertos locales exclusivos; no consume cupos ni modifica demo manual; rate limit real probado en backend.
 V18: actualizar cliente auth por HMR → cerrar canal anterior & recargar documento; contexto y cliente comparten sesión vigente; login posterior funcional.
 V19: pre-commit falla → commit rechazado; CI falla → check rojo; CI sin secretos/Neon, sin migraciones externas; E2E en datos aislados.
@@ -50,7 +65,7 @@ V20: E2E transición asíncrona ! sincronizar petición & render; ausencia de da
 
 V21: E2E avisos ! selector por rol & mensaje; éxito comprobado mientras tabla recarga con otro status visible.
 
-V22: NODE_ENV elige exclusivamente DEV o PROD; falta conexión del destino → error sin secretos, nunca fallback entre entornos.
+V22: DB_TARGET (dev|qa|prod) elige el destino de base; si se omite, se deriva de NODE_ENV; claves agrupada y directa por destino; falta conexión del destino → error sin secretos, nunca fallback entre destinos ni entre modos de conexión. NODE_ENV conserva las reglas de ejecución.
 V23: privilegios derivados solo de rol activo superadmin exacto o admin_jN con N igual junta_id; rol desconocido → cero permisos.
 V24: nombres/apellidos separados; sin cuentas compartidas, permisos mutables ni asignación a junta ajena; formularios/contratos reflejan modelo.
 V25: fixtures reconstruyen las 31 tablas y triggers DBA de referencia development; E2E sin credenciales cloud.
@@ -62,11 +77,34 @@ V30: alta tipo+tarifa inicial & reemplazo vigencia → cambios/auditoría en una
 V31: tipo tarifa conserva requisitos tercera edad/cisterna; una combinación activa por junta; conflicto 409 sin estado parcial.
 V32: calendario → junta/sector autorizados, fechas civiles & horas locales; edición/cancelación solo programada; sin traslapes por sector/fecha ni pérdida de historial.
 V33: generación usa función DBA, rango acotado & ciclo completo; repetición misma configuración no duplica; conflicto revierte lote y auditoría; turnos no cruzan medianoche.
+V34: pagos/anulación/verificación → fn_registrar_pago/sp_anular_pago/sp_pago_verificar; cálculos, aplicación a cargos & estados escritos por DBA; consultas resumen numeric en SQL permitidas; sin aritmética monetaria JS.
+V35: rutas I.operacion → dinero texto 2 decimales; entradas positivas positiveMoney; jsonb monetario extraído numeric::text en SQL antes de JS; fechas civiles texto sin UTC.
+V36: conexión solicitada→activa→suspendida→activa; cancelada terminal; suspensión/reconexión vía DBA; intento pendiente que crea cargo → INTENTAR_RECONEXION atómico; éxito → solo auditoría DBA.
+V37: mensualidad idempotente por conexión/periodo vía sp_generar_mensualidades; repetición sin duplicados; fallo lote/auditoría → rollback completo; anticipados 1–24.
+V38: recurso operativo resuelto por junta_id + id; junta ajena → 403 o recurso ajeno → 404; FK/relaciones verificadas servidor, calle pertenece a sector incluso al conservar calle en edición; abonado activo bloqueado al crear conexión.
+V39: permisos operativos solo superadmin exacto/admin_jN de misma junta; desconocidos sin permisos; knownPermissions único para guardia/catálogo; RBAC dinámico requiere decisión de reglas + entrega DBA (T33).
+V40: abonado con conexión solicitada/activa/suspendida → desactivación 409; canceladas conservan historial.
+V41: cargo parcial/pagado → anulación 409; anular pagos primero; cargo anulado no se anula otra vez; pegue manual único, nunca implícito al activar.
+V42: reset administrativo → clave temporal 12–128, cambio obligatorio, revoca sesiones/recuperaciones, auditoría atómica sin clave; admin junta no modifica cuenta propia ni superadmin; superadmin propio usa change-password.
+V43: estado rol evaluado por petición; desactivación retira permisos inmediatamente; solo superadmin cambia estado de roles, con junta disponible; rol superadmin protegido.
+V44: excepción de tarifa por conexión → tipo activo de la misma junta, bloqueo de fila, tarifa anterior/nueva en la auditoría misma transacción; null retira la excepción; fallo de auditoría revierte; resumen de conexiones activas coherente con el padrón.
+V45: registro de juntas apagado por defecto; activarlo exige tabla revisada y entregada por DBA y aceptación; pruebas SQL explícitas no modifican el snapshot.
+V46: solicitud pública solo persiste una solicitud; 202 idéntico ante correo pendiente, cuenta o junta existentes; 3 por hora por IP y la cuarta 429; entrada estricta y cuerpo acotado; sin contraseña ni usuario elegido.
+V47: resolver solicitudes → solo superadmin activo exacto, con cuenta, junta y sesión vigentes; admin_jN y roles desconocidos 403; las solicitudes son globales hasta la aprobación.
+V48: aprobación atómica: solicitud pendiente bloqueada FOR UPDATE; junta + rol admin_jN + administrador + resolución + auditorías en una transacción; fallo revierte todo; una sola aprobación efectiva.
+V49: identidad al aprobar: usuario generado admin_j<N> y rol local admin_j<N>; correo/usuario sujetos a unicidad normalizada; conflicto 409 sin aprobación parcial.
+V50: contraseña temporal aleatoria con el hash vigente y cambio obligatorio (V8); viaja solo en el correo posterior al commit; nunca en API, auditoría ni logs.
+V51: fallo de correo no revierte la aprobación; 200 con correoEnviado:false y aviso «correo pendiente» que se resuelve con el reinicio administrativo; sin enlaces con tokens ni persistencia del secreto.
+V52: rechazo con motivo 1–200, solo desde pendiente, resolución y auditoría atómicas, sin crear cuenta ni junta; datos completos de solicitudes solo para superadmin; errores de almacenamiento convertidos a error seguro.
+V53: despliegue de un servicio → Backend sirve el Frontend compilado con caché y nosniff; fallback HTML solo para navegación GET de HTML y nunca para rutas de API ni recursos inexistentes con extensión; proxy confiable solo con TRUST_PROXY explícito; la aceptación del despliegue es externa.
 
 ## §T
 id|status|task|cites
-T24|.|aceptación Neon/correo/QA con cuentas autorizadas; depende entorno/equipo|I.config,I.sprint1,V6,V9,V10
+T24|.|aceptación Neon/correo/QA con cuentas autorizadas (Sprints 1–2 y registro); depende de entorno/equipo|I.config,I.sprint1,I.operacion,I.registro,V6,V9,V10
 T32|.|retirar datos de demostración del frontend (Cobros, Finanzas, Tarifa por conexión, Servicio) módulo por módulo al publicar Backend cada endpoint; excepción temporal a V29 solo en desarrollo, ver bitácora 2026-11-12|V29,V16
+T33|.|RBAC dinámico: decisión de reglas + contrato permisos/roles_permisos + entrega DBA; sin implementación autorizada|I.admin,I.operacion,V4,V5,V23,V39
+T34|.|registro de juntas: tabla DBA, formulario/revisión Frontend, correo real y aceptación QA antes de activar REGISTRO_JUNTAS_HABILITADO|I.registro,V45,V46,V47,V48,V51
+T35|.|integración Frontend de Abonados y Conexiones con la API real; retirada de demostración de Cobros y Tarifa (cierra T32 en ese alcance)|I.operacion,V29,V38,T32
 
 ## §B
 id|date|cause|fix
@@ -97,3 +135,9 @@ B24|2026-11-05|nueva referencia tiene 14 vistas y tipo activo único por combina
 B25|2026-11-05|E2E conservaba catálogo entre corridas; tipo activo único colisionaría al repetir suite|V17 existente: carpeta UUID por ejecución y credenciales/correo asociados a esa corrida
 B26|2026-11-05|generación heredó filtros sector/estado del objeto inicial; API estricta rechazó campos ajenos|V15/V33 existentes: construir DTO solo desde/hasta; recorrido E2E conserva validación estricta
 B27|2026-11-12|menú lateral movió «Calendario» a un submenú cerrado y lo renombró «Calendario de turnos»; los 2 E2E de calendario buscan el enlace exacto «Calendario» visible → CI rojo|V20 existente: enlace plano «Calendario» restaurado; mover/renombrar enlaces que usan los E2E exige ajustar E2E con QA. Propuesta de V nuevo pendiente de autorización (RULES §1.2)
+B28|2026-11-12|sp_reconectar_conexion crea cargo en intento pendiente sin fn_bitacora|V7,V36: tx.audit INTENTAR_RECONEXION solo pendiente; rollback probado
+B29|2026-11-12|ejemplo usa idSchema numérico para filtros HTTP textuales|V4,I.errors: coerción Zod solo query; cuerpos estrictos
+B30|2026-11-12|ejemplo valida calle enviada pero no calle conservada al cambiar sector|V4,V38: validar combinación final sector/calle
+B31|2026-11-12|fixture bancario extra omitía banco/numero_cuenta exigidos por CHECK|V25: fixture de cuenta no caja con campos exigidos; sin nuevo V
+B32|2026-11-12|ejemplo negativo omite body obligatorio y espera 401; Fastify devuelve 400|V4,I.errors: probar autenticación con payload válido; sin cambio producto
+B33|2026-11-12|suite local con workers automáticos supera 5000ms en arranque de tests CORS/errores|V19: ejecutar suite completa local con maxWorkers=2; sin tocar tests/config/timeouts

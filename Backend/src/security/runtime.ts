@@ -27,7 +27,8 @@ const settingsSchema = z.object({
 export async function createSecurityRuntime(env: NodeJS.ProcessEnv, allowedOrigins: string[]): Promise<{ runtime: SecurityRuntime; close: () => Promise<void> } | undefined> {
   const selected = databaseUrl(env, false, false);
   if (!selected && !env.JWT_SECRET) {
-    if (env.NODE_ENV === 'production') throw new Error('Producción requiere DATABASE_URL_PROD y JWT_SECRET');
+    if (env.NODE_ENV === 'production') throw new Error(`Producción requiere ${databaseTarget(env).pooledKey} y JWT_SECRET`);
+    if (env.DB_TARGET) databaseUrl(env);
     return undefined;
   }
   if (!selected) databaseUrl(env);

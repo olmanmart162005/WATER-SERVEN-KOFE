@@ -7,6 +7,7 @@ import { SecurityRepository } from '../src/security/repository.js';
 import { SecurityService } from '../src/security/service.js';
 import { hashPassword } from '../src/security/crypto.js';
 import { testConfig } from './helpers.js';
+import { readFile } from 'node:fs/promises';
 
 export const password = 'Temporal.segura.2026!';
 
@@ -20,10 +21,11 @@ export type Fixture = {
   close: () => Promise<void>;
 };
 
-export async function startFixture(setup?: (app: FastifyInstance, service: SecurityService) => void | Promise<void>): Promise<Fixture> {
+export async function startFixture(setup?: (app: FastifyInstance, service: SecurityService) => void | Promise<void>, options: { registro?: boolean } = {}): Promise<Fixture> {
   const { db, pool, mode } = await createIntegrationDatabase();
   let app: FastifyInstance | undefined;
   try {
+    if (options.registro) await db.exec(await readFile(new URL('./fixtures/solicitudes-registro-pendiente-dba.sql',import.meta.url),'utf8'));
     const hash = await hashPassword(password);
     const service = await SecurityService.create(new SecurityRepository(pool),
       'testing-secret-with-at-least-thirty-two-bytes', { async sendReset() {} });

@@ -1,4 +1,7 @@
 import { pagosRoutes } from './pagos.routes.js';
+import { emisionPreviaRoutes } from './emision-previa.routes.js';
+import { cajaConexionesRoutes } from './caja-conexiones.routes.js';
+import { tarifaConexionRoutes } from './tarifa-conexion.routes.js';
 import { cargosRoutes } from './cargos.routes.js';
 import { conexionesRoutes } from './conexiones.routes.js';
 import { abonadosRoutes } from './abonados.routes.js';
@@ -72,5 +75,8 @@ export async function registerOperacion(app: FastifyInstance, service: SecurityS
     conexionesRoutes(route);
     cargosRoutes(route);
     pagosRoutes(route);
+    emisionPreviaRoutes(route);
+    cajaConexionesRoutes(route);
+    tarifaConexionRoutes(route);
   });
 }

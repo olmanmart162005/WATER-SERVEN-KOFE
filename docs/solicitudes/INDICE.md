@@ -1,0 +1,43 @@
+# Índice de solicitudes de traspaso
+
+Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+
+## Para DBA
+| Archivo | Fecha | Urgencia | Estado | Resolución |
+|---|---|---|---|---|
+| `dba/2026-11-03T11-04-00-solicitud-dba-sprint1.md` | 2026-11-03 | — | rechazada | histórica — el DBA entregó un esquema distinto (31 tablas, ver `Backend/database/reference/`); el SQL adjunto no debe aplicarse al modelo vigente. |
+| `dba/2026-11-12T05-53-35-preguntas-modelo-cobros-finanzas-servicio.md` | 2026-11-12 | media | pendiente | — |
+| `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` | 2026-11-13 | alta | pendiente | — |
+
+## Para Backend
+| Archivo | Fecha | Urgencia | Estado | Resolución |
+|---|---|---|---|---|
+| `backend/2026-11-12T05-53-30-convenciones-y-permisos-modulos-figma.md` | 2026-11-12 | media | atendida | 2026-11-13 — implementado localmente por Backend (sin commit; CI y QA pendientes); falta el consumo en Frontend. |
+| `backend/2026-11-12T05-53-31-contratos-cobros.md` | 2026-11-12 | media | atendida | 2026-11-13 — implementado localmente por Backend salvo `GET /morosos` y `GET /suspensiones`, apartados al Sprint 3 (otro integrante, rama `feature/suspensiones-reconexiones`); sin commit; CI y QA pendientes. |
+| `backend/2026-11-12T05-53-32-contratos-finanzas.md` | 2026-11-12 | media | pendiente | 2026-11-13 — alcance del Sprint 3 (otros integrantes); plan guardado en espera, sin ejecutar. |
+| `backend/2026-11-12T05-53-33-contratos-tarifa-por-conexion.md` | 2026-11-12 | baja | atendida | 2026-11-13 — implementado localmente por Backend (sin commit; CI y QA pendientes); falta el consumo en Frontend. |
+| `backend/2026-11-12T05-53-34-contratos-servicio.md` | 2026-11-12 | baja | pendiente | 2026-11-13 — alcance del Sprint 3 (otros integrantes); plan guardado en espera, sin ejecutar. |
+
+## Para Frontend
+| Archivo | Fecha | Urgencia | Estado | Resolución |
+|---|---|---|---|---|
+| `frontend/2026-11-12T06-20-34-contratos-api-s2-y-rbac.md` | 2026-11-12 | media | pendiente | Backend T9–T12 disponible localmente; consumo en Frontend, CI y QA pendientes. |
+| `frontend/2026-11-12T11-40-00-respuesta-alineacion-contratos-cobros.md` | 2026-11-12 | media | pendiente | — |
+| `frontend/2026-11-12T23-17-36-contrato-registro-de-juntas.md` | 2026-11-12 | media | pendiente | — |
+
+## Para QA
+Sin solicitudes.
+
+## Para Docs/CI
+Sin solicitudes.
+
+## Resumen por estado
+- rechazada: 1
+- pendiente: 7
+- atendida: 3
+
+## Mapa de nombres viejos a nuevos
+| Nombre anterior | Ahora |
+|---|---|
+| `dba/2026-11-12T06-19-42-rbac-permisos-dinamicos.md` | `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` (punto 2) |
+| `dba/2026-11-12T22-57-00-tabla-solicitudes-registro-junta.md` | `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` (punto 1) |

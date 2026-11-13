@@ -10,9 +10,13 @@ export class CargosService {
     if (!row) throw new AppError('NOT_FOUND', 'La conexión no existe en esta junta');
     return row;
   }
-  async list(juntaId: number, conexionId: number, q: CargoQuery) {
-    await this.conexion(juntaId, conexionId);
-    return this.repository.list(juntaId, conexionId, q);
+  list(juntaId: number, q: CargoQuery) {
+    return this.repository.list(juntaId, q);
+  }
+  async detail(juntaId: number, cargoId: number) {
+    const result = await this.repository.detail(juntaId,cargoId);
+    if (!result) throw new AppError('NOT_FOUND', 'El cargo no existe en esta junta');
+    return result;
   }
   generarMensualidades(juntaId: number, periodo: string, usuarioId: number) {
     return dbCall(() => this.repository.generarMensualidades(juntaId, periodo, usuarioId));

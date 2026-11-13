@@ -3,7 +3,8 @@
 - De (área / persona): Backend / Edward
 - Para (área): Frontend
 - Urgencia: media
-- Estado: pendiente (Backend T9–T12 disponible localmente; consumo Frontend, CI y QA pendientes)
+- Estado: pendiente
+- Resolución: Backend T9–T12 disponible localmente; consumo en Frontend, CI y QA pendientes.
 
 ## Qué se necesita
 1. **Reemplazar los datos en memoria** de `Frontend/src/components/abonados-provider.tsx` (`ABONADOS_INICIALES`, `CONEXIONES_INICIALES`, `CARGOS_INICIALES`, `PAGOS_INICIALES`) por llamadas a la API, con el patrón de `catalogos-provider.tsx` (`useApiResource`).

@@ -36,7 +36,7 @@ const memberParams = z.object({ juntaId: id, usuarioId: id });
 const bearerSecurity = [{ bearerAuth: [] }];
 const cookieName = 'water7_refresh';
 
-export async function registerSecurity(app: FastifyInstance, runtime: SecurityRuntime) {
+export async function registerSecurity(app: FastifyInstance, runtime: SecurityRuntime, apiPrefix = '') {
   await app.register(cookie);
   await app.register(rateLimit, {
     global: false,
@@ -54,10 +54,11 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
     if (!header || !/^Bearer [^\s]+$/.test(header)) throw new AppError('UNAUTHORIZED', 'Se requiere un token de acceso');
     return { ...await service.identity(header.slice(7)), ip: request.ip };
   };
-  const clear = (reply: FastifyReply) => reply.clearCookie(cookieName, { path: '/auth', httpOnly: true, secure: runtime.secureCookie, sameSite: runtime.sameSite });
+  const cookiePath = `${apiPrefix}/auth`;
+  const clear = (reply: FastifyReply) => reply.clearCookie(cookieName, { path: cookiePath, httpOnly: true, secure: runtime.secureCookie, sameSite: runtime.sameSite });
   const sessionReply = (reply: FastifyReply, session: Awaited<ReturnType<SecurityService['login']>>) => {
     reply.setCookie(cookieName, session.refreshToken, {
-      path: '/auth', httpOnly: true, secure: runtime.secureCookie,
+      path: cookiePath, httpOnly: true, secure: runtime.secureCookie,
       sameSite: runtime.sameSite, maxAge: service.settings.sessionSeconds,
     });
     const { refreshToken: _private, ...body } = session;

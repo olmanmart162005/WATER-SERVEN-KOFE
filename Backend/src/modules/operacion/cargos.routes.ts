@@ -1,15 +1,17 @@
 import { z } from 'zod';
 import { PostgresCargosRepository } from './cargos.repository.js';
 import { CargosService } from './cargos.service.js';
-import { anticipadosResponse, anticipadosSchema, anularCargoSchema, cargoQuerySchema, cargoResponse, generarMensualidadesSchema, mensualidadesResponse, pegueSchema } from './cargos.schema.js';
+import { anticipadosResponse, anticipadosSchema, anularCargoSchema, cargoQuerySchema, cargoResponse, cargoDetailResponse, cargosListResponse, generarMensualidadesSchema, mensualidadesResponse, pegueSchema } from './cargos.schema.js';
 import type { GuardedRoute } from './operacion.route.js';
 
 const service = (tx: { connection: ConstructorParameters<typeof PostgresCargosRepository>[0] }) => new CargosService(new PostgresCargosRepository(tx.connection));
 
 export function cargosRoutes(route: GuardedRoute) {
   const tag = 'Cargos';
-  route({ method: 'GET', url: '/juntas/:juntaId/conexiones/:registroId/cargos', permission: 'cobros.ver', tag, summary: 'Cargos de una conexión con pagado y saldo',
-    query: cargoQuerySchema, response: z.array(cargoResponse), work: ({ juntaId, registroId, tx }, _b, q) => service(tx).list(juntaId, registroId!, q) });
+  route({ method: 'GET', url: '/juntas/:juntaId/cargos', permission: 'cobros.ver', tag, summary: 'Cargos con filtros y resumen de la junta',
+    query: cargoQuerySchema, response: cargosListResponse, work: ({ juntaId, tx }, _b, q) => service(tx).list(juntaId, q) });
+  route({ method: 'GET', url: '/juntas/:juntaId/cargos/:registroId', permission: 'cobros.ver', tag, summary: 'Cargo y aplicaciones registradas',
+    response: cargoDetailResponse, work: ({ juntaId, registroId, tx }) => service(tx).detail(juntaId, registroId!) });
   route({ method: 'POST', url: '/juntas/:juntaId/mensualidades/generar', permission: 'cobros.editar', tag, summary: 'Generar mensualidades del periodo para toda la junta (idempotente)',
     body: generarMensualidadesSchema, response: mensualidadesResponse,
     work: ({ juntaId, tx, actor }, body) => service(tx).generarMensualidades(juntaId, body.periodo, actor.id) });

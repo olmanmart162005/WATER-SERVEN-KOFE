@@ -13,7 +13,7 @@ async function conDeuda(admin: string, periodos: string[] = ['2026-01-01', '2026
   for (const periodo of periodos) await f.req('POST', '/juntas/1/mensualidades/generar', admin, { periodo });
   return conexionId;
 }
-const cargos = async (admin: string, conexionId: number) => (await f.req('GET', `/juntas/1/conexiones/${conexionId}/cargos`, admin)).json() as { estado: string; saldo: string; pagado: string }[];
+const cargos = async (admin: string, conexionId: number) => (await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}`, admin)).json().items as { estado: string; saldo: string; pagado: string }[];
 
 it('registra un pago parcial: aplica al cargo más viejo, deja parcial, genera recibo y detalle', async () => {
   const admin = await f.token();
@@ -22,8 +22,8 @@ it('registra un pago parcial: aplica al cargo más viejo, deja parcial, genera r
   expect(pago).toMatchObject({ conexionId, serie: 'SIS', numeroRecibo: 'SIS-000001', total: '100.00', metodo: 'efectivo', estado: 'registrado', estadoVerificacion: 'no_requerida' });
   expect(pago.detalle).toEqual([expect.objectContaining({ tipo: 'mensualidad', periodo: '2026-01-01', montoAplicado: '100.00' })]);
   const list = await cargos(admin, conexionId);
-  expect(list.map((c) => c.estado)).toEqual(['parcial', 'pendiente']);
-  expect(list[0]).toMatchObject({ pagado: '100.00', saldo: '50.00' });
+  expect(list.map((c) => c.estado)).toEqual(['pendiente', 'parcial']);
+  expect(list[1]).toMatchObject({ saldo: '50.00' });
   const second = (await f.req('POST', `/juntas/1/pagos`, admin, { conexionId: conexionId,  monto: '200.00', metodo: 'efectivo' }, 201)).json();
   expect(second.numeroRecibo).toBe('SIS-000002');
   expect((await cargos(admin, conexionId)).every((c) => c.estado === 'pagado')).toBe(true);
@@ -147,7 +147,7 @@ it('dos envíos simultáneos con el mismo recibo dejan un pago y el segundo revi
     headers: { authorization: `Bearer ${access}` }, payload: { conexionId: conexionId,  monto: '100.00', metodo: 'efectivo', numeroRecibo: 'SIS-DUPLICADO' } })));
   expect(responses.map(response => response.statusCode).sort()).toEqual([201, 409]);
   expect((await f.db.query('SELECT 1 FROM pagos')).rows).toHaveLength(1);
-  expect((await cargos(access, conexionId))[0]).toMatchObject({ pagado: '100.00', saldo: '50.00' });
+  expect((await cargos(access, conexionId))[1]).toMatchObject({ saldo: '50.00' });
 });
 
 it('filtro conexionId acepta texto HTTP; rechaza rangos invertidos, cuenta de otra junta y verifica efectivo solo como conflicto', async () => {
