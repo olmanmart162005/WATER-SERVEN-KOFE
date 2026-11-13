@@ -1,7 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
 import { BitacoraProvider } from "@/components/bitacora-provider"
-import { AbonadosProvider } from "@/components/abonados-provider"
 import { CatalogosProvider } from "@/components/catalogos-provider"
 import { AuthProvider, RequireAuth, useAuth } from "@/components/auth-provider"
 import { RolesProvider } from "@/components/roles-provider"
@@ -39,7 +38,7 @@ import UsuariosPage from "@/pages/usuarios"
 
 function ScopedAppLayout() {
   const auth = useAuth()
-  return <RolesProvider><CatalogosProvider key={`${auth.identityKey}:${auth.juntaId}`}><BitacoraProvider><AbonadosProvider><AppLayout /></AbonadosProvider></BitacoraProvider></CatalogosProvider></RolesProvider>
+  return <RolesProvider><CatalogosProvider key={`${auth.identityKey}:${auth.juntaId}`}><BitacoraProvider><AppLayout /></BitacoraProvider></CatalogosProvider></RolesProvider>
 }
 
 export default function App() {
