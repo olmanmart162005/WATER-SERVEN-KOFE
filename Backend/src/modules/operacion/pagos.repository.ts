@@ -16,6 +16,13 @@ const filters = `WHERE p.junta_id=$1 AND ($2::int IS NULL OR p.conexion_id=$2) A
 
 export class PostgresPagosRepository {
   constructor(private readonly connection: SqlConnection) {}
+  async pendientes(juntaId: number, q: { limit: number; offset: number }) {
+    const items = (await this.connection.query(`SELECT pago_id::int AS "pagoId",numero_recibo AS "numeroRecibo",fecha_pago::text AS "fechaPago",metodo,
+      referencia_comprobante AS "referenciaComprobante",total::text AS total,conexion,greatest(dias_pendiente,0)::int AS "diasPendiente"
+      FROM public.vw_pagos_sin_verificar WHERE junta_id=$1 ORDER BY fecha_pago,pago_id LIMIT $2 OFFSET $3`, [juntaId,q.limit,q.offset])).rows;
+    const total = (await this.connection.query<{ total: number }>('SELECT count(*)::int AS total FROM public.vw_pagos_sin_verificar WHERE junta_id=$1',[juntaId])).rows[0]!.total;
+    return { items,total };
+  }
   async conexionExiste(juntaId: number, conexionId: number) {
     return (await this.connection.query('SELECT 1 FROM public.conexiones WHERE junta_id=$1 AND conexion_id=$2', [juntaId, conexionId])).rows.length > 0;
   }

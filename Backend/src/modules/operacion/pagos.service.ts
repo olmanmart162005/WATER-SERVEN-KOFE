@@ -5,6 +5,7 @@ import type { PagoQuery, RegistrarPago } from './pagos.schema.js';
 
 export class PagosService {
   constructor(private readonly repository: PostgresPagosRepository) {}
+  pendientes(juntaId: number, q: { limit: number; offset: number }) { return this.repository.pendientes(juntaId,q); }
   list(juntaId: number, q: PagoQuery) { return this.repository.list(juntaId, q); }
   async get(juntaId: number, pagoId: number) {
     const pago = await this.repository.find(juntaId, pagoId);

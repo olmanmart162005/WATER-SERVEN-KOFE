@@ -13,9 +13,9 @@ it('genera mensualidades del periodo con tarifa vigente, es idempotente y normal
   await adelantarAlta(f.db, conexionId);
   expect((await f.req('POST', '/juntas/1/mensualidades/generar', admin, { periodo: '2026-01-17' })).json()).toEqual({ creadas: 1 });
   expect((await f.req('POST', '/juntas/1/mensualidades/generar', admin, { periodo: '2026-01-01' })).json()).toEqual({ creadas: 0 });
-  const cargos = (await f.req('GET', `/juntas/1/conexiones/${conexionId}/cargos`, admin)).json();
+  const cargos = (await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}`, admin)).json().items;
   expect(cargos).toHaveLength(1);
-  expect(cargos[0]).toMatchObject({ tipo: 'mensualidad', periodo: '2026-01-01', monto: '150.00', pagado: '0.00', saldo: '150.00', estado: 'pendiente', fechaVencimiento: '2026-01-10' });
+  expect(cargos[0]).toMatchObject({ tipo: 'mensualidad', periodo: '2026-01-01', monto: '150.00', saldo: '150.00', estado: 'pendiente', fechaVencimiento: '2026-01-10' });
   const audit = await f.db.query<{ n: number }>("SELECT count(*)::int AS n FROM bitacora WHERE accion='GENERAR_MENSUALIDADES'");
   expect(audit.rows[0]!.n).toBe(2);
 });
@@ -26,7 +26,7 @@ it('la tercera edad paga su tarifa y un periodo anterior al alta no genera cargo
   await adelantarAlta(f.db, conexionId);
   await f.req('POST', '/juntas/1/mensualidades/generar', admin, { periodo: '2026-01-01' });
   await f.req('POST', '/juntas/1/mensualidades/generar', admin, { periodo: '2025-06-01' });
-  const cargos = (await f.req('GET', `/juntas/1/conexiones/${conexionId}/cargos`, admin)).json();
+  const cargos = (await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}`, admin)).json().items;
   expect(cargos).toHaveLength(1);
   expect(cargos[0].monto).toBe('75.00');
 });
@@ -47,7 +47,7 @@ it('cargos anticipados crean N meses desde el actual y rechazan fuera de 1..24',
   const admin = await f.token();
   const { conexionId } = await conexionActiva(f, admin, ids);
   expect((await f.req('POST', `/juntas/1/conexiones/${conexionId}/cargos-anticipados`, admin, { meses: 3 })).json()).toEqual({ creados: 3 });
-  expect((await f.req('GET', `/juntas/1/conexiones/${conexionId}/cargos?tipo=mensualidad`, admin)).json()).toHaveLength(3);
+  expect((await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}&tipo=mensualidad`, admin)).json().items).toHaveLength(3);
   await f.req('POST', `/juntas/1/conexiones/${conexionId}/cargos-anticipados`, admin, { meses: 0 }, 400);
   await f.req('POST', `/juntas/1/conexiones/${conexionId}/cargos-anticipados`, admin, { meses: 25 }, 400);
 });
@@ -57,12 +57,12 @@ it('anular cargo: guarda motivo y actor, permite regenerar el mes y rechaza carg
   const { conexionId } = await conexionActiva(f, admin, ids);
   await adelantarAlta(f.db, conexionId);
   await f.req('POST', '/juntas/1/mensualidades/generar', admin, { periodo: '2026-01-01' });
-  const cargoId = (await f.req('GET', `/juntas/1/conexiones/${conexionId}/cargos`, admin)).json()[0].cargoId as number;
+  const cargoId = (await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}`, admin)).json().items[0].cargoId as number;
   await f.req('POST', `/juntas/1/cargos/${cargoId}/anulacion`, admin, {}, 400);
   await f.req('POST', `/juntas/1/cargos/${cargoId}/anulacion`, admin, { motivo: 'Error de tarifa' });
   await f.req('POST', `/juntas/1/cargos/${cargoId}/anulacion`, admin, { motivo: 'Otra vez' }, 409);
   expect((await f.req('POST', '/juntas/1/mensualidades/generar', admin, { periodo: '2026-01-01' })).json()).toEqual({ creadas: 1 });
-  const fresh = (await f.req('GET', `/juntas/1/conexiones/${conexionId}/cargos?estado=pendiente`, admin)).json()[0].cargoId as number;
+  const fresh = (await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}&estado=pendiente`, admin)).json().items[0].cargoId as number;
   const row = (await f.db.query<{ motivo_anulacion: string; anulado_por: number }>('SELECT motivo_anulacion,anulado_por FROM cargos WHERE cargo_id=$1', [cargoId])).rows[0]!;
   expect(row).toMatchObject({ motivo_anulacion: 'Error de tarifa', anulado_por: 2 });
 });
@@ -72,9 +72,9 @@ it('V4/V23: permisos, junta ajena y validación del periodo', async () => {
   const { conexionId } = await conexionActiva(f, admin, ids);
   const treasurer = await f.token('demo.tesorero');
   await f.req('POST', '/juntas/1/mensualidades/generar', treasurer, { periodo: '2026-01-01' }, 403);
-  await f.req('GET', `/juntas/1/conexiones/${conexionId}/cargos`, treasurer, undefined, 403);
+  await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}`, treasurer, undefined, 403);
   await f.req('POST', '/juntas/1/mensualidades/generar', await f.token('demo.admin_b'), { periodo: '2026-01-01' }, 403);
-  await f.req('GET', `/juntas/2/conexiones/${conexionId}/cargos`, await f.token('demo.root'), undefined, 404);
+  expect((await f.req('GET', `/juntas/2/cargos?conexionId=${conexionId}`, await f.token('demo.root'))).json().total).toBe(0);
   await f.req('POST', '/juntas/1/mensualidades/generar', admin, { periodo: '2026-02-30' }, 400);
   await f.req('POST', '/juntas/1/mensualidades/generar', admin, {}, 400);
   expect((await f.app.inject({ method: 'POST', url: '/juntas/1/mensualidades/generar', payload: { periodo: '2026-01-01' } })).statusCode).toBe(401);
@@ -85,7 +85,7 @@ it('no anula cargo con pago aplicado (dependencia T12)', async () => {
   const { conexionId } = await conexionActiva(f, access, ids);
   await adelantarAlta(f.db, conexionId);
   await f.req('POST', '/juntas/1/mensualidades/generar', access, { periodo: '2026-01-01' });
-  const cargo = (await f.req('GET', `/juntas/1/conexiones/${conexionId}/cargos`, access)).json()[0];
+  const cargo = (await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}`, access)).json().items[0];
   await f.req('POST', `/juntas/1/pagos`, access, { conexionId: conexionId,  monto: '50.00', metodo: 'efectivo' }, 201);
   await f.req('POST', `/juntas/1/cargos/${cargo.cargoId}/anulacion`, access, { motivo: 'Con pago' }, 409);
 });

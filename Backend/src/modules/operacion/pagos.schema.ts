@@ -32,6 +32,11 @@ export const pagoDetalleResponse = pagoResponse.extend({
   detalle: z.array(z.strictObject({ cargoId: idSchema, descripcion: z.string(), tipo: z.enum(['mensualidad', 'reconexion', 'pegue', 'multa']), periodo: isoDate.nullable(), montoAplicado: dinero })),
 });
 export const pagosListaResponse = z.strictObject({ items: z.array(pagoResponse), total: z.number().int().nonnegative() });
+export const pagosPendientesQuery = z.strictObject(pageFields);
+export const pagosPendientesResponse = z.strictObject({ total: z.number().int().nonnegative(), items: z.array(z.strictObject({
+  pagoId: idSchema, numeroRecibo: z.string(), fechaPago: isoDate, metodo, referenciaComprobante: nullableText,
+  total: dinero, conexion: z.string(), diasPendiente: z.number().int().nonnegative(),
+})) });
 export type RegistrarPago = z.infer<typeof registrarPagoSchema>;
 export type PagoQuery = z.infer<typeof pagoQuerySchema>;
 export type Pago = z.infer<typeof pagoResponse>;
