@@ -11,6 +11,7 @@ import {
   UserIcon,
 } from "lucide-react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
+import { hora12Texto } from "@/lib/hora-honduras"
 
 import { CambiarEstadoDrawer, ConexionEditarDrawer, TalonarioDrawer } from "@/components/abonado-drawers"
 import { useAbonados } from "@/components/abonados-provider"
@@ -103,8 +104,8 @@ const USUARIO_ACTUAL = "m.reyes"
 const COSTO_RECONEXION = Number.parseFloat(JUNTAS_INICIALES[0].costoReconexion)
 
 const fechaHora = (iso: string) => {
-  const [fecha, hora] = iso.split("T")
-  return `${fechaCorta(fecha)} ${hora}`
+  const [fecha, hora = "00:00"] = iso.split("T")
+  return `${fechaCorta(fecha)} ${hora12Texto(hora)}`
 }
 
 export default function ConexionPage() {

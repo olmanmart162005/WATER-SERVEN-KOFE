@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Link } from "react-router"
 import { ArrowRightIcon, BanknoteIcon, LandmarkIcon, PencilIcon, PlusIcon, PowerIcon, ScaleIcon, WalletIcon } from "lucide-react"
-import { toast } from "sonner"
+import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { DemoBadge } from "@/components/demo-badge"
@@ -46,9 +46,9 @@ export default function FinanzasCuentasPage() {
         demo: (estado) => demoOpsFinanzas!.estadoCuenta(estado, cuenta.cuentaId, activa),
       })
       if (cuentas.esDemo) avisarDemo()
-      else toast.success(activa ? "Cuenta activada" : "Cuenta desactivada")
+      else avisarExito(activa ? "Cuenta activada" : "Cuenta desactivada")
     } catch (razon) {
-      toast.error((razon as Error).message)
+      avisarError("No se pudo cambiar el estado de la cuenta", razon)
     } finally {
       setOcupada(null)
     }

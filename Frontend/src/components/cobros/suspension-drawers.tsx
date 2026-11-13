@@ -1,6 +1,6 @@
 import * as React from "react"
 import { PlugZapIcon } from "lucide-react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { CampoEstado, FormDrawer } from "@/components/catalogo-drawers"
 import { Button } from "@/components/ui/button"
@@ -42,7 +42,7 @@ export function SuspenderDrawer({ open, onOpenChange, moroso, esDemo }: {
           demo: (estado) => demoOps!.suspender(estado, moroso.conexionId, motivo.trim() || null, forzar),
         })
         if (esDemo) avisarDemo()
-        else toast.success("Conexión suspendida")
+        else avisarExito("Conexión suspendida")
       }}
     >
       <dl className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
@@ -94,7 +94,7 @@ export function ReconectarDrawer({ open, onOpenChange, conexion, esDemo }: {
       setResultado(respuesta)
       if (respuesta.reconectada) {
         if (esDemo) avisarDemo()
-        else toast.success("Conexión reconectada")
+        else avisarExito("Conexión reconectada")
         onOpenChange(false)
       }
     } catch (razon) {

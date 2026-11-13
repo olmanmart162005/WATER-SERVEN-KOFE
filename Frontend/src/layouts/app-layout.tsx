@@ -8,7 +8,10 @@ const TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/roles-y-permisos": "Roles y permisos",
   "/abonados": "Abonados y conexiones",
-  "/catalogos": "Catálogos",
+  "/catalogos": "Catálogos · Sectores",
+  "/catalogos/calles": "Catálogos · Calles",
+  "/catalogos/tipos": "Catálogos · Tipos de tarifa",
+  "/catalogos/tarifas": "Catálogos · Tarifas",
   "/calendario": "Calendario de distribución",
   "/cobros/cargos": "Cobros · Cargos y facturación",
   "/cobros/emision": "Cobros · Emisión masiva de mensualidades",
@@ -25,7 +28,8 @@ const TITLES: Record<string, string> = {
   "/finanzas/informes": "Finanzas · Informes y resúmenes",
   "/mi-perfil": "Mi perfil",
   "/bitacora": "Bitácora",
-  "/usuarios": "Usuarios",
+  "/usuarios": "Usuarios · Miembros de la junta",
+  "/usuarios/invitaciones": "Usuarios · Invitaciones",
   "/preferencias": "Preferencias de diseño",
 }
 
@@ -51,7 +55,7 @@ export default function AppLayout() {
         />
         <div className="flex flex-1 flex-col">
           <div className="@container/main flex flex-1 flex-col gap-2">
-            <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
+            <div className="flex flex-1 flex-col gap-4 py-4 md:gap-6 md:py-6">
               <Outlet />
             </div>
           </div>

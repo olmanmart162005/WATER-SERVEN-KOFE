@@ -1,5 +1,5 @@
 import * as React from "react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { CampoEstado, FormDrawer } from "@/components/catalogo-drawers"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -53,7 +53,7 @@ export function InterrupcionDrawer({ open, onOpenChange, interrupcion, esDemo }:
             : demoOpsServicio!.crearInterrupcion(estado, { ...cuerpo, medioNotificacion: cuerpo.medioNotificacion ?? "" })),
         })
         if (esDemo) avisarDemo()
-        else toast.success(interrupcion ? "Interrupción actualizada" : "Interrupción registrada")
+        else avisarExito(interrupcion ? "Interrupción actualizada" : "Interrupción registrada")
       }}
     >
       <Field>

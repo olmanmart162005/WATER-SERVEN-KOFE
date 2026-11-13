@@ -2,9 +2,10 @@ import * as React from "react"
 import type { LucideIcon } from "lucide-react"
 import { Link, useLocation } from "react-router"
 import {
-  CalendarIcon, ChartColumnIcon, ChevronRightIcon, ChevronsUpDownIcon, CircleUserRoundIcon, ClipboardCheckIcon, DropletIcon,
+  CalendarIcon, ChartColumnIcon, ChevronRightIcon, ChevronsUpDownIcon, ClipboardCheckIcon, DropletIcon,
   FilePlus2Icon, HandCoinsIcon, HistoryIcon, LandmarkIcon, LayoutListIcon, ListIcon, ReceiptTextIcon, ScaleIcon, ShieldIcon,
-  TagsIcon, TriangleAlertIcon, UserCogIcon, WalletIcon, WrenchIcon, ZapOffIcon, BadgePercentIcon,
+  TagsIcon, TriangleAlertIcon, UserCogIcon, UsersIcon, MailPlusIcon, WalletIcon, WrenchIcon, ZapOffIcon, BadgePercentIcon,
+  MapPinIcon, SignpostIcon, TagIcon, CircleDollarSignIcon,
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { NavUser } from "@/components/nav-user"
@@ -62,11 +63,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     {
       titulo: "Administración",
       entradas: [
-        { title: "Mis juntas", url: "/juntas", icon: DropletIcon, allowed: true },
-        { title: "Mi perfil", url: "/mi-perfil", icon: CircleUserRoundIcon, allowed: true },
-        { title: "Usuarios", url: "/usuarios", icon: UserCogIcon, allowed: auth.can("usuarios.ver") },
+        {
+          title: "Usuarios", icon: UserCogIcon,
+          hijos: [
+            { title: "Miembros de la junta", url: "/usuarios", icon: UsersIcon, allowed: auth.can("usuarios.ver") },
+            // Invitaciones: solo en desarrollo (datos de demostración) hasta que Backend publique la API.
+            { title: "Invitaciones", url: "/usuarios/invitaciones", icon: MailPlusIcon, allowed: import.meta.env.DEV && auth.can("usuarios.ver") && auth.can("usuarios.crear") && auth.can("usuarios.asignar_roles") && auth.can("roles.ver") },
+          ],
+        },
         { title: "Roles y permisos", url: "/roles-y-permisos", icon: ShieldIcon, allowed: auth.can("roles.ver") },
-        { title: "Catálogos", url: "/catalogos", icon: ListIcon, allowed: catalogos },
+        {
+          title: "Catálogos", icon: ListIcon,
+          hijos: [
+            { title: "Sectores", url: "/catalogos", icon: MapPinIcon, allowed: catalogos },
+            { title: "Calles", url: "/catalogos/calles", icon: SignpostIcon, allowed: catalogos },
+            { title: "Tipos de tarifa", url: "/catalogos/tipos", icon: TagIcon, allowed: catalogos },
+            { title: "Tarifas", url: "/catalogos/tarifas", icon: CircleDollarSignIcon, allowed: catalogos },
+          ],
+        },
         // Las pruebas E2E (calendario.spec.ts) buscan este enlace plano y con este nombre exacto: no moverlo ni renombrarlo sin avisar a QA.
         { title: "Calendario", url: "/calendario", icon: CalendarIcon, allowed: catalogos },
         { title: "Bitácora", url: "/bitacora", icon: HistoryIcon, allowed: auth.can("bitacora.ver") },

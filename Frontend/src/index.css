@@ -431,3 +431,48 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
 }
+
+/* ---------------------------- Notificaciones (sileo) ---------------------------- */
+/* Selectores reforzados (:root:root, [data-sileo-viewport] …) para ganar a la hoja de estilos de la librería. */
+:root:root {
+    --sileo-width: 22.5rem;
+    --sileo-state-success: oklch(0.696 0.17 162.48);
+    --sileo-state-error: var(--destructive);
+    --sileo-state-warning: oklch(0.769 0.188 70.08);
+    --sileo-state-info: oklch(0.685 0.169 237.323);
+    --sileo-state-action: var(--primary);
+    --sileo-state-loading: var(--muted-foreground);
+}
+[data-sileo-viewport] { font-family: inherit; z-index: 100; }
+[data-sileo-viewport] [data-sileo-title] { text-transform: none; font-weight: 600; letter-spacing: -0.005em; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+[data-sileo-viewport] [data-sileo-description] { font-size: 0.8125rem; line-height: 1.25rem; }
+/* Sombra y contorno finos para que la ficha se distinga del fondo, en claro y en oscuro. */
+[data-sileo-viewport] [data-sileo-canvas] {
+    filter:
+        drop-shadow(0 0 0.5px color-mix(in oklab, var(--foreground) 45%, transparent))
+        drop-shadow(0 8px 18px color-mix(in oklab, var(--foreground) 14%, transparent));
+}
+
+/* ------------------------------ Barras de desplazamiento ------------------------------ */
+/* Siguen el tema de la app (claro/oscuro y color elegido) porque usan los mismos tokens. */
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
+}
+
+/* Navegadores sin `scrollbar-color` (Safari antiguo): barra fina con pulgar redondeado. */
+@supports not (scrollbar-color: auto) {
+    *::-webkit-scrollbar { width: 10px; height: 10px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb {
+        background-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+        border: 2px solid transparent;
+        background-clip: content-box;
+        border-radius: 9999px;
+    }
+    *::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, var(--primary) 70%, transparent); }
+    *::-webkit-scrollbar-corner { background: transparent; }
+}
