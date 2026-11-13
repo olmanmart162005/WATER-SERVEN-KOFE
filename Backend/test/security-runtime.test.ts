@@ -20,4 +20,10 @@ describe('configuración de seguridad', () => {
     await expect(createSecurityRuntime(env, ['http://localhost:5173'])).rejects.toThrow('HTTPS');
     await expect(createSecurityRuntime({ ...env, AUTH_FRONTEND_URL: 'https://app.example.test' }, ['https://app.example.test'])).rejects.toThrow('SMTP');
   });
+  it('D4: runtime exige las variables del destino QA sin conectar ni revelar valores', async () => {
+    await expect(createSecurityRuntime({ NODE_ENV: 'production', DB_TARGET: 'qa' },[])).rejects.toThrow('requiere DATABASE_URL_QA y JWT_SECRET');
+    await expect(createSecurityRuntime({ DB_TARGET: 'qa', DATABASE_URL_QA: 'postgres://localhost/qa' },[])).rejects.toThrow('JWT_SECRET');
+    await expect(createSecurityRuntime({ DB_TARGET: 'qa', JWT_SECRET: 'x'.repeat(48), DATABASE_URL_PROD: 'postgres://localhost/prod' },[])).rejects.toThrow('Falta DATABASE_URL_QA');
+    await expect(createSecurityRuntime({ DB_TARGET: 'qa' },[])).rejects.toThrow('Falta DATABASE_URL_QA');
+  });
 });
