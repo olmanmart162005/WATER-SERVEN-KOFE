@@ -24,6 +24,7 @@ Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `frontend/2026-11-12T06-20-34-contratos-api-s2-y-rbac.md` | 2026-11-12 | media | pendiente | Backend T9–T12 disponible localmente; consumo en Frontend, CI y QA pendientes. |
 | `frontend/2026-11-12T11-40-00-respuesta-alineacion-contratos-cobros.md` | 2026-11-12 | media | pendiente | — |
 | `frontend/2026-11-12T23-17-36-contrato-registro-de-juntas.md` | 2026-11-12 | media | pendiente | — |
+| `frontend/2026-11-13T16-20-00-observaciones-diseno-y-landing.md` | 2026-11-13 | baja | pendiente | — |
 
 ## Para QA
 Sin solicitudes.
@@ -33,7 +34,7 @@ Sin solicitudes.
 
 ## Resumen por estado
 - rechazada: 1
-- pendiente: 7
+- pendiente: 8
 - atendida: 3
 
 ## Mapa de nombres viejos a nuevos
