@@ -75,15 +75,15 @@ test("landing y página pública recorren enlaces, índice y regreso", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport()
 })
 
-test("el informe conserva nueve secciones de alcance real y acceso por teclado", async ({ page }) => {
+test("el informe conserva nueve secciones de alcance completo y acceso por teclado", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 900 })
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/acerca")
   const main = page.getByRole("main")
-  await expect(main).not.toContainText(/qué viene|próximamente|\bsprints?\b|\bendpoints?\b|\bramas?\b|herramientas de ia|finanzas|asambleas|reclamos|interrupciones|mantenimientos|registro de nuevas juntas/i)
+  await expect(main).not.toContainText(/qué viene|próximamente|en desarrollo|\bsprints?\b|\bendpoints?\b|\bramas?\b|herramientas de ia|asambl|asisten|multas/i)
   await expect(main.getByRole("list")).toHaveCount(6)
   await expect(page.locator("#ciclo-cobro ol > li")).toHaveCount(7)
-  await expect(page.locator("#ofrece ul > li")).toHaveCount(10)
+  await expect(page.locator("#ofrece ul > li")).toHaveCount(9)
   const accion = page.getByRole("region", { name: "Llamado a la acción", exact: true })
   await expect(accion.getByRole("link")).toHaveCount(1)
   await expect(accion.getByRole("link")).toHaveText("Iniciar sesión")
