@@ -32,6 +32,9 @@ export type CalleRecord = {
 };
 
 export type TipoTarifaRecord = {
+  requiereTerceraEdad?: boolean;
+  requiereCisterna?: boolean;
+  codigo?: string;
   tipoTarifaId: number;
   juntaId: number;
   nombre: string;

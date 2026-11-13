@@ -34,8 +34,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { useBitacora } from "@/components/bitacora-provider"
-import { type AccionBitacora, type RegistroBitacora } from "@/lib/bitacora"
+import { useAuth } from "@/components/auth-provider"
+import { useApiResource } from "@/hooks/use-api-resource"
+import { Input } from "@/components/ui/input"
+import { Field, FieldLabel } from "@/components/ui/field"
+import type { ApiEvento } from "@/lib/operaciones-api"
 
 type Filtros = {
   rango: DateRange | undefined
@@ -45,8 +48,8 @@ type Filtros = {
 }
 
 const FILTROS_INICIALES: Filtros = {
-  rango: { from: new Date(2026, 9, 1), to: new Date() },
-  usuario: "todos",
+  rango: undefined,
+  usuario: "",
   accion: "todas",
   tabla: "todas",
 }
@@ -58,7 +61,7 @@ const formatoFechaHora = (d: Date) =>
   `${formatoFecha(d)} ${dos(d.getHours())}:${dos(d.getMinutes())}`
 
 const BADGE_ACCION: Record<
-  AccionBitacora,
+  string,
   { variant: React.ComponentProps<typeof Badge>["variant"]; className?: string }
 > = {
   INSERT: { variant: "secondary" },
@@ -71,8 +74,8 @@ const BADGE_ACCION: Record<
   LOGIN: { variant: "outline" },
 }
 
-function BadgeAccion({ accion }: { accion: AccionBitacora }) {
-  const { variant, className } = BADGE_ACCION[accion]
+function BadgeAccion({ accion }: { accion: string }) {
+  const { variant, className } = BADGE_ACCION[accion] ?? { variant: "outline" as const }
   return (
     <Badge variant={variant} className={className}>
       {accion}
@@ -80,13 +83,14 @@ function BadgeAccion({ accion }: { accion: AccionBitacora }) {
   )
 }
 
-function exportarCsv(registros: RegistroBitacora[]) {
+type Evento = {id:string;fecha:Date;usuario:string;junta:string;accion:string;tabla:string|null;registro:string|null;ip:string;detalle:string}
+function exportarCsv(registros: Evento[]) {
   const filas = [
-    ["Fecha y hora", "Usuario", "Rol", "Acción", "Tabla", "Registro", "IP", "Detalle"],
+    ["Fecha y hora", "Usuario", "Junta", "Acción", "Tabla", "Registro", "IP", "Detalle"],
     ...registros.map((r) => [
       formatoFechaHora(r.fecha),
       r.usuario,
-      r.rol,
+      r.junta,
       r.accion,
       r.tabla ?? "",
       r.registro ?? "",
@@ -95,7 +99,7 @@ function exportarCsv(registros: RegistroBitacora[]) {
     ]),
   ]
   const csv = filas
-    .map((f) => f.map((c) => `"${c.replaceAll('"', '""')}"`).join(","))
+    .map((f) => f.map((c) => `"${(/^[=+@\-\t\r\n]/.test(c)?"'"+c:c).replaceAll('"', '""')}"`).join(","))
     .join("\n")
   const url = URL.createObjectURL(
     new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" })
@@ -108,31 +112,28 @@ function exportarCsv(registros: RegistroBitacora[]) {
 }
 
 export default function BitacoraPage() {
-  const { registros: todos } = useBitacora()
+  const auth = useAuth()
+  const [offset,setOffset] = React.useState(0)
+  const [alcance,setAlcance] = React.useState("junta")
   const [borrador, setBorrador] = React.useState<Filtros>(FILTROS_INICIALES)
   const [aplicados, setAplicados] = React.useState<Filtros>(FILTROS_INICIALES)
   const [seleccionadoId, setSeleccionadoId] = React.useState<string | null>(null)
   const [drawerAbierto, setDrawerAbierto] = React.useState(false)
 
-  const usuarios = [...new Set(todos.map((r) => r.usuario))]
-  const acciones = [...new Set(todos.map((r) => r.accion))]
-  const tablas = [
-    ...new Set(todos.flatMap((r) => (r.tabla ? [r.tabla] : []))),
-  ]
-
-  const registros = todos.filter((r) => {
-    const { rango, usuario, accion, tabla } = aplicados
-    const desde = rango?.from
-    const hasta = rango?.to ?? rango?.from
-    const fin = hasta ? new Date(hasta.getTime() + 24 * 60 * 60 * 1000) : null
-    return (
-      (!desde || r.fecha >= desde) &&
-      (!fin || r.fecha < fin) &&
-      (usuario === "todos" || r.usuario === usuario) &&
-      (accion === "todas" || r.accion === accion) &&
-      (tabla === "todas" || r.tabla === tabla)
-    )
-  }).sort((a, b) => b.fecha.getTime() - a.fecha.getTime())
+  const query = new URLSearchParams({limit:"26",offset:String(offset)})
+  if(aplicados.usuario)query.set("usuarioId",aplicados.usuario)
+  if(aplicados.accion!=="todas")query.set("accion",aplicados.accion)
+  if(aplicados.tabla!=="todas")query.set("tabla",aplicados.tabla)
+  if(aplicados.rango?.from)query.set("desde",aplicados.rango.from.toISOString())
+  const hasta=aplicados.rango?.to??aplicados.rango?.from
+  if(hasta){const fin=new Date(hasta);fin.setHours(23,59,59,999);query.set("hasta",fin.toISOString())}
+  const global=Boolean(auth.session?.user.superadmin && alcance==="global")
+  const path=auth.juntaId && auth.can("bitacora.ver")?`${global?"/bitacora":`/juntas/${auth.juntaId}/bitacora`}?${query}`:null
+  const resource=useApiResource<ApiEvento[]>(path,auth.identityKey)
+  const todos:Evento[]=(resource.data??[]).slice(0,25).map(r=>({id:r.id,fecha:new Date(r.fecha.replace(" ","T").replace(/([+-]\d{2})$/,"$1:00")),usuario:r.usuarioId===null?"Sistema":`Usuario #${r.usuarioId}`,junta:r.juntaId===null?"—":String(r.juntaId),accion:r.accion,tabla:r.tabla,registro:r.registroId,ip:r.ipOrigen??"—",detalle:JSON.stringify(r.detalle,null,2)}))
+  const acciones=["LOGIN","LOGOUT","REFRESH","REFRESH_REUTILIZADO","CAMBIO_PASSWORD","SOLICITUD_RECUPERACION","RESET_PASSWORD","CREAR_USUARIO","EDITAR_USUARIO","ESTADO_USUARIO","ASIGNAR_ROLES","CREAR_ROL","EDITAR_ROL","EDITAR_PERFIL","CREAR_JUNTA","EDITAR_JUNTA","ESTADO_JUNTA","CONFIGURAR_JUNTA","CREAR_SECTOR","EDITAR_SECTOR","ESTADO_SECTOR","CREAR_CALLE","EDITAR_CALLE","ESTADO_CALLE","CREAR_TIPO_TARIFA","EDITAR_TIPO_TARIFA","ESTADO_TIPO_TARIFA","CREAR_TARIFA","EDITAR_TARIFA","CONFIGURAR_DISTRIBUCION","CREAR_TURNO","EDITAR_TURNO","CANCELAR_TURNO","GENERAR_DISTRIBUCION"]
+  const tablas=["usuarios","usuarios_roles","roles","juntas","sectores","calles","tipos_tarifa","tarifas","auth_sesiones","distribucion_programada"]
+  const registros=todos
 
   const seleccionado =
     todos.find((r) => r.id === seleccionadoId) ?? null
@@ -145,6 +146,8 @@ export default function BitacoraPage() {
 
   return (
     <div className="flex flex-col gap-4 px-4 lg:px-6">
+      {resource.error && <><p role="alert" className="text-destructive">{resource.error}</p><Button variant="outline" onClick={resource.reload}>Reintentar bitácora</Button></>}
+      {auth.session?.user.superadmin && <Select value={alcance} onValueChange={value=>{setAlcance(value);setOffset(0);setDrawerAbierto(false)}}><SelectTrigger aria-label="Alcance de bitácora"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="junta">Esta junta</SelectItem><SelectItem value="global">Todas las juntas</SelectItem></SelectContent></Select>}
       <div className="flex flex-wrap items-center gap-2">
         <Popover>
           <PopoverTrigger asChild>
@@ -163,28 +166,13 @@ export default function BitacoraPage() {
           </PopoverContent>
         </Popover>
 
-        <Select
-          value={borrador.usuario}
-          onValueChange={(usuario) => setBorrador((f) => ({ ...f, usuario }))}
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todos">Todos los usuarios</SelectItem>
-            {usuarios.map((u) => (
-              <SelectItem key={u} value={u}>
-                {u}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Field className="w-40"><FieldLabel htmlFor="bitacora-usuario">Usuario (ID)</FieldLabel><Input id="bitacora-usuario" type="number" min={1} max={2147483647} value={borrador.usuario} placeholder="Todos" onChange={e=>setBorrador(f=>({...f,usuario:e.target.value}))}/></Field>
 
         <Select
           value={borrador.accion}
           onValueChange={(accion) => setBorrador((f) => ({ ...f, accion }))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Acción de bitácora">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -201,7 +189,7 @@ export default function BitacoraPage() {
           value={borrador.tabla}
           onValueChange={(tabla) => setBorrador((f) => ({ ...f, tabla }))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Tabla de bitácora">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -214,7 +202,7 @@ export default function BitacoraPage() {
           </SelectContent>
         </Select>
 
-        <Button onClick={() => setAplicados(borrador)}>
+        <Button disabled={resource.loading} onClick={() => {setAplicados({...borrador});setOffset(0);setDrawerAbierto(false);resource.reload()}}>
           <SearchIcon /> Filtrar
         </Button>
         <Button
@@ -223,7 +211,7 @@ export default function BitacoraPage() {
           onClick={() => exportarCsv(registros)}
           disabled={registros.length === 0}
         >
-          <DownloadIcon /> Exportar
+          <DownloadIcon /> Exportar página
         </Button>
       </div>
 
@@ -234,16 +222,17 @@ export default function BitacoraPage() {
               <TableRow>
                 <TableHead>Fecha y hora</TableHead>
                 <TableHead>Usuario</TableHead>
+                <TableHead>Junta (ID)</TableHead>
                 <TableHead>Acción</TableHead>
                 <TableHead>Tabla</TableHead>
                 <TableHead>Reg.</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {registros.length === 0 ? (
+              {resource.loading ? <TableRow><TableCell colSpan={6} role="status">Cargando bitácora…</TableCell></TableRow> : resource.error ? <TableRow><TableCell colSpan={6}>No se pudo cargar la bitácora.</TableCell></TableRow> : registros.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={5}
+                    colSpan={6}
                     className="py-12 text-center text-muted-foreground"
                   >
                     No hay registros con esos filtros.
@@ -261,6 +250,7 @@ export default function BitacoraPage() {
                   >
                     <TableCell>{formatoFechaHora(r.fecha)}</TableCell>
                     <TableCell>{r.usuario}</TableCell>
+                    <TableCell>{r.junta}</TableCell>
                     <TableCell>
                       <BadgeAccion accion={r.accion} />
                     </TableCell>
@@ -274,6 +264,7 @@ export default function BitacoraPage() {
         </CardContent>
       </Card>
 
+      <div className="flex items-center justify-end gap-3"><Button variant="outline" disabled={resource.loading || offset===0} onClick={()=>{setOffset(Math.max(0,offset-25));setDrawerAbierto(false)}}>Anterior</Button><span>Página {Math.floor(offset/25)+1}</span><Button variant="outline" disabled={resource.loading || Boolean(resource.error) || (resource.data?.length??0)<=25} onClick={()=>{setOffset(offset+25);setDrawerAbierto(false)}}>Siguiente</Button></div>
       <Drawer open={drawerAbierto} onOpenChange={setDrawerAbierto} direction="right">
         <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md">
           <DrawerHeader>
@@ -289,7 +280,8 @@ export default function BitacoraPage() {
                   ["Acción", <BadgeAccion key="a" accion={seleccionado.accion} />],
                   ["Tabla", seleccionado.tabla ?? "—"],
                   ["Registro", seleccionado.registro ?? "—"],
-                  ["Usuario", `${seleccionado.usuario} · ${seleccionado.rol}`],
+                  ["Usuario", seleccionado.usuario],
+                  ["Junta (ID)", seleccionado.junta],
                   ["IP de origen", seleccionado.ip],
                   ["Fecha", formatoFechaHora(seleccionado.fecha)],
                 ].map(([k, v]) => (

@@ -1,3 +1,4 @@
+import { calleSchema } from '../src/modules/juntas/catalogos.schema.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CatalogosService,
@@ -233,12 +234,8 @@ describe('CatalogosService', () => {
       expect(calle.sectorId).toBe(1);
     });
 
-    it('crea una calle sin sector asignado (sectorId = null)', async () => {
-      const repo = createMockCatalogosRepository();
-      const service = new CatalogosService(repo);
-
-      const calle = await service.crearCalle(1, { nombre: 'Calle Sin Sector', sectorId: null });
-      expect(calle.sectorId).toBeNull();
+    it('V27: rechaza una calle sin sector en el contrato DBA', () => {
+      expect(calleSchema.safeParse({nombre:'Sin sector',sectorId:null}).success).toBe(false);
     });
 
     it('rechaza asociar una calle a un sector inexistente', async () => {

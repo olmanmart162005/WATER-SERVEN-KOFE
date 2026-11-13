@@ -1,0 +1,990 @@
+-- Referencia introspectada en development; solo se ejecuta en fixtures locales.
+CREATE OR REPLACE FUNCTION public.fn_abonado_es_tercera_edad(p_abonado integer)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+AS $function$
+  SELECT CASE
+           WHEN a.fecha_nacimiento IS NOT NULL THEN fn_edad(a.fecha_nacimiento) >= j.edad_tercera_edad
+           ELSE COALESCE((SELECT t.requiere_tercera_edad FROM tipos_tarifa t WHERE t.tipo_tarifa_id = a.tipo_tarifa_id), false)
+         END
+  FROM abonados a JOIN juntas j ON j.junta_id = a.junta_id
+  WHERE a.abonado_id = p_abonado
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_abonado_tarifa_edad()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_min      smallint;
+  v_ter      integer;
+  v_gen      integer;
+  v_deseada  integer;
+BEGIN
+  SELECT edad_tercera_edad INTO v_min FROM juntas WHERE junta_id = NEW.junta_id;
+  SELECT tipo_tarifa_id INTO v_ter FROM tipos_tarifa
+   WHERE junta_id = NEW.junta_id AND estado = 'activo' AND requiere_tercera_edad AND NOT requiere_cisterna;
+  SELECT tipo_tarifa_id INTO v_gen FROM tipos_tarifa
+   WHERE junta_id = NEW.junta_id AND estado = 'activo' AND NOT requiere_tercera_edad AND NOT requiere_cisterna;
+
+  IF NEW.fecha_nacimiento IS NOT NULL THEN
+    IF NEW.fecha_nacimiento > fn_hoy() OR NEW.fecha_nacimiento < DATE '1900-01-01' THEN
+      RAISE EXCEPTION 'Fecha de nacimiento invalida: %', NEW.fecha_nacimiento;
+    END IF;
+    v_deseada := CASE WHEN fn_edad(NEW.fecha_nacimiento) >= v_min AND v_ter IS NOT NULL THEN v_ter
+                      ELSE COALESCE(v_gen, NEW.tipo_tarifa_id) END;
+    -- Cambio manual de tarifa en contra de la edad
+    IF TG_OP = 'UPDATE' AND NEW.fecha_nacimiento IS NOT DISTINCT FROM OLD.fecha_nacimiento
+       AND NEW.tipo_tarifa_id IS DISTINCT FROM OLD.tipo_tarifa_id AND NEW.tipo_tarifa_id <> v_deseada THEN
+      RAISE EXCEPTION 'El abonado tiene fecha de nacimiento (% anos): su tarifa depende de la edad (tercera edad desde los % anos)',
+        fn_edad(NEW.fecha_nacimiento), v_min;
+    END IF;
+    NEW.tipo_tarifa_id := v_deseada;
+  ELSIF v_ter IS NOT NULL AND NEW.tipo_tarifa_id = v_ter
+        AND (TG_OP = 'INSERT' OR NEW.tipo_tarifa_id IS DISTINCT FROM OLD.tipo_tarifa_id) THEN
+    RAISE EXCEPTION 'Para dar la tarifa de tercera edad registra la fecha de nacimiento del abonado (debe tener % anos o mas)', v_min;
+  END IF;
+  RETURN NEW;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_bitacora(p_junta integer, p_usuario integer, p_accion text, p_tabla text, p_registro bigint, p_detalle jsonb)
+ RETURNS void
+ LANGUAGE sql
+AS $function$ INSERT INTO bitacora (junta_id, usuario_id, accion, tabla, registro_id, detalle)
+   VALUES (p_junta, p_usuario, p_accion, p_tabla, p_registro, p_detalle) $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_cargo_recalcular_estado(p_cargo bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_monto   numeric(12,2);
+  v_estado  varchar(10);
+  v_pagado  numeric(12,2);
+  v_nuevo   varchar(10);
+BEGIN
+  SELECT monto, estado INTO v_monto, v_estado FROM cargos WHERE cargo_id = p_cargo;
+  IF NOT FOUND OR v_estado = 'anulado' THEN RETURN; END IF;
+
+  SELECT COALESCE(sum(pd.monto_aplicado), 0) INTO v_pagado
+  FROM pago_detalle pd
+  JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado'
+  WHERE pd.cargo_id = p_cargo;
+
+  v_nuevo := CASE WHEN v_pagado >= v_monto THEN 'pagado'
+                  WHEN v_pagado > 0        THEN 'parcial'
+                  ELSE 'pendiente' END;
+  IF v_nuevo <> v_estado THEN
+    UPDATE cargos SET estado = v_nuevo WHERE cargo_id = p_cargo;
+  END IF;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_conexion_valida_tarifa()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_ter boolean;
+BEGIN
+  IF NEW.tipo_tarifa_id IS NULL THEN
+    v_ter := COALESCE(fn_abonado_es_tercera_edad(NEW.abonado_id), false);
+    IF fn_tipo_tarifa_para(NEW.junta_id, v_ter, NEW.tiene_cisterna) IS NULL THEN
+      RAISE EXCEPTION 'La junta % no tiene una tarifa activa para esta propiedad (cisterna: %, tercera edad: %). Crea la tarifa o asigna una excepcion',
+        NEW.junta_id, NEW.tiene_cisterna, v_ter;
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_crear_mensualidad(p_conexion integer, p_periodo date, p_usuario integer)
+ RETURNS bigint
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_per   date := fn_primer_dia_mes(p_periodo);
+  v_co    conexiones%ROWTYPE;
+  v_dia   smallint;
+  v_t     tarifas%ROWTYPE;
+  v_cargo bigint;
+BEGIN
+  SELECT * INTO v_co FROM conexiones WHERE conexion_id = p_conexion;
+  IF NOT FOUND OR v_co.estado <> 'activa' THEN RETURN NULL; END IF;
+  IF v_co.fecha_alta IS NOT NULL AND v_per < fn_primer_dia_mes(v_co.fecha_alta) THEN RETURN NULL; END IF;
+
+  SELECT * INTO v_t FROM tarifas
+  WHERE tipo_tarifa_id = fn_tarifa_conexion(p_conexion) AND v_per >= vigente_desde AND (vigente_hasta IS NULL OR v_per <= vigente_hasta);
+  IF NOT FOUND THEN RETURN NULL; END IF;
+
+  SELECT dia_vencimiento_mes INTO v_dia FROM juntas WHERE junta_id = v_co.junta_id;
+
+  INSERT INTO cargos (junta_id, conexion_id, tipo, periodo, descripcion, monto, fecha_emision, fecha_vencimiento, estado, usuario_id, tarifa_id)
+  VALUES (v_co.junta_id, p_conexion, 'mensualidad', v_per, 'Mensualidad ' || to_char(v_per, 'YYYY-MM'),
+          v_t.monto_mensual, LEAST(v_per, fn_hoy()), v_per + (v_dia - 1), 'pendiente', p_usuario, v_t.tarifa_id)
+  ON CONFLICT (conexion_id, periodo) WHERE tipo = 'mensualidad' AND estado <> 'anulado' DO NOTHING
+  RETURNING cargo_id INTO v_cargo;
+  RETURN v_cargo;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_edad(p_nacimiento date, p_ref date DEFAULT NULL::date)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE
+AS $function$ SELECT date_part('year', age(COALESCE(p_ref, fn_hoy()), p_nacimiento))::int $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_hoy()
+ RETURNS date
+ LANGUAGE sql
+ STABLE
+AS $function$ SELECT (now() AT TIME ZONE 'America/Tegucigalpa')::date $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_meses_adeudados(p_conexion integer)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE
+AS $function$
+  SELECT count(DISTINCT c.periodo)::int
+  FROM cargos c
+  WHERE c.conexion_id = p_conexion AND c.tipo = 'mensualidad' AND c.estado <> 'anulado'
+    AND c.fecha_vencimiento < fn_hoy()
+    AND c.monto > COALESCE((SELECT sum(pd.monto_aplicado)
+                            FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado'
+                            WHERE pd.cargo_id = c.cargo_id), 0)
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_pago_cuadra()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_pago    bigint;
+  v_total   numeric(12,2);
+  v_estado  varchar(10);
+  v_suma    numeric(12,2);
+BEGIN
+  v_pago := CASE WHEN TG_TABLE_NAME = 'pagos' THEN COALESCE(NEW.pago_id, OLD.pago_id)
+                 ELSE COALESCE(NEW.pago_id, OLD.pago_id) END;
+  SELECT total, estado INTO v_total, v_estado FROM pagos WHERE pago_id = v_pago;
+  IF NOT FOUND OR v_estado = 'anulado' THEN RETURN NULL; END IF;
+  SELECT COALESCE(sum(monto_aplicado), 0) INTO v_suma FROM pago_detalle WHERE pago_id = v_pago;
+  IF v_suma <> v_total THEN
+    RAISE EXCEPTION 'El pago % no cuadra: total % pero el detalle suma %', v_pago, v_total, v_suma
+      USING HINT = 'Inserta el pago y todo su detalle en la misma transaccion';
+  END IF;
+  RETURN NULL;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_pago_detalle_estado()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN PERFORM fn_cargo_recalcular_estado(NEW.cargo_id); END IF;
+  IF TG_OP IN ('UPDATE', 'DELETE') AND (TG_OP = 'DELETE' OR OLD.cargo_id <> NEW.cargo_id) THEN
+    PERFORM fn_cargo_recalcular_estado(OLD.cargo_id);
+  END IF;
+  RETURN NULL;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_pago_detalle_valida()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_total      numeric(12,2);
+  v_estado_p   varchar(10);
+  v_monto      numeric(12,2);
+  v_estado_c   varchar(10);
+  v_otros_c    numeric(12,2);
+  v_otros_p    numeric(12,2);
+BEGIN
+  -- Orden fijo de bloqueo (pago, luego cargo) para evitar interbloqueos
+  SELECT total, estado INTO v_total, v_estado_p FROM pagos WHERE pago_id = NEW.pago_id FOR UPDATE;
+  SELECT monto, estado INTO v_monto, v_estado_c FROM cargos WHERE cargo_id = NEW.cargo_id FOR UPDATE;
+
+  IF TG_OP = 'INSERT' AND v_estado_p = 'anulado' THEN
+    RAISE EXCEPTION 'No se puede aplicar un pago anulado (pago %)', NEW.pago_id;
+  END IF;
+  IF v_estado_c = 'anulado' THEN
+    RAISE EXCEPTION 'No se puede aplicar un pago a un cargo anulado (cargo %)', NEW.cargo_id;
+  END IF;
+
+  SELECT COALESCE(sum(pd.monto_aplicado), 0) INTO v_otros_c
+  FROM pago_detalle pd
+  JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado'
+  WHERE pd.cargo_id = NEW.cargo_id AND pd.pago_detalle_id <> NEW.pago_detalle_id;
+  IF v_otros_c + NEW.monto_aplicado > v_monto THEN
+    RAISE EXCEPTION 'El pago supera el saldo del cargo %: monto %, ya aplicado %, intento %',
+      NEW.cargo_id, v_monto, v_otros_c, NEW.monto_aplicado;
+  END IF;
+
+  SELECT COALESCE(sum(monto_aplicado), 0) INTO v_otros_p
+  FROM pago_detalle WHERE pago_id = NEW.pago_id AND pago_detalle_id <> NEW.pago_detalle_id;
+  IF v_otros_p + NEW.monto_aplicado > v_total THEN
+    RAISE EXCEPTION 'El detalle supera el total del pago %: total %, ya aplicado %, intento %',
+      NEW.pago_id, v_total, v_otros_p, NEW.monto_aplicado;
+  END IF;
+
+  RETURN NEW;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_pagos_estado_cargos()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT cargo_id FROM pago_detalle WHERE pago_id = NEW.pago_id LOOP
+    PERFORM fn_cargo_recalcular_estado(r.cargo_id);
+  END LOOP;
+  RETURN NULL;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_pagos_valida()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_aplicado numeric(12,2);
+BEGIN
+  IF OLD.estado = 'anulado' AND NEW.estado = 'registrado' THEN
+    RAISE EXCEPTION 'Un pago anulado no se puede volver a registrar (pago %): registra uno nuevo', OLD.pago_id;
+  END IF;
+  IF NEW.estado = 'registrado' AND NEW.total <> OLD.total THEN
+    SELECT COALESCE(sum(monto_aplicado), 0) INTO v_aplicado FROM pago_detalle WHERE pago_id = NEW.pago_id;
+    IF NEW.total < v_aplicado THEN
+      RAISE EXCEPTION 'El total del pago % (%) no puede ser menor a lo ya aplicado (%)', NEW.pago_id, NEW.total, v_aplicado;
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_primer_dia_mes(p_fecha date)
+ RETURNS date
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$ SELECT make_date(EXTRACT(YEAR FROM p_fecha)::int, EXTRACT(MONTH FROM p_fecha)::int, 1) $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_registrar_pago(p_conexion integer, p_monto numeric, p_metodo character varying, p_usuario integer, p_referencia character varying DEFAULT NULL::character varying, p_fecha date DEFAULT NULL::date, p_cuenta integer DEFAULT NULL::integer, p_anticipar boolean DEFAULT false, p_serie character varying DEFAULT 'SIS'::character varying, p_numero_recibo character varying DEFAULT NULL::character varying, p_descripcion character varying DEFAULT NULL::character varying)
+ RETURNS bigint
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_co       conexiones%ROWTYPE;
+  v_fecha    date := COALESCE(p_fecha, fn_hoy());
+  v_cuenta   int;
+  v_rest     numeric(12,2) := round(p_monto, 2);
+  v_aplicar  numeric(12,2);
+  v_cargos   bigint[]  := '{}';
+  v_montos   numeric[] := '{}';
+  r          record;
+  v_per      date;
+  v_cargo    bigint;
+  v_saldo    numeric(12,2);
+  v_guard    int := 0;
+  v_num      varchar;
+  v_pago     bigint;
+  i          int;
+BEGIN
+  IF p_monto IS NULL OR p_monto <= 0 THEN RAISE EXCEPTION 'El monto del pago debe ser mayor que cero'; END IF;
+
+  SELECT * INTO v_co FROM conexiones WHERE conexion_id = p_conexion;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no existe', p_conexion; END IF;
+  -- Una conexion cancelada solo recibe pagos si todavia tiene deuda (nunca pagos anticipados)
+  IF v_co.estado = 'cancelada' AND (p_anticipar OR NOT EXISTS (SELECT 1 FROM cargos WHERE conexion_id = p_conexion AND estado IN ('pendiente', 'parcial'))) THEN
+    RAISE EXCEPTION 'La conexion % esta cancelada y no tiene deuda que cobrar', v_co.codigo;
+  END IF;
+  IF p_metodo <> 'efectivo' AND COALESCE(btrim(p_referencia), '') = '' THEN
+    RAISE EXCEPTION 'Un pago por % necesita numero de referencia o comprobante', p_metodo;
+  END IF;
+
+  -- Un pago a la vez por conexion (evita pagar dos veces el mismo cargo)
+  PERFORM pg_advisory_xact_lock(hashtext('pago_conexion'), p_conexion);
+
+  -- Cuenta que recibe el dinero: la indicada, o la caja (efectivo) / primera cuenta bancaria activa
+  IF p_cuenta IS NOT NULL THEN
+    SELECT cuenta_id INTO v_cuenta FROM cuentas_bancarias WHERE cuenta_id = p_cuenta AND junta_id = v_co.junta_id AND estado = 'activo';
+  ELSIF p_metodo = 'efectivo' THEN
+    SELECT cuenta_id INTO v_cuenta FROM cuentas_bancarias WHERE junta_id = v_co.junta_id AND tipo = 'caja' AND estado = 'activo' ORDER BY cuenta_id LIMIT 1;
+  ELSE
+    SELECT cuenta_id INTO v_cuenta FROM cuentas_bancarias WHERE junta_id = v_co.junta_id AND tipo <> 'caja' AND estado = 'activo' ORDER BY cuenta_id LIMIT 1;
+  END IF;
+  IF v_cuenta IS NULL THEN RAISE EXCEPTION 'No hay cuenta activa de la junta para recibir este pago'; END IF;
+
+  -- Aplicacion: primero lo mas viejo
+  FOR r IN
+    SELECT c.cargo_id, c.monto - COALESCE(a.pagado, 0) AS saldo
+    FROM cargos c
+    LEFT JOIN LATERAL (SELECT sum(pd.monto_aplicado) AS pagado
+                       FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado'
+                       WHERE pd.cargo_id = c.cargo_id) a ON true
+    WHERE c.conexion_id = p_conexion AND c.estado IN ('pendiente', 'parcial')
+    ORDER BY c.fecha_vencimiento, COALESCE(c.periodo, c.fecha_vencimiento), c.cargo_id
+    FOR UPDATE OF c
+  LOOP
+    EXIT WHEN v_rest <= 0;
+    CONTINUE WHEN r.saldo <= 0;
+    v_aplicar := LEAST(r.saldo, v_rest);
+    v_cargos := v_cargos || r.cargo_id; v_montos := v_montos || v_aplicar; v_rest := v_rest - v_aplicar;
+  END LOOP;
+
+  -- Pago anticipado: se crean los cargos futuros a la tarifa vigente de HOY y se pagan
+  IF v_rest > 0 AND p_anticipar THEN
+    SELECT GREATEST(COALESCE(max(periodo) + interval '1 month', fn_primer_dia_mes(fn_hoy())), fn_primer_dia_mes(fn_hoy()))::date
+    INTO v_per FROM cargos WHERE conexion_id = p_conexion AND tipo = 'mensualidad' AND estado <> 'anulado';
+    WHILE v_rest > 0 AND v_guard < 24 LOOP
+      v_cargo := fn_crear_mensualidad(p_conexion, v_per, p_usuario);
+      IF v_cargo IS NULL THEN
+        RAISE EXCEPTION 'No se pudo crear la mensualidad de % (conexion no activa o sin tarifa vigente)', to_char(v_per, 'YYYY-MM');
+      END IF;
+      SELECT monto INTO v_saldo FROM cargos WHERE cargo_id = v_cargo;
+      v_aplicar := LEAST(v_saldo, v_rest);
+      v_cargos := v_cargos || v_cargo; v_montos := v_montos || v_aplicar; v_rest := v_rest - v_aplicar;
+      v_per := (v_per + interval '1 month')::date; v_guard := v_guard + 1;
+    END LOOP;
+  END IF;
+
+  IF v_rest > 0 THEN
+    RAISE EXCEPTION 'El pago sobra L % despues de cubrir lo que se debe. Usa p_anticipar => true para pagar meses futuros, o reduce el monto', v_rest;
+  END IF;
+
+  v_num := COALESCE(NULLIF(btrim(p_numero_recibo), ''), fn_siguiente_recibo(v_co.junta_id, p_serie));
+
+  INSERT INTO pagos (junta_id, conexion_id, serie, numero_recibo, fecha_pago, total, metodo, referencia_comprobante,
+                     descripcion, usuario_id, cuenta_id, estado_verificacion)
+  VALUES (v_co.junta_id, p_conexion, p_serie, v_num, v_fecha, round(p_monto, 2), p_metodo, NULLIF(btrim(p_referencia), ''),
+          p_descripcion, p_usuario, v_cuenta,
+          CASE WHEN p_metodo = 'efectivo' THEN 'no_requerida' ELSE 'pendiente' END)
+  RETURNING pago_id INTO v_pago;
+
+  FOR i IN 1 .. COALESCE(array_length(v_cargos, 1), 0) LOOP
+    INSERT INTO pago_detalle (pago_id, cargo_id, conexion_id, monto_aplicado) VALUES (v_pago, v_cargos[i], p_conexion, v_montos[i]);
+  END LOOP;
+
+  -- Un ingreso por concepto
+  INSERT INTO movimientos (categoria_id, cuenta_id, pago_id, fecha, monto, descripcion, comprobante_ref, usuario_id)
+  SELECT mc.categoria_id, v_cuenta, v_pago, v_fecha, sum(pd.monto_aplicado), 'Ingreso por recibo ' || v_num, v_num, p_usuario
+  FROM pago_detalle pd
+  JOIN cargos c ON c.cargo_id = pd.cargo_id
+  JOIN mapeo_cargo_categoria mc ON mc.tipo_cargo = c.tipo
+  WHERE pd.pago_id = v_pago
+  GROUP BY mc.categoria_id;
+
+  PERFORM fn_bitacora(v_co.junta_id, p_usuario, 'PAGO_REGISTRADO', 'pagos', v_pago,
+                      jsonb_build_object('recibo', v_num, 'total', p_monto, 'metodo', p_metodo, 'cargos', COALESCE(array_length(v_cargos, 1), 0)));
+  RETURN v_pago;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_set_junta_desde_conexion()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF NEW.junta_id IS NULL AND NEW.conexion_id IS NOT NULL THEN
+    SELECT junta_id INTO NEW.junta_id FROM conexiones WHERE conexion_id = NEW.conexion_id;
+  END IF;
+  RETURN NEW;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_siguiente_recibo(p_junta integer, p_serie character varying)
+ RETURNS character varying
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_n integer;
+BEGIN
+  INSERT INTO contadores_recibo (junta_id, serie, ultimo) VALUES (p_junta, p_serie, 1)
+  ON CONFLICT (junta_id, serie) DO UPDATE SET ultimo = contadores_recibo.ultimo + 1
+  RETURNING ultimo INTO v_n;
+  RETURN p_serie || '-' || lpad(v_n::text, 6, '0');
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_tarifa_conexion(p_conexion integer)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE
+AS $function$
+  SELECT COALESCE(co.tipo_tarifa_id,
+                  fn_tipo_tarifa_para(co.junta_id, COALESCE(fn_abonado_es_tercera_edad(co.abonado_id), false), co.tiene_cisterna))
+  FROM conexiones co
+  WHERE co.conexion_id = p_conexion
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_tipo_tarifa_para(p_junta integer, p_tercera_edad boolean, p_cisterna boolean)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE
+AS $function$
+  SELECT tipo_tarifa_id FROM tipos_tarifa
+  WHERE junta_id = p_junta AND estado = 'activo'
+    AND requiere_cisterna = p_cisterna
+    AND (requiere_tercera_edad = p_tercera_edad OR (p_cisterna AND p_tercera_edad AND NOT requiere_tercera_edad))
+  ORDER BY requiere_tercera_edad DESC
+  LIMIT 1
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_usuarios_auth_version()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    IF NEW.contrasena_hash       IS DISTINCT FROM OLD.contrasena_hash
+    OR NEW.estado                IS DISTINCT FROM OLD.estado
+    OR NEW.debe_cambiar_password IS DISTINCT FROM OLD.debe_cambiar_password THEN
+        NEW.auth_version := OLD.auth_version + 1;
+    END IF;
+    RETURN NEW;
+END;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_usuarios_roles_auth_version()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    IF TG_OP IN ('INSERT', 'UPDATE')
+       AND EXISTS (SELECT 1 FROM roles WHERE rol_id = NEW.rol_id AND codigo = 'superadmin') THEN
+        UPDATE usuarios SET auth_version = auth_version + 1 WHERE usuario_id = NEW.usuario_id;
+    END IF;
+    IF TG_OP IN ('DELETE', 'UPDATE')
+       AND EXISTS (SELECT 1 FROM roles WHERE rol_id = OLD.rol_id AND codigo = 'superadmin') THEN
+        UPDATE usuarios SET auth_version = auth_version + 1 WHERE usuario_id = OLD.usuario_id;
+    END IF;
+    RETURN NULL;
+END;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_usuarios_roles_set_junta()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    IF NEW.junta_id IS NULL THEN
+        SELECT junta_id INTO NEW.junta_id FROM usuarios WHERE usuario_id = NEW.usuario_id;
+    END IF;
+    RETURN NEW;
+END;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_actualizar_tercera_edad(p_junta integer, p_usuario integer DEFAULT NULL::integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_n integer;
+BEGIN
+  UPDATE abonados a SET tipo_tarifa_id = x.deseada
+  FROM (SELECT a2.abonado_id,
+               CASE WHEN fn_edad(a2.fecha_nacimiento) >= j.edad_tercera_edad AND ter.tipo_tarifa_id IS NOT NULL THEN ter.tipo_tarifa_id
+                    ELSE COALESCE(gen.tipo_tarifa_id, a2.tipo_tarifa_id) END AS deseada
+        FROM abonados a2
+        JOIN juntas j ON j.junta_id = a2.junta_id
+        LEFT JOIN tipos_tarifa ter ON ter.junta_id = a2.junta_id AND ter.estado = 'activo' AND ter.requiere_tercera_edad AND NOT ter.requiere_cisterna
+        LEFT JOIN tipos_tarifa gen ON gen.junta_id = a2.junta_id AND gen.estado = 'activo' AND NOT gen.requiere_tercera_edad AND NOT gen.requiere_cisterna
+        WHERE a2.junta_id = p_junta AND a2.fecha_nacimiento IS NOT NULL) x
+  WHERE a.abonado_id = x.abonado_id AND a.tipo_tarifa_id <> x.deseada;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  IF v_n > 0 THEN
+    PERFORM fn_bitacora(p_junta, p_usuario, 'TARIFA_TERCERA_EDAD_ACTUALIZADA', 'abonados', NULL, jsonb_build_object('abonados', v_n));
+  END IF;
+  RETURN v_n;
+END
+$function$
+;
+
+CREATE OR REPLACE PROCEDURE public.sp_admin_restaurar_password(IN p_usuario_id integer, IN p_hash_temporal character varying)
+ LANGUAGE plpgsql
+AS $procedure$
+BEGIN
+    UPDATE usuarios
+    SET contrasena_hash       = p_hash_temporal,
+        debe_cambiar_password = true
+    WHERE usuario_id = p_usuario_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el usuario indicado.'
+            USING ERRCODE = 'P0001';
+    END IF;
+END;
+$procedure$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_anular_pago(p_pago bigint, p_motivo character varying, p_usuario integer)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_estado varchar(10); v_junta int;
+BEGIN
+  IF COALESCE(btrim(p_motivo), '') = '' THEN RAISE EXCEPTION 'Anular un pago exige un motivo'; END IF;
+  SELECT estado, junta_id INTO v_estado, v_junta FROM pagos WHERE pago_id = p_pago FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'El pago % no existe', p_pago; END IF;
+  IF v_estado = 'anulado' THEN RAISE EXCEPTION 'El pago % ya esta anulado', p_pago; END IF;
+
+  UPDATE pagos SET estado = 'anulado', anulado_por = p_usuario, anulado_en = now(), motivo_anulacion = left(p_motivo, 200)
+  WHERE pago_id = p_pago;
+  UPDATE movimientos SET estado = 'anulado', anulado_por = p_usuario, anulado_en = now(), motivo_anulacion = left(p_motivo, 200)
+  WHERE pago_id = p_pago AND estado = 'registrado';
+
+  PERFORM fn_bitacora(v_junta, p_usuario, 'PAGO_ANULADO', 'pagos', p_pago, jsonb_build_object('motivo', p_motivo));
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_distribucion_finalizar(p_id integer, p_usuario integer)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_estado varchar(12); v_junta int;
+BEGIN
+  SELECT estado, junta_id INTO v_estado, v_junta FROM distribucion_programada WHERE distribucion_id = p_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'El turno % no existe', p_id; END IF;
+  IF v_estado <> 'en_curso' THEN RAISE EXCEPTION 'El turno % no esta en curso (estado: %)', p_id, v_estado; END IF;
+  IF NOT EXISTS (SELECT 1 FROM usuarios WHERE usuario_id = p_usuario AND junta_id = v_junta AND estado = 'activo') THEN
+    RAISE EXCEPTION 'El usuario % no pertenece a esta junta o esta inactivo', p_usuario;
+  END IF;
+  UPDATE distribucion_programada SET estado = 'completada', fin_real = now(), fin_marcado_por = p_usuario WHERE distribucion_id = p_id;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_distribucion_generar(p_junta integer, p_desde date, p_hasta date)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_j juntas%ROWTYPE; v_n int; v_max_pos int; v_fin_horas numeric; v_ins int;
+BEGIN
+  SELECT * INTO v_j FROM juntas WHERE junta_id = p_junta;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La junta % no existe', p_junta; END IF;
+  IF v_j.distribucion_ciclo_dias IS NULL OR v_j.distribucion_horas_turno IS NULL OR v_j.distribucion_fecha_base IS NULL THEN
+    RAISE EXCEPTION 'Configura primero la junta: distribucion_ciclo_dias, distribucion_horas_turno y distribucion_fecha_base';
+  END IF;
+  IF p_hasta < p_desde OR p_hasta - p_desde > 366 THEN RAISE EXCEPTION 'Rango de fechas invalido (maximo 366 dias)'; END IF;
+
+  SELECT count(*) INTO v_n FROM sectores WHERE junta_id = p_junta AND estado = 'activo';
+  IF v_n = 0 THEN RAISE EXCEPTION 'La junta no tiene sectores activos'; END IF;
+  v_max_pos := (v_n - 1) / v_j.distribucion_ciclo_dias;
+  v_fin_horas := EXTRACT(EPOCH FROM v_j.distribucion_hora_inicio) / 3600 + (v_max_pos + 1) * v_j.distribucion_horas_turno;
+  IF v_fin_horas > 24 THEN
+    RAISE EXCEPTION 'Los turnos no caben en un dia (terminarian a las % horas). Alarga el ciclo o reduce las horas por turno', round(v_fin_horas, 1);
+  END IF;
+
+  WITH s AS (
+    SELECT sector_id, (row_number() OVER (ORDER BY sector_id) - 1)::int AS i
+    FROM sectores WHERE junta_id = p_junta AND estado = 'activo'
+  ), d AS (
+    SELECT g::date AS f FROM generate_series(p_desde, p_hasta, interval '1 day') g
+  )
+  INSERT INTO distribucion_programada (junta_id, sector_id, fecha, hora_inicio, hora_fin)
+  SELECT p_junta, s.sector_id, d.f,
+         (v_j.distribucion_hora_inicio + ((s.i / v_j.distribucion_ciclo_dias) * v_j.distribucion_horas_turno) * interval '1 hour')::time,
+         (v_j.distribucion_hora_inicio + (((s.i / v_j.distribucion_ciclo_dias) + 1) * v_j.distribucion_horas_turno) * interval '1 hour')::time
+  FROM s JOIN d ON d.f >= v_j.distribucion_fecha_base
+               AND ((d.f - v_j.distribucion_fecha_base) % v_j.distribucion_ciclo_dias) = (s.i % v_j.distribucion_ciclo_dias)
+  ON CONFLICT (sector_id, fecha, hora_inicio) DO NOTHING;
+  GET DIAGNOSTICS v_ins = ROW_COUNT;
+  RETURN v_ins;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_distribucion_iniciar(p_id integer, p_usuario integer)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_estado varchar(12); v_junta int;
+BEGIN
+  SELECT estado, junta_id INTO v_estado, v_junta FROM distribucion_programada WHERE distribucion_id = p_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'El turno % no existe', p_id; END IF;
+  IF v_estado <> 'programada' THEN RAISE EXCEPTION 'El turno % no se puede iniciar (estado: %)', p_id, v_estado; END IF;
+  IF NOT EXISTS (SELECT 1 FROM usuarios WHERE usuario_id = p_usuario AND junta_id = v_junta AND estado = 'activo') THEN
+    RAISE EXCEPTION 'El usuario % no pertenece a esta junta o esta inactivo', p_usuario;
+  END IF;
+  UPDATE distribucion_programada SET estado = 'en_curso', inicio_real = now(), inicio_marcado_por = p_usuario WHERE distribucion_id = p_id;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_generar_cargos_anticipados(p_conexion integer, p_meses integer, p_usuario integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_per date; v_n int := 0; v_guard int := 0;
+BEGIN
+  IF p_meses IS NULL OR p_meses < 1 OR p_meses > 24 THEN RAISE EXCEPTION 'p_meses debe estar entre 1 y 24'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('pago_conexion'), p_conexion);
+  v_per := fn_primer_dia_mes(fn_hoy());
+  WHILE v_n < p_meses AND v_guard < 60 LOOP
+    IF NOT EXISTS (SELECT 1 FROM cargos WHERE conexion_id = p_conexion AND tipo = 'mensualidad' AND periodo = v_per AND estado <> 'anulado') THEN
+      IF fn_crear_mensualidad(p_conexion, v_per, p_usuario) IS NULL THEN
+        RAISE EXCEPTION 'No se pudo crear la mensualidad de % (conexion no activa o sin tarifa vigente)', to_char(v_per, 'YYYY-MM');
+      END IF;
+      v_n := v_n + 1;
+    END IF;
+    v_per := (v_per + interval '1 month')::date; v_guard := v_guard + 1;
+  END LOOP;
+  RETURN v_n;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_generar_mensualidades(p_junta integer, p_periodo date, p_usuario integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+DECLARE r record; v_n integer := 0;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('mensualidades'), p_junta);
+  PERFORM sp_actualizar_tercera_edad(p_junta, p_usuario);
+  FOR r IN SELECT conexion_id FROM conexiones WHERE junta_id = p_junta AND estado = 'activa' ORDER BY conexion_id LOOP
+    IF fn_crear_mensualidad(r.conexion_id, p_periodo, p_usuario) IS NOT NULL THEN v_n := v_n + 1; END IF;
+  END LOOP;
+  PERFORM fn_bitacora(p_junta, p_usuario, 'GENERAR_MENSUALIDADES', 'cargos', NULL,
+                      jsonb_build_object('periodo', fn_primer_dia_mes(p_periodo), 'creadas', v_n));
+  RETURN v_n;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_importacion_aplicar(p_lote character varying, p_junta integer, p_usuario integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  r        record;
+  v_t      text[];
+  v_n      int;
+  v_pn text; v_sn text; v_pa text; v_sa text;
+  v_id     int;
+  v_tarifa int;
+  v_dia    smallint;
+  v_hoy    date := fn_hoy();
+  v_ult    date;      -- ultimo periodo ya vencido
+  v_ini    date;      -- primer periodo adeudado
+  v_per    date;
+  v_conex  int;
+  v_total  int := 0;
+  k        int;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM usuarios WHERE usuario_id = p_usuario AND junta_id = p_junta AND estado = 'activo') THEN
+    RAISE EXCEPTION 'El usuario % no pertenece a la junta % o esta inactivo', p_usuario, p_junta;
+  END IF;
+  IF EXISTS (SELECT 1 FROM importacion_abonados WHERE lote = p_lote AND junta_id = p_junta AND estado = 'pendiente') THEN
+    RAISE EXCEPTION 'El lote tiene filas sin validar; corre sp_importacion_validar primero';
+  END IF;
+
+  SELECT tipo_tarifa_id INTO v_tarifa FROM tipos_tarifa WHERE junta_id = p_junta AND codigo = 'GENERAL' AND estado = 'activo';
+  SELECT dia_vencimiento_mes INTO v_dia FROM juntas WHERE junta_id = p_junta;
+  -- Ultimo mes cuya mensualidad ya vencio
+  v_ult := fn_primer_dia_mes(v_hoy);
+  IF v_ult + (v_dia - 1) >= v_hoy THEN v_ult := (v_ult - interval '1 month')::date; END IF;
+
+  FOR r IN SELECT * FROM importacion_abonados
+           WHERE lote = p_lote AND junta_id = p_junta AND estado = 'validada' ORDER BY fila
+  LOOP
+    -- Partir el nombre
+    v_t := regexp_split_to_array(r.nombre_completo, ' ');
+    v_n := array_length(v_t, 1);
+    v_pn := initcap(v_t[1]); v_sn := NULL;
+    IF v_n = 2 THEN v_pa := initcap(v_t[2]); v_sa := NULL;
+    ELSIF v_n = 3 THEN v_pa := initcap(v_t[2]); v_sa := initcap(v_t[3]);
+    ELSIF v_n = 4 THEN v_sn := initcap(v_t[2]); v_pa := initcap(v_t[3]); v_sa := initcap(v_t[4]);
+    ELSE v_sn := initcap(v_t[2]); v_pa := initcap(v_t[3]); v_sa := initcap(array_to_string(v_t[4:v_n], ' '));
+    END IF;
+
+    v_id := nextval(pg_get_serial_sequence('abonados', 'abonado_id'));
+    INSERT INTO abonados (abonado_id, junta_id, tipo_tarifa_id, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
+                          dni, telefono, correo)
+    OVERRIDING SYSTEM VALUE
+    VALUES (v_id, p_junta, v_tarifa, v_pn, v_sn, v_pa, v_sa, r.dni, r.telefono, NULLIF(btrim(r.correo), ''));
+
+    v_ini := CASE WHEN r.meses_adeudados > 0 THEN (v_ult - ((r.meses_adeudados - 1) * interval '1 month'))::date
+                  ELSE fn_primer_dia_mes(v_hoy) END;
+
+    INSERT INTO conexiones (junta_id, sector_id, calle_id, abonado_id, codigo, direccion, estado,
+                            fecha_solicitud, fecha_alta, requisitos_completos, observaciones)
+    SELECT p_junta, ca.sector_id, ca.calle_id, v_id, r.codigo, ca.nombre, 'activa',
+           v_ini, v_ini, true, 'Importada del lote ' || p_lote
+    FROM calles ca JOIN sectores se ON se.sector_id = ca.sector_id
+    WHERE se.junta_id = p_junta AND lower(ca.nombre) IN (lower(r.calle), lower('Calle ' || r.calle))
+    RETURNING conexion_id INTO v_conex;
+
+    -- Una mensualidad vencida por cada mes adeudado
+    FOR k IN 0 .. r.meses_adeudados - 1 LOOP
+      v_per := (v_ini + (k * interval '1 month'))::date;
+      IF fn_crear_mensualidad(v_conex, v_per, p_usuario) IS NULL THEN
+        RAISE EXCEPTION 'Fila %: no hay tarifa vigente para el periodo % (codigo %)', r.fila, to_char(v_per, 'YYYY-MM'), r.codigo;
+      END IF;
+    END LOOP;
+
+    UPDATE importacion_abonados SET estado = 'importada', abonado_id = v_id, conexion_id = v_conex WHERE importacion_id = r.importacion_id;
+    v_total := v_total + 1;
+  END LOOP;
+
+  PERFORM fn_bitacora(p_junta, p_usuario, 'IMPORTACION_ABONADOS', 'importacion_abonados', NULL,
+                      jsonb_build_object('lote', p_lote, 'importadas', v_total));
+  RETURN v_total;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_importacion_validar(p_lote character varying, p_junta integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_ok int; v_mal int;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM tipos_tarifa WHERE junta_id = p_junta AND codigo = 'GENERAL' AND estado = 'activo') THEN
+    RAISE EXCEPTION 'La junta % no tiene una tarifa GENERAL activa; es la que se asigna a las conexiones importadas', p_junta;
+  END IF;
+
+  -- Limpieza basica
+  UPDATE importacion_abonados
+  SET codigo = upper(btrim(codigo)),
+      nombre_completo = regexp_replace(btrim(nombre_completo), '\s+', ' ', 'g'),
+      dni = NULLIF(regexp_replace(COALESCE(dni, ''), '[^0-9]', '', 'g'), ''),
+      calle = btrim(calle)
+  WHERE lote = p_lote AND junta_id = p_junta AND estado <> 'importada';
+
+  WITH base AS (
+    SELECT i.importacion_id,
+           array_length(regexp_split_to_array(COALESCE(i.nombre_completo, ''), '\s+'), 1) AS palabras,
+           (SELECT count(*) FROM calles ca JOIN sectores se ON se.sector_id = ca.sector_id
+             WHERE se.junta_id = p_junta
+               AND lower(ca.nombre) IN (lower(COALESCE(i.calle, '')), lower('Calle ' || COALESCE(i.calle, '')))) AS calles_coinciden,
+           (SELECT count(*) FROM importacion_abonados x
+             WHERE x.lote = i.lote AND x.junta_id = i.junta_id AND x.codigo = i.codigo) AS codigo_en_lote,
+           (SELECT count(*) FROM importacion_abonados x
+             WHERE x.lote = i.lote AND x.junta_id = i.junta_id AND x.dni = i.dni AND i.dni IS NOT NULL) AS dni_en_lote
+    FROM importacion_abonados i
+    WHERE i.lote = p_lote AND i.junta_id = p_junta AND i.estado <> 'importada'
+  ), eval AS (
+    SELECT i.importacion_id, b.palabras,
+      array_remove(ARRAY[
+        CASE WHEN COALESCE(i.codigo, '') = '' THEN 'Falta el codigo' END,
+        CASE WHEN i.codigo IS NOT NULL AND EXISTS (SELECT 1 FROM conexiones c WHERE c.junta_id = p_junta AND c.codigo = i.codigo)
+             THEN 'El codigo ya existe en la junta' END,
+        CASE WHEN i.codigo IS NOT NULL AND b.codigo_en_lote > 1 THEN 'Codigo repetido en el lote' END,
+        CASE WHEN COALESCE(b.palabras, 0) < 2 THEN 'Nombre incompleto: se necesita al menos nombre y apellido' END,
+        CASE WHEN i.dni IS NOT NULL AND i.dni !~ '^[0-9]{13}$' THEN 'DNI invalido: deben ser 13 digitos' END,
+        CASE WHEN i.dni IS NOT NULL AND EXISTS (SELECT 1 FROM abonados a WHERE a.junta_id = p_junta AND a.dni = i.dni)
+             THEN 'El DNI ya esta registrado en la junta' END,
+        CASE WHEN i.dni IS NOT NULL AND b.dni_en_lote > 1 THEN 'DNI repetido en el lote' END,
+        CASE WHEN b.calles_coinciden = 0 THEN 'Calle no encontrada: ' || COALESCE(i.calle, '(vacia)') END,
+        CASE WHEN b.calles_coinciden > 1 THEN 'Calle ambigua (existe en varios sectores): ' || i.calle END,
+        CASE WHEN i.meses_adeudados < 0 OR i.meses_adeudados > 60 THEN 'Meses adeudados fuera de rango (0 a 60)' END
+      ], NULL) AS errs
+    FROM importacion_abonados i JOIN base b USING (importacion_id)
+  )
+  UPDATE importacion_abonados t
+  SET errores = NULLIF(array_to_string(e.errs, '; '), ''),
+      estado = CASE WHEN cardinality(e.errs) = 0 THEN 'validada' ELSE 'rechazada' END,
+      revisar_nombre = COALESCE(e.palabras, 0) <> 4
+  FROM eval e
+  WHERE t.importacion_id = e.importacion_id;
+
+  SELECT count(*) FILTER (WHERE estado = 'validada'), count(*) FILTER (WHERE estado = 'rechazada')
+  INTO v_ok, v_mal
+  FROM importacion_abonados WHERE lote = p_lote AND junta_id = p_junta AND estado <> 'importada';
+
+  RETURN jsonb_build_object('validadas', v_ok, 'rechazadas', v_mal,
+                            'revisar_nombre', (SELECT count(*) FROM importacion_abonados
+                                               WHERE lote = p_lote AND junta_id = p_junta AND estado = 'validada' AND revisar_nombre));
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_infraccion_registrar(p_conexion integer, p_tipo integer, p_monto numeric, p_usuario integer, p_descripcion character varying DEFAULT NULL::character varying, p_evidencia character varying DEFAULT NULL::character varying, p_fecha date DEFAULT NULL::date)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_co conexiones%ROWTYPE; v_t tipos_infraccion%ROWTYPE; v_monto numeric(12,2); v_fecha date := COALESCE(p_fecha, fn_hoy());
+  v_cargo bigint; v_id int;
+BEGIN
+  SELECT * INTO v_co FROM conexiones WHERE conexion_id = p_conexion;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no existe', p_conexion; END IF;
+  SELECT * INTO v_t FROM tipos_infraccion WHERE tipo_infraccion_id = p_tipo AND junta_id = v_co.junta_id AND estado = 'activo';
+  IF NOT FOUND THEN RAISE EXCEPTION 'El tipo de infraccion % no existe o no es de esta junta', p_tipo; END IF;
+  v_monto := COALESCE(p_monto, v_t.monto_sugerido);
+  IF v_monto IS NULL OR v_monto <= 0 THEN RAISE EXCEPTION 'Indica el monto de la multa (el tipo % no tiene monto sugerido)', v_t.nombre; END IF;
+
+  INSERT INTO cargos (junta_id, conexion_id, tipo, descripcion, monto, fecha_emision, fecha_vencimiento, estado, usuario_id)
+  VALUES (v_co.junta_id, p_conexion, 'multa', left('Multa: ' || v_t.nombre, 200), v_monto, v_fecha, v_fecha + 15, 'pendiente', p_usuario)
+  RETURNING cargo_id INTO v_cargo;
+
+  INSERT INTO infracciones (junta_id, conexion_id, tipo_infraccion_id, fecha, descripcion, evidencia_url, monto, cargo_id, estado, usuario_id)
+  VALUES (v_co.junta_id, p_conexion, p_tipo, v_fecha, p_descripcion, p_evidencia, v_monto, v_cargo, 'cobrada', p_usuario)
+  RETURNING infraccion_id INTO v_id;
+
+  PERFORM fn_bitacora(v_co.junta_id, p_usuario, 'INFRACCION_REGISTRADA', 'infracciones', v_id,
+                      jsonb_build_object('tipo', v_t.codigo, 'monto', v_monto, 'cargo_id', v_cargo));
+  RETURN v_id;
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_pago_verificar(p_pago bigint, p_usuario integer, p_aprobado boolean DEFAULT true)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_ev varchar(12); v_junta int;
+BEGIN
+  SELECT estado_verificacion, junta_id INTO v_ev, v_junta FROM pagos WHERE pago_id = p_pago AND estado = 'registrado' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'El pago % no existe o esta anulado', p_pago; END IF;
+  IF v_ev <> 'pendiente' THEN RAISE EXCEPTION 'El pago % no esta pendiente de verificacion (estado: %)', p_pago, v_ev; END IF;
+  UPDATE pagos SET estado_verificacion = CASE WHEN p_aprobado THEN 'verificado' ELSE 'rechazado' END,
+                   verificado_por = p_usuario, verificado_en = now()
+  WHERE pago_id = p_pago;
+  PERFORM fn_bitacora(v_junta, p_usuario, CASE WHEN p_aprobado THEN 'PAGO_VERIFICADO' ELSE 'PAGO_RECHAZADO' END, 'pagos', p_pago, '{}'::jsonb);
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_reconectar_conexion(p_conexion integer, p_usuario integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_co      conexiones%ROWTYPE;
+  v_s       suspensiones%ROWTYPE;
+  v_costo   numeric(12,2);
+  v_meses   int;
+  v_deuda   numeric(12,2);
+  v_saldo_r numeric(12,2) := 0;
+  v_ok      boolean;
+BEGIN
+  SELECT * INTO v_co FROM conexiones WHERE conexion_id = p_conexion FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no existe', p_conexion; END IF;
+  IF v_co.estado <> 'suspendida' THEN RAISE EXCEPTION 'La conexion % no esta suspendida (estado: %)', v_co.codigo, v_co.estado; END IF;
+  SELECT * INTO v_s FROM suspensiones WHERE conexion_id = p_conexion AND fecha_reconexion IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no tiene una suspension abierta', v_co.codigo; END IF;
+
+  -- Cargo de reconexion (una sola vez por suspension)
+  IF v_s.cargo_reconexion_id IS NULL THEN
+    SELECT costo_reconexion INTO v_costo FROM juntas WHERE junta_id = v_co.junta_id;
+    IF v_costo > 0 THEN
+      INSERT INTO cargos (junta_id, conexion_id, tipo, descripcion, monto, fecha_emision, fecha_vencimiento, estado, usuario_id)
+      VALUES (v_co.junta_id, p_conexion, 'reconexion', 'Reconexion del servicio', v_costo, fn_hoy(), fn_hoy(), 'pendiente', p_usuario)
+      RETURNING cargo_id INTO v_s.cargo_reconexion_id;
+      UPDATE suspensiones SET cargo_reconexion_id = v_s.cargo_reconexion_id WHERE suspension_id = v_s.suspension_id;
+    END IF;
+  END IF;
+
+  v_meses := fn_meses_adeudados(p_conexion);
+  SELECT COALESCE(sum(c.monto - COALESCE(a.pagado, 0)), 0) INTO v_deuda
+  FROM cargos c
+  LEFT JOIN LATERAL (SELECT sum(pd.monto_aplicado) AS pagado FROM pago_detalle pd
+                     JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado' WHERE pd.cargo_id = c.cargo_id) a ON true
+  WHERE c.conexion_id = p_conexion AND c.tipo = 'mensualidad' AND c.estado <> 'anulado' AND c.fecha_vencimiento < fn_hoy()
+    AND c.monto - COALESCE(a.pagado, 0) > 0;
+
+  IF v_s.cargo_reconexion_id IS NOT NULL THEN
+    SELECT c.monto - COALESCE((SELECT sum(pd.monto_aplicado) FROM pago_detalle pd
+                               JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado' WHERE pd.cargo_id = c.cargo_id), 0)
+    INTO v_saldo_r FROM cargos c WHERE c.cargo_id = v_s.cargo_reconexion_id;
+  END IF;
+
+  v_ok := (v_meses = 0 AND v_saldo_r <= 0);
+  IF v_ok THEN
+    UPDATE suspensiones SET fecha_reconexion = fn_hoy(), usuario_reconexion_id = p_usuario WHERE suspension_id = v_s.suspension_id;
+    UPDATE conexiones SET estado = 'activa' WHERE conexion_id = p_conexion;
+    PERFORM fn_bitacora(v_co.junta_id, p_usuario, 'CONEXION_RECONECTADA', 'conexiones', p_conexion, '{}'::jsonb);
+  END IF;
+
+  RETURN jsonb_build_object('reconectada', v_ok, 'mensualidades_adeudadas', v_meses,
+                            'deuda_mensualidades', v_deuda, 'cargo_reconexion_id', v_s.cargo_reconexion_id,
+                            'saldo_reconexion', v_saldo_r);
+END
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_suspender_conexion(p_conexion integer, p_usuario integer, p_motivo character varying DEFAULT NULL::character varying, p_forzar boolean DEFAULT false)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+DECLARE v_co conexiones%ROWTYPE; v_umbral smallint; v_meses int; v_id int;
+BEGIN
+  SELECT * INTO v_co FROM conexiones WHERE conexion_id = p_conexion FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no existe', p_conexion; END IF;
+  IF v_co.estado <> 'activa' THEN RAISE EXCEPTION 'Solo se suspende una conexion activa (%, estado: %)', v_co.codigo, v_co.estado; END IF;
+
+  SELECT meses_suspension INTO v_umbral FROM juntas WHERE junta_id = v_co.junta_id;
+  v_meses := fn_meses_adeudados(p_conexion);
+  IF v_meses < v_umbral AND NOT p_forzar THEN
+    RAISE EXCEPTION 'La conexion % debe % mes(es); la junta suspende desde %', v_co.codigo, v_meses, v_umbral;
+  END IF;
+
+  INSERT INTO suspensiones (conexion_id, fecha_suspension, motivo, meses_adeudados, usuario_id)
+  VALUES (p_conexion, fn_hoy(), COALESCE(NULLIF(btrim(p_motivo), ''), 'Mora de ' || v_meses || ' meses'), v_meses, p_usuario)
+  RETURNING suspension_id INTO v_id;
+  UPDATE conexiones SET estado = 'suspendida' WHERE conexion_id = p_conexion;
+
+  PERFORM fn_bitacora(v_co.junta_id, p_usuario, 'CONEXION_SUSPENDIDA', 'conexiones', p_conexion,
+                      jsonb_build_object('meses_adeudados', v_meses, 'forzada', p_forzar));
+  RETURN v_id;
+END
+$function$
+;
+
+CREATE OR REPLACE PROCEDURE public.sp_usuario_cambiar_password(IN p_usuario_id integer, IN p_nuevo_hash character varying)
+ LANGUAGE plpgsql
+AS $procedure$
+BEGIN
+    UPDATE usuarios
+    SET contrasena_hash       = p_nuevo_hash,
+        debe_cambiar_password = false
+    WHERE usuario_id = p_usuario_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el usuario indicado.'
+            USING ERRCODE = 'P0001';
+    END IF;
+END;
+$procedure$
+;
+CREATE TRIGGER trg_abonado_tarifa_edad BEFORE INSERT OR UPDATE OF fecha_nacimiento, tipo_tarifa_id ON abonados FOR EACH ROW EXECUTE FUNCTION fn_abonado_tarifa_edad();
+CREATE TRIGGER trg_conexion_valida_tarifa BEFORE INSERT OR UPDATE OF tiene_cisterna, tipo_tarifa_id, abonado_id ON conexiones FOR EACH ROW EXECUTE FUNCTION fn_conexion_valida_tarifa();
+CREATE CONSTRAINT TRIGGER trg_pago_detalle_cuadra AFTER INSERT OR DELETE OR UPDATE ON pago_detalle DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fn_pago_cuadra();
+CREATE TRIGGER trg_pago_detalle_estado AFTER INSERT OR DELETE OR UPDATE ON pago_detalle FOR EACH ROW EXECUTE FUNCTION fn_pago_detalle_estado();
+CREATE TRIGGER trg_pago_detalle_valida BEFORE INSERT OR UPDATE ON pago_detalle FOR EACH ROW EXECUTE FUNCTION fn_pago_detalle_valida();
+CREATE CONSTRAINT TRIGGER trg_pagos_cuadra AFTER INSERT OR UPDATE OF total, estado ON pagos DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fn_pago_cuadra();
+CREATE TRIGGER trg_pagos_estado_cargos AFTER UPDATE OF estado ON pagos FOR EACH ROW WHEN (old.estado::text IS DISTINCT FROM new.estado::text) EXECUTE FUNCTION fn_pagos_estado_cargos();
+CREATE TRIGGER trg_pagos_set_junta BEFORE INSERT ON pagos FOR EACH ROW EXECUTE FUNCTION fn_set_junta_desde_conexion();
+CREATE TRIGGER trg_pagos_valida BEFORE UPDATE ON pagos FOR EACH ROW EXECUTE FUNCTION fn_pagos_valida();
+CREATE TRIGGER trg_reclamos_set_junta BEFORE INSERT ON reclamos FOR EACH ROW EXECUTE FUNCTION fn_set_junta_desde_conexion();
+CREATE TRIGGER trg_usuarios_auth_version BEFORE UPDATE ON usuarios FOR EACH ROW EXECUTE FUNCTION fn_usuarios_auth_version();
+CREATE TRIGGER trg_usuarios_roles_auth_version AFTER INSERT OR DELETE OR UPDATE ON usuarios_roles FOR EACH ROW EXECUTE FUNCTION fn_usuarios_roles_auth_version();
+CREATE TRIGGER trg_usuarios_roles_set_junta BEFORE INSERT ON usuarios_roles FOR EACH ROW EXECUTE FUNCTION fn_usuarios_roles_set_junta();
+ALTER TABLE public.tarifas ADD CONSTRAINT ex_tarifas_sin_traslape EXCLUDE USING gist (tipo_tarifa_id WITH =, daterange(vigente_desde, vigente_hasta, '[]'::text) WITH &&);

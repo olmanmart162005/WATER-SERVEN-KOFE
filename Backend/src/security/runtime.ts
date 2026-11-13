@@ -1,3 +1,5 @@
+import { databaseUrl, databaseTarget } from '../../scripts/database-target.mjs';
+import { inspectSecuritySchema } from './schema-readiness.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -23,11 +25,14 @@ const settingsSchema = z.object({
 });
 
 export async function createSecurityRuntime(env: NodeJS.ProcessEnv, allowedOrigins: string[]): Promise<{ runtime: SecurityRuntime; close: () => Promise<void> } | undefined> {
-  if (!env.DATABASE_URL && !env.JWT_SECRET) {
-    if (env.NODE_ENV === 'production') throw new Error('Producción requiere DATABASE_URL y JWT_SECRET');
+  const selected = databaseUrl(env, false, false);
+  if (!selected && !env.JWT_SECRET) {
+    if (env.NODE_ENV === 'production') throw new Error(`Producción requiere ${databaseTarget(env).pooledKey} y JWT_SECRET`);
+    if (env.DB_TARGET) databaseUrl(env);
     return undefined;
   }
-  const parsed = settingsSchema.safeParse(Object.fromEntries(Object.entries(env).filter(([, value]) => value !== '')));
+  if (!selected) databaseUrl(env);
+  const parsed = settingsSchema.safeParse({ ...Object.fromEntries(Object.entries(env).filter(([, value]) => value !== '')), DATABASE_URL: selected });
   if (!parsed.success) throw new Error(`Configuración de seguridad inválida: ${parsed.error.issues.map((i) => i.path.join('.')).join(', ')}`);
   const config = parsed.data;
   const production = env.NODE_ENV === 'production';
@@ -42,15 +47,11 @@ export async function createSecurityRuntime(env: NodeJS.ProcessEnv, allowedOrigi
   const pool = new Pool({ connectionString: config.DATABASE_URL, max: 5, connectionTimeoutMillis: 10000 });
   pool.on('error', () => { console.error('Se perdió una conexión inactiva de seguridad; se abrirá otra cuando sea necesaria.'); });
   try {
-    // Falla al iniciar con un diagnóstico claro si DBA todavía no aplicó la propuesta.
-    await pool.query('SELECT debe_cambiar_password,auth_version FROM public.usuarios LIMIT 0');
-    await pool.query('SELECT version_credencial FROM public.auth_recuperaciones LIMIT 0');
-    for (const table of ['auth_sesiones', 'auth_refresh_tokens', 'auth_recuperaciones', 'junta_roles_asignables']) {
-      await pool.query(`SELECT 1 FROM public.${table} LIMIT 0`);
-    }
+    const readiness = await inspectSecuritySchema(pool);
+    if (!readiness.ready) throw new Error(readiness.pending.join(', '));
   } catch {
     await pool.end();
-    throw new Error('Seguridad requiere conexión y migración 001_security.sql aplicada por DBA');
+    throw new Error(`Seguridad requiere el esquema DBA vigente y acceso a ${databaseTarget(env).environment}. Ejecutá npm run security:check.`);
   }
   const transport = config.SMTP_HOST ? nodemailer.createTransport({
     host: config.SMTP_HOST, port: config.SMTP_PORT, secure: config.SMTP_PORT === 465,

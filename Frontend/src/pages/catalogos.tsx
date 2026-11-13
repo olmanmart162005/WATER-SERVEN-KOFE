@@ -7,6 +7,8 @@ import {
   TarifaDrawer,
   TipoDrawer,
 } from "@/components/catalogo-drawers"
+import { useAuth } from "@/components/auth-provider"
+import { vigenteEn, hoyLocal } from "@/lib/operaciones-api"
 import { useCatalogos } from "@/components/catalogos-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -43,7 +45,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   SIN_SECTOR,
-  diaAnterior,
   fechaCorta,
   moneda,
 } from "@/lib/catalogos"
@@ -57,29 +58,26 @@ const BOTON_NUEVO: Record<Pestana, string> = {
   tarifas: "Nueva tarifa",
 }
 
-const upsert = <T extends { id: string }>(lista: T[], item: T) =>
-  lista.some((x) => x.id === item.id)
-    ? lista.map((x) => (x.id === item.id ? item : x))
-    : [...lista, item]
-
 function Acciones({
   etiqueta,
   activo,
   onEditar,
   onAlternar,
+  disabled = false,
 }: {
   etiqueta: string
   activo: boolean
   onEditar: () => void
   onAlternar: () => void
+  disabled?: boolean
 }) {
   return (
     <div className="flex justify-end gap-1">
-      <Button variant="ghost" size="icon" className="size-8" onClick={onEditar}>
+      <Button variant="ghost" size="icon" className="size-8" disabled={disabled} onClick={onEditar}>
         <PencilIcon />
         <span className="sr-only">Editar {etiqueta}</span>
       </Button>
-      <Button variant="ghost" size="icon" className="size-8" onClick={onAlternar}>
+      <Button variant="ghost" size="icon" className="size-8" disabled={disabled} onClick={onAlternar}>
         <PowerIcon />
         <span className="sr-only">
           {activo ? "Desactivar" : "Activar"} {etiqueta}
@@ -141,8 +139,21 @@ const pasaEstado = (activo: boolean, estado: string) =>
 
 export default function CatalogosPage() {
   const [pestana, setPestana] = React.useState<Pestana>("sectores")
-  const { sectores, setSectores, calles, setCalles, tipos, setTipos, tarifas, setTarifas } =
-    useCatalogos()
+  const auth = useAuth()
+  const [today] = React.useState(hoyLocal)
+  const { sectores, calles, tipos, tarifas, loading, error, reload, guardarSector, guardarCalle, guardarTipo, guardarTarifa, estado: guardarEstado } = useCatalogos()
+  const [busy, setBusy] = React.useState(false)
+  const [message, setMessage] = React.useState<string | null>(null)
+  const [mutationError, setMutationError] = React.useState<string | null>(null)
+  const canEdit = auth.can("catalogos.editar")
+  async function changeState(recurso: "sectores"|"calles"|"tipos-tarifa", id: string, activo: boolean) {
+    if (busy) return
+    setBusy(true); setMutationError(null); setMessage(null)
+    try { await guardarEstado(recurso,id,activo); setMessage("Estado actualizado") }
+    catch(reason) { setMutationError((reason as Error).message) }
+    finally { setBusy(false) }
+  }
+  async function saved(work: () => Promise<void>) { setMessage(null); await work(); setMessage("Cambios guardados") }
 
   // Drawer abierto: cuál, qué elemento edita y una clave para remontar el formulario
   const [drawer, setDrawer] = React.useState<{
@@ -161,14 +172,14 @@ export default function CatalogosPage() {
   const [filtroSector, setFiltroSector] = React.useState("todos")
 
   const tiposActivos = tipos.filter((t) => t.activo)
-  const [tipoElegidoId, setTipoElegidoId] = React.useState("t1")
+  const [tipoElegidoId, setTipoElegidoId] = React.useState("")
   const tipoElegido = tipos.find((t) => t.id === tipoElegidoId) ?? tiposActivos[0]
   const historial = tarifas
     .filter((f) => f.tipoId === tipoElegido?.id)
     .sort((a, b) => b.desde.localeCompare(a.desde))
-  const vigente = historial.find((f) => f.hasta === null)
+  const vigente = historial.find((f) => vigenteEn(f.desde, f.hasta, today))
   const tarifaVigenteDe = (tipoId: string) =>
-    tarifas.find((f) => f.tipoId === tipoId && f.hasta === null)
+    tarifas.find((f) => f.tipoId === tipoId && vigenteEn(f.desde, f.hasta, today))
 
   const nombreSector = (id: string | null) =>
     sectores.find((s) => s.id === id)?.nombre ?? null
@@ -194,7 +205,13 @@ export default function CatalogosPage() {
   }
 
   return (
-    <div className="px-4 lg:px-6">
+    <div className="flex flex-col gap-4 px-4 lg:px-6">
+      {(error || mutationError) && <p role="alert" className="text-destructive">{error || mutationError}</p>}
+      {error && <Button variant="outline" onClick={reload}>Reintentar catálogos</Button>}
+      {message && <p role="status" className="text-success">{message}</p>}
+      {loading && <p role="status">Cargando catálogos…</p>}
+      {!loading && !error && sectores.length === 0 && calles.length === 0 && tipos.length === 0 && <p>No hay catálogos registrados en esta junta.</p>}
+      {!loading && !error && <>
       <Tabs value={pestana} onValueChange={(v) => setPestana(v as Pestana)} className="gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <TabsList>
@@ -203,7 +220,7 @@ export default function CatalogosPage() {
             <TabsTrigger value="tipos">Tipos de tarifa</TabsTrigger>
             <TabsTrigger value="tarifas">Tarifas</TabsTrigger>
           </TabsList>
-          <Button onClick={() => abrir(pestana)}>
+          <Button disabled={!canEdit || busy} onClick={() => abrir(pestana)}>
             <PlusIcon /> {BOTON_NUEVO[pestana]}
           </Button>
         </div>
@@ -231,7 +248,6 @@ export default function CatalogosPage() {
                   <TableRow>
                     <TableHead>Sector</TableHead>
                     <TableHead className="text-right">Calles</TableHead>
-                    <TableHead className="text-right">Conexiones</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead className="text-right">Acciones</TableHead>
                   </TableRow>
@@ -241,19 +257,18 @@ export default function CatalogosPage() {
                     <TableRow key={s.id}>
                       <TableCell className="font-medium">{s.nombre}</TableCell>
                       <TableCell className="text-right">{s.calles}</TableCell>
-                      <TableCell className="text-right">{s.conexiones}</TableCell>
                       <TableCell>
                         <Badge variant={s.activo ? "default" : "secondary"}>
                           {s.activo ? "Activo" : "Inactivo"}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Acciones
+                        <Acciones disabled={!canEdit || busy}
                           etiqueta={s.nombre}
                           activo={s.activo}
                           onEditar={() => abrir("sectores", s.id)}
                           onAlternar={() =>
-                            setSectores((prev) => upsert(prev, { ...s, activo: !s.activo }))
+                            void changeState("sectores", s.id, !s.activo)
                           }
                         />
                       </TableCell>
@@ -302,7 +317,6 @@ export default function CatalogosPage() {
                   <TableRow>
                     <TableHead>Calle</TableHead>
                     <TableHead>Sector</TableHead>
-                    <TableHead className="text-right">Conexiones</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead className="text-right">Acciones</TableHead>
                   </TableRow>
@@ -316,19 +330,18 @@ export default function CatalogosPage() {
                           {nombreSector(c.sectorId) ?? "Sin sector"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">{c.conexiones}</TableCell>
                       <TableCell>
                         <Badge variant={c.activa ? "default" : "secondary"}>
                           {c.activa ? "Activa" : "Inactiva"}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Acciones
+                        <Acciones disabled={!canEdit || busy}
                           etiqueta={c.nombre}
                           activo={c.activa}
                           onEditar={() => abrir("calles", c.id)}
                           onAlternar={() =>
-                            setCalles((prev) => upsert(prev, { ...c, activa: !c.activa }))
+                            void changeState("calles", c.id, !c.activa)
                           }
                         />
                       </TableCell>
@@ -364,7 +377,6 @@ export default function CatalogosPage() {
                     <TableHead>Tipo</TableHead>
                     <TableHead>Descripción</TableHead>
                     <TableHead>Tarifa vigente</TableHead>
-                    <TableHead className="text-right">Conexiones</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead className="text-right">Acciones</TableHead>
                   </TableRow>
@@ -377,19 +389,18 @@ export default function CatalogosPage() {
                         <TableCell className="font-medium">{t.nombre}</TableCell>
                         <TableCell>{t.descripcion}</TableCell>
                         <TableCell>{f ? moneda(f.monto) : "—"}</TableCell>
-                        <TableCell className="text-right">{t.conexiones}</TableCell>
                         <TableCell>
                           <Badge variant={t.activo ? "default" : "secondary"}>
                             {t.activo ? "Activo" : "Inactivo"}
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Acciones
+                          <Acciones disabled={!canEdit || busy}
                             etiqueta={t.nombre}
                             activo={t.activo}
                             onEditar={() => abrir("tipos", t.id)}
                             onAlternar={() =>
-                              setTipos((prev) => upsert(prev, { ...t, activo: !t.activo }))
+                              void changeState("tipos-tarifa", t.id, !t.activo)
                             }
                           />
                         </TableCell>
@@ -483,8 +494,8 @@ export default function CatalogosPage() {
                         <TableCell>{fechaCorta(f.desde)}</TableCell>
                         <TableCell>{f.hasta ? fechaCorta(f.hasta) : "—"}</TableCell>
                         <TableCell>
-                          <Badge variant={f.hasta === null ? "default" : "secondary"}>
-                            {f.hasta === null ? "Vigente" : "Cerrada"}
+                          <Badge variant={vigenteEn(f.desde,f.hasta,today) ? "default" : "secondary"}>
+                            {vigenteEn(f.desde,f.hasta,today) ? "Vigente" : f.desde > today ? "Programada" : "Cerrada"}
                           </Badge>
                         </TableCell>
                       </TableRow>
@@ -504,7 +515,7 @@ export default function CatalogosPage() {
             open={drawerAbierto && drawer.tipo === "sectores"}
             onOpenChange={setDrawerAbierto}
             item={editando.sector}
-            onGuardar={(s) => setSectores((prev) => upsert(prev, s))}
+            onGuardar={(s) => saved(() => guardarSector(s, drawer.id !== null))}
           />
           <CalleDrawer
             key={`calle-${drawer.clave}`}
@@ -512,17 +523,14 @@ export default function CatalogosPage() {
             onOpenChange={setDrawerAbierto}
             item={editando.calle}
             sectores={sectores}
-            onGuardar={(c) => setCalles((prev) => upsert(prev, c))}
+            onGuardar={(c) => saved(() => guardarCalle(c, drawer.id !== null))}
           />
           <TipoDrawer
             key={`tipo-${drawer.clave}`}
             open={drawerAbierto && drawer.tipo === "tipos"}
             onOpenChange={setDrawerAbierto}
             item={editando.tipo}
-            onGuardar={({ tipo, tarifaInicial }) => {
-              setTipos((prev) => upsert(prev, tipo))
-              if (tarifaInicial) setTarifas((prev) => [...prev, tarifaInicial])
-            }}
+            onGuardar={(value) => saved(() => guardarTipo(value, drawer.id !== null))}
           />
           <TarifaDrawer
             key={`tarifa-${drawer.clave}`}
@@ -530,20 +538,11 @@ export default function CatalogosPage() {
             onOpenChange={setDrawerAbierto}
             tipos={tiposActivos}
             tipoInicialId={tipoElegido?.id ?? ""}
-            onGuardar={({ tipoId, monto, desde }) => {
-              setTarifas((prev) => [
-                ...prev.map((f) =>
-                  f.tipoId === tipoId && f.hasta === null
-                    ? { ...f, hasta: diaAnterior(desde) }
-                    : f
-                ),
-                { id: crypto.randomUUID(), tipoId, monto, desde, hasta: null },
-              ])
-              setTipoElegidoId(tipoId)
-            }}
+            onGuardar={(value) => saved(async () => { await guardarTarifa(value); setTipoElegidoId(value.tipoId) })}
           />
         </>
       )}
+      </>}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
-const credentials = JSON.parse(await readFile(new URL('../.local/security-demo/credentials.json', import.meta.url), 'utf8'));
+const credentials = JSON.parse(await readFile(new URL('../.local/security-demo-development/credentials.json', import.meta.url), 'utf8'));
 const base = `http://127.0.0.1:${Number(process.env.DEMO_PORT ?? 3001)}`;
 const origin = new URL(process.env.DEMO_FRONTEND_URL ?? 'http://localhost:5174').origin;
 const login = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', origin },

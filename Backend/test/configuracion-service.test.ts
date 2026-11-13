@@ -8,12 +8,10 @@ import type { ConfiguracionJuntaInput } from '../src/modules/juntas/configuracio
 function createMockConfigRepository(initialConfig?: ConfiguracionJuntaInput): ConfiguracionRepository {
   let stored: ConfiguracionJuntaInput | null = initialConfig ?? {
     mesesSuspension: 3,
-    diaVencimientoMes: 30,
+    diaVencimientoMes: 28,
     moneda: 'HNL',
     costoReconexion: '200.00',
     costoPegue: '6800.00',
-    multaInasistencia: '50.00',
-    costoReposicionTalonario: '50.00',
   };
 
   return {
@@ -33,7 +31,7 @@ describe('ConfiguracionService', () => {
     const config = await service.get(1);
 
     expect(config.mesesSuspension).toBe(3);
-    expect(config.diaVencimientoMes).toBe(30);
+    expect(config.diaVencimientoMes).toBe(28);
     expect(config.moneda).toBe('HNL');
     expect(repo.findByJuntaId).toHaveBeenCalledWith(1);
   });
@@ -52,17 +50,15 @@ describe('ConfiguracionService', () => {
     const newConfig: ConfiguracionJuntaInput = {
       mesesSuspension: 6,
       diaVencimientoMes: 15,
-      moneda: 'USD',
+      moneda: 'HNL',
       costoReconexion: '250.00',
       costoPegue: '7000.00',
-      multaInasistencia: '75.00',
-      costoReposicionTalonario: '60.00',
     };
 
     const updated = await service.update(1, newConfig);
 
     expect(updated.mesesSuspension).toBe(6);
-    expect(updated.moneda).toBe('USD');
+    expect(updated.moneda).toBe('HNL');
     expect(repo.save).toHaveBeenCalledWith(1, newConfig);
   });
 
@@ -79,7 +75,7 @@ describe('ConfiguracionService', () => {
 
     expect(updated.costoReconexion).toBe('300.00');
     expect(updated.mesesSuspension).toBe(4);
-    expect(updated.diaVencimientoMes).toBe(30); // preservado
+    expect(updated.diaVencimientoMes).toBe(28); // preservado
     expect(updated.moneda).toBe('HNL'); // preservado
   });
 });

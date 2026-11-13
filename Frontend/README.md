@@ -48,4 +48,20 @@ En CI se rechazan pruebas marcadas con `test.only` y se genera un reporte HTML. 
 
 El access token se conserva en memoria y la cookie HttpOnly restaura la sesión al recargar. Los menús y las rutas reflejan permisos; el backend verifica la autorización en cada operación.
 
-La selección de junta sirve para establecer contexto. El CRUD de juntas, catálogos y módulos de abonados y pagos no se conectan en esta entrega. El [contrato de seguridad](../Backend/SECURITY.md) y la [guía manual](../Backend/PRUEBAS_MANUALES_SPRINT1.md) describen los flujos disponibles.
+La selección de junta establece el contexto. Las pantallas de juntas/configuración, catálogos, calendario de distribución y bitácora ya consumen la API, con accesos según permisos y sin datos simulados en esas pantallas. Calendario permite programar/editar/cancelar turnos por fecha y generarlos desde el ciclo DBA; la ejecución real de turnos queda fuera de esta integración. Abonados y pagos también quedan fuera. El [contrato de seguridad](../docs/GUIA_TECNICA.md#seguridad) y la [guía manual](../docs/GUIA_TECNICA.md#pruebas-manuales) describen los flujos disponibles.
+
+## Módulos de Cobros, Finanzas, Tarifas y Servicio (documentación para QA)
+
+Las pantallas de **Cobros** (cargos, emisión masiva, caja, pagos por verificar, morosos), **Finanzas** (cuentas, libro de movimientos, saldos de corte, categorías y mapeo, informes), **Tarifa por conexión** e **Interrupciones y Mantenimientos** se construyen contra un contrato acordado con Backend ([`docs/solicitudes/backend/`](../docs/solicitudes/backend/)). Mientras Backend no publica esos endpoints, **solo en desarrollo** muestran datos de demostración en memoria, con la insignia «Datos de demostración»; nada se envía al servidor y no existen en una compilación de producción (excepción temporal a SPEC V29, tarea T32).
+
+Qué hace cada pantalla, sus flujos, reglas, criterios de aceptación y casos de prueba están en **[`docs/`](docs/README.md)**. Empezá por [Cómo probar](docs/qa/00-como-probar.md).
+
+## Modelo DBA vigente
+
+Cada cuenta pertenece a una sola junta. Los formularios separan primer/segundo nombre y primer/segundo
+apellido. La edición de roles muestra capacidades de solo lectura; no hay catálogo mutable de permisos.
+Superadmin administra la plataforma y admin_jN administra usuarios de N. Tesorero, secretario,
+fontanero, cobrador y códigos desconocidos no tienen administración de usuarios/roles.
+
+La demo actual usa `Backend/.local/security-demo-development/` y los E2E usan
+`Backend/.local/security-e2e-<UUID>/`, nueva por ejecución. Las carpetas anteriores se conservan y no se convierten automáticamente.

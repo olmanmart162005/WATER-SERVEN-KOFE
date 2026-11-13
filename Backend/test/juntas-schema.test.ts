@@ -11,8 +11,8 @@ describe('Validaciones del m¾dulo Juntas', () => {
   it('acepta los datos generales de una Junta', () => {
     const result = createJuntaSchema.safeParse({
       nombre: 'Junta de Agua El Mirador',
-      departamento: 'Choluteca',
-      municipio: 'Choluteca',
+
+
     });
 
     expect(result.success).toBe(true);
@@ -21,8 +21,8 @@ describe('Validaciones del m¾dulo Juntas', () => {
   it('rechaza una Junta sin nombre', () => {
     const result = createJuntaSchema.safeParse({
       nombre: '',
-      departamento: 'Choluteca',
-      municipio: 'Choluteca',
+
+
     });
 
     expect(result.success).toBe(false);
@@ -31,12 +31,10 @@ describe('Validaciones del m¾dulo Juntas', () => {
   it('acepta una configuraci¾n vßlida', () => {
     const result = configuracionJuntaSchema.safeParse({
       mesesMora: '3',
-      diaVencimiento: '30',
+      diaVencimiento: '28',
       moneda: 'HNL',
       costoReconexion: '200.00',
       costoPegue: '6800.00',
-      multaInasistencia: '50.00',
-      reposicionTalonario: '50.00',
     });
 
     expect(result.success).toBe(true);
@@ -49,8 +47,6 @@ describe('Validaciones del m¾dulo Juntas', () => {
       moneda: 'HNL',
       costoReconexion: '200.00',
       costoPegue: '6800.00',
-      multaInasistencia: '50.00',
-      reposicionTalonario: '50.00',
     });
 
     expect(result.success).toBe(false);

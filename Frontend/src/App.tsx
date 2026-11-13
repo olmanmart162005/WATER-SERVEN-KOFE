@@ -8,9 +8,23 @@ import { RolesProvider } from "@/components/roles-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import AppLayout from "@/layouts/app-layout"
+import CobrosCajaPage from "@/pages/cobros-caja"
+import CobrosCargosPage from "@/pages/cobros-cargos"
+import CobrosEmisionPage from "@/pages/cobros-emision"
+import CobrosMorososPage from "@/pages/cobros-morosos"
+import CobrosVerificarPage from "@/pages/cobros-verificar"
+import FinanzasCategoriasPage from "@/pages/finanzas-categorias"
+import FinanzasCuentasPage from "@/pages/finanzas-cuentas"
+import FinanzasInformesPage from "@/pages/finanzas-informes"
+import FinanzasMovimientosPage from "@/pages/finanzas-movimientos"
+import FinanzasSaldosPage from "@/pages/finanzas-saldos"
+import ServicioInterrupcionesPage from "@/pages/servicio-interrupciones"
+import ServicioMantenimientosPage from "@/pages/servicio-mantenimientos"
+import TarifasConexionesPage from "@/pages/tarifas-conexiones"
 import ConexionPage from "@/pages/conexion"
 import AbonadosPage from "@/pages/abonados"
 import CatalogosPage from "@/pages/catalogos"
+import CalendarioPage from "@/pages/calendario"
 import ChangePasswordPage from "@/pages/change-password"
 import ForgotPasswordPage from "@/pages/forgot-password"
 import JuntasPage from "@/pages/juntas"
@@ -39,6 +53,26 @@ export default function App() {
             <Route path="abonados/conexiones/:codigo" element={<ConexionPage />} />
           </Route>
           <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="catalogos" element={<CatalogosPage />} /></Route>
+          <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="calendario" element={<CalendarioPage />} /></Route>
+          <Route element={<RequireAuth permission="cobros.ver" />}>
+            <Route path="cobros/cargos" element={<CobrosCargosPage />} />
+            <Route path="cobros/emision" element={<CobrosEmisionPage />} />
+            <Route path="cobros/caja" element={<CobrosCajaPage />} />
+            <Route path="cobros/verificar" element={<CobrosVerificarPage />} />
+            <Route path="cobros/morosos" element={<CobrosMorososPage />} />
+          </Route>
+          <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="tarifas/conexiones" element={<TarifasConexionesPage />} /></Route>
+          <Route element={<RequireAuth permission="servicio.ver" />}>
+            <Route path="servicio/interrupciones" element={<ServicioInterrupcionesPage />} />
+            <Route path="servicio/mantenimientos" element={<ServicioMantenimientosPage />} />
+          </Route>
+          <Route element={<RequireAuth permission="finanzas.ver" />}>
+            <Route path="finanzas/cuentas" element={<FinanzasCuentasPage />} />
+            <Route path="finanzas/movimientos" element={<FinanzasMovimientosPage />} />
+            <Route path="finanzas/saldos" element={<FinanzasSaldosPage />} />
+            <Route path="finanzas/categorias" element={<FinanzasCategoriasPage />} />
+            <Route path="finanzas/informes" element={<FinanzasInformesPage />} />
+          </Route>
           <Route path="mi-perfil" element={<MiPerfilPage />} />
           <Route path="preferencias" element={<PreferencesPage />} />
           <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>

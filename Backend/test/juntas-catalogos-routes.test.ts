@@ -30,12 +30,10 @@ function buildTestApp() {
     findByJuntaId: vi.fn(async (id: number) =>
       id === 1 ? {
         mesesSuspension: 3,
-        diaVencimientoMes: 30,
+        diaVencimientoMes: 28,
         moneda: 'HNL' as const,
         costoReconexion: '200.00',
         costoPegue: '6800.00',
-        multaInasistencia: '50.00',
-        costoReposicionTalonario: '50.00',
       } : null),
     save: vi.fn(async (_id, data) => data),
   };
@@ -97,7 +95,7 @@ describe('Rutas HTTP: Juntas y Catálogos', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/juntas',
-      payload: { nombre: 'Junta Nueva', departamento: 'Choluteca', municipio: 'Namasigüe' },
+      payload: { nombre: 'Junta Nueva', direccion: 'Namasigüe' },
     });
     expect(res.statusCode).toBe(201);
     const data = JSON.parse(res.payload);
@@ -148,8 +146,6 @@ describe('Rutas HTTP: Juntas y Catálogos', () => {
         moneda: 'HNL',
         costoReconexion: '210.00',
         costoPegue: '7000.00',
-        multaInasistencia: '60.00',
-        costoReposicionTalonario: '55.00',
       },
     });
     expect(res.statusCode).toBe(200);

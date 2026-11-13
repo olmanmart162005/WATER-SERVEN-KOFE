@@ -1,151 +1,132 @@
-# Water 7 — Sistema de gestión de juntas de agua
+# Water 7 — Gestión de juntas de agua
 
-Proyecto universitario de Seminario de Vinculación para apoyar la gestión de juntas de agua. El repositorio contiene el frontend, la API, las pruebas y las propuestas de cambios de base de datos.
+Proyecto universitario de Seminario de Vinculación. Contiene frontend React, API Fastify y acceso a PostgreSQL en Neon. El plan de entregas Water 7 sigue siendo la referencia del equipo.
 
-El trabajo se organiza por sprints. En esta rama, el bloque conectado del sprint 1 incluye autenticación, sesiones, recuperación y cambio de contraseña, perfil, usuarios, roles, permisos y asignaciones por junta.
+## Documentación
+
+| Documento | Para qué sirve |
+| --- | --- |
+| **Este README** | Instalación, inicio rápido y estado general |
+| **[RULES.md](RULES.md)** | Reglas de trabajo del equipo: carriles por área, permisos, pull requests, QA. **Leer antes de contribuir** |
+| **[Guía técnica](docs/GUIA_TECNICA.md)** | API, seguridad, BD, pruebas, pendientes y despliegue |
+| **[SPEC.md](SPEC.md)** | Contrato del producto: objetivo, restricciones, interfaces, invariantes y bugs |
+| **[Bitácora](docs/BITACORA.md)** | Historial de cambios, lo más reciente arriba |
+| **[docs/solicitudes/](docs/solicitudes/)** | Solicitudes de traspaso entre áreas, una carpeta por área destino |
+| **[docs/analisis/](docs/analisis/)** | Análisis completos, una carpeta por área, con timestamp en el nombre |
+
+`CLAUDE.md`, `AGENTS.md`, `FORMAT.md`, `Frontend/CLAUDE.md` y las carpetas de skills son instrucciones para herramientas de IA.
+
+La documentación propia de [Frontend](Frontend/README.md) y sus lineamientos se conservan por separado.
+
+## Estado del sprint 1
+
+| Bloque | Estado registrado |
+| --- | --- |
+| API base | Fastify, Zod, CORS, errores estándar y OpenAPI integrados |
+| Seguridad | Login/logout, refresh, recuperación, cambio inicial, perfil, usuarios y roles por junta |
+| Operaciones Backend | Juntas, configuración, sectores, calles, tipos/tarifas, calendario de distribución y bitácora integrados |
+| Auditoría | Escritor común; modificación y bitácora en una transacción, con actor/junta/IP |
+| Frontend conectado | Autenticación, perfil, usuarios/roles, juntas/configuración, catálogos, calendario y bitácora |
+| Base de development | Referencia del 5 de noviembre: 31 tablas, 291 columnas de tablas y 14 vistas; introspección y comprobación de arranque en solo lectura |
+| Última verificación registrada | 163 pruebas backend y 20 E2E aprobadas; tipos, lint y compilaciones correctos, con advertencias existentes de frontend |
+
+**No está cerrada todavía la aceptación del sprint.** Falta validar los recorridos con las cuentas de Neon, el login de aplicación, el correo real, la concurrencia y QA. Las pantallas operativas y la programación del calendario ya consumen la API; su validación automática usa una base local aislada. Registro público sigue pendiente de definición; abonados y pagos corresponden a otros sprints.
+
+El usuario asumió completar también los bloques pendientes de Astrid y Miguel. La integración anterior se fusionó en `develop`; la nueva conexión de pantallas (incluido el calendario) permanece local, pendiente de commit y PR a `develop`. Ver [lista única de pendientes y orden de cierre](docs/GUIA_TECNICA.md#cierre).
+
+## Cómo trabajamos
+
+- **Carriles:** Frontend, Backend, DBA, QA y Docs/CI. Cada quien modifica solo su área; si necesita algo de otra, abre una solicitud en `docs/solicitudes/<area>/`.
+- **Ramas y PR:** todo desarrollo entra por pull request a `develop`, aceptado por el coordinador de Backend o Frontend. Solo la coordinadora de QA abre y acepta el PR de `develop` a `main`, tras validar. Nadie hace push directo.
+- **IA:** no hace commits, PR ni cambios de infraestructura; pregunta ante la duda y planea antes de ejecutar. Detalle en [RULES.md](RULES.md).
 
 ## Stack
 
 | Capa | Tecnologías |
 | --- | --- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS y componentes shadcn/ui |
-| Backend | Node.js 24, Fastify, TypeScript, Zod y OpenAPI |
-| Base de datos | PostgreSQL en Neon; Drizzle para esquema e introspección y `pg` para consultas transaccionales de seguridad |
-| Seguridad | JWT, refresh en cookie HttpOnly, Argon2id y autorización por junta |
-| Verificación | Vitest, PostgreSQL embebido PGlite, Playwright, Oxlint, Husky y GitHub Actions |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui |
+| Backend | Node.js 24, TypeScript, Fastify 5, Zod, OpenAPI/Swagger |
+| Datos | PostgreSQL en Neon, Drizzle ORM/Kit, pg y SQL parametrizado |
+| Seguridad | JWT con jose, Argon2id, refresh HttpOnly y rate limiting |
+| Correo | Nodemailer y SMTP |
+| Pruebas y automatización | Vitest, PGlite, Playwright/Chromium, Oxlint, Husky y GitHub Actions |
 
-## Requisitos e instalación
+## Instalar
 
-Necesitás **Node.js 24**, npm y Git. Ejecutá desde la raíz:
+Con Node.js 24, npm y Git, ejecutar desde la raíz:
 
 ```sh
 npm ci
 npm run setup
 ```
 
-El primer comando instala las herramientas compartidas y activa el hook de Git. El segundo instala las dependencias de `Backend` y `Frontend` usando sus respectivos archivos de bloqueo.
+En PowerShell se puede usar `npm.cmd` si una política bloquea `npm.ps1`. Crear archivos de entorno desde los ejemplos solo si no existen; no sobrescribir credenciales locales. No versionar `.env`, `.env.local` ni `Backend/.local/`.
 
-Después de actualizar dependencias en una rama, repetí la instalación correspondiente. Cada integrante debe ejecutar `npm ci` en la raíz para activar las verificaciones de sus propios commits.
+## Iniciar con Neon development
 
-## Levantar el entorno local
+Configurar `Backend/.env` con `DATABASE_URL_DEV`, `DATABASE_URL_DIRECT_DEV` y `JWT_SECRET` privados. Usar `NODE_ENV=development`, `CORS_ORIGINS=http://localhost:5174,http://localhost:3000` y `AUTH_FRONTEND_URL=http://localhost:5174`. La [guía](docs/GUIA_TECNICA.md#configuracion) detalla todas las variables y la selección DEV/PROD.
 
-La demo utiliza una base PostgreSQL embebida con datos sintéticos. No requiere Docker, una conexión a Neon ni aplicar cambios en la base compartida.
+En `Frontend/.env.local`:
 
-1. Si todavía no tenés `Frontend/.env.local`, crealo a partir de `Frontend/.env.example`. Debe contener:
+```dotenv
+VITE_API_URL=http://localhost:3000
+```
 
-   ```dotenv
-   VITE_API_URL=http://localhost:3001
-   ```
+Iniciar cada servicio en una terminal:
 
-2. En una terminal, levantá la API de demostración:
+```sh
+npm --prefix Backend run dev
+```
 
-   ```sh
-   npm --prefix Backend run dev:security-demo
-   ```
+```sh
+npm --prefix Frontend run dev -- --host localhost --port 5174 --strictPort
+```
 
-3. En otra terminal, levantá el frontend:
-
-   ```sh
-   npm --prefix Frontend run dev -- --host localhost --port 5174 --strictPort
-   ```
-
-| Servicio | Dirección |
+| Servicio | URL |
 | --- | --- |
 | Login | http://localhost:5174/login |
-| Documentación interactiva de la API | http://localhost:3001/docs/ |
-| Estado de la API | http://localhost:3001/health |
+| Swagger | http://localhost:3000/docs/ |
+| OpenAPI JSON | http://localhost:3000/docs/json |
+| Health | http://localhost:3000/health |
 
-La primera ejecución genera `Backend/.local/security-demo/credentials.json`. Copiá su campo `password` para iniciar sesión; el campo `jwtSecret` es interno.
+Usar las credenciales entregadas por DBA. La API no tiene página en `/`; un 404 allí no significa que el servidor esté apagado. Las cuentas se crean desde una sesión administradora, no mediante registro público.
 
-| Cuenta | Acceso de demostración |
-| --- | --- |
-| `demo.root` | Superadministrador de la plataforma |
-| `demo.admin_a` | Administración de usuarios en la Junta A |
-| `demo.admin_b` | Administración de usuarios en la Junta B |
-| `demo.lector` | Consulta de usuarios y roles en ambas juntas |
+## Iniciar demo sin Neon
 
-La demo conserva los datos entre reinicios. Para probar cambios de contraseña, creá una cuenta nueva y conservá las cuentas iniciales. La recuperación escribe el correo en `Backend/.local/security-demo/mail/`; su propiedad `url` abre el formulario de recuperación.
+Cambiar `VITE_API_URL` a `http://localhost:3001` y ejecutar `npm --prefix Backend run dev:security-demo`. Iniciar el frontend igual que arriba. Swagger queda en el puerto 3001.
 
-El listado de juntas permite elegir contexto. El CRUD de juntas, los catálogos operativos y los módulos de abonados y pagos quedan fuera de esta integración. Las cuentas se crean por administradores; no hay registro público.
+La primera ejecución genera `Backend/.local/security-demo-development/credentials.json`. Copiar solo `password` para ingresar con `demo.root`, `demo.admin_a`, `demo.admin_b` o `demo.tesorero`; `jwtSecret` es interno. Esas cuentas pertenecen únicamente a la demo local. Ver [recorridos manuales](docs/GUIA_TECNICA.md#pruebas-manuales).
 
-## Conexión con Neon
-
-La demo local y la API configurada para Neon son entornos distintos. Para usar Neon, seguí el [README del backend](Backend/README.md) y configurá `Backend/.env` a partir de su ejemplo, incluyendo la conexión y el secreto JWT.
-
-La integración de seguridad depende de que DBA revise y aplique la [propuesta SQL](Backend/database/proposals/001_security.sql) en los entornos correspondientes. Antes de levantar la API real, verificá su disponibilidad con:
+## Verificar
 
 ```sh
-npm --prefix Backend run security:check
-```
-
-La [solicitud DBA](Backend/database/proposals/SOLICITUD_DBA_SPRINT1.md) explica cada cambio y su propósito. Las pruebas automáticas utilizan bases locales aisladas y no necesitan credenciales de Neon. No se deben versionar archivos `.env`, contraseñas ni datos de `Backend/.local/`.
-
-## Verificaciones y pruebas
-
-Desde la raíz:
-
-| Comando | Qué ejecuta |
-| --- | --- |
-| `npm run check` | Las mismas verificaciones del hook de commit |
-| `npm run check:backend` | Tipos TypeScript, pruebas de API/SQL y compilación del backend |
-| `npm run check:frontend` | Lint, tipos TypeScript y compilación del frontend |
-| `npm run test:e2e` | Pruebas completas de navegador con Playwright |
-
-Para las pruebas de navegador, instalá Chromium una vez:
-
-```sh
-cd Frontend
-npx playwright install chromium
-cd ..
+npm run check
 npm run test:e2e
 ```
 
-También podés usar Chrome instalado. En PowerShell:
+Para E2E, instalar Chromium una vez con `npx playwright install chromium` desde `Frontend/`. Playwright inicia API 3101 y frontend 5184 con PostgreSQL aislado; no utiliza Neon ni la demo manual.
 
-```powershell
-$env:PLAYWRIGHT_CHANNEL="chrome"
-npm run test:e2e
-```
+Husky verifica backend/frontend antes del commit. [GitHub Actions](.github/workflows/ci.yml) ejecuta Backend, Frontend y E2E en push/PR. CI publica resultados; bloquear merges requiere reglas de protección activas. [Detalle de pruebas y CI](docs/GUIA_TECNICA.md#pruebas).
 
-Playwright levanta y apaga una API en el puerto **3101** y un frontend en el **5184**. Ambos puertos deben estar disponibles. Los datos quedan en `Backend/.local/security-e2e/`, separados de la demo manual. No necesitás iniciar los servidores de prueba a mano.
+## Despliegue propuesto
 
-La [guía de pruebas manuales](Backend/PRUEBAS_MANUALES_SPRINT1.md) describe los recorridos desde las pantallas y Swagger, con los resultados esperados.
+Dos servicios Render, cada uno con frontend compilado y API: `develop` → QA/Neon QA y `main` → versión estable/Neon production. Aún requiere aprobación, empaquetado y configuración; no hay despliegue remoto preparado como parte de esta documentación. [Proceso, responsables y costos](docs/GUIA_TECNICA.md#despliegue).
 
-## Commits y pull requests
-
-Trabajamos en ramas `feature/...` y proponemos los cambios mediante pull request.
-
-Antes de cada commit, **Husky** ejecuta `npm run check:commit`. Si una prueba, revisión de tipos, lint o compilación devuelve un error, Git cancela el commit. El hook verifica el estado actual del árbol de trabajo; revisá los archivos que vas a incluir. Las pruebas de navegador se ejecutan en CI y también pueden correrse manualmente con el comando anterior.
-
-El workflow [CI](.github/workflows/ci.yml) se ejecuta al hacer push y al abrir, reabrir o actualizar un pull request:
-
-| Check | Verificaciones |
-| --- | --- |
-| `Backend` | Tipos, pruebas de API/SQL y compilación |
-| `Frontend` | Lint, tipos y compilación |
-| `E2E` | Flujos de navegador con Chromium; comienza si pasan los dos checks anteriores |
-
-Si fallan las pruebas de navegador, la ejecución conserva sus reportes, capturas y trazas como artefacto `playwright-failure` durante 7 días. No se requieren secretos de base de datos para este workflow.
-
-Para que un fallo **bloquee el merge**, un administrador debe configurar una regla de protección para la rama de destino y exigir los checks `Backend`, `Frontend` y `E2E`. El workflow por sí solo publica los resultados. Los hooks locales pueden omitirse; CI vuelve a verificar los cambios en GitHub.
-
-La regla está preparada para importar en [`.github/rulesets/main.json`](.github/rulesets/main.json). La [guía de activación y cierre del sprint](docs/CI_Y_CIERRE_SPRINT1.md) detalla el procedimiento y los bloqueos comprobados de permisos y plan del repositorio privado. Versionar el JSON no activa la protección remota.
-
-Referencias de configuración: [Husky](https://typicode.github.io/husky/get-started.html) y [Playwright en CI](https://playwright.dev/docs/ci-intro).
-
-## Estructura y documentación
+## Estructura
 
 ```text
-Backend/                 API, seguridad, acceso a datos y pruebas
-  database/proposals/    Propuestas SQL y coordinación con DBA
-Frontend/                Aplicación web y pruebas de navegador
-.github/workflows/       Verificación automática en GitHub Actions
-.husky/                  Hook de verificación antes del commit
-SPEC.md                  Alcance, reglas y tareas de implementación
+Backend/src/                    API, seguridad, módulos y auditoría
+Backend/test/                   Pruebas unitarias y SQL/HTTP
+Backend/src/db/generated-development/  Contrato DBA vigente
+Backend/database/reference/     Comportamiento SQL para fixtures
+Frontend/src/                   Interfaz React
+Frontend/e2e/                   Pruebas Playwright
+.github/workflows/              CI
+.husky/                         Verificación antes del commit
+RULES.md                        Reglas de trabajo del equipo
+SPEC.md                         Contrato del producto: invariantes, tareas pendientes y bugs
+docs/GUIA_TECNICA.md            Referencia técnica central
+docs/BITACORA.md                Historial de cambios
+docs/solicitudes/<area>/        Traspasos entre áreas
+docs/analisis/<area>/           Análisis completos con timestamp
 ```
-
-- [Backend: instalación y contrato de la API](Backend/README.md)
-- [Frontend: desarrollo y configuración](Frontend/README.md)
-- [Seguridad: sesiones, permisos y restricciones](Backend/SECURITY.md)
-- [Pruebas manuales del sprint 1](Backend/PRUEBAS_MANUALES_SPRINT1.md)
-- [Solicitud para DBA](Backend/database/proposals/SOLICITUD_DBA_SPRINT1.md)

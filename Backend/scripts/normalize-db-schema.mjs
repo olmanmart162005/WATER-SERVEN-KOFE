@@ -1,11 +1,13 @@
+import { databaseUrl, databaseTarget } from './database-target.mjs';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
 import pg from 'pg';
 
 config({ path: fileURLToPath(new URL('../.env', import.meta.url)), quiet: true });
-const directory = new URL('../src/db/generated/', import.meta.url);
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL_DIRECT, connectionTimeoutMillis: 10000 });
+if (databaseTarget(process.env).environment !== 'development') throw new Error('La normalización de referencia requiere development');
+const directory = new URL(`../${process.env.DB_SCHEMA_OUT || 'src/db/generated-development'}/`, import.meta.url);
+const client = new pg.Client({ connectionString: databaseUrl(process.env, true), connectionTimeoutMillis: 10000 });
 const camel = (name) => name.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 const quote = (name) => '"' + name.replaceAll('"', '""') + '"';
 try {
@@ -40,6 +42,11 @@ try {
     ORDER BY ic.relname`);
   await client.query('COMMIT');
   let source = readFileSync(new URL('schema.ts', directory), 'utf8');
+  if (source.includes("failed to parse database type 'bytea'")) {
+    source = source.replace('pgTable,', 'pgTable, customType,');
+    source = source.replace(/\/\/ TODO: failed to parse database type 'bytea'\r?\n\s*(\w+): unknown\(/g, '$1: bytea(');
+    source = source.replace(/(import \{ sql \} from [^\n]+\n)/, "$1\nconst bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });\n");
+  }
   const tables = new Map([...source.matchAll(/export const (\w+) = pgTable\("([^"]+)"/g)].map((m) => [m[2], m[1]]));
   source = source.replace(/foreignKey\(\{[\s\S]*?name:\s*"([^"]+)"[\s\S]*?\}\)/g, (block, name, offset) => {
     const tableName = [...source.slice(0, offset).matchAll(/export const \w+ = pgTable\("([^"]+)"/g)].at(-1)?.[1];
@@ -76,6 +83,15 @@ try {
       const index = indexes.find((i) => i.name === name);
       return index ? index.definition + ';' : line;
     });
+    // Drizzle no garantiza el orden de dependencia de las vistas.
+    const views = [...ddl.matchAll(/^CREATE VIEW [^\n]+/gm)].map(m => ({ text: m[0], name: m[0].match(/"public"\."([^"]+)"/)[1] }));
+    const ordered = [], remaining = [...views];
+    while (remaining.length) {
+      const at = remaining.findIndex(v => !remaining.some(other => other.name !== v.name && new RegExp(`\\b${other.name}\\b`).test(v.text.slice(v.text.indexOf(' AS ') + 4))));
+      if (at < 0) throw new Error('Dependencias de vistas no resueltas');
+      ordered.push(remaining.splice(at, 1)[0].text);
+    }
+    if (views.length) ddl = ddl.replace(/^CREATE VIEW [^\n]+/gm, '').replace(/\*\/\s*$/, ordered.join('\n') + '\n*/\n');
     writeFileSync(new URL(file, directory), ddl);
   }
   for (const file of readdirSync(new URL('meta/', directory)).filter((name) => name.endsWith('_snapshot.json'))) {
@@ -102,7 +118,7 @@ try {
   writeFileSync(new URL('catalog-constraints.json', directory), JSON.stringify({ foreignKeys: keys, indexes }, null, 2) + '\n');
   console.log(`Catálogo verificado: ${keys.length} claves foráneas y ${indexes.length} índices; orden de columnas preservado.`);
 } catch (error) {
-  console.error('No se pudo normalizar el esquema contra el catálogo de PostgreSQL. Revisá development y DATABASE_URL_DIRECT.');
+  console.error('No se pudo normalizar el esquema contra el catálogo de PostgreSQL. Revisá development y DATABASE_URL_DIRECT_DEV.');
   console.error(error instanceof Error ? error.message.replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[conexión oculta]') : 'Error de catálogo');
   process.exitCode = 1;
 } finally { await client.end(); }

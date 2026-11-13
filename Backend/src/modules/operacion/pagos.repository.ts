@@ -1,0 +1,53 @@
+import type { SqlConnection } from '../../security/repository.js';
+import type { Pago, PagoLinea, PagoQuery, RegistrarPago } from './pagos.schema.js';
+
+const instant = (column: string) => `to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const columns = `p.pago_id::int AS "pagoId",p.conexion_id AS "conexionId",co.codigo AS "conexionCodigo",
+  concat_ws(' ',ab.primer_nombre,ab.segundo_nombre,ab.primer_apellido,ab.segundo_apellido) AS "abonadoNombre",p.serie,p.numero_recibo AS "numeroRecibo",
+  p.fecha_pago::text AS "fechaPago",p.total::text AS total,p.metodo,p.referencia_comprobante AS "referenciaComprobante",p.estado,
+  p.estado_verificacion AS "estadoVerificacion",p.descripcion,p.cuenta_id AS "cuentaId",p.usuario_id AS "usuarioId",
+  ${instant('p.fecha_registro')} AS "fechaRegistro",p.verificado_por AS "verificadoPor",${instant('p.verificado_en')} AS "verificadoEn",
+  CASE WHEN p.estado='anulado' THEN jsonb_build_object('por',p.anulado_por,'en',${instant('p.anulado_en')},'motivo',p.motivo_anulacion) ELSE NULL END AS anulado`;
+const from = `FROM public.pagos p JOIN public.conexiones co ON co.conexion_id=p.conexion_id AND co.junta_id=p.junta_id
+  JOIN public.abonados ab ON ab.abonado_id=co.abonado_id AND ab.junta_id=p.junta_id`;
+const filters = `WHERE p.junta_id=$1 AND ($2::int IS NULL OR p.conexion_id=$2) AND ($3::date IS NULL OR p.fecha_pago>=$3) AND ($4::date IS NULL OR p.fecha_pago<=$4)
+  AND ($5::text IS NULL OR p.metodo=$5) AND ($6::text IS NULL OR p.estado=$6) AND ($7::text IS NULL OR p.estado_verificacion=$7)
+  AND ($8::text IS NULL OR position(lower($8) in lower(concat_ws(' ',p.numero_recibo,co.codigo,ab.primer_nombre,ab.segundo_nombre,ab.primer_apellido,ab.segundo_apellido)))>0)`;
+
+export class PostgresPagosRepository {
+  constructor(private readonly connection: SqlConnection) {}
+  async pendientes(juntaId: number, q: { limit: number; offset: number }) {
+    const items = (await this.connection.query(`SELECT pago_id::int AS "pagoId",numero_recibo AS "numeroRecibo",fecha_pago::text AS "fechaPago",metodo,
+      referencia_comprobante AS "referenciaComprobante",total::text AS total,conexion,greatest(dias_pendiente,0)::int AS "diasPendiente"
+      FROM public.vw_pagos_sin_verificar WHERE junta_id=$1 ORDER BY fecha_pago,pago_id LIMIT $2 OFFSET $3`, [juntaId,q.limit,q.offset])).rows;
+    const total = (await this.connection.query<{ total: number }>('SELECT count(*)::int AS total FROM public.vw_pagos_sin_verificar WHERE junta_id=$1',[juntaId])).rows[0]!.total;
+    return { items,total };
+  }
+  async conexionExiste(juntaId: number, conexionId: number) {
+    return (await this.connection.query('SELECT 1 FROM public.conexiones WHERE junta_id=$1 AND conexion_id=$2', [juntaId, conexionId])).rows.length > 0;
+  }
+  async list(juntaId: number, q: PagoQuery) {
+    const values = [juntaId, q.conexionId ?? null, q.desde ?? null, q.hasta ?? null, q.metodo ?? null, q.estado ?? null, q.estadoVerificacion ?? null, q.q ?? null];
+    const items = (await this.connection.query<Pago>(`SELECT ${columns} ${from} ${filters}
+      ORDER BY p.fecha_pago DESC,p.pago_id DESC LIMIT $9 OFFSET $10`, [...values,q.limit,q.offset])).rows;
+    const total = (await this.connection.query<{ total: number }>(`SELECT count(*)::int AS total ${from} ${filters}`, values)).rows[0]!.total;
+    return { items, total };
+  }
+  async find(juntaId: number, pagoId: number, lock = false) {
+    return (await this.connection.query<Pago>(`SELECT ${columns} ${from} WHERE p.junta_id=$1 AND p.pago_id=$2 ${lock ? 'FOR UPDATE OF p' : ''}`, [juntaId, pagoId])).rows[0] ?? null;
+  }
+  async lineas(pagoId: number) {
+    return (await this.connection.query<PagoLinea>(`SELECT c.cargo_id::int AS "cargoId",c.tipo,coalesce(c.descripcion,c.tipo) AS descripcion,c.periodo::text AS periodo,pd.monto_aplicado::text AS "montoAplicado"
+      FROM public.pago_detalle pd JOIN public.cargos c ON c.cargo_id=pd.cargo_id WHERE pd.pago_id=$1 ORDER BY c.fecha_vencimiento,c.cargo_id`, [pagoId])).rows;
+  }
+  async registrar(conexionId: number, usuarioId: number, d: RegistrarPago) {
+    return (await this.connection.query<{ id: number }>(`SELECT public.fn_registrar_pago($1,$2::numeric,$3,$4,$5,$6::date,$7,$8,$9,$10,$11)::int AS id`,
+      [conexionId, d.monto, d.metodo, usuarioId, d.referenciaComprobante ?? null, d.fecha ?? null, d.cuentaId ?? null, d.anticipar, d.serie, d.numeroRecibo ?? null, d.descripcion ?? null])).rows[0]!.id;
+  }
+  async anular(pagoId: number, usuarioId: number, motivo: string) {
+    await this.connection.query('SELECT public.sp_anular_pago($1,$2,$3)', [pagoId, motivo, usuarioId]);
+  }
+  async verificar(pagoId: number, usuarioId: number, aprobado: boolean) {
+    await this.connection.query('SELECT public.sp_pago_verificar($1,$2,$3)', [pagoId, usuarioId, aprobado]);
+  }
+}

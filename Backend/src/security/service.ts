@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../errors/app-error.js';
 import { AccessTokens, hashPassword, randomToken, tokenHash, verifyPassword } from './crypto.js';
-import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type User } from './repository.js';
+import { permissionsForRole, knownPermissions } from './policy.js';
+import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type User, userColumns } from './repository.js';
 
 export interface ResetMailer { sendReset(email: string, token: string): Promise<void> }
 export type SecuritySettings = { accessSeconds: number; sessionSeconds: number; idleSeconds: number; resetSeconds: number };
 export const defaultSecuritySettings: SecuritySettings = {
   accessSeconds: 900, sessionSeconds: 28800, idleSeconds: 1800, resetSeconds: 900,
 };
-export type NewUser = { username: string; email: string; name: string; password: string; roleIds: number[] };
-export type MemberView = { id: number; username: string; email: string; name: string; active: boolean; mustChangePassword: boolean; membershipActive: boolean; roleIds: number[] };
-export type RoleView = { id: number; code: string; name: string; description: string | null; permissions: string[] };
+export type NewUser = { username: string; email: string; firstName: string; middleName?: string | null; lastName: string; secondLastName?: string | null; password: string; roleIds: number[] };
+export type MemberView = ReturnType<typeof publicUser> & { roleIds: number[] };
+export type RoleView = { id: number; code: string; name: string; description: string | null; permissions: string[]; juntaId: number; active: boolean };
 const unauthenticated = () => new AppError('UNAUTHORIZED', 'Sesión no válida o vencida');
 const globalOnly = (user: User) => {
   if (!user.superadmin) throw new AppError('FORBIDDEN', 'Esta operación requiere superadministrador');
@@ -32,13 +33,14 @@ export class SecurityService {
   }
   identity(token: string) { return this.tokens.verify(token); }
   private validSession(user: User | undefined, session: Session | undefined, now: Date): asserts user is User {
-    if (!user?.active || !session || session.userId !== user.id || session.version !== user.authVersion ||
+    if (!user?.active || !user.juntaActive || !session || session.userId !== user.id || session.version !== user.authVersion ||
       session.revokedAt || session.expiresAt.getTime() <= now.getTime() ||
       session.lastUsed.getTime() + this.settings.idleSeconds * 1000 <= now.getTime()) throw unauthenticated();
   }
   async withActor<T>(identity: Identity, work: (tx: SecurityTx, user: User) => Promise<T>, allowPasswordChange = false): Promise<T> {
     return this.repository.transaction(async (tx) => {
       const now = this.now();
+      tx.auditIp = identity.ip ?? null;
       const user = await tx.user(identity.userId, true);
       const session = await tx.session(identity.sessionId);
       this.validSession(user, session, now);
@@ -55,52 +57,54 @@ export class SecurityService {
   }
   private async issue(tx: SecurityTx, user: User, sessionId: string, expiresAt: Date) {
     const refreshToken = `${sessionId}.${randomToken()}`;
-    await tx.rows(`INSERT INTO public.auth_refresh_tokens(token_hash,sesion_id,creada_en,vence_en)
+    await tx.rows(`INSERT INTO public.auth_refresh_tokens(token_hash,sesion_id,creado_en,expira_en)
       VALUES($1,$2,$3,$4)`, [tokenHash(refreshToken), sessionId, this.now(), expiresAt]);
     const accessToken = await this.tokens.sign({ userId: user.id, sessionId });
     return { accessToken, expiresIn: this.settings.accessSeconds, refreshToken, user: publicUser(user), juntas: await tx.memberships(user.id) };
   }
-  async login(login: string, password: string) {
+  async login(login: string, password: string, ip?: string) {
     return this.repository.transaction(async (tx) => {
+      tx.auditIp = ip ?? null;
       let user = await tx.loginUser(login);
       const valid = await verifyPassword(user?.passwordHash ?? this.dummyHash, password);
-      if (!valid || !user?.active) throw new AppError('UNAUTHORIZED', 'Credenciales inválidas');
+      if (!valid || !user?.active || !user.juntaActive) throw new AppError('UNAUTHORIZED', 'Credenciales inválidas');
       if (!user.passwordHash.startsWith('$argon2id$')) {
         const hash = await hashPassword(password);
-        await tx.rows('UPDATE public.usuarios SET password_hash=$2 WHERE usuario_id=$1', [user.id, hash]);
+        await tx.rows('UPDATE public.usuarios SET contrasena_hash=$2 WHERE usuario_id=$1', [user.id, hash]);
         user = (await tx.user(user.id))!;
       }
       const now = this.now();
       const sessionId = randomUUID();
       const expiresAt = new Date(now.getTime() + this.settings.sessionSeconds * 1000);
-      await tx.rows(`INSERT INTO public.auth_sesiones(sesion_id,usuario_id,version_credencial,creada_en,ultimo_uso,vence_en)
+      await tx.rows(`INSERT INTO public.auth_sesiones(sesion_id,usuario_id,auth_version,creada_en,ultimo_uso,expira_en)
         VALUES($1,$2,$3,$4,$4,$5)`, [sessionId, user.id, user.authVersion, now, expiresAt]);
       await tx.rows('UPDATE public.usuarios SET ultimo_acceso=$2 WHERE usuario_id=$1', [user.id, now]);
-      await tx.audit(user.id, null, 'LOGIN', 'auth_sesiones');
+      await tx.audit(user.id, user.juntaId, 'LOGIN', 'auth_sesiones');
       return this.issue(tx, user, sessionId, expiresAt);
     });
   }
-  async refresh(raw: string) {
+  async refresh(raw: string, ip?: string) {
     if (!/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/.test(raw)) throw unauthenticated();
     const sessionId = raw.slice(0, 36);
     const result = await this.repository.transaction(async (tx) => {
+      tx.auditIp = ip ?? null;
       const owner = (await tx.rows<{ id: number }>('SELECT usuario_id AS id FROM public.auth_sesiones WHERE sesion_id=$1', [sessionId]))[0];
       if (!owner) return null;
       const user = await tx.user(owner.id, true);
       const session = await tx.session(sessionId);
       this.validSession(user, session, this.now());
-      const token = (await tx.rows<{ usedAt: Date | null; expiresAt: Date }>(`SELECT usado_en AS "usedAt",vence_en AS "expiresAt"
+      const token = (await tx.rows<{ usedAt: Date | null; expiresAt: Date }>(`SELECT consumido_en AS "usedAt",expira_en AS "expiresAt"
         FROM public.auth_refresh_tokens WHERE token_hash=$1 AND sesion_id=$2 FOR UPDATE`, [tokenHash(raw), sessionId]))[0];
       if (!token) return null;
       if (token.usedAt) {
         await tx.rows('UPDATE public.auth_sesiones SET revocada_en=$2 WHERE sesion_id=$1', [sessionId, this.now()]);
-        await tx.audit(user.id, null, 'REFRESH_REUTILIZADO', 'auth_sesiones');
+        await tx.audit(user.id, user.juntaId, 'REFRESH_REUTILIZADO', 'auth_sesiones');
         return null; // COMMIT antes del 401: la revocación debe persistir.
       }
       if (token.expiresAt.getTime() <= this.now().getTime()) return null;
-      await tx.rows('UPDATE public.auth_refresh_tokens SET usado_en=$2 WHERE token_hash=$1', [tokenHash(raw), this.now()]);
+      await tx.rows('UPDATE public.auth_refresh_tokens SET consumido_en=$2 WHERE token_hash=$1', [tokenHash(raw), this.now()]);
       await tx.rows('UPDATE public.auth_sesiones SET ultimo_uso=$2 WHERE sesion_id=$1', [sessionId, this.now()]);
-      await tx.audit(user.id, null, 'REFRESH', 'auth_sesiones');
+      await tx.audit(user.id, user.juntaId, 'REFRESH', 'auth_sesiones');
       return this.issue(tx, user, sessionId, session!.expiresAt);
     });
     if (!result) throw unauthenticated();
@@ -109,7 +113,7 @@ export class SecurityService {
   async logout(identity: Identity) {
     await this.withActor(identity, async (tx, user) => {
       await tx.rows('UPDATE public.auth_sesiones SET revocada_en=$2 WHERE sesion_id=$1', [identity.sessionId, this.now()]);
-      await tx.audit(user.id, null, 'LOGOUT', 'auth_sesiones');
+      await tx.audit(user.id, user.juntaId, 'LOGOUT', 'auth_sesiones');
     }, true);
   }
   me(identity: Identity) {
@@ -120,22 +124,23 @@ export class SecurityService {
     await this.withActor(identity, async (tx, user) => {
       if (!await verifyPassword(user.passwordHash, current)) throw new AppError('UNAUTHORIZED', 'Contraseña actual inválida');
       if (await verifyPassword(user.passwordHash, next)) throw new AppError('BAD_REQUEST', 'La nueva contraseña debe ser diferente');
-      await tx.rows('UPDATE public.usuarios SET password_hash=$2,debe_cambiar_password=false WHERE usuario_id=$1', [user.id, nextHash]);
+      await tx.rows('UPDATE public.usuarios SET contrasena_hash=$2,debe_cambiar_password=false WHERE usuario_id=$1', [user.id, nextHash]);
       await tx.revokeUserSessions(user.id, this.now());
-      await tx.audit(user.id, null, 'CAMBIO_PASSWORD', 'usuarios', user.id);
+      await tx.audit(user.id, user.juntaId, 'CAMBIO_PASSWORD', 'usuarios', user.id);
     }, true);
   }
-  async forgotPassword(email: string) {
+  async forgotPassword(email: string, ip?: string) {
     const raw = randomToken();
     const hash = tokenHash(raw);
     const recipient = await this.repository.transaction(async (tx) => {
+      tx.auditIp = ip ?? null;
       const user = await tx.loginUser(email);
-      if (!user?.active) return null;
+      if (!user?.active || !user.juntaActive) return null;
       const now = this.now();
       await tx.rows('UPDATE public.auth_recuperaciones SET usado_en=$2 WHERE usuario_id=$1 AND usado_en IS NULL', [user.id, now]);
-      await tx.rows(`INSERT INTO public.auth_recuperaciones(token_hash,usuario_id,version_credencial,creada_en,vence_en) VALUES($1,$2,$3,$4,$5)`,
+      await tx.rows(`INSERT INTO public.auth_recuperaciones(token_hash,usuario_id,auth_version,creado_en,expira_en) VALUES($1,$2,$3,$4,$5)`,
         [hash, user.id, user.authVersion, now, new Date(now.getTime() + this.settings.resetSeconds * 1000)]);
-      await tx.audit(user.id, null, 'SOLICITUD_RECUPERACION', 'usuarios', user.id);
+      await tx.audit(user.id, user.juntaId, 'SOLICITUD_RECUPERACION', 'usuarios', user.id);
       return user.email;
     });
     if (recipient) {
@@ -148,182 +153,170 @@ export class SecurityService {
       }
     }
   }
-  async resetPassword(raw: string, password: string) {
+  async resetPassword(raw: string, password: string, ip?: string) {
     const nextHash = await hashPassword(password);
     await this.repository.transaction(async (tx) => {
+      tx.auditIp = ip ?? null;
       const token = (await tx.rows<{ userId: number }>('SELECT usuario_id AS "userId" FROM public.auth_recuperaciones WHERE token_hash=$1', [tokenHash(raw)]))[0];
       if (!token) throw new AppError('BAD_REQUEST', 'Enlace inválido o vencido');
       const user = await tx.user(token.userId, true);
-      const ticket = (await tx.rows<{ usedAt: Date | null; expiresAt: Date; version: number }>(`SELECT usado_en AS "usedAt",vence_en AS "expiresAt",version_credencial AS version
+      const ticket = (await tx.rows<{ usedAt: Date | null; expiresAt: Date; version: number }>(`SELECT usado_en AS "usedAt",expira_en AS "expiresAt",auth_version AS version
         FROM public.auth_recuperaciones WHERE token_hash=$1 FOR UPDATE`, [tokenHash(raw)]))[0];
-      if (!user?.active || !ticket || ticket.version !== user.authVersion || ticket.usedAt || ticket.expiresAt.getTime() <= this.now().getTime()) {
+      if (!user?.active || !user.juntaActive || !ticket || ticket.version !== user.authVersion || ticket.usedAt || ticket.expiresAt.getTime() <= this.now().getTime()) {
         throw new AppError('BAD_REQUEST', 'Enlace inválido o vencido');
       }
       if (await verifyPassword(user.passwordHash, password)) throw new AppError('BAD_REQUEST', 'La nueva contraseña debe ser diferente');
-      await tx.rows('UPDATE public.usuarios SET password_hash=$2,debe_cambiar_password=false WHERE usuario_id=$1', [user.id, nextHash]);
+      await tx.rows('UPDATE public.usuarios SET contrasena_hash=$2,debe_cambiar_password=false WHERE usuario_id=$1', [user.id, nextHash]);
       await tx.revokeUserSessions(user.id, this.now());
-      await tx.audit(user.id, null, 'RESET_PASSWORD', 'usuarios', user.id);
+      await tx.audit(user.id, user.juntaId, 'RESET_PASSWORD', 'usuarios', user.id);
     });
   }
   juntas(identity: Identity) {
     return this.withActor(identity, async (tx, user) => user.superadmin
-      ? tx.rows<{ id: number; name: string; active: boolean }>('SELECT junta_id AS id,nombre AS name,activa AS active FROM public.juntas ORDER BY junta_id')
+      ? tx.rows<{ id: number; name: string; active: boolean }>(`SELECT junta_id AS id,nombre AS name,estado='activo' AS active FROM public.juntas ORDER BY junta_id`)
       : (await tx.memberships(user.id)).map((j) => ({ id: j.id, name: j.name, active: true })));
   }
   listUsers(identity: Identity, juntaId: number, limit: number, offset: number) {
     return this.withActor(identity, async (tx, actor) => {
       await tx.authorize(actor, juntaId, 'usuarios.ver');
-      return tx.rows<MemberView>(`SELECT u.usuario_id AS id,u.nombre_usuario AS username,u.correo AS email,u.nombre_completo AS name,
-        u.activo AS active,u.debe_cambiar_password AS "mustChangePassword",
-        bool_or(m.activo) AS "membershipActive", array_agg(m.rol_id ORDER BY m.rol_id) AS "roleIds"
-        FROM public.usuarios u JOIN public.usuario_junta_rol m USING(usuario_id)
-        WHERE m.junta_id=$1 GROUP BY u.usuario_id ORDER BY u.usuario_id LIMIT $2 OFFSET $3`, [juntaId, limit, offset]);
+      const users = await tx.rows<User & { roleIds: number[] }>(`SELECT ${userColumns},
+        ARRAY(SELECT ur.rol_id FROM public.usuarios_roles ur WHERE ur.usuario_id=u.usuario_id AND ur.junta_id=u.junta_id ORDER BY ur.rol_id) AS "roleIds"
+        FROM public.usuarios u JOIN public.juntas j USING(junta_id) WHERE u.junta_id=$1 ORDER BY u.usuario_id LIMIT $2 OFFSET $3`, [juntaId,limit,offset]);
+      return users.map(u => ({ ...publicUser(u), roleIds: u.roleIds }));
+    });
+  }
+  getJuntaUser(identity: Identity, juntaId: number, targetId: number) {
+    return this.withActor(identity, async (tx, actor) => {
+      await tx.authorize(actor, juntaId, 'usuarios.ver');
+      const rows = await tx.rows<User & { roleIds: number[] }>(`SELECT ${userColumns},
+        ARRAY(SELECT ur.rol_id FROM public.usuarios_roles ur WHERE ur.usuario_id=u.usuario_id AND ur.junta_id=u.junta_id ORDER BY ur.rol_id) AS "roleIds"
+        FROM public.usuarios u JOIN public.juntas j USING(junta_id) WHERE u.junta_id=$1 AND u.usuario_id=$2`, [juntaId, targetId]);
+      if (!rows[0]) throw new AppError('NOT_FOUND', 'Usuario no encontrado en la junta');
+      return { ...publicUser(rows[0]), roleIds: rows[0].roleIds };
     });
   }
   createUser(identity: Identity, juntaId: number, input: NewUser) {
     return this.withActor(identity, async (tx, actor) => {
-      await tx.authorize(actor, juntaId, 'usuarios.crear');
-      await tx.authorize(actor, juntaId, 'usuarios.asignar_roles');
-      await tx.checkRoles(actor, juntaId, input.roleIds);
-      const hash = await hashPassword(input.password);
-      const user = (await tx.rows<User>(`INSERT INTO public.usuarios(nombre_usuario,correo,nombre_completo,password_hash,debe_cambiar_password)
-        VALUES($1,$2,$3,$4,true) RETURNING ${userColumnsForInsert}`, [input.username, input.email.toLowerCase(), input.name, hash]))[0]!;
-      for (const roleId of input.roleIds) {
-        await tx.rows('INSERT INTO public.usuario_junta_rol(usuario_id,junta_id,rol_id) VALUES($1,$2,$3)', [user.id, juntaId, roleId]);
-      }
-      await tx.audit(actor.id, juntaId, 'CREAR_USUARIO', 'usuarios', user.id, { roleIds: input.roleIds });
-      return publicUser(user);
-    });
-  }
-  setMembership(identity: Identity, juntaId: number, targetId: number, active: boolean) {
-    return this.withActor(identity, async (tx, actor) => {
-      await tx.authorize(actor, juntaId, 'usuarios.editar');
-      await this.checkTarget(tx, actor, juntaId, targetId);
-      const rows = await tx.rows('UPDATE public.usuario_junta_rol SET activo=$3 WHERE junta_id=$1 AND usuario_id=$2 RETURNING rol_id', [juntaId, targetId, active]);
-      if (!rows.length) throw new AppError('NOT_FOUND', 'Miembro no encontrado en la junta');
-      await tx.audit(actor.id, juntaId, 'ESTADO_MEMBRESIA', 'usuario_junta_rol', targetId, { active });
+      await tx.authorize(actor,juntaId,'usuarios.crear');
+      await tx.authorize(actor,juntaId,'usuarios.asignar_roles');
+      await tx.checkRoles(actor,juntaId,input.roleIds);
+      const hash=await hashPassword(input.password);
+      const row=(await tx.rows<{id:number}>(`INSERT INTO public.usuarios(usuario,correo,junta_id,primer_nombre,segundo_nombre,primer_apellido,segundo_apellido,contrasena_hash,debe_cambiar_password)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,true) RETURNING usuario_id AS id`,
+        [input.username,input.email.toLowerCase(),juntaId,input.firstName,input.middleName || null,input.lastName,input.secondLastName || null,hash]))[0]!;
+      for(const id of input.roleIds) await tx.rows('INSERT INTO public.usuarios_roles(usuario_id,junta_id,rol_id) VALUES($1,$2,$3)',[row.id,juntaId,id]);
+      await tx.audit(actor.id,juntaId,'CREAR_USUARIO','usuarios',row.id,{roleIds:input.roleIds});
+      return publicUser((await tx.user(row.id))!);
     });
   }
   private async checkTarget(tx: SecurityTx, actor: User, juntaId: number, targetId: number) {
-    const target = await tx.user(targetId, true);
-    const membership = await tx.rows('SELECT 1 FROM public.usuario_junta_rol WHERE junta_id=$1 AND usuario_id=$2', [juntaId, targetId]);
-    if (!target || (!actor.superadmin && !membership.length)) throw new AppError('NOT_FOUND', 'Miembro no encontrado en la junta');
-    if (!actor.superadmin) {
-      if (actor.id === targetId || target.superadmin) throw new AppError('FORBIDDEN', 'No puede modificar esta membresía');
-      const own = new Set((await tx.memberships(actor.id)).find((j) => j.id === juntaId)?.permissions ?? []);
-      const currentRoles = await tx.rows<{ id: number }>('SELECT rol_id AS id FROM public.usuario_junta_rol WHERE junta_id=$1 AND usuario_id=$2', [juntaId, targetId]);
-      for (const role of currentRoles) {
-        if ((await tx.rolePermissions(role.id)).some((p) => !own.has(p))) throw new AppError('FORBIDDEN', 'No puede modificar una membresía con privilegios superiores');
-      }
-    }
+    const target=await tx.user(targetId,true);
+    if(!target || target.juntaId!==juntaId) throw new AppError('NOT_FOUND','Usuario no encontrado en la junta');
+    if(!actor.superadmin && (actor.id===targetId || target.superadmin)) throw new AppError('FORBIDDEN','No puede modificar esta cuenta');
+    return target;
   }
-  setRoles(identity: Identity, juntaId: number, targetId: number, roleIds: number[]) {
+  setAccountState(identity: Identity,juntaId:number,targetId:number,active:boolean) {
+    return this.withActor(identity,async(tx,actor)=>{
+      await tx.authorize(actor,juntaId,'usuarios.editar');
+      await this.checkTarget(tx,actor,juntaId,targetId);
+      if(actor.id===targetId && !active) throw new AppError('CONFLICT','No puede desactivar su propia cuenta');
+      await tx.rows("UPDATE public.usuarios SET estado=$2 WHERE usuario_id=$1",[targetId,active?'activo':'inactivo']);
+      await tx.revokeUserSessions(targetId,this.now());
+      await tx.audit(actor.id,juntaId,'ESTADO_USUARIO','usuarios',targetId,{active});
+    });
+  }
+  resetJuntaUserPassword(identity: Identity, juntaId: number, targetId: number, temporaryPassword: string) {
     return this.withActor(identity, async (tx, actor) => {
-      await tx.authorize(actor, juntaId, 'usuarios.asignar_roles');
+      await tx.authorize(actor, juntaId, 'usuarios.editar');
       await this.checkTarget(tx, actor, juntaId, targetId);
-      await tx.checkRoles(actor, juntaId, roleIds);
-      await tx.rows('DELETE FROM public.usuario_junta_rol WHERE junta_id=$1 AND usuario_id=$2', [juntaId, targetId]);
-      for (const roleId of roleIds) await tx.rows('INSERT INTO public.usuario_junta_rol(usuario_id,junta_id,rol_id) VALUES($1,$2,$3)', [targetId, juntaId, roleId]);
-      await tx.audit(actor.id, juntaId, 'ASIGNAR_ROLES', 'usuario_junta_rol', targetId, { roleIds });
-    });
-  }
-  listRoles(identity: Identity, juntaId?: number) {
-    return this.withActor(identity, async (tx, actor) => {
-      if (juntaId !== undefined) await tx.authorize(actor, juntaId, 'roles.ver');
-      else globalOnly(actor);
-      return tx.rows<RoleView>(`SELECT r.rol_id AS id,r.codigo AS code,r.nombre AS name,r.descripcion AS description,
-        COALESCE(array_agg(p.codigo ORDER BY p.codigo) FILTER(WHERE p.permiso_id IS NOT NULL),'{}') AS permissions
-        FROM public.roles r LEFT JOIN public.rol_permiso rp USING(rol_id) LEFT JOIN public.permisos p USING(permiso_id)
-        ${juntaId !== undefined ? 'WHERE EXISTS(SELECT 1 FROM public.junta_roles_asignables a WHERE a.rol_id=r.rol_id AND a.junta_id=$1)' : ''}
-        GROUP BY r.rol_id ORDER BY r.rol_id`, juntaId !== undefined ? [juntaId] : []);
-    });
-  }
-  saveRole(identity: Identity, input: { code: string; name: string; description?: string | null }, roleId?: number) {
-    return this.withActor(identity, async (tx, actor) => {
-      globalOnly(actor);
-      const rows = roleId === undefined
-        ? await tx.rows('INSERT INTO public.roles(codigo,nombre,descripcion) VALUES($1,$2,$3) RETURNING rol_id AS id', [input.code, input.name, input.description ?? null])
-        : await tx.rows('UPDATE public.roles SET codigo=$2,nombre=$3,descripcion=$4 WHERE rol_id=$1 RETURNING rol_id AS id', [roleId, input.code, input.name, input.description ?? null]);
-      if (!rows.length) throw new AppError('NOT_FOUND', 'Rol no encontrado');
-      await tx.audit(actor.id, null, roleId === undefined ? 'CREAR_ROL' : 'EDITAR_ROL', 'roles', rows[0]!.id);
-      return rows[0] as { id: number };
-    });
-  }
-  permissions(identity: Identity) {
-    return this.withActor(identity, async (tx, actor) => {
-      globalOnly(actor);
-      return tx.rows<{ id: number; code: string; description: string | null }>('SELECT permiso_id AS id,codigo AS code,descripcion AS description FROM public.permisos ORDER BY codigo');
-    });
-  }
-  setRolePermissions(identity: Identity, roleId: number, permissionIds: number[]) {
-    return this.withActor(identity, async (tx, actor) => {
-      globalOnly(actor);
-      if (!(await tx.rows('SELECT 1 FROM public.roles WHERE rol_id=$1 FOR UPDATE', [roleId])).length) throw new AppError('NOT_FOUND', 'Rol no encontrado');
-      const found = await tx.rows('SELECT permiso_id FROM public.permisos WHERE permiso_id=ANY($1::integer[])', [permissionIds]);
-      if (found.length !== permissionIds.length) throw new AppError('BAD_REQUEST', 'Permiso desconocido');
-      await tx.rows('DELETE FROM public.rol_permiso WHERE rol_id=$1', [roleId]);
-      for (const id of permissionIds) await tx.rows('INSERT INTO public.rol_permiso(rol_id,permiso_id) VALUES($1,$2)', [roleId, id]);
-      await tx.audit(actor.id, null, 'PERMISOS_ROL', 'roles', roleId, { permissionIds });
-    });
-  }
-  setAllowedRoles(identity: Identity, juntaId: number, roleIds: number[]) {
-    return this.withActor(identity, async (tx, actor) => {
-      globalOnly(actor);
-      await tx.authorize(actor, juntaId, 'usuarios.asignar_roles');
-      const used = await tx.rows<{ id: number }>('SELECT DISTINCT rol_id AS id FROM public.usuario_junta_rol WHERE junta_id=$1', [juntaId]);
-      if (used.some((r) => !roleIds.includes(r.id))) throw new AppError('CONFLICT', 'Hay membresías que utilizan roles que intenta retirar');
-      await tx.rows('DELETE FROM public.junta_roles_asignables WHERE junta_id=$1 AND NOT (rol_id=ANY($2::integer[]))', [juntaId, roleIds]);
-      for (const id of roleIds) await tx.rows('INSERT INTO public.junta_roles_asignables(junta_id,rol_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [juntaId, id]);
-      await tx.audit(actor.id, juntaId, 'ROLES_HABILITADOS', 'junta_roles_asignables', juntaId, { roleIds });
-    });
-  }
-  listAccounts(identity: Identity, limit: number, offset: number) {
-    return this.withActor(identity, async (tx, actor) => {
-      globalOnly(actor);
-      const accounts = await tx.rows<User>(`SELECT ${userColumnsForInsert} FROM public.usuarios ORDER BY usuario_id LIMIT $1 OFFSET $2`, [limit, offset]);
-      return accounts.map(publicUser);
-    });
-  }
-  updateAccount(identity: Identity, targetId: number,
-    input: { username?: string; email?: string; name?: string; active?: boolean; superadmin?: boolean }) {
-    return this.withActor(identity, async (tx, actor) => {
-      globalOnly(actor);
-      const target = await tx.user(targetId, true);
-      if (!target) throw new AppError('NOT_FOUND', 'Usuario no encontrado');
-      if (actor.id === targetId && (input.active === false || input.superadmin === false)) {
-        throw new AppError('CONFLICT', 'No puede desactivar ni retirar sus propios privilegios de superadministrador');
-      }
-      const columns = { username: 'nombre_usuario', email: 'correo', name: 'nombre_completo', active: 'activo', superadmin: 'es_superadmin' } as const;
-      const entries = Object.entries(input).filter(([, value]) => value !== undefined) as [keyof typeof columns, string | boolean][];
-      if (!entries.length) throw new AppError('BAD_REQUEST', 'Debe indicar al menos un cambio');
-      const assignments = entries.map(([key], index) => `${columns[key]}=$${index + 2}`).join(',');
-      await tx.rows(`UPDATE public.usuarios SET ${assignments} WHERE usuario_id=$1`, [targetId, ...entries.map(([key, value]) => key === 'email' ? String(value).toLowerCase() : value)]);
+      if (actor.id === targetId) throw new AppError('CONFLICT', 'Use el cambio de contraseña de su perfil');
+      const hash = await hashPassword(temporaryPassword);
+      await tx.rows('UPDATE public.usuarios SET contrasena_hash=$2,debe_cambiar_password=true WHERE usuario_id=$1', [targetId, hash]);
       await tx.revokeUserSessions(targetId, this.now());
-      await tx.audit(actor.id, null, 'EDITAR_USUARIO_GLOBAL', 'usuarios', targetId, { fields: entries.map(([key]) => key) });
-      return publicUser((await tx.user(targetId))!);
+      await tx.audit(actor.id, juntaId, 'RESET_PASSWORD_ADMIN', 'usuarios', targetId);
     });
   }
-  updateOwnName(identity: Identity, name: string) {
-    return this.withActor(identity, async (tx, user) => {
-      await tx.rows('UPDATE public.usuarios SET nombre_completo=$2 WHERE usuario_id=$1', [user.id, name]);
-      await tx.audit(user.id, null, 'EDITAR_PERFIL', 'usuarios', user.id, { fields: ['name'] });
-      return publicUser((await tx.user(user.id))!);
+  setRoles(identity: Identity,juntaId:number,targetId:number,roleIds:number[]) {
+    return this.withActor(identity,async(tx,actor)=>{
+      await tx.authorize(actor,juntaId,'usuarios.asignar_roles');
+      const target=await this.checkTarget(tx,actor,juntaId,targetId);
+      await tx.checkRoles(actor,juntaId,roleIds);
+      if(actor.id===targetId && target.superadmin){
+        const root=await tx.rows<{id:number}>("SELECT rol_id AS id FROM public.roles WHERE codigo='superadmin' AND estado='activo' AND junta_id=$1",[juntaId]);
+        if(!root.some(r=>roleIds.includes(r.id))) throw new AppError('CONFLICT','No puede retirar su propio acceso de superadministrador');
+      }
+      await tx.rows('DELETE FROM public.usuarios_roles WHERE usuario_id=$1',[targetId]);
+      for(const id of roleIds) await tx.rows('INSERT INTO public.usuarios_roles(usuario_id,junta_id,rol_id) VALUES($1,$2,$3)',[targetId,juntaId,id]);
+      await tx.revokeUserSessions(targetId,this.now());
+      await tx.audit(actor.id,juntaId,'ASIGNAR_ROLES','usuarios_roles',targetId,{roleIds});
     });
   }
-  savePermission(identity: Identity, input: { code?: string; description?: string | null }, permissionId?: number) {
-    return this.withActor(identity, async (tx, actor) => {
+  listRoles(identity:Identity,juntaId?:number){
+    return this.withActor(identity,async(tx,actor)=>{
+      if(juntaId===undefined) globalOnly(actor); else await tx.authorize(actor,juntaId,'roles.ver');
+      const roles=await tx.rows<Omit<RoleView,'permissions'>>(`SELECT rol_id AS id,junta_id AS "juntaId",codigo AS code,nombre AS name,descripcion AS description,estado='activo' AS active
+        FROM public.roles ${juntaId===undefined?'':'WHERE junta_id=$1'} ORDER BY rol_id`,juntaId===undefined?[]:[juntaId]);
+      return roles.map(r=>({...r,permissions:r.active?permissionsForRole(r.code,r.juntaId):[]}));
+    });
+  }
+  saveRole(identity:Identity,input:{code:string;name:string;description?:string|null;juntaId:number},roleId?:number){
+    return this.withActor(identity,async(tx,actor)=>{
       globalOnly(actor);
-      const rows = permissionId === undefined
-        ? await tx.rows<{ id: number }>('INSERT INTO public.permisos(codigo,descripcion) VALUES($1,$2) RETURNING permiso_id AS id', [input.code, input.description ?? null])
-        : await tx.rows<{ id: number }>('UPDATE public.permisos SET descripcion=$2 WHERE permiso_id=$1 RETURNING permiso_id AS id', [permissionId, input.description ?? null]);
-      if (!rows.length) throw new AppError('NOT_FOUND', 'Permiso no encontrado');
-      await tx.audit(actor.id, null, permissionId === undefined ? 'CREAR_PERMISO' : 'EDITAR_PERMISO', 'permisos', rows[0]!.id);
+      await tx.authorize(actor,input.juntaId,'roles.ver');
+      if(roleId!==undefined){
+        const current=(await tx.rows<{code:string;juntaId:number}>('SELECT codigo AS code,junta_id AS "juntaId" FROM public.roles WHERE rol_id=$1 FOR UPDATE',[roleId]))[0];
+        if(!current) throw new AppError('NOT_FOUND','Rol no encontrado');
+        if(current.code!==input.code || current.juntaId!==input.juntaId) throw new AppError('BAD_REQUEST','El código y la junta del rol son inmutables');
+      }
+      const rows=roleId===undefined
+        ?await tx.rows<{id:number}>('INSERT INTO public.roles(junta_id,codigo,nombre,descripcion) VALUES($1,$2,$3,$4) RETURNING rol_id AS id',[input.juntaId,input.code,input.name,input.description??null])
+        :await tx.rows<{id:number}>('UPDATE public.roles SET nombre=$2,descripcion=$3 WHERE rol_id=$1 RETURNING rol_id AS id',[roleId,input.name,input.description??null]);
+      await tx.audit(actor.id,input.juntaId,roleId===undefined?'CREAR_ROL':'EDITAR_ROL','roles',rows[0]!.id);
       return rows[0]!;
     });
   }
+  setRoleState(identity: Identity, roleId: number, active: boolean) {
+    return this.withActor(identity, async (tx, actor) => {
+      globalOnly(actor);
+      const role = (await tx.rows<{ code: string; juntaId: number }>('SELECT codigo AS code,junta_id AS "juntaId" FROM public.roles WHERE rol_id=$1 FOR UPDATE', [roleId]))[0];
+      if (!role) throw new AppError('NOT_FOUND', 'Rol no encontrado');
+      await tx.authorize(actor, role.juntaId, 'roles.ver');
+      if (role.code === 'superadmin') throw new AppError('CONFLICT', 'El rol superadmin no se puede desactivar');
+      await tx.rows('UPDATE public.roles SET estado=$2 WHERE rol_id=$1', [roleId, active ? 'activo' : 'inactivo']);
+      await tx.audit(actor.id, role.juntaId, 'ESTADO_ROL', 'roles', roleId, { active });
+    });
+  }
+  permissions(identity:Identity){return this.withActor(identity,async(_tx,actor)=>{globalOnly(actor);return knownPermissions.map((code,i)=>({id:i+1,code,description:'Política fija del backend'}));});}
+  listAccounts(identity:Identity,limit:number,offset:number){return this.withActor(identity,async(tx,actor)=>{
+    globalOnly(actor);
+    return (await tx.rows<User>(`SELECT ${userColumns} FROM public.usuarios u JOIN public.juntas j USING(junta_id) ORDER BY u.usuario_id LIMIT $1 OFFSET $2`,[limit,offset])).map(publicUser);
+  });}
+  private async editAccount(tx:SecurityTx,actor:User,target:User,input:AccountUpdate){
+    const targetId=target.id;
+    if(actor.id===targetId && input.active===false) throw new AppError('CONFLICT','No puede desactivar su propia cuenta');
+    const fields={username:'usuario',email:'correo',firstName:'primer_nombre',middleName:'segundo_nombre',lastName:'primer_apellido',secondLastName:'segundo_apellido',active:'estado'} as const;
+    const entries=Object.entries(input).filter(([,v])=>v!==undefined) as [keyof typeof fields,string|boolean|null][];
+    if(!entries.length) throw new AppError('BAD_REQUEST','Debe indicar al menos un cambio');
+    await tx.rows(`UPDATE public.usuarios SET ${entries.map(([k],i)=>`${fields[k]}=$${i+2}`).join(',')} WHERE usuario_id=$1`,[targetId,...entries.map(([k,v])=>k==='active'?(v?'activo':'inactivo'):k==='email'?String(v).toLowerCase():v||null)]);
+    await tx.revokeUserSessions(targetId,this.now());
+    await tx.audit(actor.id,target.juntaId,'EDITAR_USUARIO','usuarios',targetId,{fields:entries.map(([k])=>k)});
+    return publicUser((await tx.user(targetId))!);
+  }
+  updateAccount(identity:Identity,targetId:number,input:AccountUpdate){return this.withActor(identity,async(tx,actor)=>{
+    globalOnly(actor);const target=await tx.user(targetId,true);
+    if(!target) throw new AppError('NOT_FOUND','Usuario no encontrado');
+    return this.editAccount(tx,actor,target,input);
+  });}
+  updateJuntaUser(identity:Identity,juntaId:number,targetId:number,input:AccountUpdate){return this.withActor(identity,async(tx,actor)=>{
+    await tx.authorize(actor,juntaId,'usuarios.editar');
+    const target=await this.checkTarget(tx,actor,juntaId,targetId);
+    return this.editAccount(tx,actor,target,input);
+  });}
+  updateOwnName(identity:Identity,input:NameFields){return this.withActor(identity,async(tx,user)=>{
+    await tx.rows('UPDATE public.usuarios SET primer_nombre=$2,segundo_nombre=$3,primer_apellido=$4,segundo_apellido=$5 WHERE usuario_id=$1',[user.id,input.firstName,input.middleName||null,input.lastName,input.secondLastName||null]);
+    await tx.audit(user.id,user.juntaId,'EDITAR_PERFIL','usuarios',user.id);
+    return publicUser((await tx.user(user.id))!);
+  });}
 }
-
-// Alias explícitos: INSERT RETURNING no incluye columnas de seguridad en respuestas públicas.
-const userColumnsForInsert = `usuario_id AS id,nombre_usuario AS username,correo AS email,nombre_completo AS name,
-  password_hash AS "passwordHash",activo AS active,es_superadmin AS superadmin,
-  debe_cambiar_password AS "mustChangePassword",auth_version AS "authVersion"`;
+export type NameFields={firstName:string;middleName?:string|null;lastName:string;secondLastName?:string|null};
+export type AccountUpdate=Partial<NameFields>&{username?:string;email?:string;active?:boolean};

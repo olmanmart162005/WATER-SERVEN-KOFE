@@ -1,69 +1,24 @@
 import { z } from 'zod';
-
-const montoRegex = /^\d+(\.\d{1,2})?$/;
-
-const montoSchema = z.union([
-  z.string().trim().regex(montoRegex, 'Debe ingresar un monto válido'),
-  z.number().nonnegative('El monto no puede ser negativo').transform((n) => n.toFixed(2)),
-]);
-
-export const configuracionJuntaSchema = z.preprocess(
-  (val: any) => {
-    if (typeof val === 'object' && val !== null) {
-      return {
-        mesesSuspension: val.mesesSuspension ?? val.mesesMora,
-        diaVencimientoMes: val.diaVencimientoMes ?? val.diaVencimiento,
-        moneda: val.moneda,
-        costoReconexion: val.costoReconexion,
-        costoPegue: val.costoPegue,
-        multaInasistencia: val.multaInasistencia,
-        costoReposicionTalonario: val.costoReposicionTalonario ?? val.reposicionTalonario,
-      };
-    }
-    return val;
-  },
-  z.object({
-    mesesSuspension: z.coerce.number().int('Meses de suspensión debe ser entero').min(1, 'Mínimo 1 mes').max(24, 'Máximo 24 meses'),
-    diaVencimientoMes: z.coerce.number().int('Día de vencimiento debe ser entero').min(1, 'Mínimo día 1').max(31, 'Máximo día 31'),
-    moneda: z.enum(['HNL', 'USD'], { message: 'Moneda debe ser HNL o USD' }),
-    costoReconexion: montoSchema,
-    costoPegue: montoSchema,
-    multaInasistencia: montoSchema,
-    costoReposicionTalonario: montoSchema,
-  }),
-);
-
-export const updateConfiguracionJuntaSchema = z.preprocess(
-  (val: any) => {
-    if (typeof val === 'object' && val !== null) {
-      const res: Record<string, any> = {};
-      if (val.mesesSuspension !== undefined || val.mesesMora !== undefined) {
-        res.mesesSuspension = val.mesesSuspension ?? val.mesesMora;
-      }
-      if (val.diaVencimientoMes !== undefined || val.diaVencimiento !== undefined) {
-        res.diaVencimientoMes = val.diaVencimientoMes ?? val.diaVencimiento;
-      }
-      if (val.moneda !== undefined) res.moneda = val.moneda;
-      if (val.costoReconexion !== undefined) res.costoReconexion = val.costoReconexion;
-      if (val.costoPegue !== undefined) res.costoPegue = val.costoPegue;
-      if (val.multaInasistencia !== undefined) res.multaInasistencia = val.multaInasistencia;
-      if (val.costoReposicionTalonario !== undefined || val.reposicionTalonario !== undefined) {
-        res.costoReposicionTalonario = val.costoReposicionTalonario ?? val.reposicionTalonario;
-      }
-      return res;
-    }
-    return val;
-  },
-  z.object({
-    mesesSuspension: z.coerce.number().int().min(1).max(24).optional(),
-    diaVencimientoMes: z.coerce.number().int().min(1).max(31).optional(),
-    moneda: z.enum(['HNL', 'USD']).optional(),
-    costoReconexion: montoSchema.optional(),
-    costoPegue: montoSchema.optional(),
-    multaInasistencia: montoSchema.optional(),
-    costoReposicionTalonario: montoSchema.optional(),
-  }),
-);
-
+// numeric(12,2): maximum ten integer digits; never round invalid input silently.
+export const moneySchema = z.union([
+  z.string().trim().regex(/^\d{1,10}(\.\d{1,2})?$/),
+  z.number().min(0).max(9999999999.99).refine(n => n === Number(n.toFixed(2)), 'Maximo dos decimales'),
+]).transform(v => Number(v).toFixed(2));
+function aliases(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const result = { ...value } as Record<string, unknown>;
+  for (const [old, canonical] of Object.entries({ mesesMora:'mesesSuspension', diaVencimiento:'diaVencimientoMes' })) {
+    if (old in result) { if (canonical in result) return value; result[canonical] = result[old]; delete result[old]; }
+  }
+  return result;
+}
+const fields = {
+  mesesSuspension: z.coerce.number().int().min(1).max(32767),
+  diaVencimientoMes: z.coerce.number().int().min(1).max(28),
+  moneda: z.literal('HNL'),
+  costoReconexion: moneySchema, costoPegue: moneySchema,
+};
+export const configuracionJuntaSchema = z.preprocess(aliases, z.strictObject({...fields,moneda:fields.moneda.default('HNL')}));
+export const updateConfiguracionJuntaSchema = z.preprocess(aliases, z.strictObject(fields).partial().refine(v => Object.keys(v).length > 0, 'Indique al menos un cambio'));
 export type ConfiguracionJuntaInput = z.infer<typeof configuracionJuntaSchema>;
 export type UpdateConfiguracionJuntaInput = z.infer<typeof updateConfiguracionJuntaSchema>;

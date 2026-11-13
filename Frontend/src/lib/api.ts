@@ -1,13 +1,14 @@
 export type Account = {
-  id: number; username: string; email: string; name: string; active: boolean;
+  id: number; username: string; email: string; name: string; active: boolean; juntaId: number;
+  firstName: string; middleName: string; lastName: string; secondLastName: string;
   superadmin: boolean; mustChangePassword: boolean
 }
 export type Membership = { id: number; name: string; roles: { id: number; name: string }[]; permissions: string[] }
 export type Session = { accessToken: string; expiresIn: number; user: Account; juntas: Membership[] }
 export type JuntaSummary = { id: number; name: string; active: boolean }
-export type ApiRole = { id: number; code: string; name: string; description: string | null; permissions: string[] }
+export type ApiRole = { id: number; code: string; name: string; description: string | null; permissions: string[]; juntaId: number; active: boolean }
 export type Permission = { id: number; code: string; description: string | null }
-export type Member = Omit<Account, "superadmin"> & { roleIds: number[]; membershipActive: boolean }
+export type Member = Omit<Account, "superadmin"> & { roleIds: number[] }
 
 export class ApiError extends Error {
   readonly status: number
