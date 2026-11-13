@@ -1,5 +1,42 @@
 # Bitácora
 
+### 2026-11-13 · Frontend · Desvanecimiento del rayo bajo la navegación
+- Qué cambió: el haz permanece transparente en sus primeros 96 px y aparece gradualmente hasta los 200 px. Se retiró el fondo añadido al estado inicial de la barra y su desenfoque; el fondo del estado compacto queda condicionado al desplazamiento.
+- Por qué / quién lo pidió: responsable del proyecto, para probar el desvanecimiento del rayo y retirar el fondo incorporado en el chat anterior.
+- Archivos: Frontend/src/components/landing/hero.tsx y navbar.tsx.
+- Verificación: lint y build correctos con advertencias preexistentes; prueba existente de amplitud, compactación, regreso y contraste en ambos temas aprobada (1/1). Capturas de navegación inicial en claro y oscuro revisadas. Implementado localmente; CI y aceptación QA pendientes.
+
+### 2026-11-13 · Frontend · Legibilidad de la navegación sobre el efecto de luz
+- Qué cambió: fondo semitransparente y desenfoque detrás de la barra, con texto de enlaces en color de primer plano completo. La animación se limita a geometría y borde para mantener contraste al cambiar de tema.
+- Por qué / quién lo pidió: responsable del proyecto; «Primeros pasos» perdía legibilidad al coincidir con el rayo. La causa era el fondo transparente y el texto atenuado; corresponde a la regla de contraste vigente de accesibilidad.
+- Archivos: Frontend/src/components/landing/navbar.tsx y Frontend/e2e/acerca.spec.ts.
+- Verificación: lint, tipos y build correctos con advertencias preexistentes. Prueba de amplitud y compactación aprobada, ampliada para comprobar contraste en ambos temas; capturas de claro y oscuro revisadas. Implementado localmente; CI y QA pendientes.
+
+### 2026-11-13 · Frontend · Navegación amplia al inicio y compacta al desplazarse
+- Qué cambió: barra pública con ancho máximo de 1536 px y más espacio vertical al inicio; al desplazar más de 50 px se reduce a 1152 px, baja su altura y adopta el contorno redondeado. La transición respeta movimiento reducido.
+- Por qué / quién lo pidió: responsable del proyecto, tomando como referencia la amplitud de la navegación de Resend y conservando la animación de compactación.
+- Archivos: Frontend/src/components/landing/navbar.tsx y Frontend/e2e/acerca.spec.ts.
+- Verificación: prueba nueva que reproduce la amplitud insuficiente y luego comprueba compactación, separación entre grupos y restauración al volver arriba. Cinco E2E aprobadas, incluidas vistas de 375 y 1440 px en ambos temas; capturas de los dos estados revisadas. Lint, tipos y build correctos con advertencias preexistentes. Implementado localmente; CI y QA pendientes.
+
+### 2026-11-13 · Frontend · Espaciado de enlaces de la navegación pública
+- Qué cambió: separación horizontal de los enlaces de la barra de 16 a 24 px para dar espacio a «Acerca de».
+- Por qué / quién lo pidió: responsable del proyecto, para mejorar la legibilidad de las opciones.
+- Archivos: Frontend/src/components/landing/navbar.tsx.
+- Verificación: lint, tipos y build correctos, con advertencias preexistentes. Implementado localmente; CI y QA pendientes.
+
+### 2026-11-13 · Frontend · Mayor presencia del enlace al informe
+- Qué cambió: botón «Leer el informe completo» con fondo sólido de alto contraste, mayor altura, forma redondeada, sombra y flecha de avance.
+- Por qué / quién lo pidió: responsable del proyecto, para destacar el acceso al informe desde la landing.
+- Archivos: Frontend/src/components/landing/acerca.tsx.
+- Verificación: lint, tipos y build correctos, con advertencias preexistentes; dos pruebas visuales y de contraste aprobadas en claro y oscuro a 375 px. Implementado localmente; CI y QA pendientes.
+
+### 2026-11-13 · Frontend · Acerca de Water Seven en la landing
+- Qué cambió: resumen entre la presentación y los módulos, enlace de navegación e informe público de nueve secciones con índice adaptable. El contenido describe el alcance entregado, la llamada final ofrece iniciar sesión y el contacto queda señalado mediante TODO en código. Se reutilizan componentes e imágenes existentes y se respeta movimiento reducido. Los botones nuevos usan la variante outline tras comprobar contraste en tema oscuro.
+- Por qué / quién lo pidió: responsable del proyecto y coordinación Backend, mediante el plan aprobado T1–T6. Se registra la excepción de carril autorizada para esta página y la revisión pendiente del coordinador de Frontend.
+- Archivos: components/landing/acerca.tsx, pages/acerca.tsx, e2e/acerca.spec.ts; navbar.tsx, landing.tsx y App.tsx; reporte de ejecución de 14:54:37.
+- Verificación: lint, tipos y build correctos en cada cierre, con advertencias preexistentes. Suite completa con 68 E2E aprobadas, incluidas doce nuevas. Dieciséis capturas revisadas a 375/768/1024/1440 px en claro y oscuro, teclado, sesión activa, acceso público con API inaccesible y contraste textual mínimo de 4,5:1 en los elementos comprobados.
+- Bloqueos / solicitudes abiertas: revisión editorial de Funciones y otras secciones existentes de la landing, idioma global y aceptación del coordinador y QA. Se utilizó la guía shadcn de Frontend ante ausencia de skills en la raíz. Implementado localmente, CI verde por verificar y aceptación de QA pendiente. Los mensajes de commit propuestos están en el reporte.
+
 ### 2026-11-13 · Backend · Script de prueba de humo para la aceptación T24
 - Qué cambió: `Backend/scripts/smoke-qa.ts`, prueba de humo HTTP contra una API desplegada (QA o producción): salud, 401 sin sesión, credencial inválida genérica, login con cookie HttpOnly/SameSite/Secure y no-store, perfil, aislamiento entre juntas, refresh con Origin, reutilización de refresh revoca la sesión, logout inmediato, registro de juntas apagado y recuperación real opcional (comprueba el correo). Sin DDL/DML directo ni conexión a la base.
 - Por qué / quién lo pidió: coordinación Backend; apoyo a T24 (aceptación Neon/correo/QA). Lo ejecuta el responsable con una cuenta autorizada; las credenciales van por variables de entorno del terminal.
