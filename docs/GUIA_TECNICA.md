@@ -49,7 +49,7 @@ Crear `Backend/.env` a partir de [Backend/.env.example](../Backend/.env.example)
 | `SMTP_USER`, `SMTP_PASSWORD` | Configurar ambos o ninguno, según el proveedor |
 | `SMTP_FROM` | Remitente; producción exige uno válido y un servidor SMTP |
 
-**Selección actual:** `NODE_ENV=development/test` usa DEV; `production` usa PROD. Nunca sustituye una conexión por la del otro entorno. Las conexiones directa y con pooling deben corresponder a la misma rama Neon. La selección QA independiente está pendiente; no basta con agregar una variable QA al `.env`.
+**Selección actual:** `DB_TARGET=dev|qa|prod` elige el destino de datos. Si se omite, `NODE_ENV=development/test` usa DEV y `production` usa PROD como antes. Nunca sustituye una conexión por la de otro destino, ni una agrupada por una directa. Las conexiones directa y con pooling deben corresponder a la misma base autorizada. Ver la configuración completa de despliegue más abajo.
 
 Para la web local conectada a Neon development:
 
@@ -101,7 +101,7 @@ Development: [Swagger](http://localhost:3000/docs/), [OpenAPI JSON](http://local
 
 `src/app.ts` configura Fastify, Zod, errores, CORS y OpenAPI. `src/security/routes.ts` registra seguridad y el módulo integrado `src/modules/juntas/integrated.routes.ts`. Este último ejecuta los servicios y repositorios adaptados usando la conexión de la transacción autenticada. Las fábricas de rutas anteriores permanecen para pruebas aisladas/referencia y no se montan en el servidor principal.
 
-Las rutas siguientes conservan su prefijo actual. **El prefijo `/api` es una propuesta de despliegue, todavía no está implementado.**
+Las rutas siguientes se muestran sin prefijo. `API_PREFIX` permite montarlas bajo `/api` u otro prefijo configurado; también mueve OpenAPI y el path de la cookie. `/health` permanece siempre en la raíz. Sin esa variable se conservan las rutas actuales.
 
 ### Autenticación, usuarios y roles
 
@@ -416,7 +416,66 @@ Commits, ramas, PR y operaciones de GitHub siguen [RULES.md](../RULES.md) (§2 y
 
 Cada servicio necesita sus conexiones, JWT, correo y URLs. Un merge publica código; no sincroniza esquema ni datos de ramas Neon. La habilitación de producción real requiere aprobación, no depende solo del nombre `main`.
 
-Preparación técnica todavía pendiente: separar modo de ejecución (`NODE_ENV=production`) de destino DEV/QA/PROD; servir `Frontend/dist` desde Fastify; reservar `/api`; ajustar cliente, cookies, Swagger y recarga de rutas SPA; compilar ambos proyectos y probar un solo servidor. Render exige host `0.0.0.0`, su `PORT` y health check. Revisar proxy/IP real para rate limiting, HTTPS y SMTP. No guardar una conexión QA bajo el nombre PROD para eludir la selección actual.
+Preparación Backend implementada localmente: selección DEV/QA/PROD separada del modo de ejecución, prefijo de API y cookies, documentación prefijada, entrega de Frontend compilado y fallback de SPA. Ver la sección siguiente para configurar un servicio por entorno. Render exige host `0.0.0.0`, su `PORT` y health check; la publicación y aceptación compartida siguen pendientes.
+
+### Despliegue en un solo servicio (Render)
+
+Cada entorno ejecuta un único proceso Node que entrega API y Frontend compilado desde el mismo origen HTTPS. QA y producción conservan servicios y secretos separados. Esta sección describe la preparación del código y su configuración; no acredita despliegue, CI verde ni aceptación QA.
+
+`API_PREFIX=/api` evita la colisión entre pantallas como `/juntas` y la API `/api/juntas`. Todas las rutas de seguridad, negocio y documentación llevan ese prefijo; Swagger queda en `/api/docs/` y `/api/docs/json`. La cookie de refresco se emite, rota y borra con path `/api/auth`, HttpOnly y Secure cuando `NODE_ENV=production`, también en QA. `/health` queda siempre en la raíz.
+
+Si `FRONTEND_DIST` existe se entregan sus archivos con `X-Content-Type-Options: nosniff`: assets con caché pública de un año e immutable; index.html sin almacenamiento en caché. GET/HEAD de pantallas que aceptan explícitamente HTML reciben index.html. Las rutas desconocidas de API, `/health`, `/docs` y peticiones de otros formatos/métodos conservan el 404 JSON y `Ruta no encontrada:`. Se rechazan segmentos de salida de carpeta incluso codificados. Sin carpeta compilada no se monta la entrega estática. El contenido compilado es público: solo debe contener artefactos del Frontend destinados a publicación.
+
+Tabla de variables de Backend. Los dominios y nombres públicos siguientes son ejemplos; reemplazarlos por los orígenes aprobados, sin ruta ni barra final. «Secreto» indica que el valor se configura de forma privada; no se proporcionan valores de credenciales.
+
+| Variable | Secreta | Ejemplo público / regla | QA | Producción |
+|---|---|---|---|---|
+| NODE_ENV | No | Modo de ejecución | production | production |
+| DB_TARGET | No | dev, qa o prod; sin valor deriva de NODE_ENV | qa | prod |
+| DATABASE_URL_DEV | Sí | Conexión agrupada DEV, sin valor de ejemplo | Sin definir | Sin definir |
+| DATABASE_URL_DIRECT_DEV | Sí | Conexión directa DEV, sin valor de ejemplo | Sin definir | Sin definir |
+| DATABASE_URL_QA | Sí | Conexión agrupada QA, sin valor de ejemplo | Secreto QA requerido | Sin definir |
+| DATABASE_URL_DIRECT_QA | Sí | Conexión directa QA, sin valor de ejemplo | Secreto QA para herramientas autorizadas | Sin definir |
+| DATABASE_URL_PROD | Sí | Conexión agrupada PROD, sin valor de ejemplo | Sin definir | Secreto PROD requerido |
+| DATABASE_URL_DIRECT_PROD | Sí | Conexión directa PROD, sin valor de ejemplo | Sin definir | Secreto PROD para herramientas autorizadas |
+| JWT_SECRET | Sí | Al menos 32 bytes, generado y guardado privadamente | Exclusivo de QA | Exclusivo de producción |
+| API_PREFIX | No | Vacío o ruta que empieza por /, sin espacios ni barra final | /api | /api |
+| FRONTEND_DIST | No | Relativa al directorio de trabajo del proceso | ../Frontend/dist | ../Frontend/dist |
+| TRUST_PROXY | No | true/false; false por defecto | true detrás del proxy de Render | true detrás del proxy de Render |
+| CORS_ORIGINS | No | Orígenes exactos separados por comas | https://qa.juntadeagua.site | https://juntadeagua.site |
+| AUTH_FRONTEND_URL | No | Debe estar en CORS_ORIGINS; HTTPS en production | https://qa.juntadeagua.site | https://juntadeagua.site |
+| AUTH_COOKIE_SAME_SITE | No | lax, strict o none; none exige HTTPS de production | lax | lax |
+| AUTH_ACCESS_SECONDS | No | Acceso JWT, 60–3600 | 900 | 900 |
+| AUTH_SESSION_SECONDS | No | Sesión absoluta, 300–604800 | 28800 | 28800 |
+| AUTH_IDLE_SECONDS | No | Inactividad, 60–86400 | 1800 | 1800 |
+| AUTH_RESET_SECONDS | No | Recuperación, 60–3600 | 900 | 900 |
+| SMTP_HOST | No | smtp.example.test; proveedor autorizado | Servidor del proveedor QA | Servidor del proveedor de producción |
+| SMTP_PORT | No | 587 con TLS requerido o 465 seguro | 587 según proveedor | 587 según proveedor |
+| SMTP_USER | Sí | Usuario privado, sin valor de ejemplo | Credencial QA | Credencial de producción |
+| SMTP_PASSWORD | Sí | Contraseña privada, sin valor de ejemplo | Credencial QA | Credencial de producción |
+| SMTP_FROM | No | `Water 7 <no-reply@example.test>` | Remitente verificado QA | Remitente verificado de producción |
+| HOST | No | Escucha requerida por la plataforma | 0.0.0.0 | 0.0.0.0 |
+| PORT | No | Puerto inyectado por la plataforma; 3000 si se omite | Usar PORT de Render | Usar PORT de Render |
+| BODY_LIMIT | No | Límite de bytes de cuerpo | 1048576 | 1048576 |
+| EXPOSE_ERRORS | No | No exponer detalles internos al cliente | false | false |
+
+`DB_TARGET` solo cambia qué variables se seleccionan; no cambia el esquema ni copia datos. Si falta la conexión elegida el arranque falla con el nombre de la variable, sin mostrar su valor y sin respaldo hacia otra base. Las variables directas se usan solo cuando una herramienta autorizada solicita conexión directa. Mantener agrupada y directa del mismo destino. No guardar QA bajo nombres PROD. `SMTP_USER` y `SMTP_PASSWORD` se definen juntos o se omiten juntos si el proveedor lo permite; el modo production exige servidor y remitente válidos. `TRUST_PROXY=true` se usa detrás del proxy de confianza de la plataforma para auditar y limitar por IP de cliente; fuera de ese contexto se conserva false.
+
+Compilación desde la raíz del repositorio, en formato Símbolo del sistema:
+
+```cmd
+npm ci --include=dev --prefix Frontend && npm run build --prefix Frontend && npm ci --include=dev --prefix Backend && npm run build --prefix Backend
+```
+
+Se necesita `--include=dev`: con `NODE_ENV=production`, npm omite normalmente las devDependencies, y faltan herramientas necesarias para compilar TypeScript/Vite. La compilación no inicia el servidor. **VITE_API_URL debe quedar SIN definir al compilar Frontend**: su valor por defecto `/api` usa el mismo origen del servicio. No dejar la URL de desarrollo ni definir una variable vacía como sustituto sin revisar el proceso de compilación.
+
+Arranque configurado en la plataforma, también en formato Símbolo del sistema:
+
+```cmd
+npm --prefix Backend start
+```
+
+Los scripts npm de Backend ejecutan con Backend como directorio de trabajo; por eso `FRONTEND_DIST=../Frontend/dist` llega al resultado de compilación del Frontend. Health check: `/health`, sin `/api`. La verificación local se realiza con `buildApp` en memoria y base desechable; el servidor real y las bases compartidas no forman parte de esas pruebas. Antes de publicar, configurar los secretos por el canal privado autorizado y completar aceptación de correo, acceso, permisos y recorridos de QA.
 
 Flujo: PR a develop → Backend/Frontend/E2E → deploy QA → validación funcional → PR a main → CI/revisión → deploy estable. Al inicio puede publicarse manualmente el commit aprobado; luego habilitar QA automático después de CI. No se configuró automatización remota de deploy.
 
