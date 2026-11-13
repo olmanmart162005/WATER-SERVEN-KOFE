@@ -28,6 +28,7 @@ import ChangePasswordPage from "@/pages/change-password"
 import ForgotPasswordPage from "@/pages/forgot-password"
 import JuntasPage from "@/pages/juntas"
 import LandingPage from "@/pages/landing"
+import AcercaPage from "@/pages/acerca"
 import LoginPage from "@/pages/login"
 import DashboardPage from "@/pages/dashboard"
 import MiPerfilPage from "@/pages/mi-perfil"
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="juntas" element={<JuntasPage />} />
       </Route>
       <Route index element={<LandingPage />} />
+      <Route path="acerca" element={<AcercaPage />} />
       <Route path="login" element={<LoginPage />} />
       <Route path="registro" element={<Navigate to="/login" replace state={{ registrationManaged: true }} />} />
       <Route path="olvide-contrasena" element={<ForgotPasswordPage />} />
