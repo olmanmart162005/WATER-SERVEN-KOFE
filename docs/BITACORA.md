@@ -1,5 +1,29 @@
 # Bitácora
 
+### 2026-11-13 · Backend y Frontend · S3 conexiones por abonado
+- Qué cambió: lista de abonados agrega conexiones, entero de conexiones no canceladas, mediante subconsulta en el SELECT existente. El padrón muestra el conteo y conserva Ver conexiones; detalle y escrituras mantienen sus contratos previos.
+- Por qué / quién lo pidió: responsable, S3 del plan secuencial aprobado.
+- Verificación: dos pruebas rojas por campo ausente, verde 9/9. Conteos 0/3/1 entre dos juntas, canceladas excluidas, detalle coherente, filtros/páginas y permisos; spy de repositorio verifica dos consultas para una y varias filas. Suite Backend 290 aprobadas, 8 omisiones, 43,57 s; tipos y build Backend correctos. Lint/build Frontend correctos, E2E padrón CI 1/1 en 22,1 s y revisión final 2/2 en 25,1 s; tipos estrictos E2E correctos.
+- Revisión final: se corrigió fecha civil aplicada al timestamp del historial S2. Aserción roja observó fecha mal formada y verde valida fecha/hora local reutilizando fechaHora. Revisión estática independiente sin hallazgos pendientes. Suite completa Frontend CI 71/71 en 295,363 s. Reporte único docs/analisis/backend/2026-11-13T17-51-46-reporte-mejoras-secuenciales.md con desviaciones, propuestas de SPEC y commits sugeridos. CI remoto y QA pendientes.
+
+### 2026-11-13 · Backend y Frontend · S2 historial de conexión
+- Qué cambió: bitácora local/global acepta registroId validado y parametrizado, combinable con tabla. Historial de conexión consulta tabla conexiones y su registro_id, muestra fecha/acción/usuario, pagina en servidor y ofrece carga, vacío y error/reintento; verifica bitacora.ver antes de consultar.
+- Por qué / quién lo pidió: responsable, S2 del plan aprobado. Se confirmó el ID en las rutas de auditoría y en las funciones DBA de suspensión/reconexión.
+- Verificación: rojo 400 por parámetro desconocido; verde con filtros, paginación, aislamiento, permisos, ID inválido y cuenta inactiva. Suite Backend 289 aprobadas y 8 omisiones en 43,55 s, tipos correctos; lint/build correctos, E2E CI 3/3 en 30,1 s.
+- Desviaciones: la respuesta de bitácora es un array sin total, se solicita una fila adicional para habilitar siguiente página. Usuarios se identifican por su ID existente. La política real solo admite permisos completos o ninguno; E2E de guarda visual proyecta una sesión sin bitacora.ver, mientras Backend comprueba el 403 real. CI remoto y QA pendientes.
+
+### 2026-11-13 · Backend y Frontend · S1 totales por conexión
+- Qué cambió: detalle de conexión agrega totalCargado y totalPagado, dinero textual de dos decimales calculado en SQL numeric. La cuenta presenta los totales reales y sus esquemas los exigen.
+- Por qué / quién lo pidió: responsable, S1 del plan secuencial aprobado, excepción de carril autorizada.
+- Verificación: dos pruebas rojas por campos ausentes; verde 12/12. Casos vacío, pendiente, parcial, pagado, anulaciones, otra conexión/junta, sin permiso y cuenta inactiva; igualdad exacta con saldo mediante BigInt en prueba. Tipos y suite Backend 288 aprobadas, 8 omisiones, 42,45 s; lint/build correctos y E2E cuenta/pago CI 1/1 en 22,6 s.
+- Archivos: conexiones.repository/schema, contratos-operacion-frontend.test, operacion-conexiones.test; contrato y cuenta Frontend, E2E abonados-conexiones. CI remoto y QA pendientes.
+
+### 2026-11-13 · Frontend · S0 presentación del alcance completo
+- Qué cambió: Acerca de y su tarjeta resumen presentan los nueve módulos aprobados como sistema entregado. Se conservan estructura, imágenes, acceso y preferencia de movimiento reducido en E2E.
+- Por qué / quién lo pidió: responsable del proyecto, plan secuencial aprobado de 17:10; excepción de carril autorizada para esta ejecución.
+- Verificación: lint y build correctos con advertencias previas; Acerca CI 13/13 en 56,3 s; tipos Backend correctos y suite 287 aprobadas, 8 omisiones previstas, 46,57 s.
+- Desviaciones: skills de raíz ausentes, se utiliza Frontend/.agents/skills/shadcn; términos excluidos aparecen únicamente en las aserciones negativas del archivo E2E. Texto público revisado con la lista cerrada del plan. CI remoto y QA pendientes.
+
 ### 2026-11-13 · Frontend · Estabilización local de E2E de Acerca de
 - Qué cambió: las dos pruebas afectadas activan movimiento reducido antes de navegar, aprovechando la preferencia accesible existente de la barra. Se conservan las aserciones, capturas y umbrales de contraste. Un único intento de corrección.
 - Por qué / quién lo pidió: responsable del proyecto, por timeouts intermitentes en GitHub. El timeout exacto de Ubuntu quedó sin reproducir localmente; trazas y mediciones confirman presión de renderizado WebGL. Mediana de la prueba de barra de 27,157 a 9,919 s con dos CPU.
