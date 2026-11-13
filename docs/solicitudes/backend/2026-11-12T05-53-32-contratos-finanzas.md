@@ -4,6 +4,7 @@
 - Para (área): Backend
 - Urgencia: media
 - Estado: pendiente
+- Resolución: 2026-11-13 — alcance del Sprint 3 (otros integrantes); plan guardado en espera, sin ejecutar.
 
 > Borrador v1. Convenciones, tipos y permisos: `2026-11-12T05-53-30-convenciones-y-permisos-modulos-figma.md`. Rutas bajo `/juntas/:juntaId`.
 

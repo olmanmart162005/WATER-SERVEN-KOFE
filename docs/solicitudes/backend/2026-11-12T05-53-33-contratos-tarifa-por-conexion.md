@@ -3,7 +3,8 @@
 - De (área / persona): Frontend
 - Para (área): Backend
 - Urgencia: baja
-- Estado: pendiente
+- Estado: atendida
+- Resolución: 2026-11-13 — implementado localmente por Backend (sin commit; CI y QA pendientes); falta el consumo en Frontend.
 
 > Borrador v1. Convenciones: `2026-11-12T05-53-30-convenciones-y-permisos-modulos-figma.md`. Rutas bajo `/juntas/:juntaId`. Reutiliza permisos existentes `catalogos.ver` / `catalogos.editar`.
 
