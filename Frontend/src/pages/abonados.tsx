@@ -238,6 +238,7 @@ export default function AbonadosPage() {
                         <TableCell>{enmascararDni(a.dni ?? "")}</TableCell>
                         <TableCell>{enmascararTelefono(a.telefono ?? "")}</TableCell>
                         <TableCell>
+                          <span className="tabular-nums" aria-label={`Conexiones no canceladas ${a.conexiones}`}>{a.conexiones}</span>
                           <Button variant="link" onClick={() => abrir("ver", a)}>Ver conexiones</Button>
                         </TableCell>
                         <TableCell>

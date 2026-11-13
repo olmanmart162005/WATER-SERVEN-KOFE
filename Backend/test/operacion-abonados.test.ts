@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { PostgresAbonadosRepository } from '../src/modules/operacion/abonados.repository.js';
 import { abonadoBody, conexionBody, seedOperacion, startFixture, type Fixture, type SeedIds } from './helpers-integration.js';
 
 let f: Fixture;
@@ -6,6 +7,51 @@ let ids: SeedIds;
 beforeAll(async () => { f = await startFixture(); }, 60000);
 beforeEach(async () => { await f.reset(); ids = await seedOperacion(f.db); });
 afterAll(async () => { await f.close(); });
+
+it('S3 lista cuenta conexiones no canceladas, conserva detalle y aísla juntas', async () => {
+  const admin = await f.token();
+  const root = await f.token('demo.root');
+  const vacio = (await f.req('POST', '/juntas/1/abonados', admin, abonadoBody(ids), 201)).json();
+  const abonado = (await f.req('POST', '/juntas/1/abonados', admin, abonadoBody(ids, { dni: null, primerNombre: 'Varias' }), 201)).json();
+  const conexiones: number[] = [];
+  for (const codigo of ['SOL', 'ACT', 'SUS', 'CAN']) {
+    const conexion = (await f.req('POST', '/juntas/1/conexiones', admin, conexionBody(abonado.abonadoId, ids, { codigo }), 201)).json();
+    conexiones.push(conexion.conexionId);
+  }
+  await f.req('POST', `/juntas/1/conexiones/${conexiones[1]}/activar`, admin, {});
+  await f.req('POST', `/juntas/1/conexiones/${conexiones[2]}/activar`, admin, {});
+  await f.req('POST', `/juntas/1/conexiones/${conexiones[2]}/suspension`, admin, { forzar: true });
+  await f.req('POST', `/juntas/1/conexiones/${conexiones[3]}/cancelar`, admin, {});
+  const tipo = (await f.req('POST', '/juntas/2/tipos-tarifa', root, { codigo: 'OTRA', nombre: 'Otra tarifa' }, 201)).json();
+  await f.req('POST', '/juntas/2/tarifas', root, { tipoTarifaId: tipo.tipoTarifaId, montoMensual: '10.00', vigenteDesde: '2026-01-01' }, 201);
+  const sector = (await f.req('POST', '/juntas/2/sectores', root, { nombre: 'Otro sector' }, 201)).json();
+  const otro = (await f.req('POST', '/juntas/2/abonados', root, { primerNombre: 'Otra', primerApellido: 'Junta', tipoTarifaId: tipo.tipoTarifaId }, 201)).json();
+  await f.req('POST', '/juntas/2/conexiones', root, { abonadoId: otro.abonadoId, sectorId: sector.sectorId, codigo: 'AJENA', direccion: 'Otra junta' }, 201);
+  const lista = (await f.req('GET', '/juntas/1/abonados', admin)).json();
+  expect(lista.total).toBe(2);
+  expect(lista.items.find((item: { abonadoId: number }) => item.abonadoId === vacio.abonadoId).conexiones).toBe(0);
+  expect(lista.items.find((item: { abonadoId: number }) => item.abonadoId === abonado.abonadoId).conexiones).toBe(3);
+  const detalle = (await f.req('GET', `/juntas/1/abonados/${abonado.abonadoId}`, admin)).json();
+  expect(detalle.conexiones).toHaveLength(4);
+  expect(detalle.conexiones.filter((conexion: { estado: string }) => conexion.estado !== 'cancelada')).toHaveLength(3);
+  const filtrado = (await f.req('GET', '/juntas/1/abonados?search=Varias&estado=activo&limit=1', admin)).json();
+  expect(filtrado).toMatchObject({ total: 1, items: [{ abonadoId: abonado.abonadoId, conexiones: 3 }] });
+  expect((await f.req('GET', '/juntas/1/abonados?search=Varias&limit=1&offset=1', admin)).json()).toEqual({ items: [], total: 1 });
+  expect((await f.req('GET', '/juntas/2/abonados', root)).json()).toMatchObject({ total: 1, items: [{ abonadoId: otro.abonadoId, conexiones: 1 }] });
+  const consultas = vi.spyOn(f.db, 'query');
+  try {
+    const repository = new PostgresAbonadosRepository(f.db);
+    await repository.list(1, { limit: 100, offset: 0 });
+    expect(consultas).toHaveBeenCalledTimes(2);
+    consultas.mockClear();
+    await repository.list(1, { limit: 1, offset: 0 });
+    expect(consultas).toHaveBeenCalledTimes(2);
+  } finally { consultas.mockRestore(); }
+  await f.req('GET', '/juntas/1/abonados', await f.token('demo.admin_b'), undefined, 403);
+  await f.req('GET', '/juntas/1/abonados', await f.token('demo.tesorero'), undefined, 403);
+  await f.db.query("UPDATE usuarios SET estado='inactivo' WHERE usuario_id=$1", [2]);
+  await f.req('GET', '/juntas/1/abonados', admin, undefined, 401);
+});
 
 it('crea, consulta, edita y lista abonados con nombre completo y bitácora', async () => {
   const admin = await f.token();

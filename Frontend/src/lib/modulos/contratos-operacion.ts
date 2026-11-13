@@ -19,6 +19,7 @@ export const conexionSchema = z.object({
 })
 export const conexionDetalleSchema = conexionSchema.extend({
   mesesAdeudados: z.number(), saldoPendiente: z.string(),
+  totalCargado: z.string().regex(/^\d+\.\d{2}$/), totalPagado: z.string().regex(/^\d+\.\d{2}$/),
   suspensionAbierta: z.object({ suspensionId: z.number(), fechaSuspension: z.string(), motivo: z.string() }).nullable(),
 })
 const id = z.number().int().positive().max(2147483647)
@@ -28,8 +29,11 @@ export const reconexionSchema = z.strictObject({
   reconectada: z.boolean(), mensualidadesAdeudadas: z.number().int().nonnegative(), deudaMensualidades: dinero,
   cargoReconexionId: id.nullable(), saldoReconexion: dinero,
 })
-export const abonadosListaSchema = z.strictObject({ items: z.array(abonadoSchema), total: z.number().int().nonnegative() })
+export const abonadosListaSchema = z.strictObject({ items: z.array(abonadoSchema.extend({ conexiones: z.number().int().nonnegative() })), total: z.number().int().nonnegative() })
 export const conexionesListaSchema = z.strictObject({ items: z.array(conexionSchema), total: z.number().int().nonnegative() })
+export const historialConexionSchema = z.array(z.object({
+  id: z.string(), fecha: z.string(), accion: z.string(), usuarioId: z.number().nullable(),
+}))
 
 // Entradas equivalentes al contrato estricto del servidor, para validación de formulario.
 const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable().optional()

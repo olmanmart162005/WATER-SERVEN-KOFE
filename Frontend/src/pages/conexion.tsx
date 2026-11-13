@@ -15,15 +15,53 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useConexionPorCodigo, useOperacion } from "@/hooks/use-abonados-api"
-import { abonadoSchema, ESTADO_CONEXION, type ConexionDetalleApi, type ReconexionApi } from "@/lib/modulos/contratos-operacion"
+import { abonadoSchema, historialConexionSchema, ESTADO_CONEXION, type ConexionDetalleApi, type ReconexionApi } from "@/lib/modulos/contratos-operacion"
 import { cargosRespuestaSchema, pagosRespuestaSchema, conexionTarifaDetalleSchema } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CARGO, ETIQUETA_METODO, ETIQUETA_TIPO_CARGO, ETIQUETA_VERIFICACION, VARIANTE_ESTADO_CARGO, VARIANTE_ESTADO_CONEXION, VARIANTE_VERIFICACION } from "@/lib/modulos/etiquetas"
-import { fechaCorta, lempiras } from "@/lib/modulos/formato"
+import { fechaCorta, fechaHora, lempiras } from "@/lib/modulos/formato"
 
 const PESTANAS = [
   ["datos", "Datos"], ["cuenta", "Estado de cuenta"], ["pagos", "Pagos"], ["historial", "Historial de estados"],
   ["asistencias", "Asistencias"], ["reclamos", "Reclamos"], ["talonarios", "Talonarios"],
 ] as const
+
+function HistorialConexion({ conexionId }: { conexionId: number }) {
+  const auth = useAuth()
+  const [pagina, setPagina] = React.useState(0)
+  const porPagina = 8
+  const historial = useOperacion("bitacora.ver", "/bitacora", historialConexionSchema, {
+    tabla: "conexiones", registroId: conexionId, limit: porPagina + 1, offset: pagina * porPagina,
+  })
+  if (!auth.can("bitacora.ver")) {
+    return <p role="alert" className="text-muted-foreground">El historial no está disponible para su rol.</p>
+  }
+  const eventos = historial.data?.slice(0, porPagina) ?? []
+  return <EstadoModulo origen={historial.origen} error={historial.error} nombre="el historial" onReintentar={historial.reload}>
+    {historial.data && <Card>
+      <CardHeader><CardTitle>Historial de estados</CardTitle></CardHeader>
+      <CardContent className="px-0">
+        <Table aria-busy={historial.actualizando}>
+          <TableHeader><TableRow><TableHead>Fecha</TableHead><TableHead>Acción</TableHead><TableHead>Usuario</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {eventos.length === 0 && <TableRow><TableCell colSpan={3}>Sin cambios registrados.</TableCell></TableRow>}
+            {eventos.map(evento => <TableRow key={evento.id}>
+              <TableCell>{fechaHora(evento.fecha.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"))}</TableCell>
+              <TableCell>{evento.accion}</TableCell>
+              <TableCell>{evento.usuarioId === null ? "Sistema" : `Usuario #${evento.usuarioId}`}</TableCell>
+            </TableRow>)}
+          </TableBody>
+        </Table>
+      </CardContent>
+      <CardFooter className="flex items-center justify-between gap-3">
+        <p role="status">{historial.actualizando ? "Cargando el historial…" : `Página ${pagina + 1}`}</p>
+        <div className="flex gap-2">
+          <Button variant="outline" disabled={pagina === 0 || historial.actualizando} onClick={() => setPagina(pagina - 1)}>Anterior</Button>
+          <Button variant="outline" disabled={historial.data.length <= porPagina || historial.actualizando} onClick={() => setPagina(pagina + 1)}>Siguiente</Button>
+        </div>
+      </CardFooter>
+    </Card>}
+  </EstadoModulo>
+}
 
 function CuentaConexion({ conexion }: { conexion: ConexionDetalleApi }) {
   const [pagina, setPagina] = React.useState(0)
@@ -34,13 +72,13 @@ function CuentaConexion({ conexion }: { conexion: ConexionDetalleApi }) {
       <Card>
         <CardHeader>
           <CardDescription>Total cargado</CardDescription>
-          <CardTitle className="text-2xl tabular-nums">No disponible</CardTitle>
+          <CardTitle className="text-2xl tabular-nums">{lempiras(conexion.totalCargado)}</CardTitle>
         </CardHeader>
       </Card>
       <Card>
         <CardHeader>
           <CardDescription>Total pagado</CardDescription>
-          <CardTitle className="text-2xl tabular-nums">No disponible</CardTitle>
+          <CardTitle className="text-2xl tabular-nums">{lempiras(conexion.totalPagado)}</CardTitle>
         </CardHeader>
       </Card>
       <Card>
@@ -356,11 +394,14 @@ function ConexionContenido({ codigo }: { codigo: string }) {
             <TabsContent value="pagos">
               <PagosConexion conexionId={conexion.conexionId} onVer={verRecibo} />
             </TabsContent>
-            {PESTANAS.filter(([value]) => !["datos", "cuenta", "pagos"].includes(value)).map(([value]) => <TabsContent key={value} value={value}>
+            <TabsContent value="historial">
+              <HistorialConexion key={conexion.conexionId} conexionId={conexion.conexionId} />
+            </TabsContent>
+            {PESTANAS.filter(([value]) => !["datos", "cuenta", "pagos", "historial"].includes(value)).map(([value]) => <TabsContent key={value} value={value}>
               <EstadoModulo
                 origen="no-disponible"
                 error={null}
-                nombre={value === "historial" ? "El historial" : "Esta sección"}
+                nombre="Esta sección"
                 onReintentar={detalle.reload}
               >{null}</EstadoModulo>
             </TabsContent>)}

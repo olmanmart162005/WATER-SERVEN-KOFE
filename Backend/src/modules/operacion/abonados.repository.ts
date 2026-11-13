@@ -18,7 +18,10 @@ export class PostgresAbonadosRepository {
   constructor(private readonly connection: SqlConnection) {}
   async list(juntaId: number, q: AbonadoQuery) {
     const values = [juntaId, q.estado ?? null, q.search ?? null];
-    const items = (await this.connection.query<Abonado>(`SELECT ${columns} FROM public.abonados a ${filters}
+    const items = (await this.connection.query<Abonado & { conexiones: number }>(`SELECT ${columns},
+      (SELECT count(*)::int FROM public.conexiones c
+        WHERE c.junta_id=a.junta_id AND c.abonado_id=a.abonado_id AND c.estado<>'cancelada') AS conexiones
+      FROM public.abonados a ${filters}
       ORDER BY a.fecha_registro DESC,a.abonado_id DESC LIMIT $4 OFFSET $5`, [...values,q.limit,q.offset])).rows;
     const total = (await this.connection.query<{ total: number }>(`SELECT count(*)::int AS total FROM public.abonados a ${filters}`, values)).rows[0]!.total;
     return { items, total };

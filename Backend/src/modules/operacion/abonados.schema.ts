@@ -29,4 +29,4 @@ export type AbonadoQuery = z.infer<typeof abonadoQuerySchema>;
 export type Abonado = z.infer<typeof abonadoResponse>;
 export type AbonadoConexion = z.infer<typeof abonadoDetalleResponse>['conexiones'][number];
 
-export const abonadosListaResponse = z.strictObject({ items: z.array(abonadoResponse), total: z.number().int().nonnegative() });
+export const abonadosListaResponse = z.strictObject({ items: z.array(abonadoResponse.extend({ conexiones: z.number().int().nonnegative() })), total: z.number().int().nonnegative() });

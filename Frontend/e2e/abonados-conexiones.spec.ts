@@ -98,14 +98,23 @@ test("V24/V29 alta con nombres separados y error que conserva el formulario", as
 })
 
 test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ page, request }) => {
-  for (let i = 0; i < 9; i++) await crear(request, "/abonados", { primerNombre: `Persona${i}`, primerApellido: "Real", tipoTarifaId: tipoId })
+  let abonadoConConexion = 0
+  for (let i = 0; i < 9; i++) {
+    const abonado = await crear(request, "/abonados", { primerNombre: `Persona${i}`, primerApellido: "Real", tipoTarifaId: tipoId })
+    if (i === 5) abonadoConConexion = abonado.abonadoId
+  }
+  await crear(request, "/conexiones", { abonadoId: abonadoConConexion, sectorId, codigo: "PADRON1", direccion: "Dirección real" })
+  const cancelada = await crear(request, "/conexiones", { abonadoId: abonadoConConexion, sectorId, codigo: "PADRON2", direccion: "Dirección real" })
+  await crear(request, `/conexiones/${cancelada.conexionId}/cancelar`, {}, 200)
   await entrar(page)
   await expect(page.getByRole("status").filter({ hasText: "Mostrando 1–8 de 9 abonados" })).toBeVisible()
+  await expect(page.getByRole("row").filter({ hasText: "Persona5 Real" }).getByLabel("Conexiones no canceladas 1", { exact: true })).toHaveText("1")
   await page.getByRole("button", { name: "Siguiente", exact: true }).click()
   await expect(page.getByRole("status").filter({ hasText: "Mostrando 9–9 de 9 abonados" })).toBeVisible()
   const consulta = page.waitForResponse(r => r.url().includes("/abonados?") && r.url().includes("search=Persona4"))
   await page.getByRole("textbox", { name: "Buscar abonado", exact: true }).fill("Persona4")
   await consulta
+  await expect(page.getByRole("row").filter({ hasText: "Persona4 Real" }).getByLabel("Conexiones no canceladas 0", { exact: true })).toHaveText("0")
   await page.getByRole("button", { name: "Editar Persona4 Real", exact: true }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Teléfono", { exact: true }).fill("99992222")
@@ -205,12 +214,84 @@ test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", 
   } finally { liberar() }
   await dialog.getByRole("button", { name: "Cerrar", exact: true }).click()
   await expect(page.getByRole("table")).toContainText("124.50")
+  const cuenta = page.getByRole("tabpanel", { name: "Estado de cuenta", exact: true })
+  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Total cargado" })).toContainText("150.00")
+  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Total pagado" })).toContainText("25.50")
+  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Saldo pendiente" })).toContainText("124.50")
   expect((await db.query("SELECT total::text AS total FROM pagos")).rows).toEqual([{ total: "25.50" }])
-  for (const tab of ["Historial de estados", "Asistencias", "Reclamos", "Talonarios"]) {
+  await page.getByRole("tab", { name: "Historial de estados", exact: true }).click()
+  await expect(page.getByRole("tabpanel", { name: "Historial de estados", exact: true })).toContainText("ACTIVAR_CONEXION")
+  for (const tab of ["Asistencias", "Reclamos", "Talonarios"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click()
     await expect(page.getByRole("status").filter({ hasText: /no está disponible/ })).toBeVisible()
     await expect(page.getByRole("button", { name: /Registrar entrega|Nuevo reclamo/ })).toHaveCount(0)
   }
+})
+
+test("S2 historial real ordenado, paginado y con carga, error, reintento y vacío", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Historial", primerApellido: "Real", tipoTarifaId: tipoId })
+  const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "HIST01", direccion: "Dirección real", requisitosCompletos: true })
+  await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
+  for (let i = 0; i < 9; i++) {
+    const response = await request.patch(`${apiBase}/juntas/1/conexiones/${conexion.conexionId}`, {
+      headers: { Authorization: `Bearer ${access}` }, data: { observaciones: `Cambio ${i}` },
+    })
+    expect(response.status()).toBe(200)
+  }
+  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true }, 200)
+  await entrar(page)
+  let liberar!: () => void
+  const gate = new Promise<void>(resolve => { liberar = resolve })
+  await page.route("**/bitacora?*", async route => {
+    await gate
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "No se pudo cargar el historial" } }) })
+  })
+  try {
+    await page.goto("/abonados/conexiones/HIST01?junta=1&tab=historial")
+    await expect(page.getByRole("status").filter({ hasText: "Cargando el historial" })).toBeVisible()
+    liberar()
+    await expect(page.getByRole("alert").filter({ hasText: "No se pudo cargar el historial" })).toBeVisible()
+  } finally { liberar() }
+  await page.unroute("**/bitacora?*")
+  await page.getByRole("button", { name: "Reintentar", exact: true }).click()
+  const historial = page.getByRole("tabpanel", { name: "Historial de estados", exact: true })
+  await expect(historial.getByRole("row").nth(1)).toContainText("CONEXION_SUSPENDIDA")
+  await expect(historial.getByRole("row").nth(1)).toContainText("Usuario #2")
+  await expect(historial.getByRole("row").nth(1).getByRole("cell").first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)
+  await expect(historial.getByRole("columnheader")).toHaveText(["Fecha", "Acción", "Usuario"])
+  const siguiente = page.waitForResponse(response => response.url().includes("/bitacora?") && response.url().includes("offset=8"))
+  await historial.getByRole("button", { name: "Siguiente", exact: true }).click()
+  const segunda = await siguiente
+  const url = new URL(segunda.url())
+  expect(url.searchParams.get("tabla")).toBe("conexiones")
+  expect(url.searchParams.get("registroId")).toBe(String(conexion.conexionId))
+  await expect(historial).toContainText("ACTIVAR_CONEXION")
+  await expect(historial.getByRole("button", { name: "Siguiente", exact: true })).toBeDisabled()
+  await historial.getByRole("button", { name: "Anterior", exact: true }).click()
+  await expect(historial.getByRole("row").nth(1)).toContainText("CONEXION_SUSPENDIDA")
+  await page.route("**/bitacora?*", route => route.fulfill({ json: [] }))
+  await page.reload()
+  await expect(historial).toContainText("Sin cambios registrados.")
+})
+
+test("S2 historial sin bitacora.ver muestra aviso y evita peticiones", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Permisos", primerApellido: "Real", tipoTarifaId: tipoId })
+  await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "PERM01", direccion: "Dirección real" })
+  // La política actual solo ofrece todos los permisos o ninguno. Se proyecta la sesión para probar esta guarda de UI.
+  await page.route("http://localhost:3101/auth/**", async route => {
+    const response = await route.fetch({ url: route.request().url().replace("http://localhost:3101", apiBase) })
+    const body = await response.json()
+    if (body.juntas) {
+      for (const junta of body.juntas) junta.permissions = junta.permissions.filter((permission: string) => permission !== "bitacora.ver")
+    }
+    await route.fulfill({ response, json: body })
+  })
+  let consultas = 0
+  page.on("request", request => { if (request.url().includes("/bitacora?")) consultas++ })
+  await entrar(page)
+  await page.goto("/abonados/conexiones/PERM01?junta=1&tab=historial")
+  await expect(page.getByRole("alert").filter({ hasText: "El historial no está disponible para su rol." })).toBeVisible()
+  expect(consultas).toBe(0)
 })
 
 test("V36 pago de reconexión y reconexión efectiva desde el formulario", async ({ page, request }) => {
