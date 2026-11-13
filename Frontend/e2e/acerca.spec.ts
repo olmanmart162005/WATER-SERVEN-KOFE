@@ -45,6 +45,7 @@ async function comprobarContraste(page: Page, selector: string) {
 }
 
 test("landing y página pública recorren enlaces, índice y regreso", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/")
   await abrirMenu(page)
   await page.getByRole("navigation", { name: "Principal", exact: true }).getByRole("link", { name: "Acerca de", exact: true }).click()
@@ -130,6 +131,8 @@ test("el contenido público sigue disponible cuando la API no responde", async (
 })
 
 test("la barra se amplía al inicio y se compacta al desplazar la página", async ({ page }, testInfo) => {
+  // La barra respeta esta preferencia antes de medir su geometría y tomar capturas.
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.goto("/")
   const navegacion = page.getByRole("navigation", { name: "Principal", exact: true })

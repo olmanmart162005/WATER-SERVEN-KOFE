@@ -1,5 +1,12 @@
 # Bitácora
 
+### 2026-11-13 · Frontend · Estabilización local de E2E de Acerca de
+- Qué cambió: las dos pruebas afectadas activan movimiento reducido antes de navegar, aprovechando la preferencia accesible existente de la barra. Se conservan las aserciones, capturas y umbrales de contraste. Un único intento de corrección.
+- Por qué / quién lo pidió: responsable del proyecto, por timeouts intermitentes en GitHub. El timeout exacto de Ubuntu quedó sin reproducir localmente; trazas y mediciones confirman presión de renderizado WebGL. Mediana de la prueba de barra de 27,157 a 9,919 s con dos CPU.
+- Archivos: Frontend/e2e/acerca.spec.ts; docs/analisis/frontend/2026-11-13T17-05-16-reporte-estabilizacion-e2e-acerca.md, con evidencia, propuesta B34 y commit sugerido.
+- Verificación: original normal 13/13; original CI repetido 130/130; corregido CI repetido 130/130, ambas campañas con diez repeticiones, un worker, dos CPU y carga temporal acotada. Suite completa corregida CI 69/69. Lint y build correctos con advertencias preexistentes. Implementado y validado localmente; confirmación en GitHub y aceptación QA pendientes.
+- Hallazgo fuera de alcance: LaserFlow puede reactivar dibujos bajo movimiento reducido tras mover el puntero por una discrepancia entre active y settling; evidencia y causa documentadas en el reporte para una entrega posterior.
+
 ### 2026-11-13 · Frontend · Desvanecimiento del rayo bajo la navegación
 - Qué cambió: el haz permanece transparente en sus primeros 96 px y aparece gradualmente hasta los 200 px. Se retiró el fondo añadido al estado inicial de la barra y su desenfoque; el fondo del estado compacto queda condicionado al desplazamiento.
 - Por qué / quién lo pidió: responsable del proyecto, para probar el desvanecimiento del rayo y retirar el fondo incorporado en el chat anterior.
