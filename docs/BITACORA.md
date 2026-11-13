@@ -1,5 +1,12 @@
 # Bitácora
 
+### 2026-11-13 · Backend · Script de prueba de humo para la aceptación T24
+- Qué cambió: `Backend/scripts/smoke-qa.ts`, prueba de humo HTTP contra una API desplegada (QA o producción): salud, 401 sin sesión, credencial inválida genérica, login con cookie HttpOnly/SameSite/Secure y no-store, perfil, aislamiento entre juntas, refresh con Origin, reutilización de refresh revoca la sesión, logout inmediato, registro de juntas apagado y recuperación real opcional (comprueba el correo). Sin DDL/DML directo ni conexión a la base.
+- Por qué / quién lo pidió: coordinación Backend; apoyo a T24 (aceptación Neon/correo/QA). Lo ejecuta el responsable con una cuenta autorizada; las credenciales van por variables de entorno del terminal.
+- Archivos: Backend/scripts/smoke-qa.ts.
+- Verificación: typecheck correcto; ejecutado contra la demo local aislada: 21 comprobaciones correctas. No se ejecutó contra Neon ni producción.
+- Bloqueos / solicitudes abiertas: T24 sigue abierta hasta ejecutarlo en QA con cuentas del DBA, SMTP real configurado y aceptación de QA.
+
 ### 2026-11-13 · Frontend · Integración real de Abonados y Conexiones
 - Qué cambió: padrón, conexiones, formularios, estados y cuenta consultan la API real. Alta y edición usan nombres separados, nacimiento, DNI y tarifa; tercera edad y tarifa aplicada provienen del servidor. Activar, suspender con fuerza explícita, reconectar y cancelar requieren confirmación. Los pagos persisten, muestran recibo real y conservan el formulario ante error; se retiraron el proveedor en memoria, sus semillas y la auditoría local. Historial y secciones sin contrato informan su indisponibilidad.
 - Por qué / quién lo pidió: responsable del proyecto y coordinación Backend, mediante el Plan B aprobado T1–T7. Se registra la excepción de carril autorizada para integrar Frontend y agregar una prueba contractual en Backend; revisión del coordinador de Frontend pendiente. La rama se conservó por instrucción expresa.
