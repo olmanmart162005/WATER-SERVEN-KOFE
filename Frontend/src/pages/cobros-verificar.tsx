@@ -3,26 +3,62 @@ import { BanknoteIcon, ClipboardCheckIcon, EyeIcon, LandmarkIcon, ReceiptTextIco
 
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { ReciboDrawer } from "@/components/cobros/recibo-drawer"
-import { DemoBadge } from "@/components/demo-badge"
+import { useAuth } from "@/components/auth-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useModuloJunta } from "@/hooks/use-modulo"
-import { fuentePorVerificar } from "@/lib/demo/fuentes"
-import { pagosPorVerificarRespuestaSchema } from "@/lib/modulos/contratos"
+import { api } from "@/lib/api"
+import { pagosPorVerificarRespuestaSchema, type PagosPorVerificarRespuesta } from "@/lib/modulos/contratos"
+import { moduloAusente, useRevisionModulos } from "@/lib/modulos/fuente"
 import { ETIQUETA_METODO } from "@/lib/modulos/etiquetas"
 import { centavosATexto, fechaCorta, lempiras, sumarDinero } from "@/lib/modulos/formato"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 type Pestana = "todos" | "deposito" | "transferencia"
 
+/** El contrato solo pagina. Los filtros y los indicadores existentes abarcan todas las páginas. */
+function usePagosPorVerificar() {
+  const auth = useAuth()
+  const revision = useRevisionModulos()
+  const [version, setVersion] = React.useState(0)
+  const puedeVer = auth.can("cobros.ver")
+  const key = `${auth.identityKey}:${auth.juntaId}:${revision}:${version}:${puedeVer}`
+  type Resultado = { key: string; origen: "api" | "error" | "no-disponible"; data: PagosPorVerificarRespuesta | null; error: string | null }
+  const [resultado, setResultado] = React.useState<Resultado | null>(null)
+  React.useEffect(() => {
+    if (!auth.juntaId || !puedeVer) return
+    const controller = new AbortController()
+    async function cargar() {
+      const items: PagosPorVerificarRespuesta["items"] = []
+      let total = 0
+      do {
+        const pagina = pagosPorVerificarRespuestaSchema.parse(await api(`/juntas/${auth.juntaId}/pagos/por-verificar?limit=100&offset=${items.length}`, { signal: controller.signal }))
+        if (controller.signal.aborted) return
+        total = pagina.total
+        items.push(...pagina.items)
+        if (pagina.items.length === 0) break
+      } while (items.length < total)
+      setResultado({ key, origen: "api", data: { items, total }, error: null })
+    }
+    void cargar().catch((error: unknown) => {
+      if (!controller.signal.aborted) setResultado({ key, origen: moduloAusente(error) ? "no-disponible" : "error", data: null, error: error instanceof Error ? error.message : "Error inesperado" })
+    })
+    return () => controller.abort()
+  }, [auth.juntaId, puedeVer, key])
+  const vigente = resultado?.key === key ? resultado : null
+  return {
+    origen: !auth.juntaId || !puedeVer ? "sin-acceso" as const : vigente?.origen ?? "cargando" as const,
+    data: vigente?.data ?? null,
+    error: vigente?.error ?? null,
+    actualizando: false,
+    reload: () => setVersion(v => v + 1),
+  }
+}
+
 export default function CobrosVerificarPage() {
-  const lista = useModuloJunta({
-    permiso: "cobros.ver", sub: "/pagos/por-verificar", consulta: { limit: 200 },
-    schema: pagosPorVerificarRespuestaSchema, fuente: fuentePorVerificar,
-  })
+  const lista = usePagosPorVerificar()
   const [pestana, setPestana] = React.useState<Pestana>("todos")
   const [busqueda, setBusqueda] = React.useState("")
   const [porPagina, setPorPagina] = React.useState(8)
@@ -52,7 +88,6 @@ export default function CobrosVerificarPage() {
         <p className="max-w-3xl text-muted-foreground">
           Depósitos y transferencias registrados que esperan comprobación antes de darse por cobrados.
         </p>
-        {lista.esDemo && <DemoBadge />}
       </div>
 
       <EstadoModulo origen={lista.origen} error={lista.error} nombre="los pagos por verificar" onReintentar={lista.reload}>

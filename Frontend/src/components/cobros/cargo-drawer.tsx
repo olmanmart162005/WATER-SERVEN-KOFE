@@ -14,10 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { demoOps, fuenteCargoDetalle, almacenDemo } from "@/lib/demo/fuentes"
+import { fuenteCargoDetalle } from "@/lib/demo/fuentes"
 import { cargoDetalleSchema } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CARGO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CARGO } from "@/lib/modulos/etiquetas"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { fechaCorta, lempiras, periodoCorto } from "@/lib/modulos/formato"
 
 const esquemaDetalle = cargoDetalleSchema.nullable()
@@ -38,9 +37,9 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
   onOpenChange: (open: boolean) => void
 }) {
   const auth = useAuth()
-  const fuente = React.useMemo(() => fuenteCargoDetalle(cargoId), [cargoId])
+  const fuente = React.useMemo(() => fuenteCargoDetalle(), [])
   const detalle = useModuloJunta({ permiso: "cobros.ver", sub: `/cargos/${cargoId}`, schema: esquemaDetalle, fuente })
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta(null)
   const [anulando, setAnulando] = React.useState(false)
   const [motivo, setMotivo] = React.useState("")
   const [ocupado, setOcupado] = React.useState(false)
@@ -59,10 +58,8 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
       await ejecutar({
         esDemo: detalle.esDemo,
         real: (base) => api(`${base}/cargos/${cargoId}/anulacion`, { method: "POST", body: jsonBody({ motivo: motivo.trim() }) }),
-        demo: (estado) => demoOps!.anularCargo(estado, cargoId, motivo),
       })
-      if (detalle.esDemo) avisarDemo()
-      else toast.success("Cargo anulado")
+      toast.success("Cargo anulado")
       setAnulando(false)
       setMotivo("")
     } catch (razon) {

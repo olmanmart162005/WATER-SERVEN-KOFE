@@ -22,25 +22,24 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOps, fuenteCargos, fuentePagos } from "@/lib/demo/fuentes"
+import { fuenteCargos, fuentePagos } from "@/lib/demo/fuentes"
 import {
   cargosRespuestaSchema, pagoDetalleSchema, pagosRespuestaSchema, type Cargo, type ConexionCobro, type MetodoPago, type PagoDetalle,
 } from "@/lib/modulos/contratos"
 import {
   ETIQUETA_ESTADO_CONEXION, ETIQUETA_METODO, ETIQUETA_TIPO_CARGO, ETIQUETA_VERIFICACION, VARIANTE_ESTADO_CONEXION, VARIANTE_VERIFICACION,
 } from "@/lib/modulos/etiquetas"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { aCentavos, aDinero, centavosATexto, fechaCorta, lempiras, periodoCorto, sumarDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 const METODOS = Object.keys(ETIQUETA_METODO) as MetodoPago[]
 /** Misma regla de la función de cobro: del cargo más viejo al más nuevo. */
-const porAntiguedad = (a: Cargo, b: Cargo) => (a.periodo ?? a.fechaEmision).localeCompare(b.periodo ?? b.fechaEmision) || a.cargoId - b.cargoId
+const porAntiguedad = (a: Cargo, b: Cargo) => a.fechaVencimiento.localeCompare(b.fechaVencimiento) || a.cargoId - b.cargoId
 const descripcionCargo = (c: Cargo) => (c.periodo ? `${ETIQUETA_TIPO_CARGO[c.tipo]} ${periodoCorto(c.periodo)}` : (c.descripcion ?? ETIQUETA_TIPO_CARGO[c.tipo]))
 
 function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; onRegistrado: (pago: PagoDetalle) => void }) {
   const [hoy] = React.useState(hoyLocal)
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta(null)
   const pendientes = useModuloJunta({
     permiso: "cobros.ver", sub: "/cargos",
     consulta: { conexionId: conexion.conexionId, estado: "pendiente,parcial", limit: 100 },
@@ -56,7 +55,6 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
   const [ocupado, setOcupado] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const enviando = React.useRef(false)
-  const [clave, setClave] = React.useState(() => crypto.randomUUID())
 
   const orden = React.useMemo(() => [...(pendientes.data?.items ?? [])].sort(porAntiguedad), [pendientes.data])
   const saldoTotal = sumarDinero(orden.map((c) => c.saldo))
@@ -76,7 +74,7 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
   const efectivoRecibido = aDinero(recibido)
   const cambio = metodo === "efectivo" && efectivoRecibido && aCentavos(efectivoRecibido) >= montoCentavos ? aCentavos(efectivoRecibido) - montoCentavos : null
   const necesitaReferencia = metodo !== "efectivo" && !referencia.trim()
-  const valido = montoCentavos > 0 && !necesitaReferencia && fecha !== "" && fecha <= hoy && (aplicacion.excedente === 0 || anticipar)
+  const valido = pendientes.origen === "api" && !pendientes.actualizando && montoCentavos > 0 && !necesitaReferencia && fecha !== "" && fecha <= hoy && (aplicacion.excedente === 0 || anticipar)
 
   async function registrar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -88,20 +86,14 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
       const pago = await ejecutar({
         esDemo: pendientes.esDemo,
         real: async (base) => pagoDetalleSchema.parse(await api(`${base}/pagos`, {
-          method: "POST", headers: { "Idempotency-Key": clave },
+          method: "POST",
           body: jsonBody({
             conexionId: conexion.conexionId, monto: montoTexto, metodo, fecha, anticipar,
             referenciaComprobante: referencia.trim() || undefined, descripcion: descripcion.trim() || undefined,
           }),
         })),
-        demo: (estado) => demoOps!.registrarPago(estado, {
-          conexionId: conexion.conexionId, monto: montoTexto!, metodo, fecha, anticipar,
-          referenciaComprobante: referencia, descripcion,
-        }),
       })
-      if (pendientes.esDemo) avisarDemo()
-      else toast.success(`Pago registrado: recibo ${pago.numeroRecibo}`)
-      setClave(crypto.randomUUID())
+      toast.success(`Pago registrado: recibo ${pago.numeroRecibo}`)
       setMonto(""); setRecibido(""); setReferencia(""); setDescripcion(""); setAnticipar(false)
       onRegistrado(pago)
     } catch (razon) {
