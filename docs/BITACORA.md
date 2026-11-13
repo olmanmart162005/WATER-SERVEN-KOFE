@@ -1,5 +1,12 @@
 # Bitácora
 
+### 2026-11-13 · Frontend · Integración real de Cobros y Tarifa por conexión
+- Qué cambió: cargos, caja, emisión, pagos por verificar y tarifa aplicada consultan la API sin respaldo de demostración. Las escrituras esperan la persistencia, conservan formularios ante error e invalidan las consultas tras guardar. Pagos por verificar recorre páginas de hasta 100 registros y Caja ordena la aplicación por vencimiento e identificador. Se retiró la cabecera Idempotency-Key sin soporte en servidor.
+- Por qué / quién lo pidió: coordinación Backend y responsable del proyecto, mediante el plan aprobado de integración T1–T6. Se registra la excepción de carril autorizada para integrar Frontend y agregar una prueba contractual en Backend. La revisión del coordinador de Frontend queda pendiente.
+- Archivos: fuentes demo y hook de acciones; página Caja y Pagos por verificar; drawers de cargo, recibo, emisión y tarifa; contratos-frontend.test.ts; cobros-tarifa.spec.ts; reporte de ejecución de 11:06:46.
+- Verificación: nueve lecturas reales validadas con los esquemas originales de Frontend. Backend con tipos correctos y 285 pruebas aprobadas, ocho omisiones previstas. Frontend con lint y build correctos, advertencias preexistentes y 37 pruebas E2E aprobadas. Revisión de cinco pantallas en cuatro anchos y dos temas, con 40 capturas. Conservación de formularios ante 500/404/409/422, pago y excepción persistidos, 101 pagos pendientes, permisos y cambio de junta comprobados.
+- Bloqueos / solicitudes abiertas: Caja presenta desbordamiento horizontal a 375 y 1024 px, pendiente de una entrega de maquetación. Morosos y suspensiones esperan sus contratos de Sprint 3. La carpeta .agents/skills/ de la raíz está ausente, según la aclaración del responsable. Implementado localmente, CI verde sin verificar y aceptación por QA pendiente.
+
 ### 2026-11-13 · Backend · Morosos y suspensiones apartados del PR
 - Qué cambió: se retiraron `GET /morosos` y `GET /suspensiones` del trabajo pendiente de subir (Sprint 3, a cargo de otro integrante; su rama `feature/suspensiones-reconexiones` registra además POST suspension/reconexion, ya existentes en develop). Operaciones OpenAPI operativas: 32 → 30. Código apartado en una carpeta que Git ignora.
 - Por qué / quién lo pidió: coordinación Backend, para evitar rutas duplicadas y dejar Sprint 3 a sus responsables.

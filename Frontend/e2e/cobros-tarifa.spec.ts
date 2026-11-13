@@ -1,0 +1,252 @@
+import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
+import { demoPassword } from "./fixtures"
+import { createRequire } from "node:module"
+import { buildApp } from "../../Backend/src/app"
+import { hashPassword } from "../../Backend/src/security/crypto"
+import { SecurityRepository } from "../../Backend/src/security/repository"
+import { SecurityService } from "../../Backend/src/security/service"
+import { LocalSecurityPool } from "../../Backend/scripts/local-security-db"
+import { initializeDevelopmentFixture, seedDevelopmentFixture } from "../../Backend/scripts/development-fixture"
+
+const backendRequire = createRequire(new URL("../../Backend/package.json", import.meta.url))
+const { PGlite } = backendRequire("@electric-sql/pglite") as typeof import("../../Backend/node_modules/@electric-sql/pglite/dist/index.js")
+const { btree_gist } = backendRequire("@electric-sql/pglite/contrib/btree_gist") as typeof import("../../Backend/node_modules/@electric-sql/pglite/dist/contrib/btree_gist.js")
+let db: InstanceType<typeof PGlite>
+let app: Awaited<ReturnType<typeof buildApp>>
+let apiBase: string
+let access: string
+let hash: string
+
+test.beforeAll(async () => {
+  db = new PGlite({ extensions: { btree_gist } })
+  await initializeDevelopmentFixture(db)
+  hash = await hashPassword(await demoPassword())
+  const service = await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)), "testing-secret-with-at-least-thirty-two-bytes", { async sendReset() {} })
+  app = await buildApp({ nodeEnv: "test", host: "127.0.0.1", port: 0, corsOrigins: ["http://localhost:5184"], bodyLimit: 1048576, exposeErrors: false }, {
+    security: { service, secureCookie: false, sameSite: "lax", allowedOrigins: ["http://localhost:5184"], rateLimitMax: 1000 },
+  })
+  apiBase = (await app.listen({ host: "127.0.0.1", port: 0 })).replace("127.0.0.1", "localhost")
+})
+test.afterAll(async () => { try { await app?.close() } finally { await db?.close() } })
+test.beforeEach(async ({ page }) => {
+  await db.exec("TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE")
+  await seedDevelopmentFixture(db, hash)
+  // Catálogos financieros auxiliares. Sus endpoints pertenecen a otro módulo.
+  await db.exec("TRUNCATE public.categorias_financieras,public.mapeo_cargo_categoria RESTART IDENTITY CASCADE")
+  await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias) VALUES($1,$2,$3)", [1, "caja", "Caja de prueba"])
+  const categoria = (await db.query<{ id: number }>("INSERT INTO categorias_financieras(nombre,tipo) VALUES($1,$2) RETURNING categoria_id AS id", ["Mensualidades", "ingreso"])).rows[0]!
+  await db.query("INSERT INTO mapeo_cargo_categoria(tipo_cargo,categoria_id) VALUES($1,$2)", ["mensualidad", categoria.id])
+  await page.route("http://localhost:3101/**", route => route.continue({ url: route.request().url().replace("http://localhost:3101", apiBase) }))
+  const response = await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.admin_a", password: await demoPassword() } })
+  expect(response.statusCode).toBe(200)
+  access = response.json().accessToken
+})
+
+async function entrar(page: Page, user = "demo.admin_a") {
+  await page.goto("/login")
+  await page.getByLabel("Usuario o correo").fill(user)
+  await page.getByLabel("Contraseña", { exact: true }).fill(await demoPassword())
+  await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click()
+  await page.getByRole("button", { name: "Entrar a Demo Junta A", exact: true }).click()
+}
+
+const hoy = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Tegucigalpa" }).format(new Date())
+
+async function datosReales(request: APIRequestContext) {
+  async function crear(path: string, data: object, status = 201) {
+    const response = await request.post(`${apiBase}/juntas/1${path}`, { headers: { Authorization: `Bearer ${access}` }, data })
+    expect(response.status(), await response.text()).toBe(status)
+    return response.json()
+  }
+  const sector = await crear("/sectores", { nombre: "Sector de integración" })
+  const general = await crear("/tipos-tarifa", { codigo: "GEN", nombre: "General real" })
+  const excepcion = await crear("/tipos-tarifa", { codigo: "EXC", nombre: "Especial real", requiereTerceraEdad: true })
+  for (const [tipoTarifaId, montoMensual] of [[general.tipoTarifaId, "150.00"], [excepcion.tipoTarifaId, "75.00"]]) {
+    await crear("/tarifas", { tipoTarifaId, montoMensual, vigenteDesde: `${hoy().slice(0, 4)}-01-01` })
+  }
+  const abonado = await crear("/abonados", { primerNombre: "Real", primerApellido: "Abonado", tipoTarifaId: general.tipoTarifaId })
+  const conexion = await crear("/conexiones", { abonadoId: abonado.abonadoId, sectorId: sector.sectorId, codigo: "C-REAL", direccion: "Dirección de integración", requisitosCompletos: true })
+  await crear(`/conexiones/${conexion.conexionId}/activar`, {}, 200)
+  await crear("/mensualidades/generar", { periodo: `${hoy().slice(0, 7)}-01` }, 200)
+  return { conexionId: conexion.conexionId as number, excepcionId: excepcion.tipoTarifaId as number }
+}
+
+async function elegirEnCaja(page: Page) {
+  await page.goto("/cobros/caja?junta=1")
+  await page.getByRole("textbox", { name: "Buscar conexión o abonado", exact: true }).fill("C-REAL")
+  await page.getByRole("list", { name: "Resultados de la búsqueda", exact: true }).getByRole("button", { name: /Real Abonado/ }).click()
+  await expect(page.getByRole("button", { name: "Pagar total", exact: true })).toBeEnabled()
+}
+
+test("V29 Cobros informa ruta ausente y permite reintentar sin demostración", async ({ page }) => {
+  await entrar(page)
+  await page.route("**/juntas/1/cargos?*", route => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "NOT_FOUND", message: "Ruta no encontrada: GET /juntas/1/cargos" } }) }))
+  await page.goto("/cobros/cargos?junta=1")
+  await expect(page.getByText("los cargos aún no está disponible en el servidor.", { exact: true })).toBeVisible()
+  await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
+  await page.unroute("**/juntas/1/cargos?*")
+  await page.getByRole("button", { name: "Volver a intentar", exact: true }).click()
+  await expect(page.getByRole("table")).toBeVisible()
+})
+
+test("V29 pagos por verificar acepta la consulta de la pantalla", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/cobros/verificar?junta=1")
+  await expect(page.getByText("No hay pagos pendientes de verificar.", { exact: true })).toBeVisible()
+})
+
+test("V29 Tarifa informa ruta ausente sin demostración", async ({ page }) => {
+  await entrar(page)
+  await page.route("**/juntas/1/conexiones-tarifa?*", route => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "NOT_FOUND", message: "Ruta no encontrada: GET /juntas/1/conexiones-tarifa" } }) }))
+  await page.goto("/tarifas/conexiones?junta=1")
+  await expect(page.getByText("la tarifa por conexión aún no está disponible en el servidor.", { exact: true })).toBeVisible()
+  await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
+})
+
+test("V29 cargos reales, pago desde Caja, recibo y excepción de tarifa persistida", async ({ page, request }) => {
+  const datos = await datosReales(request)
+  await entrar(page)
+  await page.goto("/cobros/cargos?junta=1")
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("150.00")
+  await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  const pagoResponse = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const response = await pagoResponse
+  expect(response.status()).toBe(201)
+  const pago = await response.json()
+  await expect(page.getByRole("dialog")).toContainText(`Recibo ${pago.numeroRecibo}`)
+  await expect(page.getByRole("article", { name: "Recibo", exact: true })).toContainText("25.00")
+  expect((await db.query("SELECT total::text AS total FROM pagos")).rows).toEqual([{ total: "25.00" }])
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click()
+  await page.goto("/tarifas/conexiones?junta=1")
+  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("combobox", { name: "Excepción de tarifa", exact: true }).click()
+  await page.getByRole("option", { name: "Especial real", exact: true }).click()
+  const tarifaResponse = page.waitForResponse(r => r.url().endsWith(`/conexiones/${datos.conexionId}/excepcion-tarifa`) && r.request().method() === "PATCH")
+  await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
+  const tarifa = await tarifaResponse
+  expect(tarifa.status()).toBe(200)
+  expect(tarifa.request().postDataJSON()).toEqual({ tipoTarifaId: datos.excepcionId })
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("75.00")
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("EXC")
+  expect((await db.query("SELECT tipo_tarifa_id AS id FROM conexiones WHERE conexion_id=$1", [datos.conexionId])).rows).toEqual([{ id: datos.excepcionId }])
+})
+
+test("V15 un 500 al cobrar conserva los datos y permite reintentar", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("17.50")
+  await page.getByLabel("Nota interna (opcional)", { exact: true }).fill("Conservar esta nota")
+  await page.route("**/juntas/1/pagos", route => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "Fallo de prueba al guardar" } }) }) : route.fallback())
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("alert")).toContainText("Fallo de prueba al guardar")
+  await expect(page.getByLabel("Monto", { exact: true })).toHaveValue("17.50")
+  await expect(page.getByLabel("Nota interna (opcional)", { exact: true })).toHaveValue("Conservar esta nota")
+  expect((await db.query("SELECT count(*)::int AS total FROM pagos")).rows).toEqual([{ total: 0 }])
+  await page.unroute("**/juntas/1/pagos")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("dialog")).toContainText("17.50")
+})
+
+test("V15 Tarifa conserva la elección ante 404, 409 y 422 y admite quitarla", async ({ page, request }) => {
+  const datos = await datosReales(request)
+  await entrar(page)
+  await page.goto("/tarifas/conexiones?junta=1")
+  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("combobox", { name: "Excepción de tarifa", exact: true }).click()
+  await page.getByRole("option", { name: "Especial real", exact: true }).click()
+  const url = `**/juntas/1/conexiones/${datos.conexionId}/excepcion-tarifa`
+  for (const status of [404, 409, 422]) {
+    await page.route(url, route => route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code: "TEST_ERROR", message: `Causa segura ${status}` } }) }))
+    await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
+    await expect(dialog.getByRole("alert")).toContainText(`Causa segura ${status}`)
+    await expect(dialog.getByRole("combobox")).toContainText("Especial real")
+    await page.unroute(url)
+  }
+  await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  await dialog.getByRole("combobox").click()
+  await page.getByRole("option", { name: "Sin excepción (usa la tarifa del abonado)", exact: true }).click()
+  const quitarResponse = page.waitForResponse(r => r.url().endsWith(`/conexiones/${datos.conexionId}/excepcion-tarifa`) && r.request().method() === "PATCH")
+  await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
+  expect((await quitarResponse).request().postDataJSON()).toEqual({ tipoTarifaId: null })
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("150.00")
+})
+
+test("V29 pagos por verificar filtra también después de los primeros cien", async ({ page, request }) => {
+  const datos = await datosReales(request)
+  await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,banco,numero_cuenta) VALUES($1,$2,$3,$4)", [1, "corriente", "Prueba", "SINTETICA"])
+  for (let i = 0; i < 101; i++) {
+    const response = await request.post(`${apiBase}/juntas/1/pagos`, { headers: { Authorization: `Bearer ${access}` }, data: {
+      conexionId: datos.conexionId, monto: "1.00", metodo: "transferencia", fecha: hoy(), referenciaComprobante: `Comprobante ${i}`,
+    } })
+    expect(response.status(), await response.text()).toBe(201)
+  }
+  await entrar(page)
+  await page.goto("/cobros/verificar?junta=1")
+  await expect(page.getByText("101 operaciones en espera", { exact: true })).toBeVisible()
+  await page.getByRole("textbox", { name: "Buscar pago", exact: true }).fill("Comprobante 100")
+  await expect(page.getByRole("row").filter({ hasText: "Comprobante 100" })).toBeVisible()
+})
+
+test("V14 cambiar junta descarta la conexión, el formulario y los drawers", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page, "demo.root")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("12.35")
+  let liberar!: () => void
+  const pendiente = new Promise<void>(resolve => { liberar = resolve })
+  await page.route("**/juntas/2/cobros/conexiones?*", async route => { await pendiente; await route.fallback() })
+  try {
+    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await expect(page.getByLabel("Monto", { exact: true })).toHaveCount(0)
+    await expect(page.getByText("Real Abonado", { exact: true })).toHaveCount(0)
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+  } finally { liberar() }
+})
+
+test("V4 una cuenta sin permisos no entra a Cobros ni Tarifa", async ({ page }) => {
+  await entrar(page, "demo.tesorero")
+  for (const path of ["/cobros/caja?junta=1", "/tarifas/conexiones?junta=1"]) {
+    await page.goto(path)
+    await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+    await expect(page.getByRole("button", { name: /Registrar pago y emitir recibo|Guardar tarifa/ })).toHaveCount(0)
+    await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
+  }
+})
+
+for (const width of [375, 768, 1024, 1440]) {
+  for (const mode of ["light", "dark"] as const) {
+    test(`revisión visual ${width}px ${mode}`, async ({ page, request }, testInfo) => {
+      await datosReales(request)
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(({ mode }) => {
+        localStorage.setItem("preferencias-diseno", JSON.stringify({ mode, preset: "blue" }))
+      }, { mode })
+      await entrar(page)
+      const dimensiones = []
+      for (const path of ["cobros/cargos", "cobros/caja", "cobros/emision", "cobros/verificar", "tarifas/conexiones"]) {
+        if (path === "cobros/caja") await elegirEnCaja(page)
+        else await page.goto(`/${path}?junta=1`)
+        await expect(page.getByRole("table")).toBeVisible()
+        await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
+        if (mode === "dark") await expect(page.locator("html")).toHaveClass(/dark/)
+        else await expect(page.locator("html")).not.toHaveClass(/dark/)
+        const imagePath = testInfo.outputPath(`${path.replace("/", "-")}-${width}-${mode}.png`)
+        await page.screenshot({ path: imagePath, fullPage: true, animations: "disabled" })
+        await testInfo.attach(path, { path: imagePath, contentType: "image/png" })
+        dimensiones.push({ path, ...await page.evaluate(() => ({ ancho: window.innerWidth, contenido: document.documentElement.scrollWidth })) })
+      }
+      await testInfo.attach("dimensiones", { body: JSON.stringify(dimensiones), contentType: "application/json" })
+    })
+  }
+}
