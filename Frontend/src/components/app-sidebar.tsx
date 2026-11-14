@@ -70,6 +70,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           title: "Usuarios", icon: UserCogIcon,
           hijos: [
             { title: "Miembros de la junta", url: "/usuarios", icon: UsersIcon, allowed: auth.can("usuarios.ver") },
+            { title: "Todas las cuentas", url: "/usuarios/cuentas", icon: UserCogIcon, allowed: Boolean(auth.session?.user.superadmin) && auth.can("usuarios.ver") },
             // Invitaciones: solo en desarrollo (datos de demostración) hasta que Backend publique la API.
             { title: "Invitaciones", url: "/usuarios/invitaciones", icon: MailPlusIcon, allowed: import.meta.env.DEV && auth.can("usuarios.ver") && auth.can("usuarios.crear") && auth.can("usuarios.asignar_roles") && auth.can("roles.ver") },
           ],
