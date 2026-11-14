@@ -1,5 +1,34 @@
 # Bitácora
 
+### 2026-11-14 · Docs/CI · E2E dividido en tres fragmentos paralelos
+- Qué cambió: el job `E2E` del CI pasó de un solo runner a tres fragmentos (`E2E fragmento n/3`, `playwright test --shard=n/3`, 20 min cada uno) más un agregador `E2E` que conserva el nombre exigido por `.github/rulesets/main.json`. Artifacts de diagnóstico por fragmento (`playwright-failure-<n>`). La prueba «landing y página pública recorren enlaces» de `acerca.spec.ts` usa `test.slow()`. Los disparadores (`push`, `pull_request`, `workflow_dispatch`) no cambian.
+- Por qué / quién lo pidió: usuario (autorizó el cambio al pipeline, RULES §2.2). El E2E de `main` se canceló por el límite de 15 min en la prueba 65 de 80 (14 min 22 s de pruebas) y la prueba de «Acerca de» excedió 45 s en el runner.
+- Archivos: .github/workflows/ci.yml, Frontend/e2e/acerca.spec.ts, docs/GUIA_TECNICA.md.
+- Verificación: los tres fragmentos corridos en local con `CI=true`, cada uno con base nueva: 34, 20 y 26 pruebas aprobadas (3,1, 2,4 y 2,0 min), 80 en total y sin dependencias entre archivos. Falta comprobar el CI remoto; los tiempos en el runner son una estimación (6–9 min el más lento).
+- Límites: el reparto es por archivo (34/20/26) y queda desigual; si el fragmento 1 domina, se puede rebalancear. Sube el consumo total de minutos de Actions (tres runners instalan dependencias y Chromium). La causa real del timeout de «Acerca de» en el runner no se confirmó; `test.slow()` es una mitigación.
+- Bloqueos / solicitudes abiertas: confirmar en el primer CI de la rama `fix/arreglos-despliegue` (CI verde no equivale a QA aprobado).
+
+### 2026-11-14 · Frontend · Icono del navegador y banner de vista previa (metadatos de la landing)
+- Qué cambió: `index.html` con `lang="es"`, descripción, etiquetas Open Graph y Twitter (`summary_large_image`) con URL absolutas de `https://water-7.site`, y enlaces a iconos de respaldo. Nuevos recursos en `Frontend/public`: `og-banner.png` (1200×630, logo, nombre y «Sistema de gestión para juntas de agua»), `apple-touch-icon.png` (180×180) y `favicon-32.png`. El `favicon.svg` con el logo ya existía (commit 39af4ea) y se conserva.
+- Por qué / quién lo pidió: usuario; en producción la pestaña mostraba el icono de Vite y no había vista previa al compartir el enlace. Producción lo mostrará al desplegar `main`.
+- Archivos: Frontend/index.html, Frontend/public/{og-banner,apple-touch-icon,favicon-32}.png.
+- Verificación: `npm run build` correcto y los tres recursos salen en `dist`; imágenes revisadas a ojo. Sin pruebas E2E nuevas (no hay cambio de comportamiento).
+- Límites: la vista previa de redes y WhatsApp se cachea; tras desplegar hay que refrescarla con sus depuradores. Las URL absolutas apuntan a producción, así que en desarrollo la vista previa no se verá. Cambio hecho desde Backend en el carril Frontend por petición del responsable; avisar a Frontend. Resuelve el pendiente `lang="es"`.
+
+### 2026-11-14 · Infraestructura (Backend) · Espejo de develop al día, Render de producción reconfigurado y T24 en producción
+- Qué cambió: espejo `deploy/develop` actualizado al merge del PR #19. Servicio `water7-api` de producción reconfigurado en Render: base `production` de Neon (`DB_TARGET=prod`, conexión agrupada y directa), `JWT_SECRET` propio, clave de Resend propia, variables de QA retiradas, `CORS_ORIGINS` y `AUTH_FRONTEND_URL` del dominio público; sin `API_PREFIX` (API y web siguen como servicios separados). Prueba de humo T24 contra `https://api.water-7.site` con una cuenta de la junta 4: **22 de 22**.
+- Por qué / quién lo pidió: usuario; llevar producción al código nuevo (RBAC dinámico, registro de juntas, DNI) y validar el despliegue.
+- Archivos: ninguno del repositorio (configuración en Render y espejo de git, hechos por el responsable). Script usado: Backend/scripts/smoke-qa.ts.
+- Verificación: primera corrida 21/22 porque la cuenta no pertenecía a la junta indicada (403, comportamiento correcto); con la junta propia correcta, 22/22: salud, 401 sin sesión, credencial inválida, cookie `HttpOnly`/`SameSite=Lax`/`Secure`, aislamiento entre juntas, rotación y reutilización de refresh, logout inmediato, registro de juntas activo y protegido, recuperación 202. Es evidencia técnica de humo, no aceptación de QA.
+- Bloqueos / solicitudes abiertas: aceptación de QA (T24, T33 a T35); confirmar la llegada del correo de recuperación; rotar la contraseña de la cuenta de pruebas compartida.
+
+### 2026-11-14 · Docs · Informe de avance del 12 al 14 de noviembre y cierre de la solicitud de carga de permisos
+- Qué cambió: nuevo informe de avance para el equipo (cronología, Backend, Frontend, E2E, DBA, infraestructura, decisiones, pendientes) con la sección 13 «Todo lo pendiente por implementar», separada entre lo que está en el Plan de Sprints y lo que no. Asambleas, asistencia por QR, justificaciones y multas se registran como decididas «no realizar». La solicitud al DBA de carga de permisos (script 018) pasó a `atendida` y se regeneró `docs/solicitudes/INDICE.md`.
+- Por qué / quién lo pidió: usuario; compartir el avance con el equipo. El DBA aplicó el 018 el 2026-11-13 en development, qa y production (informe «Carga de permisos (018) e igualación de ramas»).
+- Archivos: docs/analisis/backend/2026-11-14T05-30-00-informe-de-avance-12-al-14-de-noviembre.md, docs/solicitudes/dba/2026-11-13T20-00-00-carga-permisos-rbac.md, docs/solicitudes/INDICE.md.
+- Verificación: índice regenerado con el script (10 pendientes, 5 atendidas, 1 rechazada); solo documentación, sin código ni pruebas.
+- Bloqueos / solicitudes abiertas: PR de `develop` a `main` a la espera del CI; paso a producción y aceptación de QA pendientes.
+
 ### 2026-11-14 · Frontend (QA) · Pruebas E2E ajustadas al rediseño y dos funciones restauradas
 - Qué cambió: tras fusionar el rediseño de Frontend (PR #17: menú con grupos, catálogos por ruta, calendario en cuadrícula, avisos con `sileo`, hora en formato 12 h) se ajustaron las pruebas E2E de catálogos, juntas, calendario, usuarios, roles, historial, registro y avisos; nuevo asistente `aviso()` y `irA()` en `Frontend/e2e/fixtures.ts`. Se restauraron dos funciones que el rediseño había dejado inaccesibles: el botón «Nuevo usuario» de la página de usuarios y la vista «Todas las cuentas» del superadmin (ruta `/usuarios/cuentas` y entrada de menú).
 - Por qué / quién lo pidió: coordinación Backend, para que el PR de `develop` a `main` pase el CI. Cambios de producto mínimos y solo para recuperar funciones existentes (V5, V15, V24); se avisa a quien hizo el rediseño.
