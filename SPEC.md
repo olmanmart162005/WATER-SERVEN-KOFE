@@ -145,3 +145,4 @@ B30|2026-11-12|ejemplo valida calle enviada pero no calle conservada al cambiar 
 B31|2026-11-12|fixture bancario extra omitía banco/numero_cuenta exigidos por CHECK|V25: fixture de cuenta no caja con campos exigidos; sin nuevo V
 B32|2026-11-12|ejemplo negativo omite body obligatorio y espera 401; Fastify devuelve 400|V4,I.errors: probar autenticación con payload válido; sin cambio producto
 B33|2026-11-12|suite local con workers automáticos supera 5000ms en arranque de tests CORS/errores|V19: ejecutar suite completa local con maxWorkers=2; sin tocar tests/config/timeouts
+B34|2026-11-14|E2E registro-juntas colgaba en afterEach (app.close espera conexiones keep-alive abiertas) y una prueba reunía dos recorridos; el job E2E único superó 15 min y se canceló en main|V19/V20 existentes: cierre forzado de sockets, prueba partida en dos, CI en 3 fragmentos con agregador E2E, margen de timeout (60 s global, test.slow en las más largas); sin V nuevo

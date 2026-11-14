@@ -13,6 +13,7 @@ async function rootToken(request:APIRequestContext){const r=await request.post(`
 async function seedSector(request:APIRequestContext,token:string,junta:number,nombre:string){const r=await request.post(`${apiBase}/juntas/${junta}/sectores`,{headers:{Authorization:`Bearer ${token}`},data:{nombre}});expect(r.status()).toBe(201);return (await r.json()).sectorId as number}
 
 test("V29/V32/V33: programa, conserva error, edita/cancela y genera ciclo sin duplicados",async({page,request})=>{
+ test.slow() // 17 s en local (la más larga): en el CI, 2–3 veces más lento, rozaba el límite de 45 s
  const sector=nombre(),token=await rootToken(request),rango=fechas()
  await seedSector(request,token,1,sector);await login(page)
  await page.getByRole("button",{name:"Nuevo turno",exact:true}).click()

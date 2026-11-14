@@ -10,7 +10,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["line"], ["html", { open: "never" }]] : "list",
   workers: 1,
-  timeout: 45_000,
+  timeout: 60_000, // margen para el runner del CI, que es 2–3 veces más lento que un equipo local
   expect: { timeout: 10_000 },
   use: {
     baseURL: "http://localhost:5184",
