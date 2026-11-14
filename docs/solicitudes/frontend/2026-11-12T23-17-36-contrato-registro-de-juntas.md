@@ -7,7 +7,7 @@
 - Resolución: 2026-11-13T20:01:00-06:00. Integración implementada y verificada localmente en E4 del plan secuencial; aprobación con DNI obligatorio y consulta pública de disponibilidad. El interruptor de los entornos permanece apagado; correo real, despliegue y aceptación QA pendientes.
 
 ## Qué se necesita
-Integrar el formulario público y la revisión del superadmin cuando el DBA entregue la tabla y se habilite `REGISTRO_JUNTAS_HABILITADO=true`. Por defecto está apagado: no registra rutas ni las publica en OpenAPI. Las rutas siguientes llevan API_PREFIX si está configurado; en despliegue de un servicio usan `/api`.
+Integrar el formulario público y la revisión del superadmin (ya con la tabla del DBA aplicada). El módulo está **siempre activo** cuando hay seguridad configurada; no existe interruptor de entorno. Las rutas siguientes llevan API_PREFIX si está configurado; en despliegue de un servicio usan `/api`.
 
 | Método / ruta relativa | Acceso | Respuesta |
 |---|---|---|

@@ -3,7 +3,6 @@ import type { FastifyInstance,HTTPMethods } from 'fastify';
 import type { SecurityService } from '../src/security/service.js';
 import { buildApp } from '../src/app.js';
 import { testConfig } from './helpers.js';
-import { registerRegistro } from '../src/modules/registro/registro.routes.js';
 import { createRegistroMailer,RegistroService,type ApprovalMail } from '../src/modules/registro/registro.service.js';
 import nodemailer from 'nodemailer';
 import { loadConfig } from '../src/config/env.js';
@@ -19,34 +18,33 @@ beforeEach(async () => {
   delivered=[];
   mailFails=false;
   const runtime = { service: security, secureCookie: false, sameSite: 'lax' as const, allowedOrigins: ['http://localhost:5173'], rateLimitMax: 1000 };
-  active=await buildApp(testConfig(),{ security: runtime });
-  await registerRegistro(active,runtime,{ ...testConfig(),registroJuntasHabilitado: true },{ async sendApproval(message: ApprovalMail) {
+  const mailer={ async sendApproval(message: ApprovalMail) {
     await security.repository.transaction(async tx => {
       const row=(await tx.rows<{ estado: string }>('SELECT estado FROM solicitudes_registro_junta WHERE correo=$1',[message.correo]))[0]!;
       expect(row.estado).toBe('aprobada');
     });
     if (mailFails) throw new Error('Transporte simulado no disponible');
     delivered.push(message);
-  } });
+  } };
+  active=await buildApp(testConfig(),{ security: runtime,registroMailer: mailer });
   await active.ready();
 });
 afterEach(async () => { await active?.close(); });
 afterAll(async () => { await f?.close(); });
 
-it('E4: disponibilidad pública solo existe con el módulo habilitado y no revela solicitudes',async()=>{
-  expect((await f.app.inject('/registro-juntas/disponibilidad')).statusCode).toBe(404);
+it('E4: disponibilidad pública siempre activa con seguridad y no revela solicitudes',async()=>{
   const response=await active.inject('/registro-juntas/disponibilidad');
   expect(response.statusCode).toBe(200);
   expect(response.json()).toEqual({disponible:true});
+  const sinSeguridad=await buildApp(testConfig());
+  try { expect((await sinSeguridad.inject('/registro-juntas/disponibilidad')).statusCode).toBe(404); } finally { await sinSeguridad.close(); }
 });
 
-it('T1: interruptor apagado por defecto, sin rutas ni OpenAPI y tabla únicamente de prueba', async () => {
-  expect(loadConfig({ REGISTRO_JUNTAS_HABILITADO: 'true' }).registroJuntasHabilitado).toBe(true);
-  expect(loadConfig({}).registroJuntasHabilitado ?? false).toBe(false);
-  expect(() => loadConfig({ REGISTRO_JUNTAS_HABILITADO: '1' })).toThrow(/REGISTRO_JUNTAS_HABILITADO/);
-  const spec = (await f.app.inject('/docs/json')).json();
-  expect(spec.paths['/registro-juntas']).toBeUndefined();
-  expect((await f.app.inject({ method: 'POST', url: '/registro-juntas', payload: {} })).statusCode).toBe(404);
+it('T1: sin interruptor de entorno, rutas y OpenAPI siempre presentes y tabla del DBA en el snapshot', async () => {
+  expect('registroJuntasHabilitado' in loadConfig({ REGISTRO_JUNTAS_HABILITADO: 'false' })).toBe(false);
+  const spec = (await active.inject('/docs/json')).json();
+  expect(spec.paths['/registro-juntas']?.post).toBeDefined();
+  expect((await active.inject({ method: 'POST', url: '/registro-juntas', payload: {} })).statusCode).toBe(400);
   expect((await f.db.query<{ tabla: string }>("SELECT to_regclass('public.solicitudes_registro_junta')::text AS tabla")).rows[0]!.tabla).toBe('solicitudes_registro_junta');
 });
 
@@ -237,26 +235,28 @@ it('T6: matriz negativa de cuatro rutas privadas, sin privilegios por junta ni r
   for (const [method,url,payload] of routes) expect((await active.inject({ method,url,headers: { authorization: `Bearer ${root}` },...(payload ? { payload } : {}) })).statusCode).toBe(401);
 });
 
-it('T6: interruptor registra exactamente seis operaciones, con prefijo, y ninguna apagado', async () => {
-  const previous=(await f.app.inject('/docs/json')).json();
-  const enabled=(await active.inject('/docs/json')).json();
+it('T6: registra exactamente seis operaciones con seguridad, con prefijo, y ninguna sin ella', async () => {
   const count=(spec: { paths: Record<string,object> }) => Object.values(spec.paths).flatMap(methods => Object.keys(methods).filter(m => ['get','post','put','patch','delete','head','options'].includes(m))).length;
-  expect(count(enabled)).toBe(count(previous)+6);
   const runtime={ service: security,secureCookie: false,sameSite: 'lax' as const,allowedOrigins: ['http://localhost:5173'] };
-  const prefixed=await buildApp({ ...testConfig(),registroJuntasHabilitado: true,apiPrefix: '/api' },{ security: runtime });
+  const rutas=[['/registro-juntas/disponibilidad','get'],['/registro-juntas','post'],['/solicitudes-registro','get'],['/solicitudes-registro/{solicitudId}','get'],['/solicitudes-registro/{solicitudId}/aprobacion','post'],['/solicitudes-registro/{solicitudId}/rechazo','post']] as const;
+  const sinSeguridad=await buildApp(testConfig());
+  const conSeguridad=await buildApp(testConfig(),{ security: runtime });
+  const prefixed=await buildApp({ ...testConfig(),apiPrefix: '/api' },{ security: runtime });
   try {
-    const spec=(await prefixed.inject('/api/docs/json')).json();
-    expect(count(spec)).toBe(count(previous)+6);
-    for (const [url,method] of [['/registro-juntas','post'],['/solicitudes-registro','get'],['/solicitudes-registro/{solicitudId}','get'],['/solicitudes-registro/{solicitudId}/aprobacion','post'],['/solicitudes-registro/{solicitudId}/rechazo','post']]) {
-      expect(previous.paths[url!]).toBeUndefined();
-      expect(spec.paths['/api'+url!]?.[method!]).toBeDefined();
-      if (url!=='/registro-juntas') expect(spec.paths['/api'+url!][method!].security).toEqual([{ bearerAuth: [] }]);
+    const sin=(await sinSeguridad.inject('/docs/json')).json();
+    const con=(await conSeguridad.inject('/docs/json')).json();
+    const pref=(await prefixed.inject('/api/docs/json')).json();
+    for (const [url,method] of rutas) {
+      expect(sin.paths[url]).toBeUndefined();
+      expect(con.paths[url]?.[method]).toBeDefined();
+      expect(pref.paths['/api'+url]?.[method]).toBeDefined();
+      expect(con.paths[url][method].security ?? null).toEqual(url.startsWith('/solicitudes-registro') ? [{ bearerAuth: [] }] : null);
     }
+    expect(count(pref)).toBe(count(con));
     expect((await prefixed.inject({ method: 'POST',url: '/api/registro-juntas',payload: input() })).statusCode).toBe(202);
     expect((await prefixed.inject({ method: 'POST',url: '/registro-juntas',payload: input() })).statusCode).toBe(404);
     expect((await prefixed.inject('/health')).statusCode).toBe(200);
-  } finally { await prefixed.close(); }
-  await expect(buildApp({ ...testConfig(),registroJuntasHabilitado: true })).rejects.toThrow('requiere seguridad');
+  } finally { await sinSeguridad.close();await conSeguridad.close();await prefixed.close(); }
 });
 
 it('T6: datos mínimos y aprobación sin cuerpo, sin aceptar query ajeno ni cuerpo excesivo', async () => {

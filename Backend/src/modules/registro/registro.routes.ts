@@ -9,8 +9,7 @@ import { RegistroService,type RegistroMailer } from './registro.service.js';
 import { AppError } from '../../errors/app-error.js';
 import { z } from 'zod';
 export async function registerRegistro(app: FastifyInstance, runtime: SecurityRuntime | undefined, config: AppConfig,mailer?: RegistroMailer) {
-  if (!config.registroJuntasHabilitado) return;
-  if (!runtime) throw new Error('Registro de juntas requiere seguridad configurada');
+  if (!runtime) return;
   const service = new RegistroService(runtime.service,mailer);
   const identity = async (request: FastifyRequest) => {
     const header=request.headers.authorization;
