@@ -17,7 +17,7 @@ Cerrar Backend sprint 1 & entregar Backend sprint 2: abonados, conexiones, cargo
 - I.auth: `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`, `/auth/change-password`, `/auth/forgot-password`, `/auth/reset-password`.
 - I.admin: cuentas de una junta, estado en `/juntas/:juntaId/usuarios/:usuarioId/estado`, asignación local de roles, roles por junta & `/permisos` solo lectura; perfiles con nombres separados; GET `/juntas/:juntaId/usuarios/:usuarioId`; POST `/juntas/:juntaId/usuarios/:usuarioId/reset-password` {password:12–128}; PATCH `/roles/:rolId/estado` {active:boolean}.
 - I.db: `Backend/src/db/generated-development/` + `Backend/database/reference/development-behavior.sql`; referencia development 5 noviembre: 31 tablas; consultas parametrizadas y transacciones; sin DDL/DML cloud del agente.
-- I.config: `DB_TARGET` (dev|qa|prod; si se omite se deriva de `NODE_ENV`) selecciona `DATABASE_URL_*` y sus `DATABASE_URL_DIRECT_*`; opcionales `API_PREFIX`, `FRONTEND_DIST`, `TRUST_PROXY` y `REGISTRO_JUNTAS_HABILITADO` (apagado por defecto); `JWT_SECRET`, TTL, cookies y correo por entorno; ver V22.
+- I.config: `DB_TARGET` (dev|qa|prod; si se omite se deriva de `NODE_ENV`) selecciona `DATABASE_URL_*` y sus `DATABASE_URL_DIRECT_*`; opcionales `API_PREFIX`, `FRONTEND_DIST`, y `TRUST_PROXY`; `JWT_SECRET`, TTL, cookies y correo por entorno; ver V22.
 - I.errors: formato Miguel `{error:{code,message,details?}}`; OpenAPI Zod.
 - I.frontend: React/Vite; `VITE_API_URL`; sesión en memoria, refresh cookie, guards & contexto junta autorizado.
 - I.ci: Husky pre-commit → `npm run check:commit`; GitHub Actions push/PR → backend, frontend & E2E; instalación raíz + subproyectos.
@@ -39,7 +39,7 @@ Cerrar Backend sprint 1 & entregar Backend sprint 2: abonados, conexiones, cargo
 - I.operacion.pago.output: pagoId,conexionId,conexionCodigo,abonadoNombre,numeroRecibo,serie,fechaPago,total,metodo,referenciaComprobante,estado,estadoVerificacion,cuentaId,descripcion,usuarioId,fechaRegistro,verificadoPor,verificadoEn,anulado; detalle agrega {cargoId,descripcion,tipo,periodo,montoAplicado}[]; anulado=null|{por,en,motivo}; nulos explícitos, instantes ISO con zona, fechas civiles AAAA-MM-DD, dinero texto 2 decimales.
 - I.operacion.suspension: POST → {suspensionId}; reconexion → {reconectada,mensualidadesAdeudadas,deudaMensualidades,cargoReconexionId|null,saldoReconexion}; deuda pendiente no es error HTTP.
 - I.operacion.reintentos: Idempotency-Key no implementado; mismo numeroRecibo explícito/serie en junta → 409 sin duplicado. Sin recibo explícito cada envío es operación nueva.
-- I.registro: Backend/src/modules/registro/; solo activo con REGISTRO_JUNTAS_HABILITADO=true (apagado: no registra rutas ni aparecen en OpenAPI). POST /registro-juntas (público, 202 genérico) · GET /solicitudes-registro?estado&q&limit&offset · GET /solicitudes-registro/:solicitudId · POST /solicitudes-registro/:solicitudId/aprobacion · POST /solicitudes-registro/:solicitudId/rechazo {motivo:1–200} (las cuatro últimas, superadmin exacto).
+- I.registro: Backend/src/modules/registro/; siempre activo cuando hay seguridad configurada, sin interruptor de entorno (decisión del responsable, 2026-11-13); requiere la tabla solicitudes_registro_junta del DBA en cada entorno. POST /registro-juntas (público, 202 genérico) · GET /solicitudes-registro?estado&q&limit&offset · GET /solicitudes-registro/:solicitudId · POST /solicitudes-registro/:solicitudId/aprobacion · POST /solicitudes-registro/:solicitudId/rechazo {motivo:1–200} (las cuatro últimas, superadmin exacto).
 
 ## §V
 V1: credencial inválida/inactivo → 401 genérico; hashes/tokens privados ausentes respuestas/logs.
@@ -57,7 +57,7 @@ V12: enlace recuperación ! misma versión credencial vigente; cambios externos 
 V13: frontend guarda access token solo memoria; refresh serializado dentro/entre pestañas; logout invalida API & limpia estado; reload restaura cookie.
 V14: contexto junta cambia → descartar datos previos; UI muestra solo contexto autorizado; backend conserva V4.
 V15: formularios conectados esperan respuesta API; error conserva edición & muestra causa segura; éxito solo tras persistencia.
-V16: integración I.auth/I.admin/I.sprint1 vigente; backend I.operacion & I.registro autorizados; Frontend operativo, QA y despliegue compartido aceptados aparte. Registro público solo para solicitudes de alta de junta (no crea juntas, roles ni cuentas hasta aprobación del superadmin; ninguna adhesión o invitación pública a juntas existentes), apagado por defecto y activable solo con tabla entregada por DBA y aceptación. Sin multas nuevas, RBAC dinámico ni módulos ajenos al alcance aprobado (Finanzas y Servicio quedan fuera). Calendario conserva su alcance vigente.
+V16: integración I.auth/I.admin/I.sprint1 vigente; backend I.operacion & I.registro autorizados; Frontend operativo, QA y despliegue compartido aceptados aparte. Registro público solo para solicitudes de alta de junta (no crea juntas, roles ni cuentas hasta aprobación del superadmin; ninguna adhesión o invitación pública a juntas existentes), siempre activo (sin interruptor de entorno) con la tabla del DBA aplicada en cada entorno. Sin multas nuevas, RBAC dinámico ni módulos ajenos al alcance aprobado (Finanzas y Servicio quedan fuera). Calendario conserva su alcance vigente.
 V17: E2E usa PostgreSQL nuevo por ejecución y puertos locales exclusivos; no consume cupos ni modifica demo manual; rate limit real probado en backend.
 V18: actualizar cliente auth por HMR → cerrar canal anterior & recargar documento; contexto y cliente comparten sesión vigente; login posterior funcional.
 V19: pre-commit falla → commit rechazado; CI falla → check rojo; CI sin secretos/Neon, sin migraciones externas; E2E en datos aislados.
@@ -88,7 +88,7 @@ V41: cargo parcial/pagado → anulación 409; anular pagos primero; cargo anulad
 V42: reset administrativo → clave temporal 12–128, cambio obligatorio, revoca sesiones/recuperaciones, auditoría atómica sin clave; admin junta no modifica cuenta propia ni superadmin; superadmin propio usa change-password.
 V43: estado rol evaluado por petición; desactivación retira permisos inmediatamente; solo superadmin cambia estado de roles, con junta disponible; rol superadmin protegido.
 V44: excepción de tarifa por conexión → tipo activo de la misma junta, bloqueo de fila, tarifa anterior/nueva en la auditoría misma transacción; null retira la excepción; fallo de auditoría revierte; resumen de conexiones activas coherente con el padrón.
-V45: registro de juntas apagado por defecto; activarlo exige tabla revisada y entregada por DBA y aceptación; pruebas SQL explícitas no modifican el snapshot.
+V45: registro de juntas siempre activo cuando hay seguridad configurada, sin interruptor de entorno; la tabla solicitudes_registro_junta del DBA debe existir en cada entorno; el resto de limitaciones (V46–V52) rigen siempre.
 V46: solicitud pública solo persiste una solicitud; 202 idéntico ante correo pendiente, cuenta o junta existentes; 3 por hora por IP y la cuarta 429; entrada estricta y cuerpo acotado; sin contraseña ni usuario elegido.
 V47: resolver solicitudes → solo superadmin activo exacto, con cuenta, junta y sesión vigentes; admin_jN y roles desconocidos 403; las solicitudes son globales hasta la aprobación.
 V48: aprobación atómica: solicitud pendiente bloqueada FOR UPDATE; junta + rol admin_jN + administrador + resolución + auditorías en una transacción; fallo revierte todo; una sola aprobación efectiva.
@@ -107,7 +107,7 @@ id|status|task|cites
 T24|.|aceptación Neon/correo/QA con cuentas autorizadas (Sprints 1–2 y registro); depende de entorno/equipo|I.config,I.sprint1,I.operacion,I.registro,V6,V9,V10
 T32|.|retirar datos de demostración del frontend (Cobros, Finanzas, Tarifa por conexión, Servicio) módulo por módulo al publicar Backend cada endpoint; excepción temporal a V29 solo en desarrollo, ver bitácora 2026-11-12|V29,V16
 T33|.|RBAC dinámico: implementación autorizada 2026-11-13 (plan secuencial); en cada entorno se despliega solo después de que el DBA aplique la carga de permisos (script 018) en su rama de Neon|I.admin,I.operacion,V4,V5,V23,V39,V54,V55,V56,V57
-T34|.|registro de juntas: tabla DBA, formulario/revisión Frontend, correo real y aceptación QA antes de activar REGISTRO_JUNTAS_HABILITADO|I.registro,V45,V46,V47,V48,V51
+T34|.|registro de juntas: tabla DBA aplicada en las tres ramas; correo real verificado en Resend; aceptación QA pendiente|I.registro,V45,V46,V47,V48,V51
 T35|.|integración Frontend de Abonados y Conexiones con la API real; retirada de demostración de Cobros y Tarifa (cierra T32 en ese alcance)|I.operacion,V29,V38,T32
 
 ## §B

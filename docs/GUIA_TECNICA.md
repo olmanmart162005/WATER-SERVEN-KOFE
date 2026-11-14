@@ -238,7 +238,7 @@ Crear o reasignar usuarios no permite conceder un rol con permisos superiores a 
 
 Admin no modifica su propio acceso ni cuentas superadmin y no asigna superadmin. Superadmin no se desactiva a sí mismo ni retira su último rol superadmin por estas rutas, y no puede desactivar la junta de su propia cuenta. Para reactivar juntas se utiliza la ruta específica de estado.
 
-Contraseñas nuevas: 12–128 caracteres; Argon2id, 19 MiB, dos iteraciones y paralelismo 1. Hashes bcrypt existentes se verifican y se actualizan al ingresar correctamente. Alta administrativa exige cambio inicial antes de operar. Registro de juntas implementado con revisión y aprobación de superadmin, DNI al aprobar y contraseña temporal por correo posterior al commit; `REGISTRO_JUNTAS_HABILITADO` continúa apagado por defecto.
+Contraseñas nuevas: 12–128 caracteres; Argon2id, 19 MiB, dos iteraciones y paralelismo 1. Hashes bcrypt existentes se verifican y se actualizan al ingresar correctamente. Alta administrativa exige cambio inicial antes de operar. Registro de juntas implementado con revisión y aprobación de superadmin, DNI al aprobar y contraseña temporal por correo posterior al commit; el módulo está siempre activo cuando hay seguridad configurada, sin variable de entorno (el formulario público se limita a tres solicitudes por hora por IP y solo el superadmin aprueba).
 
 JWT con firma, algoritmo, issuer, audience y vencimiento verificados. Cada operación vuelve a comprobar sesión, estado, versión y permisos. Access token solo en memoria del navegador; refresh HttpOnly, Secure en producción. Rotación transaccional; reutilizar un refresh consumido revoca la sesión. Web Locks serializa renovaciones entre pestañas y BroadcastChannel propaga logout.
 
