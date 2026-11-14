@@ -1,5 +1,5 @@
 import * as React from "react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { FormDrawer } from "@/components/catalogo-drawers"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -63,7 +63,7 @@ export function MantenimientoDrawer({ open, onOpenChange, mantenimiento, esDemo 
           },
         })
         if (esDemo) avisarDemo()
-        else toast.success(mantenimiento ? "Mantenimiento actualizado" : "Mantenimiento registrado")
+        else avisarExito(mantenimiento ? "Mantenimiento actualizado" : "Mantenimiento registrado")
       }}
     >
       <Field>

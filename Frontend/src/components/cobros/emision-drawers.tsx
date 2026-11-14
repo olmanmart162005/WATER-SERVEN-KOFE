@@ -1,5 +1,5 @@
 import * as React from "react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { BuscadorConexion } from "@/components/cobros/buscador-conexion"
 import { FormDrawer } from "@/components/catalogo-drawers"
@@ -7,9 +7,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOps } from "@/lib/demo/fuentes"
 import type { ConexionCobro, PreviaMensualidades } from "@/lib/modulos/contratos"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { lempiras, periodoCorto } from "@/lib/modulos/formato"
 
 /** Confirmación de la emisión masiva: resume lo que se generará antes de escribir. */
@@ -19,7 +17,7 @@ export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen, esDemo }: 
   resumen: PreviaMensualidades
   esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta(null)
   return (
     <FormDrawer
       open={open}
@@ -32,10 +30,8 @@ export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen, esDemo }: 
         const resultado = await ejecutar({
           esDemo,
           real: (base) => api<{ creadas: number }>(`${base}/mensualidades/generar`, { method: "POST", body: jsonBody({ periodo: resumen.periodo }) }),
-          demo: (estado) => demoOps!.generarMensualidades(estado, resumen.periodo),
         })
-        if (esDemo) avisarDemo()
-        else toast.success(`Se generaron ${resultado.creadas} mensualidades`)
+        avisarExito(`Se generaron ${resultado.creadas} mensualidades`)
       }}
     >
       <dl className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
@@ -57,7 +53,7 @@ export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
   onOpenChange: (open: boolean) => void
   esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta(null)
   const [conexion, setConexion] = React.useState<ConexionCobro | null>(null)
   const [meses, setMeses] = React.useState("3")
   const cantidad = Number(meses)
@@ -74,10 +70,8 @@ export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
         const resultado = await ejecutar({
           esDemo,
           real: (base) => api<{ creados: number }>(`${base}/conexiones/${conexion!.conexionId}/cargos-anticipados`, { method: "POST", body: jsonBody({ meses: cantidad }) }),
-          demo: (estado) => demoOps!.generarAnticipados(estado, conexion!.conexionId, cantidad),
         })
-        if (esDemo) avisarDemo()
-        else toast.success(`Se generaron ${resultado.creados} mensualidades`)
+        avisarExito(`Se generaron ${resultado.creados} mensualidades`)
       }}
     >
       <BuscadorConexion elegida={conexion} onElegir={setConexion} />

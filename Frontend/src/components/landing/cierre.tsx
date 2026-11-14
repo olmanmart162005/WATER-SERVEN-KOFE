@@ -1,7 +1,10 @@
 import {
+  CircleHelpIcon,
   HeadsetIcon,
   LinkIcon,
+  LogInIcon,
   PlusIcon,
+  RocketIcon,
   SettingsIcon,
   ShieldCheckIcon,
   SparklesIcon,
@@ -15,9 +18,11 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion"
+import { LogoWater7 } from "@/components/logo-water7"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
 import { ShimmerButton } from "@/components/ui/shimmer-button"
 
 const PASOS = [
@@ -158,35 +163,55 @@ export function LlamadoSection() {
   )
 }
 
+const ANIO = new Date().getFullYear()
+
+const ENLACES_PIE = [
+  { etiqueta: "Funciones", href: "#funciones", icono: SparklesIcon },
+  { etiqueta: "Primeros pasos", href: "#pasos", icono: RocketIcon },
+  { etiqueta: "Preguntas frecuentes", href: "#preguntas", icono: CircleHelpIcon },
+]
+
+/** Escudo de la UNICAH: versión negra en el tema claro y blanca en el oscuro (PNG con fondo transparente). */
+function SelloUnicah() {
+  return (
+    <>
+      <img src="/landing/unicah-negro.png" alt="Escudo de la UNICAH" width={512} height={512} loading="lazy" decoding="async" className="size-20 object-contain sm:size-28 dark:hidden" />
+      <img src="/landing/unicah-blanco.png" alt="" aria-hidden="true" width={512} height={512} loading="lazy" decoding="async" className="hidden size-20 object-contain sm:size-28 dark:block" />
+    </>
+  )
+}
+
 export function LandingFooter() {
   return (
-    <footer className="border-t">
-      <div className="mx-auto max-w-7xl px-6 py-12">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-          <div>
-            <h3 className="mb-4 text-xl font-bold">Water Seven</h3>
-            <p className="text-sm text-muted-foreground">
-              Gestión de juntas de agua: abonados, cobros, morosidad, asambleas y finanzas.
-            </p>
+    <footer className="border-t py-8 sm:py-16 lg:py-20">
+      <div className="mx-auto max-w-7xl space-y-12 px-4 sm:px-6 lg:px-8">
+        <nav aria-label="Pie de página" className="flex items-center gap-3">
+          <Separator className="flex-1" />
+          <div className="flex items-center gap-3">
+            {ENLACES_PIE.map(({ etiqueta, href, icono: Icono }) => (
+              <Button key={etiqueta} variant="outline" size="icon" className="rounded-md" asChild>
+                <a href={href} aria-label={etiqueta} title={etiqueta}><Icono /></a>
+              </Button>
+            ))}
+            <Button variant="outline" size="icon" className="rounded-md" asChild>
+              <Link to="/login" aria-label="Iniciar sesión" title="Iniciar sesión"><LogInIcon /></Link>
+            </Button>
           </div>
-          <div>
-            <h4 className="mb-4 text-sm font-semibold">Sistema</h4>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><a href="#funciones" className="transition-colors hover:text-foreground">Funciones</a></li>
-              <li><a href="#pasos" className="transition-colors hover:text-foreground">Primeros pasos</a></li>
-              <li><a href="#preguntas" className="transition-colors hover:text-foreground">Preguntas</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="mb-4 text-sm font-semibold">Cuenta</h4>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><Link to="/login" className="transition-colors hover:text-foreground">Iniciar sesión</Link></li>
-              <li><Link to="/registro" className="transition-colors hover:text-foreground">Crear cuenta</Link></li>
-            </ul>
-          </div>
+          <Separator className="flex-1" />
+        </nav>
+
+        <div className="flex flex-wrap items-center justify-center gap-5 text-center">
+          <p className="text-muted-foreground">Gracias por visitarnos</p>
+          <SelloUnicah />
+          <p className="text-muted-foreground">Cuidemos el agua, juntos</p>
         </div>
-        <div className="mt-12 border-t pt-8 text-center text-sm text-muted-foreground">
-          © 2026 Water Seven
+
+        <div className="space-y-1 text-center">
+          <LogoWater7 className="mx-auto size-10 text-foreground" />
+          <p className="text-lg font-semibold tracking-tight">Water Seven</p>
+          <p className="text-xs text-muted-foreground">
+            © {ANIO} Propiedad de los alumnos de Seminario de Software III Parcial de la UNICAH, Campus DES.
+          </p>
         </div>
       </div>
     </footer>

@@ -21,7 +21,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { Link, useNavigate } from "react-router"
-import { EllipsisVerticalIcon, CircleUserRoundIcon, LogOutIcon } from "lucide-react"
+import { EllipsisVerticalIcon, CircleUserRoundIcon, LogOutIcon, PaletteIcon } from "lucide-react"
 
 export function NavUser({
   user,
@@ -93,6 +93,12 @@ export function NavUser({
                 <Link to="/mi-perfil">
                   <CircleUserRoundIcon />
                   Mi perfil
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/preferencias">
+                  <PaletteIcon />
+                  Apariencia
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>

@@ -1,11 +1,13 @@
 import * as React from "react"
-import { CalendarIcon, DownloadIcon, SearchIcon } from "lucide-react"
+import { fechaHora12 } from "@/lib/hora-honduras"
+import { CalendarIcon, DownloadIcon, ScrollTextIcon, SearchIcon } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
-import { Card, CardContent } from "@/components/ui/card"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import {
   Drawer,
   DrawerContent,
@@ -37,7 +39,6 @@ import {
 import { useAuth } from "@/components/auth-provider"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { Input } from "@/components/ui/input"
-import { Field, FieldLabel } from "@/components/ui/field"
 import type { ApiEvento } from "@/lib/operaciones-api"
 
 type Filtros = {
@@ -57,8 +58,7 @@ const FILTROS_INICIALES: Filtros = {
 const dos = (n: number) => String(n).padStart(2, "0")
 const formatoFecha = (d: Date) =>
   `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`
-const formatoFechaHora = (d: Date) =>
-  `${formatoFecha(d)} ${dos(d.getHours())}:${dos(d.getMinutes())}`
+const formatoFechaHora = (d: Date) => fechaHora12(d)
 
 const BADGE_ACCION: Record<
   string,
@@ -114,7 +114,6 @@ function exportarCsv(registros: Evento[]) {
 export default function BitacoraPage() {
   const auth = useAuth()
   const [offset,setOffset] = React.useState(0)
-  const [alcance,setAlcance] = React.useState("junta")
   const [borrador, setBorrador] = React.useState<Filtros>(FILTROS_INICIALES)
   const [aplicados, setAplicados] = React.useState<Filtros>(FILTROS_INICIALES)
   const [seleccionadoId, setSeleccionadoId] = React.useState<string | null>(null)
@@ -127,8 +126,7 @@ export default function BitacoraPage() {
   if(aplicados.rango?.from)query.set("desde",aplicados.rango.from.toISOString())
   const hasta=aplicados.rango?.to??aplicados.rango?.from
   if(hasta){const fin=new Date(hasta);fin.setHours(23,59,59,999);query.set("hasta",fin.toISOString())}
-  const global=Boolean(auth.session?.user.superadmin && alcance==="global")
-  const path=auth.juntaId && auth.can("bitacora.ver")?`${global?"/bitacora":`/juntas/${auth.juntaId}/bitacora`}?${query}`:null
+  const path=auth.juntaId && auth.can("bitacora.ver")?`/juntas/${auth.juntaId}/bitacora?${query}`:null
   const resource=useApiResource<ApiEvento[]>(path,auth.identityKey)
   const todos:Evento[]=(resource.data??[]).slice(0,25).map(r=>({id:r.id,fecha:new Date(r.fecha.replace(" ","T").replace(/([+-]\d{2})$/,"$1:00")),usuario:r.usuarioId===null?"Sistema":`Usuario #${r.usuarioId}`,junta:r.juntaId===null?"—":String(r.juntaId),accion:r.accion,tabla:r.tabla,registro:r.registroId,ip:r.ipOrigen??"—",detalle:JSON.stringify(r.detalle,null,2)}))
   const acciones=["LOGIN","LOGOUT","REFRESH","REFRESH_REUTILIZADO","CAMBIO_PASSWORD","SOLICITUD_RECUPERACION","RESET_PASSWORD","CREAR_USUARIO","EDITAR_USUARIO","ESTADO_USUARIO","ASIGNAR_ROLES","CREAR_ROL","EDITAR_ROL","EDITAR_PERFIL","CREAR_JUNTA","EDITAR_JUNTA","ESTADO_JUNTA","CONFIGURAR_JUNTA","CREAR_SECTOR","EDITAR_SECTOR","ESTADO_SECTOR","CREAR_CALLE","EDITAR_CALLE","ESTADO_CALLE","CREAR_TIPO_TARIFA","EDITAR_TIPO_TARIFA","ESTADO_TIPO_TARIFA","CREAR_TARIFA","EDITAR_TARIFA","CONFIGURAR_DISTRIBUCION","CREAR_TURNO","EDITAR_TURNO","CANCELAR_TURNO","GENERAR_DISTRIBUCION"]
@@ -144,14 +142,16 @@ export default function BitacoraPage() {
       )}`
     : "Selecciona un rango"
 
+  const limpiar = () => { setBorrador(FILTROS_INICIALES); setAplicados(FILTROS_INICIALES); setOffset(0); setDrawerAbierto(false) }
+
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">Bitácora</h1><p className="text-sm text-muted-foreground">Eventos registrados en esta junta: quién hizo qué y cuándo.</p></div>
       {resource.error && <><p role="alert" className="text-destructive">{resource.error}</p><Button variant="outline" onClick={resource.reload}>Reintentar bitácora</Button></>}
-      {auth.session?.user.superadmin && <Select value={alcance} onValueChange={value=>{setAlcance(value);setOffset(0);setDrawerAbierto(false)}}><SelectTrigger aria-label="Alcance de bitácora"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="junta">Esta junta</SelectItem><SelectItem value="global">Todas las juntas</SelectItem></SelectContent></Select>}
-      <div className="flex flex-wrap items-center gap-2">
+      <BandaFiltros etiqueta="Filtrar bitácora">
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="font-normal">
+            <Button variant="outline" className="bg-background font-normal">
               <CalendarIcon /> {textoRango}
             </Button>
           </PopoverTrigger>
@@ -166,13 +166,13 @@ export default function BitacoraPage() {
           </PopoverContent>
         </Popover>
 
-        <Field className="w-40"><FieldLabel htmlFor="bitacora-usuario">Usuario (ID)</FieldLabel><Input id="bitacora-usuario" type="number" min={1} max={2147483647} value={borrador.usuario} placeholder="Todos" onChange={e=>setBorrador(f=>({...f,usuario:e.target.value}))}/></Field>
+        <label htmlFor="bitacora-usuario" className="text-xs text-muted-foreground">Usuario (ID)</label><Input id="bitacora-usuario" className="w-32 bg-background" type="number" min={1} max={2147483647} value={borrador.usuario} placeholder="Todos" onChange={e=>setBorrador(f=>({...f,usuario:e.target.value}))}/>
 
         <Select
           value={borrador.accion}
           onValueChange={(accion) => setBorrador((f) => ({ ...f, accion }))}
         >
-          <SelectTrigger aria-label="Acción de bitácora">
+          <SelectTrigger aria-label="Acción de bitácora" className="w-48 bg-background">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -189,7 +189,7 @@ export default function BitacoraPage() {
           value={borrador.tabla}
           onValueChange={(tabla) => setBorrador((f) => ({ ...f, tabla }))}
         >
-          <SelectTrigger aria-label="Tabla de bitácora">
+          <SelectTrigger aria-label="Tabla de bitácora" className="w-48 bg-background">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -213,10 +213,10 @@ export default function BitacoraPage() {
         >
           <DownloadIcon /> Exportar página
         </Button>
-      </div>
+      </BandaFiltros>
 
-      <Card className="py-0">
-        <CardContent className="p-0">
+      {!resource.loading && !resource.error && registros.length === 0 ? <EstadoVacio icono={ScrollTextIcon} titulo="No hay registros" descripcion="No hay eventos con esos filtros. Probá con otro rango o quitá algún filtro." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} /> : <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">Registros <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{registros.length}</span></div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -261,8 +261,7 @@ export default function BitacoraPage() {
               )}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+      </div>}
 
       <div className="flex items-center justify-end gap-3"><Button variant="outline" disabled={resource.loading || offset===0} onClick={()=>{setOffset(Math.max(0,offset-25));setDrawerAbierto(false)}}>Anterior</Button><span>Página {Math.floor(offset/25)+1}</span><Button variant="outline" disabled={resource.loading || Boolean(resource.error) || (resource.data?.length??0)<=25} onClick={()=>{setOffset(offset+25);setDrawerAbierto(false)}}>Siguiente</Button></div>
       <Drawer open={drawerAbierto} onOpenChange={setDrawerAbierto} direction="right">

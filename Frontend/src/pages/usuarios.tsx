@@ -1,30 +1,54 @@
-import { useState } from "react"
-import { EllipsisVerticalIcon, PlusIcon, SearchIcon } from "lucide-react"
+import { lazy, Suspense, useState } from "react"
+import { useLocation } from "react-router"
+import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, EllipsisVerticalIcon, SearchIcon, ShieldCheckIcon, UserIcon } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useRoles } from "@/components/roles-provider"
 import { UsuarioDrawer, type UserEditMode, type UserRow } from "@/components/usuario-drawer"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { avisarError, avisarExito } from "@/lib/avisar"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { EncabezadoOrdenable, type SentidoOrden } from "@/components/tabla/encabezado-ordenable"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Card, CardContent } from "@/components/ui/card"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { api, jsonBody } from "@/lib/api"
 
+// Solo existe en desarrollo (datos de demostración): no entra al bundle de producción.
+const InvitacionesPanel = import.meta.env.DEV ? lazy(() => import("@/components/invitaciones-panel").then((m) => ({ default: m.InvitacionesPanel }))) : null
+
+type EstadoTab = "todos" | "activos" | "inactivos"
+type ClaveOrden = "name" | "username" | "active"
+
+// Cada vista es una ruta del submenú «Usuarios»; `key` reinicia búsqueda, filtros y paginación al cambiar de una a otra.
 export default function UsuariosPage() {
+  const { pathname } = useLocation()
+  return <UsuariosVista key={pathname} vista={pathname.endsWith("/invitaciones") ? "invitaciones" : pathname.endsWith("/cuentas") ? "global" : "members"} />
+}
+
+function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global" }) {
   const auth = useAuth()
   const roles = useRoles()
   const root = Boolean(auth.session?.user.superadmin)
-  const [view, setView] = useState("members")
   const [search, setSearch] = useState("")
   const [paging, setPaging] = useState({ key: "", offset: 0 })
   const [editor, setEditor] = useState<{ row: UserRow | null; mode: UserEditMode; juntaId: number | null } | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const [estadoTab, setEstadoTab] = useState<EstadoTab>("todos")
+  const [rolFiltro, setRolFiltro] = useState("todos")
+  const [orden, setOrden] = useState<{ clave: ClaveOrden; sentido: SentidoOrden } | null>(null)
+  const setMessage = (texto: string | null) => { if (texto) avisarExito(texto) }
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const canAssign = Boolean(auth.juntaId && auth.can("usuarios.asignar_roles") && auth.can("roles.ver"))
+  // Invitaciones: datos de demostración solo en desarrollo hasta que Backend publique la API (solicitud 2026-11-13T12-55-33).
+  const puedeInvitar = import.meta.env.DEV && Boolean(auth.juntaId && auth.can("usuarios.crear") && canAssign)
+  const view = vista === "invitaciones" && !puedeInvitar ? "members" : vista
+  const invitaciones = view === "invitaciones"
   const globalView = root && view === "global"
   const contextKey = `${auth.identityKey}:${auth.juntaId}:${globalView}`
   const offset = paging.key === contextKey ? paging.offset : 0
@@ -33,8 +57,17 @@ export default function UsuariosPage() {
   const rows = resource.data ?? []
   const filter = search.toLowerCase()
   const filtered = rows.filter((row) => [row.name, row.email, row.username].some((value) => value.toLowerCase().includes(filter)))
+  const conteo = { todos: rows.length, activos: rows.filter((row) => row.active).length, inactivos: rows.filter((row) => !row.active).length }
+  const visibles = filtered
+    .filter((row) => (estadoTab === "todos" || (estadoTab === "activos") === row.active) && (globalView || rolFiltro === "todos" || row.roleIds?.includes(Number(rolFiltro))))
+    .sort((a, b) => {
+      if (!orden) return 0
+      const r = orden.clave === "active" ? Number(a.active) - Number(b.active) : a[orden.clave].localeCompare(b[orden.clave], "es")
+      return orden.sentido === "asc" ? r : -r
+    })
+  const sentidoDe = (clave: ClaveOrden) => (orden?.clave === clave ? orden.sentido : null)
+  const alternar = (clave: ClaveOrden) => setOrden((actual) => (actual?.clave !== clave ? { clave, sentido: "asc" } : actual.sentido === "asc" ? { clave, sentido: "desc" } : null))
   const assignable = roles.allowedRoles.filter((role) => role.active && (root || role.code !== "superadmin"))
-  const canAssign = Boolean(auth.juntaId && auth.can("usuarios.asignar_roles") && auth.can("roles.ver"))
   const open = (mode: UserEditMode, row: UserRow | null = null) => { setEditor({ row, mode, juntaId: auth.juntaId }); setError(null) }
   const reload = () => { resource.reload(); roles.reload() }
   const toggleAccountState = async (row: UserRow) => {
@@ -42,38 +75,84 @@ export default function UsuariosPage() {
     if (!juntaId || busy || !window.confirm(`${row.active ? "Desactivar" : "Activar"} el acceso de ${row.username} en esta junta?`)) return
     setBusy(true); setError(null); setMessage(null)
     try { await api(`/juntas/${juntaId}/usuarios/${row.id}/estado`, { method: "PATCH", body: jsonBody({ active: !row.active }) }); setMessage("Estado de cuenta actualizado"); resource.reload() }
-    catch (reason) { setError((reason as Error).message) } finally { setBusy(false) }
+    catch (reason) { avisarError("No se pudo cambiar el acceso", reason) } finally { setBusy(false) }
   }
-  return <div className="space-y-4 px-4 lg:px-6">
-    {root && <Tabs value={view} onValueChange={(value) => { setView(value); setSearch(""); setEditor(null) }}><TabsList><TabsTrigger value="members">Usuarios de esta junta</TabsTrigger><TabsTrigger value="global">Todas las cuentas</TabsTrigger></TabsList></Tabs>}
-    <div className="flex flex-wrap items-center gap-2"><InputGroup className="min-w-48 flex-1 sm:max-w-sm"><InputGroupAddon><SearchIcon /></InputGroupAddon><InputGroupInput aria-label="Buscar usuarios en esta página" placeholder="Buscar en esta página" value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup><span className="ml-auto text-sm text-muted-foreground">{filtered.length} usuarios en esta página</span>
-      {auth.can("usuarios.crear") && canAssign && <Button disabled={busy || roles.loading} onClick={() => open("create")}><PlusIcon />Nuevo usuario</Button>}
+  const [vistaLista, setVistaLista] = useState<"tarjetas" | "filas">(() => { try { return localStorage.getItem("vista-miembros") === "tarjetas" ? "tarjetas" : "filas" } catch { return "filas" } })
+  const cambiarVista = (v: "tarjetas" | "filas") => { setVistaLista(v); try { localStorage.setItem("vista-miembros", v) } catch { /* sin almacenamiento: solo en esta sesión */ } }
+  const limpiarFiltros = () => { setSearch(""); setEstadoTab("todos"); setRolFiltro("todos") }
+  const rolesDe = (row: UserRow) => globalView ? <Badge variant="outline" className="gap-1">{row.superadmin ? <ShieldCheckIcon aria-hidden="true" /> : <UserIcon aria-hidden="true" />}{row.superadmin ? "Superadministrador" : "Usuario"}</Badge> : row.roleIds?.map((id) => <Badge key={id} variant="outline">{roles.roles.find((role) => role.id === id)?.name ?? `Rol #${id}`}</Badge>)
+  const menuFila = (row: UserRow) => {
+    const own = row.id === auth.session?.user.id
+    const editable = root || (!own && !row.superadmin)
+    const memberActions = !globalView && editable && (canAssign || auth.can("usuarios.editar"))
+    return (globalView || memberActions) ? <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" disabled={busy} aria-label={`Acciones de ${row.username}`}><EllipsisVerticalIcon /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+      {globalView && <DropdownMenuItem onSelect={() => open("account", row)}>Editar cuenta</DropdownMenuItem>}
+      {!globalView && canAssign && editable && <DropdownMenuItem onSelect={() => open("roles", row)}>{"Editar roles"}</DropdownMenuItem>}
+      {!globalView && editable && auth.can("usuarios.editar") && <DropdownMenuItem onSelect={() => open("account", row)}>Editar datos</DropdownMenuItem>}
+      {!globalView && editable && auth.can("usuarios.editar") && <DropdownMenuItem onSelect={() => { void toggleAccountState(row) }}>{row.active ? "Desactivar acceso" : "Activar acceso"}</DropdownMenuItem>}
+    </DropdownMenuContent></DropdownMenu> : null
+  }
+  return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+    {invitaciones && InvitacionesPanel ? <Suspense fallback={<p role="status">Cargando invitaciones…</p>}><InvitacionesPanel roles={assignable} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
+    <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{globalView ? "Todas las cuentas" : "Miembros de la junta"}</h1><p className="text-sm text-muted-foreground">{globalView ? "Cuentas de toda la plataforma." : `Personas con acceso a ${auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"}, con su rol y estado.`}</p></div>
+    {/* Banda de filtrado con rayado, igual que en el selector de juntas. */}
+    <div role="search" aria-label="Filtrar miembros" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 lg:px-6">
+        <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs"><InputGroupAddon><SearchIcon /></InputGroupAddon><InputGroupInput aria-label="Buscar usuarios en esta página" placeholder="Buscar en esta página" value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup>
+        <label htmlFor="orden-miembros" className="text-xs text-muted-foreground">Orden</label>
+        <Select value={orden ? `${orden.clave}-${orden.sentido}` : "defecto"} onValueChange={(v) => { if (v === "defecto") setOrden(null); else { const [clave, sentido] = v.split("-"); setOrden({ clave: clave as ClaveOrden, sentido: sentido as SentidoOrden }) } }}>
+          <SelectTrigger id="orden-miembros" className="w-44 bg-background"><ArrowDownAZIcon className="size-4" aria-hidden="true" /><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="defecto">Orden del servidor</SelectItem><SelectItem value="name-asc">Nombre A–Z</SelectItem><SelectItem value="name-desc">Nombre Z–A</SelectItem><SelectItem value="username-asc">Usuario A–Z</SelectItem><SelectItem value="active-desc">Activos primero</SelectItem></SelectContent>
+        </Select>
+        <label htmlFor="estado-miembros" className="text-xs text-muted-foreground">Estado</label>
+        <Select value={estadoTab} onValueChange={(v) => setEstadoTab(v as EstadoTab)}>
+          <SelectTrigger id="estado-miembros" className="w-40 bg-background"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="todos">Todos ({conteo.todos})</SelectItem><SelectItem value="activos">Activos ({conteo.activos})</SelectItem><SelectItem value="inactivos">Inactivos ({conteo.inactivos})</SelectItem></SelectContent>
+        </Select>
+        {!globalView && <><label htmlFor="rol-miembros" className="text-xs text-muted-foreground">Rol</label>
+          <Select value={rolFiltro} onValueChange={setRolFiltro}>
+            <SelectTrigger id="rol-miembros" className="w-44 bg-background"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="todos">Todos los roles</SelectItem>{roles.allowedRoles.map((role) => <SelectItem key={role.id} value={String(role.id)}>{role.name}</SelectItem>)}</SelectContent>
+          </Select></>}
+        {auth.can("usuarios.crear") && canAssign && <Button disabled={busy || roles.loading} onClick={() => open("create")}><PlusIcon />Nuevo usuario</Button>}
+        <ToggleGroup type="single" variant="outline" value={vistaLista} onValueChange={(v) => { if (v) cambiarVista(v as "tarjetas" | "filas") }} aria-label="Tipo de vista" className="ml-auto bg-background">
+          <ToggleGroupItem value="tarjetas" aria-label="Vista de tarjetas"><LayoutGridIcon /></ToggleGroupItem>
+          <ToggleGroupItem value="filas" aria-label="Vista de filas"><ListIcon /></ToggleGroupItem>
+        </ToggleGroup>
+      </div>
     </div>
-    {message && <p role="status" className="text-success">{message}</p>}{(error || resource.error || roles.error) && <div role="alert" className="space-y-2"><p className="text-destructive">{error || resource.error || roles.error}</p><Button variant="outline" onClick={reload}>Reintentar</Button></div>}
+    {(error || resource.error || roles.error) && <div role="alert" className="space-y-2"><p className="text-destructive">{error || resource.error || roles.error}</p><Button variant="outline" onClick={reload}>Reintentar</Button></div>}
     {!globalView && !auth.juntaId && <p>Seleccioná una junta activa para consultar sus usuarios.</p>}
-    <Card className="py-0"><CardContent className="p-0"><Table><TableHeader><TableRow><TableHead>Usuario</TableHead><TableHead>Nombre de usuario</TableHead><TableHead>{globalView ? "Perfil" : "Roles"}</TableHead><TableHead>{"Estado de cuenta"}</TableHead><TableHead>Acciones</TableHead></TableRow></TableHeader><TableBody>
-      {resource.loading ? <TableRow><TableCell colSpan={5} role="status">Cargando usuarios…</TableCell></TableRow> : filtered.map((row) => {
-        const own = row.id === auth.session?.user.id
-        const editable = root || (!own && !row.superadmin)
-        const memberActions = !globalView && editable && (canAssign || auth.can("usuarios.editar"))
-        return <TableRow key={row.id}><TableCell><div className="flex items-center gap-3"><Avatar><AvatarFallback>{row.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar><div><p className="font-medium">{row.name}</p><p className="text-xs text-muted-foreground">{row.email}</p></div></div></TableCell><TableCell>{row.username}</TableCell>
-          <TableCell><div className="flex flex-wrap gap-1">{globalView ? <Badge variant="outline">{row.superadmin ? "Superadministrador" : "Usuario"}</Badge> : row.roleIds?.map((id) => <Badge key={id} variant="outline">{roles.roles.find((role) => role.id === id)?.name ?? `Rol #${id}`}</Badge>)}</div></TableCell>
-          <TableCell><Badge variant={row.active ? "default" : "secondary"}>{row.active ? "Activa" : "Inactiva"}</Badge></TableCell>
-          <TableCell>{(globalView || memberActions) && <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" disabled={busy} aria-label={`Acciones de ${row.username}`}><EllipsisVerticalIcon /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-            {globalView && <DropdownMenuItem onSelect={() => open("account", row)}>Editar cuenta</DropdownMenuItem>}
-            {!globalView && canAssign && editable && <DropdownMenuItem onSelect={() => open("roles", row)}>{"Editar roles"}</DropdownMenuItem>}
-            {!globalView && editable && auth.can("usuarios.editar") && <DropdownMenuItem onSelect={() => open("account", row)}>Editar datos</DropdownMenuItem>}
-            {!globalView && editable && auth.can("usuarios.editar") && <DropdownMenuItem onSelect={() => { void toggleAccountState(row) }}>{row.active ? "Desactivar acceso" : "Activar acceso"}</DropdownMenuItem>}
-          </DropdownMenuContent></DropdownMenu>}</TableCell>
-        </TableRow>
-      })}
-      {!resource.loading && !filtered.length && <TableRow><TableCell colSpan={5}>No se encontraron usuarios.</TableCell></TableRow>}
-    </TableBody></Table></CardContent></Card>
-    <div className="flex items-center justify-end gap-3"><Button variant="outline" disabled={resource.loading || offset === 0} onClick={() => setPaging({ key: contextKey, offset: Math.max(0, offset - 25) })}>Anterior</Button><span className="text-sm">Página {Math.floor(offset / 25) + 1}</span><Button variant="outline" disabled={resource.loading || rows.length < 25} onClick={() => setPaging({ key: contextKey, offset: offset + 25 })}>Siguiente</Button></div>
+    {resource.loading ? <p role="status" className="rounded-xl border p-4 text-sm">Cargando usuarios…</p> : visibles.length === 0 ? <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Probá con otra búsqueda o cambiá los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} /> : vistaLista === "tarjetas" ? (visibles.length ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visibles.map((row) => <Card key={row.id} className={`group/miembro relative gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${row.active ? "bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40" : "bg-card/60 opacity-80"}`}>
+      <UserIcon aria-hidden="true" strokeWidth={1.25} className={`pointer-events-none absolute -right-8 -bottom-10 size-48 rotate-[18deg] fill-current transition-transform duration-500 group-hover/miembro:rotate-[10deg] group-hover/miembro:scale-110 ${row.active ? "text-primary opacity-[0.09]" : "text-muted-foreground opacity-[0.06]"}`} />
+      <CardContent className="relative flex min-h-48 flex-col justify-between gap-5 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <Badge variant={row.active ? "default" : "secondary"} className="gap-1">{row.active ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{row.active ? "Activa" : "Inactiva"}</Badge>
+          {menuFila(row)}
+        </div>
+        <div className="flex items-center gap-3"><Avatar className="size-12"><AvatarFallback>{row.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0"><h2 className="truncate text-lg leading-tight font-semibold tracking-tight">{row.name}</h2><p className="truncate text-sm text-muted-foreground">{row.email}</p><p className="truncate font-mono text-xs text-muted-foreground">@{row.username}</p></div></div>
+        <div className="flex flex-wrap gap-1 border-t pt-3">{rolesDe(row)}</div>
+      </CardContent>
+    </Card>)}</div> : <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Probá con otra búsqueda o cambiá los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} />) : <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">{globalView ? "Cuentas" : "Miembros"} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{visibles.length}</span></div>
+      <Table><TableHeader><TableRow>
+      <EncabezadoOrdenable etiqueta="Usuario" sentido={sentidoDe("name")} onOrdenar={() => alternar("name")} />
+      <EncabezadoOrdenable etiqueta="Nombre de usuario" sentido={sentidoDe("username")} onOrdenar={() => alternar("username")} />
+      <TableHead>{globalView ? "Perfil" : "Roles"}</TableHead>
+      <EncabezadoOrdenable etiqueta="Estado de cuenta" sentido={sentidoDe("active")} onOrdenar={() => alternar("active")} />
+      <TableHead>Acciones</TableHead></TableRow></TableHeader><TableBody>
+      {visibles.map((row) => <TableRow key={row.id}><TableCell><div className="flex items-center gap-3"><Avatar><AvatarFallback>{row.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar><div><p className="font-medium">{row.name}</p><p className="text-xs text-muted-foreground">{row.email}</p></div></div></TableCell><TableCell className="font-mono text-sm">{row.username}</TableCell>
+        <TableCell><div className="flex flex-wrap gap-1">{rolesDe(row)}</div></TableCell>
+        <TableCell><Badge variant={row.active ? "default" : "secondary"} className="gap-1">{row.active ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{row.active ? "Activa" : "Inactiva"}</Badge></TableCell>
+        <TableCell>{menuFila(row)}</TableCell>
+      </TableRow>)}
+    </TableBody></Table></div>}
+    <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><p className="text-muted-foreground">{visibles.length} usuarios en esta página</p><div className="flex items-center gap-3"><Button variant="outline" disabled={resource.loading || offset === 0} onClick={() => setPaging({ key: contextKey, offset: Math.max(0, offset - 25) })}><ChevronLeftIcon />Anterior</Button><span className="font-medium">Página {Math.floor(offset / 25) + 1}</span><Button variant="outline" disabled={resource.loading || rows.length < 25} onClick={() => setPaging({ key: contextKey, offset: offset + 25 })}>Siguiente<ChevronRightIcon /></Button></div></div>
+    </>}
     {editor && editor.juntaId === auth.juntaId && <UsuarioDrawer key={`${contextKey}:${editor.mode}:${editor.row?.id ?? "new"}`} open onOpenChange={(value) => { if (!value) setEditor(null) }} usuario={editor.row} mode={editor.mode} roles={assignable} onGuardar={async (value) => {
-      if (editor.mode === "create") await api(`/juntas/${editor.juntaId}/usuarios`, { method: "POST", body: jsonBody({ firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, password: value.password, roleIds: value.roleIds }) })
+      if (editor.mode === "create") await api(`/juntas/${editor.juntaId}/usuarios`, { method: "POST", body: jsonBody({ ...(value.dni ? {dni:value.dni} : {}), firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, password: value.password, roleIds: value.roleIds }) })
       else if (editor.mode === "roles") await api(`/juntas/${editor.juntaId}/usuarios/${editor.row!.id}/roles`, { method: "PUT", body: jsonBody({ roleIds: value.roleIds }) })
-      else await api(globalView ? `/usuarios/${editor.row!.id}` : `/juntas/${editor.juntaId}/usuarios/${editor.row!.id}`, { method: "PATCH", body: jsonBody({ firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, active: value.active }) })
+      else await api(globalView ? `/usuarios/${editor.row!.id}` : `/juntas/${editor.juntaId}/usuarios/${editor.row!.id}`, { method: "PATCH", body: jsonBody({ ...(value.dni ? {dni:value.dni} : {}), firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, active: value.active }) })
       setMessage(editor.mode === "create" ? "Usuario registrado. Deberá cambiar su contraseña en el primer ingreso." : "Cambios guardados")
       reload()
     }} />}

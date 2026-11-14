@@ -1,7 +1,7 @@
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors/app-error.js';
-import { createProtectedRouter } from '../../http/protected-route.js';
+import { errorResponseSchema } from '../../errors/error-schema.js';
 import type { SecurityService } from '../../security/service.js';
 import type { SecurityTx, User } from '../../security/repository.js';
 import { JuntasService } from './juntas.service.js';
@@ -19,6 +19,7 @@ import { sectorSchema,updateSectorSchema,calleSchema,updateCalleSchema,tipoTarif
 
 const params = z.strictObject({juntaId:resourceId,registroId:resourceId.optional()});
 const filter = z.strictObject({sectorId:resourceId.optional(),tipoTarifaId:resourceId.optional()});
+const empty = z.strictObject({});
 const nullableText = z.string().nullable();
 const juntaResponse=z.object({id:z.number(),nombre:z.string(),direccion:nullableText,personeriaJuridica:nullableText,telefono:nullableText,correo:nullableText,logoBase64:nullableText,activa:z.boolean(),fechaCreacion:z.string()});
 const sectorResponse=z.object({sectorId:z.number(),juntaId:z.number(),nombre:z.string(),activo:z.boolean()});
@@ -27,34 +28,57 @@ const tipoResponse=z.object({tipoTarifaId:z.number(),juntaId:z.number(),codigo:z
 const tarifaResponse=z.object({tarifaId:z.number(),juntaId:z.number(),tipoTarifaId:z.number(),montoMensual:z.number(),vigenteDesde:z.string(),vigenteHasta:nullableText,tipoTarifaNombre:z.string()});
 const nuevoTipoSchema=tipoTarifaSchema.extend({tarifaInicial:z.strictObject({montoMensual:moneySchema.refine(v=>Number(v)>0,'El monto debe ser positivo'),vigenteDesde:z.iso.date()}).optional()});
 const configResponse=z.object({mesesSuspension:z.number(),diaVencimientoMes:z.number(),moneda:z.literal('HNL'),costoReconexion:z.string(),costoPegue:z.string()});
+const errors={400:errorResponseSchema,401:errorResponseSchema,403:errorResponseSchema,404:errorResponseSchema,409:errorResponseSchema,429:errorResponseSchema,500:errorResponseSchema};
+function parsed<T>(schema:z.ZodType<T>,value:unknown):T {
+ const result=schema.safeParse(value);if(!result.success) throw new AppError('VALIDATION_ERROR','Datos invalidos',result.error.issues.map(i=>({path:i.path.join('.'),message:i.message})));return result.data;
+}
 type Services={juntas:JuntasService;config:ConfiguracionService;catalogos:CatalogosService;distribucion:DistribucionService};
 export async function registerSprint1(app:FastifyInstance,service:SecurityService) {
  await app.register(async api=>{
-  const protectedRoute=createProtectedRouter<Services>(api,service,tx=>({juntas:new JuntasService(new PostgresJuntasRepository(tx.connection)),config:new ConfiguracionService(new PostgresConfiguracionRepository(tx.connection)),catalogos:new CatalogosService(new PostgresCatalogosRepository(tx.connection)),distribucion:new DistribucionService(new PostgresDistribucionRepository(tx.connection))}));
+  api.addHook('onSend',async(_req,reply)=>{reply.header('Cache-Control','no-store');});
   function route<B,Q>(options:{
    method:HTTPMethods;url:string;permission:string;summary:string;body?:z.ZodType<B>;query?:z.ZodType<Q>;response:z.ZodType;
    rootOnly?:boolean;status?:number;table?:string;action?:string;
    work:(services:Services,p:{juntaId?:number;registroId?:number},body:B,query:Q,tx:SecurityTx,actor:User)=>Promise<unknown>;
   }) {
+   const status=options.status??200;
    const routeParams=options.url.includes(':registroId')?params.required({registroId:true}):params.omit({registroId:true});
-   const table=options.table,action=options.action;
-   protectedRoute<B,Q>({method:options.method,url:options.url,permission:options.permission,summary:options.summary,tag:table==='bitacora'?'Bitacora':'Juntas y catalogos',
-    ...(options.url.includes(':')?{params:routeParams}:{}),...(options.body?{body:options.body}:{}),...(options.query?{query:options.query}:{}),
-    response:options.response,...(options.rootOnly?{rootOnly:true}:{}),...(options.status?{status:options.status}:{}),
-    ...(action?{audit:(value,p,body)=>{
-     const record=value as Record<string,unknown>|undefined;
-     const key={juntas:'id',sectores:'sectorId',calles:'calleId',tipos_tarifa:'tipoTarifaId',tarifas:'tarifaId',distribucion_programada:'distribucionId'}[table!]??'id';
-     const id=p.registroId??(table==='juntas'?p.juntaId:undefined)??Number(record?.[key]);
-     const juntaId=p.juntaId??(table==='juntas'?id!:null);
-     return {table:table!,action,recordId:Number.isFinite(id)?id!:null,juntaId,module:table==='juntas'?'juntas':'catalogos',detail:{fields:body && typeof body==='object'?Object.keys(body):[]}};
-    }}:{}),
-    work:async(services,p,body,query,tx,actor)=>{
-     if(table==='juntas' && body && typeof body==='object' && 'activa' in body && body.activa!==undefined && !actor.superadmin) throw new AppError('FORBIDDEN','Solo superadmin cambia el estado de juntas');
-     if(table==='juntas' && action && p.juntaId===actor.juntaId && body && typeof body==='object' && 'activa' in body && body.activa===false) throw new AppError('CONFLICT','No puede desactivar la junta de su propia cuenta');
-     return options.work(services,p,body,query,tx,actor);
+   api.route({method:options.method,url:options.url,schema:{tags:[options.table==='bitacora'?'Bitacora':'Juntas y catalogos'],summary:options.summary,security:[{bearerAuth:[]}],
+    ...(options.url.includes(':')?{params:routeParams}:{}),querystring:options.query??empty,...(options.body?{body:options.body}:{}),response:{[status]:options.response,...errors}},
+    handler:async(request,reply)=>{
+     const auth=request.headers.authorization;
+     if(!auth || !/^Bearer [^\s]+$/.test(auth)) throw new AppError('UNAUTHORIZED','Se requiere un token de acceso');
+     const identity={...await service.identity(auth.slice(7)),ip:request.ip};
+     const p:{juntaId?:number;registroId?:number}=options.url.includes(':')?parsed(routeParams,request.params):{};
+     const body=options.body?parsed(options.body,request.body):undefined as B;
+     const query=(options.query?parsed(options.query,request.query):parsed(empty,request.query)) as Q;
+     const result=await service.withActor(identity,async(tx,actor)=>{
+      if(options.rootOnly && !actor.superadmin) throw new AppError('FORBIDDEN','Se requiere superadministracion');
+      if(p.juntaId!==undefined) {
+       if(!options.rootOnly) await tx.authorize(actor,p.juntaId,options.permission);
+       const target=(await tx.rows<{id:number}>('SELECT junta_id AS id FROM public.juntas WHERE junta_id=$1 FOR UPDATE',[p.juntaId]))[0];
+       if(!target) throw new AppError('NOT_FOUND','La junta no existe');
+      }
+      if(body && typeof body==='object' && 'juntaId' in body && body.juntaId!==undefined && body.juntaId!==p.juntaId) throw new AppError('BAD_REQUEST','La junta del cuerpo debe coincidir con la ruta');
+      if(options.table==='juntas' && body && typeof body==='object' && 'activa' in body && body.activa!==undefined && !actor.superadmin) throw new AppError('FORBIDDEN','Solo superadmin cambia el estado de juntas');
+      if(options.table==='juntas' && options.action && p.juntaId===actor.juntaId && body && typeof body==='object' && 'activa' in body && body.activa===false) throw new AppError('CONFLICT','No puede desactivar la junta de su propia cuenta');
+      const services={juntas:new JuntasService(new PostgresJuntasRepository(tx.connection)),config:new ConfiguracionService(new PostgresConfiguracionRepository(tx.connection)),catalogos:new CatalogosService(new PostgresCatalogosRepository(tx.connection)),distribucion:new DistribucionService(new PostgresDistribucionRepository(tx.connection))};
+      const value=await options.work(services,p,body as B,query,tx,actor);
+      if(options.action) {
+       const record=value as Record<string,unknown>|undefined;
+       const key={juntas:'id',sectores:'sectorId',calles:'calleId',tipos_tarifa:'tipoTarifaId',tarifas:'tarifaId',distribucion_programada:'distribucionId'}[options.table!]??'id';
+       const id=p.registroId??(options.table==='juntas'?p.juntaId:undefined)??Number(record?.[key]);
+       const juntaId=p.juntaId??(options.table==='juntas'?id:null);
+       await tx.audit(actor.id,juntaId,options.action,options.table!,Number.isFinite(id)?id:null,{fields:body && typeof body==='object'?Object.keys(body):[]},options.table==='juntas'?'juntas':'catalogos',request.ip);
+      }
+      return value;
+     });
+     return status===204?reply.code(status).send():reply.code(status).send(result);
     }});
   }
-  route({method:'POST',url:'/juntas',permission:'juntas.editar',summary:'Superadmin: crear junta',rootOnly:true,body:createJuntaSchema,response:juntaResponse,status:201,table:'juntas',action:'CREAR_JUNTA',work:(s,_p,b)=>s.juntas.create(b)});
+  route({method:'POST',url:'/juntas',permission:'juntas.editar',summary:'Superadmin: crear junta',rootOnly:true,body:createJuntaSchema,response:juntaResponse,status:201,table:'juntas',action:'CREAR_JUNTA',work:async(s,_p,b,_q,tx)=>{
+   const junta=await s.juntas.create(b); await tx.rows('SELECT public.sp_crear_roles_junta($1)',[junta.id]); return junta;
+  }});
   route({method:'GET',url:'/juntas/:juntaId',permission:'juntas.ver',summary:'Consultar junta autorizada',response:juntaResponse,work:(s,p)=>s.juntas.get(p.juntaId!)});
   route({method:'PATCH',url:'/juntas/:juntaId',permission:'juntas.editar',summary:'Editar datos de la junta',body:updateJuntaSchema,response:juntaResponse,table:'juntas',action:'EDITAR_JUNTA',work:async(s,p,b,_q,_tx,actor)=>{
    if(b.activa!==undefined && !actor.superadmin) throw new AppError('FORBIDDEN','Solo superadmin cambia el estado de juntas');return s.juntas.update(p.juntaId!,b);
@@ -101,7 +125,7 @@ export async function registerSprint1(app:FastifyInstance,service:SecurityServic
   route({method:'PATCH',url:'/juntas/:juntaId/calendario/:registroId',permission:'catalogos.editar',summary:'Editar turno programado',body:editarDistribucionSchema,response:distribucionResponse,table:'distribucion_programada',action:'EDITAR_TURNO',work:(s,p,b)=>s.distribucion.editar(p.juntaId!,p.registroId!,b)});
   route({method:'PATCH',url:'/juntas/:juntaId/calendario/:registroId/estado',permission:'catalogos.editar',summary:'Cancelar turno programado sin borrar historial',body:cancelarDistribucionSchema,response:distribucionResponse,table:'distribucion_programada',action:'CANCELAR_TURNO',work:(s,p)=>s.distribucion.cancelar(p.juntaId!,p.registroId!)});
   route({method:'POST',url:'/juntas/:juntaId/calendario/generar',permission:'catalogos.editar',summary:'Generar turnos con el ciclo DBA (repetición sin duplicados)',body:generarDistribucionSchema,response:z.object({generados:z.number().int().nonnegative()}),table:'distribucion_programada',action:'GENERAR_DISTRIBUCION',work:(s,p,b)=>s.distribucion.generar(p.juntaId!,b.desde,b.hasta)});
-  const auditQuery=z.strictObject({limit:z.coerce.number().int().min(1).max(100).default(25),offset:z.coerce.number().int().min(0).max(1000000).default(0),usuarioId:resourceId.optional(),accion:z.string().trim().min(1).max(40).optional(),tabla:z.string().trim().min(1).max(60).optional(),desde:z.iso.datetime({offset:true}).optional(),hasta:z.iso.datetime({offset:true}).optional()}).refine(q=>!q.desde||!q.hasta||Date.parse(q.hasta)>=Date.parse(q.desde),'Rango de fechas invalido');
+  const auditQuery=z.strictObject({limit:z.coerce.number().int().min(1).max(100).default(25),offset:z.coerce.number().int().min(0).max(1000000).default(0),usuarioId:resourceId.optional(),registroId:resourceId.optional(),accion:z.string().trim().min(1).max(40).optional(),tabla:z.string().trim().min(1).max(60).optional(),desde:z.iso.datetime({offset:true}).optional(),hasta:z.iso.datetime({offset:true}).optional()}).refine(q=>!q.desde||!q.hasta||Date.parse(q.hasta)>=Date.parse(q.desde),'Rango de fechas invalido');
   const auditResponse=z.array(z.object({id:z.string(),juntaId:z.number().nullable(),usuarioId:z.number().nullable(),accion:z.string(),tabla:nullableText,registroId:nullableText,fecha:z.string(),ipOrigen:nullableText,detalle:z.record(z.string(),z.unknown())}));
   for(const global of [false,true]) route({method:'GET',url:global?'/bitacora':'/juntas/:juntaId/bitacora',permission:'bitacora.ver',rootOnly:global,summary:global?'Superadmin: bitacora global':'Bitacora de la junta',query:auditQuery,response:auditResponse,table:'bitacora',work:async(_s,p,_b,q,tx)=>{
    const values:unknown[]=[];const conditions:string[]=[];
@@ -109,6 +133,7 @@ export async function registerSprint1(app:FastifyInstance,service:SecurityServic
    if(!global) condition('junta_id=?',p.juntaId);
    if(q.usuarioId!==undefined) condition('usuario_id=?',q.usuarioId);
    if(q.accion) condition('accion=?',q.accion);if(q.tabla) condition('tabla=?',q.tabla);
+   if(q.registroId!==undefined) condition('registro_id=?',q.registroId);
    if(q.desde) condition('fecha>=?',q.desde);if(q.hasta) condition('fecha<=?',q.hasta);
    values.push(q.limit,q.offset);
    return tx.rows(`SELECT bitacora_id::text AS id,junta_id AS "juntaId",usuario_id AS "usuarioId",accion,tabla,registro_id::text AS "registroId",fecha::text AS fecha,ip_origen AS "ipOrigen",

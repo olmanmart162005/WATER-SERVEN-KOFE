@@ -15,13 +15,10 @@ export const paginacion = {
 };
 
 /** Deja visibles solo los últimos 4 caracteres; 4 o menos se ocultan por completo. */
-export function maskDni(dni: string | null): string | null {
-  if (dni === null) return null;
+export function maskDni(dni: string): string {
   if (dni.length <= 4) return '*'.repeat(dni.length);
   return '*'.repeat(dni.length - 4) + dni.slice(-4);
 }
-
-export const conexionParams = z.strictObject({ juntaId: resourceId, conexionId: resourceId });
 
 export const morososQuery = z.strictObject({
   ...paginacion,
@@ -31,7 +28,7 @@ export const morososQuery = z.strictObject({
 });
 
 export const morosoItem = z.object({
-  conexionId: id, codigo: z.string(), abonadoId: id, dni: z.string().nullable(), nombreCompleto: z.string(),
+  conexionId: id, codigo: z.string(), abonadoId: id, dni: z.string(), nombreCompleto: z.string(),
   sector: z.string(), calle: z.string().nullable(), bloque: z.string().nullable(), numeroCasa: z.string().nullable(),
   estadoConexion: z.string(), mesesAdeudados: entero, deudaMensualidades: dinero, deudaOtros: dinero, deudaTotal: dinero,
   desdePeriodo: fecha.nullable(), hastaPeriodo: fecha.nullable(), umbralMeses: entero, candidataSuspension: z.boolean(),
@@ -57,18 +54,3 @@ export const suspensionItem = z.object({
 export type SuspensionItem = z.infer<typeof suspensionItem>;
 
 export const suspensionesResponse = z.object({ items: z.array(suspensionItem), total: entero });
-
-/** El body es opcional: sin payload equivale a {} (suspensión normal). */
-export const suspenderBody = z.preprocess(v => v ?? {}, z.strictObject({
-  motivo: z.string().trim().min(1).max(200).optional(),
-  forzar: z.boolean().optional(),
-}).refine(b => !b.forzar || b.motivo !== undefined, { message: 'La suspensión forzada requiere motivo', path: ['motivo'] }));
-export type SuspenderBody = z.infer<typeof suspenderBody>;
-
-export const suspenderResponse = z.object({ suspensionId: id });
-
-export const reconexionResponse = z.object({
-  reconectada: z.boolean(), mensualidadesAdeudadas: entero, deudaMensualidades: dinero,
-  cargoReconexionId: id.nullable(), saldoReconexion: dinero,
-});
-export type ReconexionResultado = z.infer<typeof reconexionResponse>;

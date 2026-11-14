@@ -1,12 +1,11 @@
 import { expect, it } from 'vitest';
-import { dinero, maskDni, morososQuery, suspenderBody, suspensionesQuery } from '../src/modules/cobros/cobros.schema.js';
+import { dinero, maskDni, morososQuery, suspensionesQuery } from '../src/modules/cobros/cobros.schema.js';
 
 it('maskDni deja solo los 4 últimos caracteres', () => {
   expect(maskDni('0801199012345')).toBe('*********2345');
   expect(maskDni('0801-1990-12345')).toBe('***********2345');
   expect(maskDni('1234')).toBe('****');
   expect(maskDni('12')).toBe('**');
-  expect(maskDni(null)).toBeNull();
 });
 
 it('paginación por defecto y límites', () => {
@@ -18,15 +17,6 @@ it('paginación por defecto y límites', () => {
   expect(morososQuery.parse({ candidataSuspension: 'false' }).candidataSuspension).toBe(false);
   expect(morososQuery.safeParse({ candidataSuspension: 'si' }).success).toBe(false);
   expect(suspensionesQuery.parse({ abiertas: 'false', conexionId: '7' })).toMatchObject({ abiertas: false, conexionId: 7, limit: 50, offset: 0 });
-});
-
-it('forzar exige motivo con texto', () => {
-  expect(suspenderBody.safeParse({ forzar: true }).success).toBe(false);
-  expect(suspenderBody.safeParse({ forzar: true, motivo: '   ' }).success).toBe(false);
-  expect(suspenderBody.safeParse({ forzar: true, motivo: 'Fuga reportada' }).success).toBe(true);
-  expect(suspenderBody.safeParse({}).success).toBe(true);
-  expect(suspenderBody.safeParse({ motivo: 'x'.repeat(201) }).success).toBe(false);
-  expect(suspenderBody.safeParse({ motivo: 'ok', extra: 1 }).success).toBe(false);
 });
 
 it('dinero exige dos decimales', () => {

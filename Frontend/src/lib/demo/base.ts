@@ -61,7 +61,7 @@ export type CalleDemo = { calleId: number; sectorId: number; nombre: string }
 export type TipoTarifaDemo = {
   tipoTarifaId: number; codigo: string; nombre: string; requiereTerceraEdad: boolean; requiereCisterna: boolean; monto: number
 }
-export type AbonadoDemo = { abonadoId: number; nombre: string; dni: string; fechaNacimiento: string }
+export type AbonadoDemo = { abonadoId: number; nombre: string; dni: string; correo: string; fechaNacimiento: string }
 export type ConexionDemo = {
   conexionId: number; codigo: string; abonadoId: number; sectorId: number; calleId: number | null
   bloque: string | null; numeroCasa: string | null; direccion: string; estado: EstadoConexionApi
@@ -93,14 +93,14 @@ export const TIPOS_TARIFA: TipoTarifaDemo[] = [
 ]
 
 export const ABONADOS: AbonadoDemo[] = [
-  { abonadoId: 1, nombre: "Rigoberto Mendoza", dni: "0801194804508", fechaNacimiento: "1948-03-14" },
-  { abonadoId: 2, nombre: "Marta Lizeth Zelaya", dni: "0801198512334", fechaNacimiento: "1985-07-02" },
-  { abonadoId: 3, nombre: "Dolores Banegas", dni: "0801195122171", fechaNacimiento: "1951-11-23" },
-  { abonadoId: 4, nombre: "Carlos Euceda", dni: "0801199030815", fechaNacimiento: "1990-01-30" },
-  { abonadoId: 5, nombre: "Sonia Pineda", dni: "0801197908162", fechaNacimiento: "1979-05-19" },
-  { abonadoId: 6, nombre: "Josefa Maradiaga", dni: "0801195606644", fechaNacimiento: "1956-09-08" },
-  { abonadoId: 7, nombre: "Luis Alonzo Reyes", dni: "0801198811203", fechaNacimiento: "1988-12-11" },
-  { abonadoId: 8, nombre: "Ana Cecilia Flores", dni: "0801197302987", fechaNacimiento: "1973-04-27" },
+  { abonadoId: 1, correo: "abonado1@example.test", nombre: "Rigoberto Mendoza", dni: "0801194804508", fechaNacimiento: "1948-03-14" },
+  { abonadoId: 2, correo: "abonado2@example.test", nombre: "Marta Lizeth Zelaya", dni: "0801198512334", fechaNacimiento: "1985-07-02" },
+  { abonadoId: 3, correo: "abonado3@example.test", nombre: "Dolores Banegas", dni: "0801195122171", fechaNacimiento: "1951-11-23" },
+  { abonadoId: 4, correo: "abonado4@example.test", nombre: "Carlos Euceda", dni: "0801199030815", fechaNacimiento: "1990-01-30" },
+  { abonadoId: 5, correo: "abonado5@example.test", nombre: "Sonia Pineda", dni: "0801197908162", fechaNacimiento: "1979-05-19" },
+  { abonadoId: 6, correo: "abonado6@example.test", nombre: "Josefa Maradiaga", dni: "0801195606644", fechaNacimiento: "1956-09-08" },
+  { abonadoId: 7, correo: "abonado7@example.test", nombre: "Luis Alonzo Reyes", dni: "0801198811203", fechaNacimiento: "1988-12-11" },
+  { abonadoId: 8, correo: "abonado8@example.test", nombre: "Ana Cecilia Flores", dni: "0801197302987", fechaNacimiento: "1973-04-27" },
 ]
 
 export const CONEXIONES: ConexionDemo[] = [

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { FormDrawer } from "@/components/catalogo-drawers"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -54,7 +54,7 @@ export function CuentaDrawer({ open, onOpenChange, cuenta, esDemo }: {
             : demoOpsFinanzas!.crearCuenta(estado, { ...datos, saldoInicial: aDinero(saldo) ?? "0.00" })),
         })
         if (esDemo) avisarDemo()
-        else toast.success(cuenta ? "Cuenta actualizada" : "Cuenta creada")
+        else avisarExito(cuenta ? "Cuenta actualizada" : "Cuenta creada")
       }}
     >
       <Field>

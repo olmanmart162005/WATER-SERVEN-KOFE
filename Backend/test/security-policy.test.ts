@@ -1,16 +1,22 @@
 import { expect, it } from 'vitest';
-import { administrationPermissions, permissionsForRole } from '../src/security/policy.js';
-it('V23: solo códigos exactos de administración conceden privilegios', () => {
-  expect(permissionsForRole('superadmin', 1)).toEqual(administrationPermissions);
-  expect(permissionsForRole('admin_j2', 2)).toEqual(administrationPermissions);
-  for (const code of ['admin_j1', 'admin_j02', 'superadmin_extra', 'SUPERADMIN', 'tesorero_j2', 'secretario_j2', 'fontanero_j2', 'cobrador_j2', 'desconocido']) {
-    expect(permissionsForRole(code, 2), code).toEqual([]);
-  }
+import { administrationPermissions, knownPermissions, operationPermissions } from '../src/security/policy.js';
+
+it('S2: los permisos operativos se suman a los de administración sin duplicados', () => {
+  expect(knownPermissions).toEqual([...administrationPermissions, ...operationPermissions]);
+  expect(new Set(knownPermissions).size).toBe(knownPermissions.length);
+  expect(operationPermissions).toEqual(expect.arrayContaining([
+    'abonados.ver', 'abonados.crear', 'abonados.editar',
+    'conexiones.ver', 'conexiones.crear', 'conexiones.editar', 'conexiones.estado',
+    'cobros.ver', 'cobros.editar', 'cobros.verificar', 'cobros.anular', 'cobros.suspender',
+    'finanzas.ver', 'finanzas.editar', 'servicio.ver', 'servicio.editar',
+  ]));
 });
-it('cobros: admin y superadmin reciben cobros.ver y cobros.suspender; otros roles nada', () => {
-  for (const [code, junta] of [['superadmin', 1], ['admin_j2', 2]] as const) {
-    expect(permissionsForRole(code, junta)).toEqual(expect.arrayContaining(['cobros.ver', 'cobros.suspender']));
-  }
-  expect(permissionsForRole('tesorero_j1', 1)).toEqual([]);
-  expect(permissionsForRole('admin_j2', 1)).toEqual([]);
+
+it('S2: todo permiso sigue el formato modulo.accion', () => {
+  for (const permission of knownPermissions) expect(permission).toMatch(/^[a-z]+\.[a-z_]+$/);
+});
+
+it('E1: catálogo de 29 permisos, sin grupos retirados', () => {
+  expect(knownPermissions).toHaveLength(29);
+  expect(knownPermissions.some(code => /^(cargos|pagos|mensualidades)\./.test(code))).toBe(false);
 });

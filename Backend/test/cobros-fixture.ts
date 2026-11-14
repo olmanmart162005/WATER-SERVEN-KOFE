@@ -12,7 +12,7 @@ async function one<T>(db: PGlite, sql: string, args: unknown[]): Promise<T> {
  * una por cada mes anterior al mes actual de fn_hoy().
  */
 export async function seedConexion(db: PGlite, o: {
-  juntaId: number; sector?: string; codigo: string; mesesVencidos: number; dni?: string | null; nombre?: string;
+  juntaId: number; sector?: string; codigo: string; mesesVencidos: number; dni?: string; nombre?: string;
 }): Promise<{ conexionId: number; abonadoId: number; sectorId: number }> {
   const tipo = (await db.query<{ id: number }>(
     `SELECT tipo_tarifa_id AS id FROM tipos_tarifa WHERE junta_id=$1 AND estado='activo' AND NOT requiere_tercera_edad AND NOT requiere_cisterna`,
@@ -22,8 +22,8 @@ export async function seedConexion(db: PGlite, o: {
   const sector = (await db.query<{ id: number }>('SELECT sector_id AS id FROM sectores WHERE junta_id=$1 AND nombre=$2', [o.juntaId, sectorNombre])).rows[0]
     ?? await one<{ id: number }>(db, 'INSERT INTO sectores(junta_id,nombre) VALUES($1,$2) RETURNING sector_id AS id', [o.juntaId, sectorNombre]);
   const abonado = await one<{ id: number }>(db,
-    `INSERT INTO abonados(junta_id,tipo_tarifa_id,dni,primer_nombre,primer_apellido) VALUES($1,$2,$3,$4,'Prueba') RETURNING abonado_id AS id`,
-    [o.juntaId, tipo.id, o.dni === undefined ? `0801${o.codigo.replace(/\D/g, '').padStart(9, '0')}` : o.dni, o.nombre ?? `Abonado ${o.codigo}`]);
+    `INSERT INTO abonados(junta_id,tipo_tarifa_id,dni,correo,primer_nombre,primer_apellido) VALUES($1,$2,$3,$5,$4,'Prueba') RETURNING abonado_id AS id`,
+    [o.juntaId, tipo.id, o.dni ?? `0801${o.codigo.replace(/\D/g, '').padStart(9, '0')}`, o.nombre ?? `Abonado ${o.codigo}`, `${o.codigo.toLowerCase()}@example.test`]);
   const conexion = await one<{ id: number }>(db,
     `INSERT INTO conexiones(junta_id,sector_id,abonado_id,codigo,direccion,estado,fecha_solicitud,fecha_alta)
      VALUES($1,$2,$3,$4,'Dirección de prueba','activa',date '2020-01-01',date '2020-01-02') RETURNING conexion_id AS id`,

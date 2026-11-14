@@ -1,5 +1,5 @@
 import { databaseUrl, databaseTarget } from '../../scripts/database-target.mjs';
-import { inspectSecuritySchema } from './schema-readiness.js';
+import { inspectSecuritySchema,permissionCatalogError } from './schema-readiness.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -27,7 +27,8 @@ const settingsSchema = z.object({
 export async function createSecurityRuntime(env: NodeJS.ProcessEnv, allowedOrigins: string[]): Promise<{ runtime: SecurityRuntime; close: () => Promise<void> } | undefined> {
   const selected = databaseUrl(env, false, false);
   if (!selected && !env.JWT_SECRET) {
-    if (env.NODE_ENV === 'production') throw new Error('Producción requiere DATABASE_URL_PROD y JWT_SECRET');
+    if (env.NODE_ENV === 'production') throw new Error(`Producción requiere ${databaseTarget(env).pooledKey} y JWT_SECRET`);
+    if (env.DB_TARGET) databaseUrl(env);
     return undefined;
   }
   if (!selected) databaseUrl(env);
@@ -48,8 +49,9 @@ export async function createSecurityRuntime(env: NodeJS.ProcessEnv, allowedOrigi
   try {
     const readiness = await inspectSecuritySchema(pool);
     if (!readiness.ready) throw new Error(readiness.pending.join(', '));
-  } catch {
+  } catch (error) {
     await pool.end();
+    if (error instanceof Error && error.message===permissionCatalogError) throw error;
     throw new Error(`Seguridad requiere el esquema DBA vigente y acceso a ${databaseTarget(env).environment}. Ejecutá npm run security:check.`);
   }
   const transport = config.SMTP_HOST ? nodemailer.createTransport({

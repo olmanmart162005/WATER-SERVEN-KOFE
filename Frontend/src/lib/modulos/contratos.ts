@@ -66,7 +66,8 @@ export const pagoPorVerificarSchema = z.object({
   referenciaComprobante: z.string().nullable(), total: dinero, conexion: z.string(), diasPendiente: entero,
 })
 export type PagoPorVerificar = z.infer<typeof pagoPorVerificarSchema>
-export const pagosPorVerificarRespuestaSchema = lista(pagoPorVerificarSchema)
+const resumenPagos=z.object({cantidad:entero,total:dinero})
+export const pagosPorVerificarRespuestaSchema = lista(pagoPorVerificarSchema).extend({resumen:resumenPagos.extend({depositos:resumenPagos,transferencias:resumenPagos})})
 export type PagosPorVerificarRespuesta = z.infer<typeof pagosPorVerificarRespuestaSchema>
 
 export const morosoSchema = z.object({

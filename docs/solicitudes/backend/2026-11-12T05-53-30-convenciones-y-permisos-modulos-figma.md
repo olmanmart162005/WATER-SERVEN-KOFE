@@ -3,7 +3,8 @@
 - De (área / persona): Frontend
 - Para (área): Backend
 - Urgencia: media
-- Estado: pendiente
+- Estado: atendida
+- Resolución: 2026-11-13 — implementado localmente por Backend (sin commit; CI y QA pendientes); falta el consumo en Frontend.
 
 > Documento base. Las solicitudes `contratos-cobros`, `contratos-finanzas`, `contratos-tarifa-por-conexion` y `contratos-servicio` (mismo día) lo referencian. Todo es **borrador v1**: Frontend ajusta o anexa campos al construir cada pantalla y lo deja anotado aquí o en la solicitud correspondiente.
 

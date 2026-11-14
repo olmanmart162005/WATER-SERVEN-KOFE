@@ -49,7 +49,7 @@ Crear `Backend/.env` a partir de [Backend/.env.example](../Backend/.env.example)
 | `SMTP_USER`, `SMTP_PASSWORD` | Configurar ambos o ninguno, según el proveedor |
 | `SMTP_FROM` | Remitente; producción exige uno válido y un servidor SMTP |
 
-**Selección actual:** `NODE_ENV=development/test` usa DEV; `production` usa PROD. Nunca sustituye una conexión por la del otro entorno. Las conexiones directa y con pooling deben corresponder a la misma rama Neon. La selección QA independiente está pendiente; no basta con agregar una variable QA al `.env`.
+**Selección actual:** `DB_TARGET=dev|qa|prod` elige el destino de datos. Si se omite, `NODE_ENV=development/test` usa DEV y `production` usa PROD como antes. Nunca sustituye una conexión por la de otro destino, ni una agrupada por una directa. Las conexiones directa y con pooling deben corresponder a la misma base autorizada. Ver la configuración completa de despliegue más abajo.
 
 Para la web local conectada a Neon development:
 
@@ -101,7 +101,7 @@ Development: [Swagger](http://localhost:3000/docs/), [OpenAPI JSON](http://local
 
 `src/app.ts` configura Fastify, Zod, errores, CORS y OpenAPI. `src/security/routes.ts` registra seguridad y el módulo integrado `src/modules/juntas/integrated.routes.ts`. Este último ejecuta los servicios y repositorios adaptados usando la conexión de la transacción autenticada. Las fábricas de rutas anteriores permanecen para pruebas aisladas/referencia y no se montan en el servidor principal.
 
-Las rutas siguientes conservan su prefijo actual. **El prefijo `/api` es una propuesta de despliegue, todavía no está implementado.**
+Las rutas siguientes se muestran sin prefijo. `API_PREFIX` permite montarlas bajo `/api` u otro prefijo configurado; también mueve OpenAPI y el path de la cookie. `/health` permanece siempre en la raíz. Sin esa variable se conservan las rutas actuales.
 
 ### Autenticación, usuarios y roles
 
@@ -121,13 +121,15 @@ Las rutas siguientes conservan su prefijo actual. **El prefijo `/api` es una pro
 | `PATCH /juntas/:juntaId/usuarios/:usuarioId/estado` | `{active}`; estado y revocación de sesiones |
 | `PUT /juntas/:juntaId/usuarios/:usuarioId/roles` | `{roleIds}`; roles activos de la misma junta |
 | `GET /juntas/:juntaId/roles` | Catálogo local y capacidades |
-| `GET/POST /roles`, `PUT /roles/:rolId` | Catálogo por junta exclusivo de superadmin |
-| `GET /permisos` | Política fija de solo lectura, exclusiva de superadmin |
+| `GET /roles` | Catálogo global exclusivo de superadmin |
+| `POST /roles`, `PUT /roles/:rolId`, `PATCH /roles/:rolId/estado` | Superadmin o administrador exacto de su junta, con el permiso correspondiente |
+| `PUT /roles/:rolId/permisos` | Reemplazo idempotente de asignaciones sin escalada ni edición de roles propios |
+| `GET /permisos` | Catálogo de BD de solo lectura; superadmin o cuenta con roles.ver |
 | `GET /usuarios`, `PATCH /usuarios/:usuarioId` | Cuentas globales, exclusivo de superadmin |
 
-Crear cuenta requiere `username,email,firstName,lastName,password,roleIds`; `middleName` y `secondLastName` son opcionales. Las respuestas incluyen nombres separados, `name` compuesto y `juntaId`. No se acepta una bandera `superadmin` ni cambiar la junta de una cuenta.
+Crear cuenta requiere `dni,username,email,firstName,lastName,password,roleIds`; `middleName` y `secondLastName` son opcionales. DNI exige 13 dígitos y las respuestas lo enmascaran. Las respuestas incluyen nombres separados, `name` compuesto y `juntaId`. No se acepta una bandera `superadmin` ni cambiar la junta de una cuenta.
 
-Crear/editar un rol requiere `juntaId,code,name,description?`. Código y junta son inmutables al editar. No existen rutas de membresías compartidas, whitelist ni creación/edición de permisos. Un código nuevo desconocido no recibe privilegios. Los listados paginados de usuarios usan `limit` (1–100; inicial 25) y `offset`.
+Crear/editar un rol requiere `juntaId,code,name,description?`. Código y junta son inmutables al editar. No existen rutas de membresías compartidas ni de alta/edición de códigos del catálogo; sus asignaciones se reemplazan en `PUT /roles/:rolId/permisos` con `{permisos}`. Un rol nuevo nace sin permisos. Los listados paginados de usuarios usan `limit` (1–100; inicial 25) y `offset`.
 
 ### Juntas, configuración, catálogos y bitácora
 
@@ -218,23 +220,25 @@ Para rutas nuevas, declarar esquemas Zod de entrada/respuesta, usar `AppError` y
 
 ## Seguridad y autorización
 
-Una cuenta pertenece a una junta mediante `usuarios.junta_id`. Los roles pertenecen a una junta y `usuarios_roles` tiene FK compuestas para impedir asignaciones cruzadas. No hay cuentas compartidas entre juntas ni catálogo de permisos mutable en BD.
+Una cuenta pertenece a una junta mediante `usuarios.junta_id`. Los roles pertenecen a una junta y `usuarios_roles` tiene FK compuestas para impedir asignaciones cruzadas. El catálogo `permisos` tiene códigos fijos y `roles_permisos` contiene las asignaciones editables autorizadas. No hay cuentas compartidas entre juntas.
 
 | Operación | Superadmin exacto | `admin_jN` de su junta | Otros códigos |
 | --- | --- | --- | --- |
 | Perfil propio y cambio de contraseña | Sí | Sí | Sí |
-| Usuarios y asignación de roles | Global | Su junta activa | No |
-| Crear/editar catálogo de roles | Sí | No | No |
-| Datos de juntas, configuración y catálogos | Juntas activas | Su junta activa | No |
+| Usuarios y asignación de roles | Global | Su junta y permisos, sin escalada | Según permisos asignados, sin escalada |
+| Crear/editar roles y sus permisos | Sí, con protecciones | Su junta y permiso correspondiente | No |
+| Datos de juntas, configuración y catálogos | Juntas activas | Según permisos de su junta | Según permisos asignados |
 | Crear/cambiar estado de juntas | Sí | No | No |
-| Bitácora de junta | Juntas activas | Su junta activa | No |
+| Bitácora de junta | Juntas activas | Con bitacora.ver | Con bitacora.ver |
 | Bitácora global | Sí | No | No |
 
-La política de [policy.ts](../Backend/src/security/policy.ts) reconoce códigos exactos y roles activos; un rol desconocido no concede acceso administrativo. Sus capacidades son `usuarios.ver`, `usuarios.crear`, `usuarios.editar`, `usuarios.asignar_roles`, `roles.ver`, `juntas.ver`, `juntas.editar`, `catalogos.ver`, `catalogos.editar`, `bitacora.ver`. Las operaciones exclusivas de superadmin añaden esa comprobación en el servidor.
+El catálogo único de [policy.ts](../Backend/src/security/policy.ts) contiene los 29 códigos. La guardia obtiene de BD la unión de permisos de roles activos en cada petición; un rol sin asignaciones concede cero. Solo `superadmin` exacto recibe todo el catálogo por su identidad. Las operaciones exclusivas de superadmin añaden esa comprobación en el servidor.
+
+Crear o reasignar usuarios no permite conceder un rol con permisos superiores a los del actor ni delegar la identidad administrativa desde un rol delegado. Reiniciar contraseña, cambiar correo o modificar una cuenta superior también se rechaza; se consideran sus roles inactivos para impedir apropiación al reactivar. El administrador o superadmin exacto conserva las operaciones permitidas por su ámbito y capacidades.
 
 Admin no modifica su propio acceso ni cuentas superadmin y no asigna superadmin. Superadmin no se desactiva a sí mismo ni retira su último rol superadmin por estas rutas, y no puede desactivar la junta de su propia cuenta. Para reactivar juntas se utiliza la ruta específica de estado.
 
-Contraseñas nuevas: 12–128 caracteres; Argon2id, 19 MiB, dos iteraciones y paralelismo 1. Hashes bcrypt existentes se verifican y se actualizan al ingresar correctamente. Alta administrativa exige cambio inicial antes de operar. Registro público deshabilitado; no se acordó todavía invitación o alta con junta nueva.
+Contraseñas nuevas: 12–128 caracteres; Argon2id, 19 MiB, dos iteraciones y paralelismo 1. Hashes bcrypt existentes se verifican y se actualizan al ingresar correctamente. Alta administrativa exige cambio inicial antes de operar. Registro de juntas implementado con revisión y aprobación de superadmin, DNI al aprobar y contraseña temporal por correo posterior al commit; el módulo está siempre activo cuando hay seguridad configurada, sin variable de entorno (el formulario público se limita a tres solicitudes por hora por IP y solo el superadmin aprueba).
 
 JWT con firma, algoritmo, issuer, audience y vencimiento verificados. Cada operación vuelve a comprobar sesión, estado, versión y permisos. Access token solo en memoria del navegador; refresh HttpOnly, Secure en producción. Rotación transaccional; reutilizar un refresh consumido revoca la sesión. Web Locks serializa renovaciones entre pestañas y BroadcastChannel propaga logout.
 
@@ -249,6 +253,8 @@ Sin SMTP, development escribe correos `.eml` en `Backend/.local/mail/`; la demo 
 ## Base de datos y coordinación DBA
 
 Referencia introspectada en Neon development el 5 de noviembre: **31 tablas, 291 columnas de tablas y 14 vistas**; 425 columnas contando vistas. El esquema local vigente está en [generated-development](../Backend/src/db/generated-development/schema.ts), con relaciones, SQL y `catalog-constraints.json`. Sustituye la referencia anterior de 28 tablas; obtener el modelo no significa implementar los módulos de sprints futuros que ya existan en la BD.
+
+Actualización entregada por el responsable el 13 de noviembre: **34 tablas, 43 rutinas y 18 triggers**, con permisos, solicitudes y restricciones nuevas de identidad. La referencia se conserva sin regenerarla; el fixture local completa las diferencias del SQL anterior a partir de los metadatos introspectados y reproduce sus NOT NULL.
 
 `db:pull` se limita a development y no aplica migraciones. El normalizador contrasta FK/índices con `pg_constraint`/`pg_index`, corrige `bytea` y ordena vistas por dependencias. [development-behavior.sql](../Backend/database/reference/development-behavior.sql) conserva funciones, procedimientos, triggers y exclusión de tarifas para reconstruir PostgreSQL local. Solo los fixtures ejecutan estos artefactos.
 
@@ -266,13 +272,31 @@ Las credenciales iniciales de development ya fueron entregadas al usuario; su pr
 
 ## Pruebas automáticas y CI
 
-Última verificación local del 5 de noviembre: **163 pruebas backend en 19 archivos y 20 E2E Chromium aprobadas**; tipos, lint y compilaciones correctos. Hay advertencias existentes de frontend y tamaño de bundle. Tras adaptar el contrato DBA, la comprobación de metadatos de Neon respondió `ready:true,pending:[]`. Las pruebas usan datos locales; no acreditan escrituras, login o correo real en Neon/QA.
+Última verificación local del 12 de noviembre: **248 pruebas backend aprobadas y 7 omitidas por requerir PostgreSQL real** (253 aprobadas contra PostgreSQL real); última ejecución registrada de E2E Chromium del 5 de noviembre: **20 aprobadas**; tipos, lint y compilaciones correctos. Hay advertencias existentes de frontend y tamaño de bundle. Tras adaptar el contrato DBA, la comprobación de metadatos de Neon respondió `ready:true,pending:[]`. Las pruebas usan datos locales; no acreditan escrituras, login o correo real en Neon/QA.
 
 | Grupo | Qué comprueba |
 | --- | --- |
 | Backend | Vitest: validaciones, errores, CORS, OpenAPI, configuración, seguridad y módulos. Hay repositorios simulados y pruebas SQL/HTTP con PGlite y esquema/triggers DBA. |
 | Integración Backend | 23 casos en [sprint1-integration.test.ts](../Backend/test/sprint1-integration.test.ts): app ensamblada, JWT, repositorios reales, persistencia, aislamiento, conflictos, rollback, bitácora, readiness/OpenAPI, tipos/tarifas y calendario por fecha con generación idempotente. |
 | Frontend | Oxlint, tipos TypeScript y compilación. No abre navegador ni comprueba todos los botones. |
+
+### Pruebas contra PostgreSQL real (opcional)
+
+Por defecto las pruebas usan PostgreSQL embebido (PGlite). Para comprobar concurrencia entre conexiones reales hay un modo opcional contra un PostgreSQL 17 local y desechable. Solo acepta `localhost:55432` con usuario `postgres`; cualquier otro destino se rechaza antes de conectar, así que no puede apuntar a una base compartida. La contraseña `water7test` es sintética y solo sirve para ese contenedor.
+
+Con Docker, desde la raíz del repositorio (Símbolo del sistema):
+
+```
+docker run -d --name water7-pg-test -e POSTGRES_PASSWORD=water7test -p 127.0.0.1:55432:5432 postgres:17-alpine
+docker exec water7-pg-test pg_isready -U postgres
+set TEST_DATABASE_URL=postgres://postgres:water7test@127.0.0.1:55432/postgres
+npm --prefix Backend test
+set TEST_DATABASE_URL=
+docker stop water7-pg-test
+docker rm water7-pg-test
+```
+
+Esperar a que `pg_isready` responda «accepting connections» antes de ejecutar las pruebas. En PowerShell, la variable se define con `$env:TEST_DATABASE_URL='…'` y se retira con `Remove-Item Env:TEST_DATABASE_URL`. Sin la variable, las 7 pruebas del modo real (incluidos los cinco escenarios de concurrencia de `operacion-concurrencia.test.ts`) se omiten.
 | E2E | Playwright/Chromium: 12 recorridos de seguridad y 8 operativos. Incluye juntas/configuración/estado, catálogos, calendario manual/automático/cancelación, bitácora, error/reintento, persistencia tras recarga y aislamiento al cambiar junta. No cubre todos los botones ni sustituye QA. |
 
 Instalar Chromium una vez:
@@ -288,7 +312,7 @@ Para usar Chrome instalado, definir `$env:PLAYWRIGHT_CHANNEL="chrome"` en PowerS
 
 [Husky](../.husky/pre-commit) ejecuta `check:commit` antes del commit; un error cancela el commit. Revisa el árbol de trabajo completo, no solo lo seleccionado. E2E se ejecuta en CI y manualmente, no en ese hook.
 
-[GitHub Actions](../.github/workflows/ci.yml) se activa por push, PR y ejecución manual; Node 24, Ubuntu, instalación desde lockfiles. Jobs `Backend`, `Frontend` y `E2E`; E2E espera a los otros dos. Usa datos locales, sin secretos Neon/SMTP. En fallos conserva `playwright-failure` durante 7 días. La siguiente publicación debe verificar los checks remotos del commit final.
+[GitHub Actions](../.github/workflows/ci.yml) se activa por push, PR y ejecución manual; Node 24, Ubuntu, instalación desde lockfiles. Jobs `Backend`, `Frontend`, tres fragmentos `E2E fragmento n/3` (Playwright `--shard`, cada uno con su base y sus puertos en su propio runner, 20 min máximo) y el agregador `E2E`, que pasa solo si los tres fragmentos pasan y conserva el nombre que exige la regla de la rama; los fragmentos esperan a Backend y Frontend. Usa datos locales, sin secretos Neon/SMTP. En fallos conserva `playwright-failure-<n>` durante 7 días. La siguiente publicación debe verificar los checks remotos del commit final.
 
 Playwright usa una carpeta `Backend/.local/security-e2e-<UUID>` nueva por ejecución; workers, API y lector de correos comparten su nombre mediante `WATER7_E2E_DATA_NAME`. Evita heredar catálogos únicos, cuentas o esquemas de una corrida anterior. Las carpetas ignoradas se conservan para diagnóstico; no se cambia la demo manual ni Neon.
 
@@ -356,7 +380,7 @@ Para Neon usar `VITE_API_URL=http://localhost:3000` y credenciales DBA. Las cuen
 | Contraseña actual incorrecta al cambiarla | 401; permite corregirla |
 | Duplicado normalizado de usuario/correo o vigencias superpuestas | 409 |
 | Logout seguido de uso del JWT anterior | 200 y luego 401 |
-| `POST /permisos` o edición de permisos | 404 |
+| Alta/edición de códigos del catálogo de permisos | 404; asignación de roles vía PUT autorizada por roles.permisos |
 | Calendario con contrato semanal antiguo, rango inválido o fin anterior al inicio | 400 |
 | Calendario superpuesto o edición de turno cancelado/iniciado/completado | 409 |
 
@@ -398,7 +422,66 @@ Commits, ramas, PR y operaciones de GitHub siguen [RULES.md](../RULES.md) (§2 y
 
 Cada servicio necesita sus conexiones, JWT, correo y URLs. Un merge publica código; no sincroniza esquema ni datos de ramas Neon. La habilitación de producción real requiere aprobación, no depende solo del nombre `main`.
 
-Preparación técnica todavía pendiente: separar modo de ejecución (`NODE_ENV=production`) de destino DEV/QA/PROD; servir `Frontend/dist` desde Fastify; reservar `/api`; ajustar cliente, cookies, Swagger y recarga de rutas SPA; compilar ambos proyectos y probar un solo servidor. Render exige host `0.0.0.0`, su `PORT` y health check. Revisar proxy/IP real para rate limiting, HTTPS y SMTP. No guardar una conexión QA bajo el nombre PROD para eludir la selección actual.
+Preparación Backend implementada localmente: selección DEV/QA/PROD separada del modo de ejecución, prefijo de API y cookies, documentación prefijada, entrega de Frontend compilado y fallback de SPA. Ver la sección siguiente para configurar un servicio por entorno. Render exige host `0.0.0.0`, su `PORT` y health check; la publicación y aceptación compartida siguen pendientes.
+
+### Despliegue en un solo servicio (Render)
+
+Cada entorno ejecuta un único proceso Node que entrega API y Frontend compilado desde el mismo origen HTTPS. QA y producción conservan servicios y secretos separados. Esta sección describe la preparación del código y su configuración; no acredita despliegue, CI verde ni aceptación QA.
+
+`API_PREFIX=/api` evita la colisión entre pantallas como `/juntas` y la API `/api/juntas`. Todas las rutas de seguridad, negocio y documentación llevan ese prefijo; Swagger queda en `/api/docs/` y `/api/docs/json`. La cookie de refresco se emite, rota y borra con path `/api/auth`, HttpOnly y Secure cuando `NODE_ENV=production`, también en QA. `/health` queda siempre en la raíz.
+
+Si `FRONTEND_DIST` existe se entregan sus archivos con `X-Content-Type-Options: nosniff`: assets con caché pública de un año e immutable; index.html sin almacenamiento en caché. GET/HEAD de pantallas que aceptan explícitamente HTML reciben index.html. Las rutas desconocidas de API, `/health`, `/docs` y peticiones de otros formatos/métodos conservan el 404 JSON y `Ruta no encontrada:`. Se rechazan segmentos de salida de carpeta incluso codificados. Sin carpeta compilada no se monta la entrega estática. El contenido compilado es público: solo debe contener artefactos del Frontend destinados a publicación.
+
+Tabla de variables de Backend. Los dominios y nombres públicos siguientes son ejemplos; reemplazarlos por los orígenes aprobados, sin ruta ni barra final. «Secreto» indica que el valor se configura de forma privada; no se proporcionan valores de credenciales.
+
+| Variable | Secreta | Ejemplo público / regla | QA | Producción |
+|---|---|---|---|---|
+| NODE_ENV | No | Modo de ejecución | production | production |
+| DB_TARGET | No | dev, qa o prod; sin valor deriva de NODE_ENV | qa | prod |
+| DATABASE_URL_DEV | Sí | Conexión agrupada DEV, sin valor de ejemplo | Sin definir | Sin definir |
+| DATABASE_URL_DIRECT_DEV | Sí | Conexión directa DEV, sin valor de ejemplo | Sin definir | Sin definir |
+| DATABASE_URL_QA | Sí | Conexión agrupada QA, sin valor de ejemplo | Secreto QA requerido | Sin definir |
+| DATABASE_URL_DIRECT_QA | Sí | Conexión directa QA, sin valor de ejemplo | Secreto QA para herramientas autorizadas | Sin definir |
+| DATABASE_URL_PROD | Sí | Conexión agrupada PROD, sin valor de ejemplo | Sin definir | Secreto PROD requerido |
+| DATABASE_URL_DIRECT_PROD | Sí | Conexión directa PROD, sin valor de ejemplo | Sin definir | Secreto PROD para herramientas autorizadas |
+| JWT_SECRET | Sí | Al menos 32 bytes, generado y guardado privadamente | Exclusivo de QA | Exclusivo de producción |
+| API_PREFIX | No | Vacío o ruta que empieza por /, sin espacios ni barra final | /api | /api |
+| FRONTEND_DIST | No | Relativa al directorio de trabajo del proceso | ../Frontend/dist | ../Frontend/dist |
+| TRUST_PROXY | No | true/false; false por defecto | true detrás del proxy de Render | true detrás del proxy de Render |
+| CORS_ORIGINS | No | Orígenes exactos separados por comas | https://qa.juntadeagua.site | https://juntadeagua.site |
+| AUTH_FRONTEND_URL | No | Debe estar en CORS_ORIGINS; HTTPS en production | https://qa.juntadeagua.site | https://juntadeagua.site |
+| AUTH_COOKIE_SAME_SITE | No | lax, strict o none; none exige HTTPS de production | lax | lax |
+| AUTH_ACCESS_SECONDS | No | Acceso JWT, 60–3600 | 900 | 900 |
+| AUTH_SESSION_SECONDS | No | Sesión absoluta, 300–604800 | 28800 | 28800 |
+| AUTH_IDLE_SECONDS | No | Inactividad, 60–86400 | 1800 | 1800 |
+| AUTH_RESET_SECONDS | No | Recuperación, 60–3600 | 900 | 900 |
+| SMTP_HOST | No | smtp.example.test; proveedor autorizado | Servidor del proveedor QA | Servidor del proveedor de producción |
+| SMTP_PORT | No | 587 con TLS requerido o 465 seguro | 587 según proveedor | 587 según proveedor |
+| SMTP_USER | Sí | Usuario privado, sin valor de ejemplo | Credencial QA | Credencial de producción |
+| SMTP_PASSWORD | Sí | Contraseña privada, sin valor de ejemplo | Credencial QA | Credencial de producción |
+| SMTP_FROM | No | `Water 7 <no-reply@example.test>` | Remitente verificado QA | Remitente verificado de producción |
+| HOST | No | Escucha requerida por la plataforma | 0.0.0.0 | 0.0.0.0 |
+| PORT | No | Puerto inyectado por la plataforma; 3000 si se omite | Usar PORT de Render | Usar PORT de Render |
+| BODY_LIMIT | No | Límite de bytes de cuerpo | 1048576 | 1048576 |
+| EXPOSE_ERRORS | No | No exponer detalles internos al cliente | false | false |
+
+`DB_TARGET` solo cambia qué variables se seleccionan; no cambia el esquema ni copia datos. Si falta la conexión elegida el arranque falla con el nombre de la variable, sin mostrar su valor y sin respaldo hacia otra base. Las variables directas se usan solo cuando una herramienta autorizada solicita conexión directa. Mantener agrupada y directa del mismo destino. No guardar QA bajo nombres PROD. `SMTP_USER` y `SMTP_PASSWORD` se definen juntos o se omiten juntos si el proveedor lo permite; el modo production exige servidor y remitente válidos. `TRUST_PROXY=true` se usa detrás del proxy de confianza de la plataforma para auditar y limitar por IP de cliente; fuera de ese contexto se conserva false.
+
+Compilación desde la raíz del repositorio, en formato Símbolo del sistema:
+
+```cmd
+npm ci --include=dev --prefix Frontend && npm run build --prefix Frontend && npm ci --include=dev --prefix Backend && npm run build --prefix Backend
+```
+
+Se necesita `--include=dev`: con `NODE_ENV=production`, npm omite normalmente las devDependencies, y faltan herramientas necesarias para compilar TypeScript/Vite. La compilación no inicia el servidor. **VITE_API_URL debe quedar SIN definir al compilar Frontend**: su valor por defecto `/api` usa el mismo origen del servicio. No dejar la URL de desarrollo ni definir una variable vacía como sustituto sin revisar el proceso de compilación.
+
+Arranque configurado en la plataforma, también en formato Símbolo del sistema:
+
+```cmd
+npm --prefix Backend start
+```
+
+Los scripts npm de Backend ejecutan con Backend como directorio de trabajo; por eso `FRONTEND_DIST=../Frontend/dist` llega al resultado de compilación del Frontend. Health check: `/health`, sin `/api`. La verificación local se realiza con `buildApp` en memoria y base desechable; el servidor real y las bases compartidas no forman parte de esas pruebas. Antes de publicar, configurar los secretos por el canal privado autorizado y completar aceptación de correo, acceso, permisos y recorridos de QA.
 
 Flujo: PR a develop → Backend/Frontend/E2E → deploy QA → validación funcional → PR a main → CI/revisión → deploy estable. Al inicio puede publicarse manualmente el commit aprobado; luego habilitar QA automático después de CI. No se configuró automatización remota de deploy.
 
@@ -431,3 +514,22 @@ Se consolidaron el README de Backend, seguridad, pruebas manuales, API integrada
 Las reglas de trabajo del equipo están en [RULES.md](../RULES.md) y el historial de cambios en [BITACORA.md](BITACORA.md). `SPEC.md` conserva objetivos, restricciones técnicas, invariantes, tareas pendientes y causas de fallos para implementación. `FORMAT.md`, `CLAUDE.md`, `AGENTS.md`, `Frontend/CLAUDE.md` y `.agents/skills/` son instrucciones de herramientas, no guías adicionales de Backend para el equipo. Se conservan sus reglas y contenidos.
 
 Los antecedentes técnicos incluyen correcciones de FK/índices/bytea/vistas de Drizzle, rate limit y errores, recuperación ligada a versión, aislamiento de datos E2E, sincronización de cambios de contexto, selectores de avisos y HMR. Los detalles de defectos permanecen en la sección de bugs de `SPEC.md`; no se sustituyen por afirmaciones de QA aprobada.
+# Registro: DNI del administrador y retención de IP (E1, 2026-11-13)
+
+Abonados (E6 del plan actualizado): el alta exige `dni` textual de 13 dígitos y `correo` válido de hasta 120 caracteres. El correo se normaliza con trim y minúsculas; PATCH puede omitir ambos para conservarlos, pero no enviarlos nulos o vacíos. DNI repetido en una junta devuelve 409 seguro; el mismo DNI puede registrarse en otra junta. La API entrega el DNI enmascarado, conservando únicamente sus cuatro primeros dígitos. El formulario de edición deja vacío el campo de corrección del DNI y lo omite al guardar si no se reemplaza.
+
+## RBAC dinámico (E2)
+
+Pagos por verificar (E5): `GET /juntas/:juntaId/pagos/por-verificar` acepta `q` (recibo, conexión o referencia, máximo 80), `desde`, `hasta`, `metodo`, `limit` hasta 100 y `offset`. Conserva `items,total` y agrega `resumen:{cantidad,total,depositos:{cantidad,total},transferencias:{cantidad,total}}`; todos los totales monetarios son texto con dos decimales, calculados en SQL sobre el conjunto filtrado completo antes de paginar. La pantalla solicita únicamente la página visible; no recorre el conjunto en el cliente.
+
+Antes de desplegar cada entorno, el DBA debe aplicar la carga 018. El arranque comprueba que `permisos` contiene exactamente los 29 códigos del Backend; una tabla vacía o distinta impide iniciar con el mensaje «catálogo de permisos no cargado: aplique el script 018 del DBA». No existe interruptor de RBAC ni respaldo estático por nombre de rol. Cada petición resuelve la unión de permisos de los roles activos en la junta del recurso; el superadmin exacto conserva el catálogo completo.
+
+`GET /permisos` y las lecturas de roles publican el catálogo y asignaciones reales. `POST /roles`, `PUT /roles/:rolId` y `PATCH /roles/:rolId/estado` requieren `roles.crear` o `roles.editar`. `PUT /roles/:rolId/permisos` exige `{permisos: string[]}` y `roles.permisos`; reemplaza el conjunto de manera idempotente y audita códigos añadidos y retirados dentro de la transacción. Solo superadmin o el administrador exacto de esa junta gestionan roles. No se modifica superadmin ni ningún rol propio; no se otorgan permisos que el actor no posee. Los administradores conservan `usuarios.ver`, `usuarios.crear`, `usuarios.editar`, `usuarios.asignar_roles`, `roles.ver`, `roles.crear`, `roles.editar` y `roles.permisos`. Los triggers invalidan las sesiones de titulares afectados; deben iniciar sesión nuevamente.
+
+El alta administrativa de junta y la aprobación crean la plantilla del DBA: cinco roles, todos los permisos para `admin_j<N>`, cero para los otros cuatro. Los roles creados desde la API nacen sin permisos.
+
+El registro público conserva sus cuatro campos obligatorios y no solicita DNI. La aprobación privada exige `{dni}` con exactamente 13 dígitos; un DNI existente devuelve 409 sin identificar a su titular. El alta administrativa de usuarios también exige DNI y la edición permite corregirlo. Las respuestas muestran únicamente los cuatro primeros dígitos y ocultan el resto. La aprobación crea los cinco roles locales mediante `sp_crear_roles_junta` dentro de la transacción y asigna los permisos del catálogo al administrador.
+
+La API ejecuta `sp_purgar_ip_solicitudes` al arrancar y cada 24 horas. `PURGE_IP_DAYS` es un entero entre 0 y 36500, con valor inicial 30. Solo se elimina la IP de solicitudes resueltas cuya resolución supera esa antigüedad; pendientes y recientes conservan su IP. No se solapan ejecuciones, los fallos producen un mensaje genérico y el apagado espera la ejecución activa antes de cerrar la base. El temporizador se inicia exclusivamente en `server.ts`, nunca en `buildApp`; no requiere Cron Job.
+
+Ejecución manual por el operador: `npx tsx scripts/purge-solicitudes-ip.ts` desde Backend, con las variables ya exportadas (`DB_TARGET`, su `DATABASE_URL_*` y opcionalmente `PURGE_IP_DAYS`). El script no carga archivos `.env`, imprime solo el número de IP purgadas y no cambia el catálogo. No se ha ejecutado contra ningún entorno compartido durante esta entrega.
