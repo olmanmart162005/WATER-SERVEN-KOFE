@@ -28,6 +28,8 @@ Backend integró Cobros, Tarifa por conexión, Abonados y Conexiones con la API 
 15. **Morosos y suspensiones:** `pages/cobros-morosos.tsx` conserva su respaldo de demostración porque `GET /morosos` y `GET /suspensiones` son del Sprint 3. Retirarlo cuando esas lecturas se publiquen.
 16. **Optimización del fondo animado de la landing (WebGL):** las pruebas E2E de «Acerca de» llegaron a agotar su tiempo en el CI porque el fondo renderiza cuadros de forma continua y compite con la navegación y las capturas en equipos con poca CPU (propuesta de fila B34 en el reporte del 2026-11-13T17-05-16). Las pruebas se estabilizaron emulando movimiento reducido; queda pendiente optimizar el efecto (por ejemplo, pausar el render cuando la sección no está visible o la pestaña está en segundo plano, bajar la tasa de cuadros y liberar el contexto al desmontar).
 17. **Defecto en `Frontend/src/components/landing/laser-flow.tsx`:** con `prefers-reduced-motion` activo, la expresión de `active` considera `!reduce`, pero el objetivo que usa `settling` sigue calculándose con la posición del puntero sin esa misma condición, por lo que el efecto sigue actualizándose. Alinear ambas condiciones.
+18. **Rediseño de usuarios (2026-11-14):** el rediseño dejó sin salida el botón «Nuevo usuario» y la vista «Todas las cuentas» del superadmin (la ruta y el menú no existían). Backend las restauró con cambios mínimos en `usuarios.tsx`, `App.tsx` y `app-sidebar.tsx`; conviene confirmar que no se quitaron a propósito. Las «Invitaciones» solo existen en desarrollo y no reemplazan la creación directa.
+19. **Pruebas E2E:** al cambiar menú, catálogos, calendario y avisos, el rediseño debió actualizar `Frontend/e2e` en el mismo PR (mismo problema que la fila B27 del SPEC). Backend las ajustó; a futuro, quien cambie navegación o textos de avisos debe actualizar las pruebas.
 
 ## Para qué (qué desbloquea)
 Que la landing sea coherente con el alcance presentado en «Acerca de», que las pantallas de Cobros, Abonados y Conexiones no muestren datos ficticios, y que la aceptación visual de QA no se bloquee por estos puntos.
@@ -42,7 +44,7 @@ La landing podría contradecir la página «Acerca de» y prometer altas públic
 - La landing es coherente con «Acerca de», no habla de asambleas y no promete altas públicas ni costos.
 - Caja y las pestañas no se desbordan ni se solapan a 375, 768, 1024 y 1440 px, en claro y oscuro.
 - `lang="es"` en el documento.
-- Los puntos 10 a 17 quedan decididos o programados.
+- Los puntos 10 a 19 quedan decididos o programados.
 
 ## Referencias (archivos, V#, T#)
 `Frontend/src/pages/{landing,acerca,cobros-caja,cobros-morosos}.tsx`, `Frontend/src/components/landing/*`, `Frontend/src/components/ui/tabs.tsx`, `Frontend/index.html`, `Frontend/src/lib/demo/*`; V14, V29, T32, T35; RULES §8; reportes de ejecución del 2026-11-13 (Cobros y Tarifa, Abonados y Conexiones, Acerca de).

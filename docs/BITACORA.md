@@ -1,5 +1,12 @@
 # Bitácora
 
+### 2026-11-14 · Frontend (QA) · Pruebas E2E ajustadas al rediseño y dos funciones restauradas
+- Qué cambió: tras fusionar el rediseño de Frontend (PR #17: menú con grupos, catálogos por ruta, calendario en cuadrícula, avisos con `sileo`, hora en formato 12 h) se ajustaron las pruebas E2E de catálogos, juntas, calendario, usuarios, roles, historial, registro y avisos; nuevo asistente `aviso()` y `irA()` en `Frontend/e2e/fixtures.ts`. Se restauraron dos funciones que el rediseño había dejado inaccesibles: el botón «Nuevo usuario» de la página de usuarios y la vista «Todas las cuentas» del superadmin (ruta `/usuarios/cuentas` y entrada de menú).
+- Por qué / quién lo pidió: coordinación Backend, para que el PR de `develop` a `main` pase el CI. Cambios de producto mínimos y solo para recuperar funciones existentes (V5, V15, V24); se avisa a quien hizo el rediseño.
+- Archivos: Frontend/e2e/{abonados-conexiones,acerca,calendario,fixtures,operaciones,roles-permisos,security}.spec.ts|ts; Frontend/src/{App.tsx,components/app-sidebar.tsx,pages/usuarios.tsx}.
+- Verificación: lint y build correctos; suite E2E completa con CI=true: 80 aprobadas (9,8 min).
+- Bloqueos / solicitudes abiertas: CI remoto y QA pendientes; las «Invitaciones» siguen solo en desarrollo hasta que Backend publique su API.
+
 ### 2026-11-13 - Backend y Frontend - E6 identidad obligatoria de Abonados y cierre de revision
 - Pedido: responsable mediante seccion E6 incorporada al plan vigente, ejecutada despues de E5. DNI de 13 digitos y correo obligatorios al alta; PATCH conserva al omitir y rechaza nulos/vacios. Correo normalizado, conflicto seguro por junta y respuesta DNI enmascarada. El fixture reproduce NOT NULL de la referencia existente sin regenerarla. Formulario, datos sinteticos unicos y E2E de Abonados/Conexiones/Cobros/Tarifa adaptados; demo incluye correo.
 - Verificacion: rojo de alta sin DNI (201 en vez de 400), verde para faltantes/formato/nulos/duplicados/normalizacion/aislamiento/mascara y NOT NULL. Backend 307 aprobadas, 8 omisiones previstas, 50,71 s; tipos/build Backend y lint/build Frontend correctos; tipos estrictos E2E correctos. Campana enfocada 38/39 identifica fallo real de edicion; corregido, enfocados finales 4/4 en 32,3 s. Edicion de telefono/correo sin enviar DNI preserva valor original en BD. Suite completa final ampliada pendiente de registrar.
