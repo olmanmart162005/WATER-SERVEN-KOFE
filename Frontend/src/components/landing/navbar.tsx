@@ -1,5 +1,6 @@
-import { DropletIcon, MenuIcon, MoonIcon, SunIcon, XIcon } from "lucide-react"
+import { MenuIcon, MoonIcon, SunIcon, XIcon } from "lucide-react"
 import * as React from "react"
+import { LogoWater7 } from "@/components/logo-water7"
 import { Link, useLocation } from "react-router"
 
 import { useTheme } from "@/components/theme-provider"
@@ -12,6 +13,7 @@ const ENLACES = [
   { nombre: "Funciones", href: "#funciones" },
   { nombre: "Primeros pasos", href: "#pasos" },
   { nombre: "Preguntas", href: "#preguntas" },
+  { nombre: "Equipo", href: "#equipo" },
 ]
 
 function ThemeToggle() {
@@ -69,9 +71,7 @@ export function LandingNavbar() {
         )}>
           <div className="flex w-full items-center justify-between xl:w-auto">
             <Link to="/" aria-label="Inicio" className="flex items-center gap-2">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <DropletIcon className="size-5" />
-              </span>
+              <LogoWater7 className="size-8 text-foreground" />
               <span className="text-lg font-semibold">Water Seven</span>
             </Link>
             <Button

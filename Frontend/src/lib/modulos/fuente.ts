@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react"
-import { toast } from "sonner"
+import { avisar } from "@/lib/avisar"
 
 import { ApiError } from "@/lib/api"
 
@@ -71,4 +71,4 @@ export function crearAlmacenDemo<T>(semilla: () => T): AlmacenDemo<T> {
 }
 
 /** Una escritura en demostración nunca se presenta como guardada en el servidor (V15). */
-export const avisarDemo = () => toast.info("Modo demostración: no se guardó en el servidor")
+export const avisarDemo = () => avisar.info("Modo demostración", "No se guardó en el servidor")

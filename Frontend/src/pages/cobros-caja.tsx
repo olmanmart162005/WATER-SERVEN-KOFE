@@ -1,6 +1,6 @@
 import * as React from "react"
 import { CheckIcon, EyeIcon, HandCoinsIcon } from "lucide-react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { CampoEstado } from "@/components/catalogo-drawers"
 import { Buscador, PiePaginacion } from "@/components/cobros/bloques"
@@ -93,7 +93,7 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
           }),
         })),
       })
-      toast.success(`Pago registrado: recibo ${pago.numeroRecibo}`)
+      avisarExito(`Pago registrado: recibo ${pago.numeroRecibo}`)
       setMonto(""); setRecibido(""); setReferencia(""); setDescripcion(""); setAnticipar(false)
       onRegistrado(pago)
     } catch (razon) {

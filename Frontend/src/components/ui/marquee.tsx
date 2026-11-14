@@ -28,6 +28,7 @@ export function Marquee({
         <div
           key={i}
           aria-hidden={i > 0}
+          inert={i > 0}
           className={cn(
             "flex shrink-0 flex-row justify-around gap-(--gap) animate-marquee motion-reduce:animate-none",
             reverse && "[animation-direction:reverse]",

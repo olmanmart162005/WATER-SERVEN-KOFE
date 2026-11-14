@@ -1,5 +1,5 @@
 import * as React from "react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { FormDrawer } from "@/components/catalogo-drawers"
@@ -48,7 +48,7 @@ export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conex
           esDemo: detalle.esDemo,
           real: (base) => api(`${base}/conexiones/${conexionId}/excepcion-tarifa`, { method: "PATCH", body: jsonBody({ tipoTarifaId }) }),
         })
-        toast.success(tipoTarifaId === null ? "Excepción quitada" : "Excepción aplicada")
+        avisarExito(tipoTarifaId === null ? "Excepción quitada" : "Excepción aplicada")
       }}
     >
       {detalle.esDemo && <div><DemoBadge /></div>}

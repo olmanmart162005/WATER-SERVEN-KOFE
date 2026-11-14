@@ -1,5 +1,5 @@
 import * as React from "react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { BuscadorConexion } from "@/components/cobros/buscador-conexion"
 import { FormDrawer } from "@/components/catalogo-drawers"
@@ -31,7 +31,7 @@ export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen, esDemo }: 
           esDemo,
           real: (base) => api<{ creadas: number }>(`${base}/mensualidades/generar`, { method: "POST", body: jsonBody({ periodo: resumen.periodo }) }),
         })
-        toast.success(`Se generaron ${resultado.creadas} mensualidades`)
+        avisarExito(`Se generaron ${resultado.creadas} mensualidades`)
       }}
     >
       <dl className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
@@ -71,7 +71,7 @@ export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
           esDemo,
           real: (base) => api<{ creados: number }>(`${base}/conexiones/${conexion!.conexionId}/cargos-anticipados`, { method: "POST", body: jsonBody({ meses: cantidad }) }),
         })
-        toast.success(`Se generaron ${resultado.creados} mensualidades`)
+        avisarExito(`Se generaron ${resultado.creados} mensualidades`)
       }}
     >
       <BuscadorConexion elegida={conexion} onElegir={setConexion} />

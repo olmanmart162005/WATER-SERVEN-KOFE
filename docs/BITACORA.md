@@ -1,5 +1,135 @@
 # Bitácora
 
+### 2026-11-13 · Frontend · Fusión de develop en la rama de rediseño (conflictos resueltos aceptando ambos lados)
+- Qué cambió: se resolvieron 7 conflictos al traer develop. `app-sidebar.tsx`: submenú de Catálogos (rediseño) + ítem «Solicitudes de registro» (develop). `landing/navbar.tsx`: enlaces con `Link`, «Acerca de» y menú en `xl` (develop) con el logo oficial y el enlace «Equipo». `signup.tsx`: fondo y foto del rediseño con el formulario nuevo de solicitud de junta (columna `max-w-lg`). `roles-permisos.tsx`: rediseño con la lógica de develop (el administrador de la junta gestiona roles, «Nuevo rol» exige `roles.crear`, el drawer se cierra al cambiar de junta). `conexion.tsx`: versión de develop (API real); mi formato de hora vivía en datos demo ya retirados. `BITACORA.md` e `INDICE.md`: unión de ambas partes, con el recuento recalculado (11 pendientes, 4 atendidas, 1 rechazada).
+- Archivos: los 7 anteriores.
+- Verificación: `tsc -b` sin errores; `oxlint` sin errores (solo advertencias); revisión visual de landing y registro. Sin pruebas E2E ni de Backend.
+- Bloqueos / solicitudes abiertas: `abonados.tsx`, `abonado-drawers.tsx` y `pago-drawer.tsx` (de develop) siguen usando `sonner`, que no tiene `Toaster` montado (los avisos no se verían): migrarlos a `avisar`. Solicitud pendiente de Backend a Frontend: `frontend/2026-11-13T16-20-00-observaciones-diseno-y-landing.md`.
+
+### 2026-11-13 · Frontend · Sección «Nuestro equipo» en la landing (carrusel) y foto del login a la derecha
+- Qué cambió: nueva sección `#equipo` bajo las preguntas frecuentes (`components/landing/equipo.tsx`, montada en `pages/landing.tsx`): título, texto sobre la clase (UNICAH Campus DES, Seminario y Taller de Software, III Periodo 2026) y un **carrusel** con los 11 integrantes. Cada tarjeta lleva foto circular, carril, nombre, rol y botones a su GitHub y a su correo (`mailto:`; Fabio David aún no tiene correo). Carrusel **infinito** que reutiliza el `Marquee` de la franja bajo el hero (sin dependencias nuevas): se desplaza solo, se pausa con el mouse, bordes difuminados, los 4 líderes (Backend, Frontend, DBA, QA) en las primeras tarjetas y luego el resto por carril; con «reducir movimiento» se detiene y se desplaza a mano. `ui/marquee.tsx` marca como `inert` las copias duplicadas para que el teclado y los lectores de pantalla vean cada enlace una sola vez. Enlace «Equipo» en la barra superior (menos separación y texto menor en 1024–1279 px para que quepa).
+- Datos: carriles y correos según el listado entregado por el responsable (reemplaza la primera lectura del PDF, que salía con columnas mezcladas): Backend (Edward, Miguel, Astrid), Frontend (Josue, Eduar), DBA (Óscar, Kenny, Fabio), QA (Sthefany, Kenneth, Olman). Se editan en `EQUIPO` de `equipo.tsx`. El usuario de GitHub de Fabio (`Fabio3ridkdjfifnsdjdsij`) parece provisional.
+- Fotos: las 11 ilustraciones del zip (2000×2000, ~1 MB c/u) se redujeron a WebP 384×384 (11–26 KB) en `Frontend/public/equipo/`.
+- Privacidad: los correos quedan visibles en una página pública por indicación del responsable.
+- Efecto de líderes: solo las 4 tarjetas de líderes reaccionan al hover (o al foco con teclado) con un anillo de 2 px del color del líder y un arco intenso que gira (`ui/shine-border.tsx`, estilo Magic UI con `conic-gradient` y la variable angular `--angulo-brillo` registrada con `@property` y animada por `shine` en `index.css`; la primera versión, con degradado radial y 2 px, casi no se notaba), resplandor discreto (40 % de la intensidad inicial, a petición del responsable porque el brillo fuerte parecía de IA) y elevación, y la foto crece un poco. Cada líder usa el color de fondo de su ilustración (Edward plateado `#a8adb5` por decisión del responsable, en lugar del azul de su fondo; Josue `#557c6b`, Óscar `#a42013`, Sthefany `#0d47a1`), definido en `color` de `EQUIPO`. Se detiene con «reducir movimiento».
+- Además: la foto del panel del login/registro se ancla a la derecha (`object-right`) en `pages/login.tsx` y `signup.tsx`.
+- Archivos: `Frontend/src/components/landing/{equipo,navbar}.tsx`, `Frontend/src/pages/{landing,login,signup}.tsx`, `Frontend/public/equipo/*`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en escritorio y móvil (390 px) y barra a 1024/1280 px; el desplazamiento avanza solo y solo hay 21 enlaces enfocables (11 GitHub + 10 correos); sin imágenes rotas.
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Fondo de cuadrícula interactiva en las pantallas de acceso
+- Actualización: la cuadrícula va **inclinada** (`skew-y-12`, como el demo de Magic UI) y con una máscara radial de 340 px anclada a la esquina inferior izquierda, de modo que solo se ve un fragmento y el resto se desvanece.
+- Qué cambió: nuevo `components/ui/interactive-grid-pattern.tsx` (estilo Magic UI: cada celda se ilumina al pasar el mouse y se apaga despacio) y `components/fondo-auth.tsx`, que la coloca en la esquina inferior izquierda desvaneciéndola en diagonal hacia el fondo, igual que en el selector de juntas. Se aplica a inicio de sesión, registro, recuperación de contraseña y cambio de contraseña. Los formularios y enlaces llevan `pointer-events-auto`; la capa de contenido no captura el mouse para que la cuadrícula reaccione debajo.
+- Archivos: `Frontend/src/components/{fondo-auth,ui/interactive-grid-pattern}.tsx`, `Frontend/src/pages/{login,signup,forgot-password,change-password}.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en claro y oscuro, con celdas iluminadas por el mouse y campo de usuario editable.
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Logo oficial de Water Seven en blanco y negro
+- Qué cambió: se incorpora el logo oficial (la «7», SVG entregado por el responsable) como componente `components/logo-water7.tsx` con `currentColor`: negro en el tema claro y blanco en el oscuro, sin archivos duplicados. Reemplaza la gota con fondo de color en la barra de la landing, el sidebar, la barra del selector de juntas, el login y el registro (que además decía «Acme Inc.») y aparece sobre el nombre en el pie. Archivos estáticos `public/logo/water7-negro.svg` y `water7-blanco.svg` (viewBox ajustado al trazo, que el original recortaba unos 14 px abajo) y `public/favicon.svg` nuevo que cambia a blanco con el modo oscuro del navegador (antes el favicon de Vite).
+- Archivos: `Frontend/src/components/logo-water7.tsx`, `landing/navbar.tsx`, `landing/cierre.tsx`, `app-sidebar.tsx`, `juntas-navbar.tsx`, `pages/login.tsx`, `pages/signup.tsx`, `public/favicon.svg`, `public/logo/*`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en landing, selector de juntas, login y sidebar en claro y oscuro.
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Pie de la landing (footer-component-11) con el escudo de la UNICAH
+- Qué cambió: el pie de `/` adopta el bloque shadcn studio «footer-component-11»: fila con divisores y enlaces a Funciones, Primeros pasos, Preguntas e Iniciar sesión, mensajes de agradecimiento a ambos lados del escudo y la leyenda «Propiedad de los alumnos de Seminario de Software III Parcial de la UNICAH, Campus DES». El escudo (PNG transparente, 512 px) cambia entre versión negra (tema claro) y blanca (oscuro): `public/landing/unicah-negro.png` y `unicah-blanco.png`. No se usaron las imágenes externas del bloque.
+- Archivos: `Frontend/src/components/landing/cierre.tsx`, `Frontend/public/landing/unicah-{negro,blanco}.png`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en claro y oscuro.
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Barras de desplazamiento con el tema de la app
+- Qué cambió: en `Frontend/src/index.css`, todas las barras de desplazamiento (página, sidebar, tablas, drawers, calendario) son finas y usan los tokens del tema: pulgar con `--muted-foreground` al 45 % sobre pista transparente, así que cambian con el modo claro/oscuro y no estorban. `color-scheme` sigue a la clase `dark` para que los controles nativos y la barra del navegador usen la variante correcta. Respaldo `::-webkit-scrollbar` redondeado para navegadores sin `scrollbar-color`.
+- Verificación: valores calculados distintos en claro y oscuro (`scrollbar-color`, `scrollbar-width: thin`, `color-scheme`); `tsc -b`. El navegador sin interfaz no dibuja barras, así que no hay captura de la barra misma.
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Notificaciones con sileo
+- Actualización: los avisos salen **arriba al centro** (antes abajo a la derecha). Los títulos largos ya no rompen la ficha: `avisar` parte solo los textos largos en título corto y detalle, el título tiene ancho máximo con puntos suspensivos y los avisos de invitaciones (demostración) usan título y detalle separados.
+- Qué cambió: se instaló la dependencia **sileo** (`npm install sileo`, con autorización del responsable; añade `"sileo": "^0.1.6"` a `package.json` y su `motion` v12 interno). Nuevo `components/notificaciones.tsx` (montado una vez en `App.tsx`; ficha con el color de la tarjeta del tema claro/oscuro) y estilos en `index.css` (colores de estado, sin mayúsculas forzadas, tipografía de la app, sombra y contorno finos). Nuevo `lib/avisar.ts` con `avisar.exito/error/aviso/info/promesa`, `avisarExito("Título. Detalle")` y `avisarError(título, motivo)`: las pantallas no usan la librería directamente.
+- Dónde: las 16 llamadas antiguas a `toast` de `sonner` (Cobros, Finanzas, Servicio, Tarifa por conexión; antes sin `<Toaster>` montado, así que no se veían) pasan a `avisar`. En las pantallas rediseñadas (selector de juntas, Miembros, Roles, Catálogos, Calendario, Invitaciones, Mi perfil) los mensajes de «guardado / actualizado» y los errores de acciones salen como aviso en vez de párrafos sueltos; los errores de carga con «Reintentar» siguen en la página.
+- Archivos: `Frontend/package.json`, `package-lock.json`, `src/components/notificaciones.tsx`, `src/lib/avisar.ts`, `src/index.css`, `src/App.tsx` y las páginas/componentes mencionados.
+- Verificación: `tsc -b`, `oxlint`; revisión visual de los cuatro tipos (éxito, error, advertencia, información) en claro y oscuro.
+- Bloqueos / solicitudes abiertas: (1) `sonner` y `components/ui/sonner.tsx` quedan sin uso; quitar la dependencia exige otro cambio en `package.json` y permiso. (2) Los E2E que buscan `getByRole("status")` con textos como «Rol guardado», «Usuario registrado» o «Nombre actualizado» deben ajustarse con QA: los avisos de sileo son `aria-live="polite"`, no `role="status"`.
+
+### 2026-11-13 · Frontend · Bitácora con título y banda de filtros; sin filtro de alcance
+- Qué cambió: `/bitacora` muestra título y descripción, reúne rango de fechas, usuario, acción, tabla, «Filtrar» y «Exportar página» en la banda con rayado, y usa la tabla redondeada con contador. Sin resultados aparece el estado vacío común con «Limpiar filtros». Se quita el selector de alcance («Esta junta» / todas): la pantalla consulta siempre `GET /juntas/:id/bitacora`.
+- Archivos: `Frontend/src/pages/bitacora.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual y comprobación de que la única petición es `/juntas/1/bitacora`.
+- Bloqueos / solicitudes abiertas: la consulta global de superadmin (`GET /bitacora`) sigue existiendo en Backend pero ya no tiene pantalla. Si se necesita, habría que decidir dónde ofrecerla.
+
+### 2026-11-13 · Frontend · Catálogos → Tarifas sin tarjetas: secciones con divisores
+- Qué cambió: la pantalla de Tarifas deja las tarjetas antiguas. Ahora es un bloque a todo el ancho con **divisor vertical** entre la lista de tipos de tarifa (filas con selección resaltada) y el panel derecho, que separa con **divisores horizontales** la tarifa vigente (importe grande, estado e ícono decorativo) y el historial de precios. Mismos radios («Tipo de tarifa»), mismas llamadas y drawers; el estado vacío del historial ocupa su sección.
+- Archivos: `Frontend/src/pages/catalogos.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual con tipos y tarifas simulados en el navegador (sin escribir en la base).
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Horas en formato de 12 horas y hora de Honduras
+- Qué cambió: nueva `Frontend/src/lib/hora-honduras.ts` (zona `America/Tegucigalpa`, UTC−6 sin horario de verano). Las horas visibles pasan a 12 horas («6:00 a. m.», «6 p. m.»): calendario (ejes, turnos, detalle, ciclo), bitácora, invitaciones, ficha de conexión y las pantallas que usan `fechaHora` (servicio, etc.). Los instantes con zona se convierten a Honduras al mostrarse; «hoy», la línea de «ahora» y el botón «Hoy» usan la fecha de Honduras aunque el equipo esté en otra zona (coincide con `fn_hoy()` de la base). `hoyLocal()` pasa a ser la fecha de Honduras.
+- Sin cambios de contrato: la API y los campos `<input type="time">`/`datetime-local` siguen usando 24 horas («HH:mm»). El backend no se toca ni requiere solicitud: ya entrega instantes con zona y horas civiles de la junta, y `fn_hoy()` ya usa America/Tegucigalpa.
+- Archivos: `Frontend/src/lib/{hora-honduras,calendario-eventos,operaciones-api}.ts`, `Frontend/src/lib/modulos/formato.ts`, `Frontend/src/components/calendario/*`, `calendario-panel.tsx`, `invitaciones-panel.tsx`, `Frontend/src/pages/{bitacora,conexion}.tsx`, `Frontend/src/hooks/use-indicador-hora.ts`.
+- Verificación: `tsc -b`; revisión visual del calendario en 12 h y comprobación con el navegador en zona Asia/Tokyo de que «hoy» sigue la fecha de Honduras.
+- Bloqueos / solicitudes abiertas: los campos de hora de los formularios (`type="time"`) muestran 12 o 24 horas según la configuración del sistema de cada persona; HTML no permite forzarlo. Los E2E que comparan textos de hora (p. ej. «06:00 – 08:00», «Norte, 06:00…») deben actualizarse con QA.
+
+### 2026-11-13 · Frontend · Calendario con el bloque event-calendar-01 (mes, semana y día)
+- Qué cambió: `/calendario` reemplaza la tabla paginada por un calendario con vistas **Mes, Semana y Día** (bloque shadcn studio «event-calendar-01», adaptado a Radix, español y semana desde el lunes). Colores por estado (celeste programada, ámbar en curso, verde completada, rosa cancelada, con leyenda), «+N más» por día, línea de «ahora», clic en un día u hora para proponer un turno nuevo y drawer de detalle con **Editar** y **Cancelar turno**. Banda de filtros con rayado (sector y estado) con «Configurar distribución», «Generar turnos» y «Nuevo turno». Estado vacío cuando no hay sectores activos. Los formularios (ciclo, turno, generar, cancelar) se conservan.
+- Compatibilidad con Backend (sin cambios): `GET /juntas/:id/calendario` con el rango visible (cuadrícula del mes, semana o día) y `limit=100` recorriendo páginas (máximo que acepta la API; hasta 20 páginas), `configuracion` GET/PUT, `POST`, `PATCH /:id`, `PATCH /:id/estado` y `POST /generar`. Fechas y horas civiles: no se convierten a UTC (V32).
+- Archivos: `Frontend/src/components/calendario-panel.tsx`, `Frontend/src/components/calendario/*`, `Frontend/src/hooks/{use-turnos-calendario,use-visibilidad-eventos,use-indicador-hora}.ts`, `Frontend/src/lib/calendario-eventos.ts`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual de mes, semana y detalle con turnos simulados en el navegador (sin escribir en la base). No se probaron guardar/editar/cancelar/generar contra la API.
+- Bloqueos / solicitudes abiertas: `e2e/calendario.spec.ts` busca filas de tabla y los botones «Editar turno <id>» / «Cancelar turno <id>» en la fila; ahora están en el drawer de detalle tras pulsar el turno. Ajustar con QA.
+
+### 2026-11-13 · Frontend · Catálogos con banda y nueva tabla; estado vacío común
+- Qué cambió: las cuatro pantallas de Catálogos adoptan la banda de filtrado con rayado (`components/tabla/banda-filtros.tsx`), la tabla redondeada con cabecera y contador y encabezados ordenables. «Nuevo …» pasa a la banda; Tarifas conserva su selector de tipo (radios) y su historial con la nueva tabla. Nuevo componente **`components/estado-vacio.tsx`** (ícono con anillos y cuadrícula tenue, título, explicación y acción) aplicado **solo a pantallas ya rediseñadas**: selector de juntas, Miembros, Invitaciones, Roles y permisos y Catálogos. Diferencia entre «aún no hay» (con botón de crear si hay permiso) y «sin resultados» (con «Limpiar filtros»).
+- Por qué / quién lo pidió: el responsable del frontend. El resto de módulos recibirá el estado vacío cuando se rediseñen.
+- Archivos: `Frontend/src/pages/catalogos.tsx`, `juntas.tsx`, `usuarios.tsx`, `roles-permisos.tsx`, `Frontend/src/components/{estado-vacio,invitaciones-panel}.tsx`, `Frontend/src/components/tabla/banda-filtros.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual de Sectores y del estado vacío de Miembros. Sin cambios de endpoints.
+- Bloqueos / solicitudes abiertas: E2E de catálogos ya requerían ajuste por el submenú (ver entrada anterior); «Editar/Desactivar <nombre>» y las filas se mantienen.
+
+### 2026-11-13 · Frontend · Catálogos dividido en cuatro pantallas (submenú del sidebar)
+- Qué cambió: «Catálogos» pasa a submenú con **Sectores** (`/catalogos`), **Calles** (`/catalogos/calles`), **Tipos de tarifa** (`/catalogos/tipos`) y **Tarifas** (`/catalogos/tarifas`), todas con el permiso `catalogos.ver`. Cada una con su título y descripción; se quitan las pestañas internas. Mismas llamadas, drawers y permisos de edición.
+- Por qué / quién lo pidió: el responsable del frontend.
+- Archivos: `Frontend/src/pages/catalogos.tsx`, `Frontend/src/App.tsx`, `Frontend/src/components/app-sidebar.tsx`, `Frontend/src/layouts/app-layout.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual de Sectores y Tarifas y de la navegación.
+- Bloqueos / solicitudes abiertas: `operaciones.spec.ts` abre «Catálogos» como enlace y cambia entre pestañas «Calles», «Tipos de tarifa» y «Tarifas» (líneas ~19, 48, 62, 71, 84, 94): ahora hay que abrir el submenú y entrar por enlace a cada pantalla. Ajustar con QA. `security.spec.ts` (~245) aún pulsa la pestaña «Todas las cuentas», retirada antes.
+
+### 2026-11-13 · Frontend · Roles y permisos con el nuevo estilo de tabla
+- Qué cambió: solo presentación de `/roles-y-permisos`: título, banda de filtrado con rayado (buscador por nombre o código, orden, estado con contadores, capacidades con/sin administración), selector **tarjetas / filas** (por defecto filas; se recuerda por persona), encabezados ordenables y contador en la cabecera de la tabla. Las tarjetas llevan un escudo grande de fondo. «Nuevo rol» pasa a la banda. Mismas llamadas al backend (`POST/PUT /roles`), mismo drawer y mismos permisos (crear y editar solo superadmin).
+- Por qué / quién lo pidió: el responsable del frontend.
+- Archivos: `Frontend/src/pages/roles-permisos.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual de ambas vistas y comprobación de que «Nuevo rol» y «Editar rol <nombre>» siguen presentes. E2E de seguridad no ejecutados (conservan nombres accesibles y la tabla por defecto).
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Miembros de la junta con el estilo del selector de juntas
+- Qué cambió: la vista «Miembros de la junta» (`/usuarios`) adopta título, banda de filtrado con rayado (buscador, orden, estado, rol), líneas verticales difuminadas y selector **tarjetas / filas** (se recuerda por persona; por defecto filas). Las tarjetas llevan un ícono de fondo grande e inclinado. Se reemplazan las pestañas y el botón «Filtros» por los selectores de la banda. Acciones, drawer y llamadas al backend sin cambios.
+- Por qué / quién lo pidió: el responsable del frontend.
+- Archivos: `Frontend/src/pages/usuarios.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual de ambas vistas y del menú de acciones (Editar roles, Editar datos, Desactivar acceso).
+- Bloqueos / solicitudes abiertas: ninguno; los E2E de seguridad no se ejecutaron (se mantuvo la vista de filas por defecto y los nombres accesibles).
+
+### 2026-11-13 · Frontend · Lavado de cara del selector de juntas (`/juntas`)
+- Actualización 3: tarjetas con gota decorativa de fondo y selector de vista **tarjetas / filas** en la banda de filtros (la elección se recuerda en el navegador de cada persona). La vista de filas imita el bloque project-list3: encabezado con contador, columnas Junta, Tu rol, Estado y Acceso, menú «⋮» por fila y fila completa clicable. Sin columnas inventadas: solo datos que entrega el backend.
+- Actualización 2: banda de filtrado con rayado (orden y estado), líneas verticales que se desvanecen por ambos extremos, margen lateral reducido un 20 % y barra superior reemplazada por el bloque shadcnblocks **navbar1** (instalado con permiso del responsable: `npx shadcn add @shadcnblocks/navbar1`; añadió `components/navbar1.tsx`, `components/ui/navigation-menu.tsx` y el registro `@shadcnblocks` en `components.json`; sin cambios en `package.json`). `navbar1.tsx` se adaptó: enlaces internos con `Link`, logo propio, ranura `actions` para el menú de la cuenta y `Accordion type="multiple"` (Radix).
+- Actualización: la tarjeta completa es el botón de entrada (sigue con nombre accesible «Entrar a <junta>», deshabilitado si la junta está inactiva); se quitaron el botón visible y el enlace «Mi perfil» del cuerpo. Nueva barra flotante `components/juntas-navbar.tsx` (estilo navbar18): logo → landing `/`, «Mis juntas», «Recursos» (enlaces a la landing) y menú de la cuenta (Mi perfil, Apariencia, Cerrar sesión).
+- Qué cambió: solo presentación. Fondo con cuadrícula (`components/ui/grid-pattern.tsx`, estilo Magic UI, colores del tema) que se desvanece en diagonal y solo se ve en la esquina inferior izquierda; tarjetas rediseñadas (ícono, nombre, roles del usuario, estado, botón «Entrar a …»); «Editar datos», «Configurar» y «Activar/Desactivar» pasan a un menú «⋮» por tarjeta. Mismos endpoints y permisos.
+- Por qué / quién lo pidió: el responsable del frontend.
+- Archivos: `Frontend/src/pages/juntas.tsx`, `Frontend/src/components/ui/grid-pattern.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en claro, oscuro y móvil.
+- Bloqueos / solicitudes abiertas: los E2E de `operaciones.spec.ts` (líneas ~107-128) pulsan los botones «Editar/Configurar/Desactivar/Activar <junta>»; ahora son elementos de menú tras abrir «Opciones de <junta>». Ajustar con QA. «Entrar a <junta>» no cambió.
+
+### 2026-11-13 · Frontend · Invitaciones de usuarios: UI estilo email-application-01 (datos de demostración)
+- Diseño de la vista Invitaciones: bloque shadcn studio «email-application-01» adaptado (navegación por estados y roles | lista con avatar, estado y roles | detalle con el correo tal como lo recibe la persona, historial y acciones reenviar / copiar enlace / revocar). Paneles fijos: no se instaló `react-resizable-panels` (dependencia nueva, RULES §2.2); en móvil lista y detalle alternan y la navegación va en un panel lateral. Solo `date-fns` (ya instalado). Archivos: `Frontend/src/components/invitaciones-panel.tsx`, `Frontend/src/pages/usuarios.tsx`.
+
+### 2026-11-13 · Frontend · Invitaciones de usuarios (solicitudes + pestaña con datos de demostración)
+- Qué cambió: solicitudes a Backend y DBA para reemplazar el alta directa por **invitación por correo** (la persona elige su contraseña; token SHA-256 de un solo uso; rutas, estados, reglas y preguntas al DBA). «Usuarios» pasa a **submenú del sidebar** (como Cobros) con **Miembros de la junta** (`/usuarios`), **Invitaciones** (`/usuarios/invitaciones`) y **Todas las cuentas** (`/usuarios/cuentas`, solo superadmin); se quitó el divisor de pestañas y el botón «Nuevo usuario». La vista Invitaciones (invitar, reenviar, revocar, pestañas por estado, orden, búsqueda), **solo en desarrollo y con datos de demostración en memoria** (carga diferida: no entra al bundle de producción).
+- Por qué / quién lo pidió: el responsable del frontend.
+- Archivos: `docs/solicitudes/backend/2026-11-13T12-55-33-invitaciones-de-usuarios.md`, `docs/solicitudes/dba/2026-11-13T12-55-34-tabla-invitaciones.md`, `Frontend/src/pages/usuarios.tsx`, `Frontend/src/components/invitaciones-panel.tsx`, `Frontend/src/App.tsx`, `Frontend/src/components/app-sidebar.tsx`, `Frontend/src/layouts/app-layout.tsx`.
+- Verificación: `tsc -b`, `oxlint`, `vite build` (sin datos de demostración en dist); revisión visual.
+- Bloqueos / solicitudes abiertas: bloqueado por DBA (tablas) y Backend (rutas). Los E2E de `security.spec.ts` que pulsan «Nuevo usuario» (líneas ~102 y ~146) deben ajustarse con QA; la ruta `POST /juntas/:id/usuarios` sigue en Backend. Falta la pantalla pública `/invitacion/:token`.
+
+### 2026-11-13 · Frontend · Rediseño de la pantalla Usuarios (estilo data-table14)
+- Qué cambió: solo presentación de `/usuarios`: pestañas Todos/Activos/Inactivos con contador, buscador + botón «Filtros» (rol, con «Limpiar filtros»), encabezados ordenables (Usuario, Nombre de usuario, Estado de cuenta) con `aria-sort`, tabla redondeada con chips con ícono y pie con «Anterior/Siguiente». Contadores, orden y filtro de rol operan sobre la página cargada (el backend pagina de 25 en 25 y no devuelve total). Nuevo `components/tabla/encabezado-ordenable.tsx`.
+- Por qué / quién lo pidió: el responsable del frontend; sin tocar la comunicación con el backend.
+- Archivos: `Frontend/src/pages/usuarios.tsx`, `Frontend/src/components/tabla/encabezado-ordenable.tsx`.
+- Verificación: `tsc -b`, `oxlint`; peticiones HTTP idénticas (GET `/juntas/1/usuarios?limit=25&offset=0`; escrituras, drawer y confirmaciones sin cambios); revisión visual. E2E de seguridad pendientes de ejecutar con permiso.
+- Bloqueos / solicitudes abiertas: un «de N» real en el pie requiere que Backend devuelva `total` en el listado.
+
 ### 2026-11-13 - Backend y Frontend - E6 identidad obligatoria de Abonados y cierre de revision
 - Pedido: responsable mediante seccion E6 incorporada al plan vigente, ejecutada despues de E5. DNI de 13 digitos y correo obligatorios al alta; PATCH conserva al omitir y rechaza nulos/vacios. Correo normalizado, conflicto seguro por junta y respuesta DNI enmascarada. El fixture reproduce NOT NULL de la referencia existente sin regenerarla. Formulario, datos sinteticos unicos y E2E de Abonados/Conexiones/Cobros/Tarifa adaptados; demo incluye correo.
 - Verificacion: rojo de alta sin DNI (201 en vez de 400), verde para faltantes/formato/nulos/duplicados/normalizacion/aislamiento/mascara y NOT NULL. Backend 307 aprobadas, 8 omisiones previstas, 50,71 s; tipos/build Backend y lint/build Frontend correctos; tipos estrictos E2E correctos. Campana enfocada 38/39 identifica fallo real de edicion; corregido, enfocados finales 4/4 en 32,3 s. Edicion de telefono/correo sin enviar DNI preserva valor original en BD. Suite completa final ampliada pendiente de registrar.
