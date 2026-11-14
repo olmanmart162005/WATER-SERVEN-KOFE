@@ -11,9 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsServicio, fuenteConexionTarifaDetalle } from "@/lib/demo/fuentes"
+import { fuenteConexionTarifaDetalle } from "@/lib/demo/fuentes"
 import { conexionTarifaDetalleSchema } from "@/lib/modulos/contratos"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
 
 const esquema = conexionTarifaDetalleSchema.nullable()
@@ -26,10 +25,10 @@ function Dato({ titulo, children }: { titulo: string; children: React.ReactNode 
 /** Tarifa que aplica a una conexión y de dónde sale; con permiso, permite fijar o quitar una excepción de tarifa. */
 export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conexionId: number; open: boolean; onOpenChange: (open: boolean) => void }) {
   const auth = useAuth()
-  const fuente = React.useMemo(() => fuenteConexionTarifaDetalle(conexionId), [conexionId])
+  const fuente = React.useMemo(() => fuenteConexionTarifaDetalle(), [])
   const detalle = useModuloJunta({ permiso: "catalogos.ver", sub: `/conexiones-tarifa/${conexionId}`, schema: esquema, fuente })
   const opciones = useOpcionesCatalogo(detalle.esDemo)
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta(null)
   const [eleccion, setEleccion] = React.useState<string | null>(null)
   const d = detalle.data
   const puedeEditar = auth.can("catalogos.editar")
@@ -48,10 +47,8 @@ export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conex
         await ejecutar({
           esDemo: detalle.esDemo,
           real: (base) => api(`${base}/conexiones/${conexionId}/excepcion-tarifa`, { method: "PATCH", body: jsonBody({ tipoTarifaId }) }),
-          demo: (estado) => demoOpsServicio!.cambiarExcepcionTarifa(estado, conexionId, tipoTarifaId),
         })
-        if (detalle.esDemo) avisarDemo()
-        else toast.success(tipoTarifaId === null ? "Excepción quitada" : "Excepción aplicada")
+        toast.success(tipoTarifaId === null ? "Excepción quitada" : "Excepción aplicada")
       }}
     >
       {detalle.esDemo && <div><DemoBadge /></div>}

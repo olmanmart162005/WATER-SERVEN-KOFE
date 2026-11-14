@@ -28,13 +28,19 @@ export class PostgresConexionesRepository {
   async detalle(juntaId: number, id: number): Promise<ConexionDetalle | null> {
     const base = await this.find(juntaId, id);
     if (!base) return null;
-    const summary = (await this.connection.query<{ meses: number; saldo: string }>(`SELECT public.fn_meses_adeudados($2) AS meses,
-      (SELECT coalesce(sum(c.monto - coalesce(a.pagado,0)),0)::numeric(14,2)::text FROM public.cargos c
-        LEFT JOIN LATERAL (SELECT sum(pd.monto_aplicado) AS pagado FROM public.pago_detalle pd JOIN public.pagos p ON p.pago_id=pd.pago_id AND p.estado='registrado' WHERE pd.cargo_id=c.cargo_id) a ON true
-        WHERE c.junta_id=$1 AND c.conexion_id=$2 AND c.estado IN ('pendiente','parcial')) AS saldo`, [juntaId, id])).rows[0]!;
+    const summary = (await this.connection.query<{ meses: number; saldo: string; totalCargado: string; totalPagado: string }>(`SELECT public.fn_meses_adeudados($2) AS meses,
+      coalesce(sum(c.monto),0)::numeric(14,2)::text AS "totalCargado",
+      coalesce(sum(a.pagado),0)::numeric(14,2)::text AS "totalPagado",
+      coalesce(sum(c.monto - coalesce(a.pagado,0)) FILTER (WHERE c.estado IN ('pendiente','parcial')),0)::numeric(14,2)::text AS saldo
+      FROM public.cargos c
+      LEFT JOIN LATERAL (SELECT sum(pd.monto_aplicado) AS pagado FROM public.pago_detalle pd
+        JOIN public.pagos p ON p.pago_id=pd.pago_id AND p.estado='registrado' AND p.junta_id=$1
+        WHERE pd.cargo_id=c.cargo_id) a ON true
+      WHERE c.junta_id=$1 AND c.conexion_id=$2 AND c.estado<>'anulado'`, [juntaId, id])).rows[0]!;
     const open = (await this.connection.query<{ suspensionId: number; fechaSuspension: string; motivo: string }>(`SELECT suspension_id AS "suspensionId",fecha_suspension::text AS "fechaSuspension",motivo
       FROM public.suspensiones WHERE conexion_id=$1 AND fecha_reconexion IS NULL`, [id])).rows[0] ?? null;
-    return { ...base, mesesAdeudados: summary.meses, saldoPendiente: summary.saldo, suspensionAbierta: open };
+    return { ...base, mesesAdeudados: summary.meses, saldoPendiente: summary.saldo,
+      totalCargado: summary.totalCargado, totalPagado: summary.totalPagado, suspensionAbierta: open };
   }
   async abonadoActivo(juntaId: number, abonadoId: number) {
     return (await this.connection.query("SELECT 1 FROM public.abonados WHERE junta_id=$1 AND abonado_id=$2 AND estado='activo' FOR UPDATE", [juntaId, abonadoId])).rows.length > 0;

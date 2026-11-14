@@ -3,7 +3,8 @@
 - De (área / persona): Backend / coordinación.
 - Para (área): Frontend.
 - Urgencia: media.
-- Estado: pendiente.
+- Estado: atendida.
+- Resolución: 2026-11-13T20:01:00-06:00. Integración implementada y verificada localmente en E4 del plan secuencial; aprobación con DNI obligatorio y consulta pública de disponibilidad. El interruptor de los entornos permanece apagado; correo real, despliegue y aceptación QA pendientes.
 
 ## Qué se necesita
 Integrar el formulario público y la revisión del superadmin cuando el DBA entregue la tabla y se habilite `REGISTRO_JUNTAS_HABILITADO=true`. Por defecto está apagado: no registra rutas ni las publica en OpenAPI. Las rutas siguientes llevan API_PREFIX si está configurado; en despliegue de un servicio usan `/api`.
@@ -40,11 +41,13 @@ Solicitud privada:
 
 Lista: estado opcional; q busca nombre de junta, nombres/apellidos y correo; limit 1–100, inicial 25; offset inicial 0, máximo 1000000. Pendientes primero; fecha e ID ascendentes. Total conserva filtros sin depender de paginación. Correo/teléfono/IP solo se entregan a superadmin, sin permisos nuevos; admin de cualquier junta y roles desconocidos reciben 403.
 
-Aprobación admite cuerpo ausente o `{}`. Solo desde pendiente; conflicto de nombre/correo/usuario o resolución previa devuelve 409 sin estado parcial. Junta, rol, administrador y auditorías se confirman juntos. El correo se intenta después del commit. `correoEnviado:false` conserva la aprobación y añade aviso «correo pendiente» para usar el reinicio administrativo existente; no intentar aprobar otra vez para reenviar. Este indicador informa el intento de la respuesta y no se guarda como nuevo estado en la tabla propuesta. La API nunca devuelve la contraseña temporal ni el hash.
+Aprobación exige `{dni}`: DNI del administrador, texto de exactamente 13 dígitos, escrito por el superadmin al confirmar. El formulario público no pide DNI. DNI ausente o inválido devuelve 400; DNI ya registrado devuelve 409 seguro sin identificar a su titular. Solo desde pendiente; conflicto de DNI/nombre/correo/usuario o resolución previa devuelve 409 sin estado parcial. Junta, rol, administrador y auditorías se confirman juntos. El correo se intenta después del commit. `correoEnviado:false` conserva la aprobación y añade aviso «correo pendiente» para usar el reinicio administrativo existente; no intentar aprobar otra vez para reenviar. Este indicador informa el intento de la respuesta y no se guarda como nuevo estado en la tabla propuesta. La API nunca devuelve la contraseña temporal ni el hash.
 
 Rechazo exige `{motivo}` con 1–200 caracteres. Solo desde pendiente; no crea junta ni usuario. No se envía el aviso opcional de rechazo en esta versión. Se puede presentar otra solicitud del mismo correo después del rechazo.
 
 ## Para qué (qué desbloquea)
+Disponibilidad (adición E4): `GET /registro-juntas/disponibilidad` devuelve únicamente `{disponible:true}` sin autenticación cuando el módulo está habilitado; apagado responde 404. Sirve para presentar el formulario y el menú exclusivo del superadmin, sin leer solicitudes ni datos personales. No cambia el interruptor predeterminado.
+
 Cambiar `/registro`, que actualmente redirige a `/login`, por un formulario real; añadir lista/detalle y acciones del superadmin. Los botones de la landing ya apuntan a esa pantalla. El administrador aprobado debe cambiar su contraseña al primer ingreso y queda aislado en su junta.
 
 ## Impacto si se hace / riesgos

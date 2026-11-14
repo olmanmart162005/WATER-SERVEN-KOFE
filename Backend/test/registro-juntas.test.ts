@@ -13,7 +13,7 @@ let active: FastifyInstance;
 let security: SecurityService;
 let delivered: ApprovalMail[];
 let mailFails: boolean;
-beforeAll(async () => { f = await startFixture((_app,service) => { security=service; },{ registro: true }); },60000);
+beforeAll(async () => { f = await startFixture((_app,service) => { security=service; }); },60000);
 beforeEach(async () => {
   await f.reset();
   delivered=[];
@@ -32,6 +32,13 @@ beforeEach(async () => {
 });
 afterEach(async () => { await active?.close(); });
 afterAll(async () => { await f?.close(); });
+
+it('E4: disponibilidad pública solo existe con el módulo habilitado y no revela solicitudes',async()=>{
+  expect((await f.app.inject('/registro-juntas/disponibilidad')).statusCode).toBe(404);
+  const response=await active.inject('/registro-juntas/disponibilidad');
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual({disponible:true});
+});
 
 it('T1: interruptor apagado por defecto, sin rutas ni OpenAPI y tabla únicamente de prueba', async () => {
   expect(loadConfig({ REGISTRO_JUNTAS_HABILITADO: 'true' }).registroJuntasHabilitado).toBe(true);
@@ -84,7 +91,7 @@ const get = (url: string, token?: string) => active.inject({ url,headers: token 
 it('T3: lista y detalle globales solo de superadmin, filtros, total y pendientes antiguas primero', async () => {
   await submit();
   await submit({ ...input(),junta: { ...input().junta,nombre: 'Otra' },solicitante: { ...input().solicitante,correo: 'otra@example.test' } });
-  await f.db.exec("UPDATE solicitudes_registro_junta SET estado='rechazada',motivo_rechazo='Prueba' WHERE solicitud_id=1");
+  await f.db.exec("UPDATE solicitudes_registro_junta SET estado='rechazada',motivo_rechazo='Prueba',resuelto_por=1,resuelto_en=now() WHERE solicitud_id=1");
   const root=await f.token('demo.root');
   const list=await get('/solicitudes-registro',root);
   expect(list.statusCode,list.body).toBe(200);
@@ -106,7 +113,7 @@ it('T3: lecturas sin sesión 401, admin/otra junta/rol desconocido 403 y cuenta 
   expect((await get('/solicitudes-registro',root)).statusCode).toBe(401);
 });
 
-const resolveRequest = (action: 'aprobacion' | 'rechazo',token: string,id=1,payload: object={}) => active.inject({ method: 'POST',url: `/solicitudes-registro/${id}/${action}`,headers: { authorization: `Bearer ${token}` },payload });
+const resolveRequest = (action: 'aprobacion' | 'rechazo',token: string,id=1,payload: object=action==='aprobacion' ? {dni:'0801199900099'} : {}) => active.inject({ method: 'POST',url: `/solicitudes-registro/${id}/${action}`,headers: { authorization: `Bearer ${token}` },payload });
 
 it('T4: aprobación única crea junta/administrador, correo tras commit, cambio obligatorio y aislamiento', async () => {
   await submit();
@@ -165,7 +172,7 @@ it('T4: conflicto de correo, nombre o usuario deja la solicitud pendiente y ning
     await submit(input(),`192.0.2.${30+['correo','nombre','usuario'].indexOf(conflict)}`);
     if (conflict === 'correo') await f.db.exec("UPDATE usuarios SET correo='ana.nueva@example.test' WHERE usuario_id=2");
     if (conflict === 'nombre') await f.db.exec("INSERT INTO juntas(nombre) VALUES('Agua Nueva')");
-    if (conflict === 'usuario') await f.db.exec("INSERT INTO usuarios(junta_id,usuario,correo,primer_nombre,primer_apellido,contrasena_hash) SELECT 1,'ADMIN_J'||(SELECT CASE WHEN is_called THEN last_value+1 ELSE last_value END FROM juntas_junta_id_seq)::text,'conflict@example.test','Prueba','Conflicto',contrasena_hash FROM usuarios WHERE usuario_id=2");
+    if (conflict === 'usuario') await f.db.exec("INSERT INTO usuarios(junta_id,usuario,correo,primer_nombre,primer_apellido,contrasena_hash,dni) SELECT 1,'ADMIN_J'||(SELECT CASE WHEN is_called THEN last_value+1 ELSE last_value END FROM juntas_junta_id_seq)::text,'conflict@example.test','Prueba','Conflicto',contrasena_hash,'0801199900098' FROM usuarios WHERE usuario_id=2");
     const before=(await f.db.query('SELECT count(*)::int AS n FROM juntas')).rows;
     const result=await resolveRequest('aprobacion',await f.token('demo.root'));
     expect(result.statusCode,result.body).toBe(409);
@@ -176,7 +183,7 @@ it('T4: conflicto de correo, nombre o usuario deja la solicitud pendiente y ning
 
 it('T4: dos superadmins distintos aprueban simultáneamente una sola vez', async () => {
   await submit();
-  const other=(await f.db.query<{ id: number }>("INSERT INTO usuarios(junta_id,usuario,correo,primer_nombre,primer_apellido,contrasena_hash,debe_cambiar_password) SELECT 1,'race.root','race.root@example.test','Otro','Root',contrasena_hash,false FROM usuarios WHERE usuario_id=1 RETURNING usuario_id AS id")).rows[0]!.id;
+  const other=(await f.db.query<{ id: number }>("INSERT INTO usuarios(junta_id,usuario,correo,primer_nombre,primer_apellido,contrasena_hash,debe_cambiar_password,dni) SELECT 1,'race.root','race.root@example.test','Otro','Root',contrasena_hash,false,'0801199900097' FROM usuarios WHERE usuario_id=1 RETURNING usuario_id AS id")).rows[0]!.id;
   await f.db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES($1,1,1)',[other]);
   const tokens=await Promise.all([f.token('demo.root'),f.token('race.root')]);
   const results=await Promise.all(tokens.map(token => resolveRequest('aprobacion',token)));
@@ -214,7 +221,7 @@ it('T5: fallo de auditoría revierte el rechazo y conserva pendiente', async () 
 });
 
 it('T6: matriz negativa de cuatro rutas privadas, sin privilegios por junta ni rol desconocido', async () => {
-  const routes: [HTTPMethods,string,object?][]=[['GET','/solicitudes-registro'],['GET','/solicitudes-registro/1'],['POST','/solicitudes-registro/1/aprobacion',{}],['POST','/solicitudes-registro/1/rechazo',{ motivo: 'Prueba' }]];
+  const routes: [HTTPMethods,string,object?][]=[['GET','/solicitudes-registro'],['GET','/solicitudes-registro/1'],['POST','/solicitudes-registro/1/aprobacion',{dni:'0801199900099'}],['POST','/solicitudes-registro/1/rechazo',{ motivo: 'Prueba' }]];
   const root=await f.token('demo.root');
   const other=await Promise.all(['demo.admin_a','demo.admin_b','demo.tesorero'].map(user => f.token(user)));
   for (const [method,url,payload] of routes) {
@@ -230,16 +237,16 @@ it('T6: matriz negativa de cuatro rutas privadas, sin privilegios por junta ni r
   for (const [method,url,payload] of routes) expect((await active.inject({ method,url,headers: { authorization: `Bearer ${root}` },...(payload ? { payload } : {}) })).statusCode).toBe(401);
 });
 
-it('T6: interruptor registra exactamente cinco operaciones, con prefijo, y ninguna apagado', async () => {
+it('T6: interruptor registra exactamente seis operaciones, con prefijo, y ninguna apagado', async () => {
   const previous=(await f.app.inject('/docs/json')).json();
   const enabled=(await active.inject('/docs/json')).json();
   const count=(spec: { paths: Record<string,object> }) => Object.values(spec.paths).flatMap(methods => Object.keys(methods).filter(m => ['get','post','put','patch','delete','head','options'].includes(m))).length;
-  expect(count(enabled)).toBe(count(previous)+5);
+  expect(count(enabled)).toBe(count(previous)+6);
   const runtime={ service: security,secureCookie: false,sameSite: 'lax' as const,allowedOrigins: ['http://localhost:5173'] };
   const prefixed=await buildApp({ ...testConfig(),registroJuntasHabilitado: true,apiPrefix: '/api' },{ security: runtime });
   try {
     const spec=(await prefixed.inject('/api/docs/json')).json();
-    expect(count(spec)).toBe(count(previous)+5);
+    expect(count(spec)).toBe(count(previous)+6);
     for (const [url,method] of [['/registro-juntas','post'],['/solicitudes-registro','get'],['/solicitudes-registro/{solicitudId}','get'],['/solicitudes-registro/{solicitudId}/aprobacion','post'],['/solicitudes-registro/{solicitudId}/rechazo','post']]) {
       expect(previous.paths[url!]).toBeUndefined();
       expect(spec.paths['/api'+url!]?.[method!]).toBeDefined();
@@ -257,7 +264,8 @@ it('T6: datos mínimos y aprobación sin cuerpo, sin aceptar query ajeno ni cuer
   expect((await active.inject({ method: 'POST',url: '/registro-juntas',payload: body })).statusCode).toBe(202);
   const root=await f.token('demo.root');
   const approved=await active.inject({ method: 'POST',url: '/solicitudes-registro/1/aprobacion',headers: { authorization: `Bearer ${root}` } });
-  expect(approved.statusCode,approved.body).toBe(200);
+  expect(approved.statusCode,approved.body).toBe(400);
+  expect((await resolveRequest('aprobacion',root)).statusCode).toBe(200);
   expect((await active.inject({ method: 'POST',url: '/registro-juntas?admin=true',payload: body,remoteAddress: '192.0.2.90' })).statusCode).toBe(400);
   expect((await active.inject({ method: 'POST',url: '/registro-juntas',payload: { texto: 'x'.repeat(5000) },remoteAddress: '192.0.2.91' })).statusCode).toBe(413);
 });
@@ -291,11 +299,34 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('T6 real: dos solicitudes de mismo nom
   expect(f.mode).toBe('postgres');
   await submit();
   await submit({ ...input(),solicitante: { ...input().solicitante,correo: 'segunda@example.test' } });
-  const other=(await f.db.query<{ id: number }>("INSERT INTO usuarios(junta_id,usuario,correo,primer_nombre,primer_apellido,contrasena_hash,debe_cambiar_password) SELECT 1,'race.root','race.root@example.test','Otro','Root',contrasena_hash,false FROM usuarios WHERE usuario_id=1 RETURNING usuario_id AS id")).rows[0]!.id;
+  const other=(await f.db.query<{ id: number }>("INSERT INTO usuarios(junta_id,usuario,correo,primer_nombre,primer_apellido,contrasena_hash,debe_cambiar_password,dni) SELECT 1,'race.root','race.root@example.test','Otro','Root',contrasena_hash,false,'0801199900097' FROM usuarios WHERE usuario_id=1 RETURNING usuario_id AS id")).rows[0]!.id;
   await f.db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES($1,1,1)',[other]);
   const tokens=await Promise.all([f.token('demo.root'),f.token('race.root')]);
   const results=await Promise.all(tokens.map((token,index) => resolveRequest('aprobacion',token,index+1)));
   expect(results.map(result => result.statusCode).sort()).toEqual([200,409]);
   expect((await f.db.query("SELECT count(*)::int AS n FROM juntas WHERE nombre='Agua Nueva'")).rows).toEqual([{ n: 1 }]);
   expect(delivered).toHaveLength(1);
+});
+
+
+it('E1: aprobación valida DNI, oculta titular y crea los cinco roles con 29 permisos', async () => {
+  await submit(); const root=await f.token('demo.root');
+  for(const dni of ['', '123', 'abcdefghijklm']) expect((await resolveRequest('aprobacion',root,1,{dni})).statusCode).toBe(400);
+  const duplicate=await resolveRequest('aprobacion',root,1,{dni:'0801199900002'});
+  expect(duplicate.statusCode).toBe(409); expect(duplicate.body).not.toContain('demo.admin');
+  expect((await f.db.query("SELECT estado FROM solicitudes_registro_junta")).rows[0]).toEqual({estado:'pendiente'});
+  expect((await f.db.query('SELECT count(*)::int AS n FROM juntas')).rows[0]).toEqual({n:3});
+  const approved=await resolveRequest('aprobacion',root);
+  expect(approved.statusCode,approved.body).toBe(200);
+  const junta=approved.json().juntaId;
+  expect((await f.db.query('SELECT count(*)::int AS n FROM roles WHERE junta_id=$1',[junta])).rows[0]).toEqual({n:5});
+  expect((await f.db.query('SELECT count(*)::int AS n FROM roles_permisos rp JOIN roles r USING(rol_id) WHERE r.junta_id=$1',[junta])).rows[0]).toEqual({n:29});
+});
+
+it('E1: la purga solo borra IP de solicitudes resueltas antiguas', async () => {
+  for(let i=0;i<4;i++) await active.inject({method:'POST',url:'/registro-juntas',payload:{...input(),junta:{nombre:`Purga ${i}`},solicitante:{...input().solicitante,correo:`purga${i}@example.test`}},remoteAddress:`192.0.2.${i+10}`});
+  await f.db.exec("UPDATE solicitudes_registro_junta SET estado='rechazada',motivo_rechazo='Prueba',resuelto_por=1,resuelto_en=now()-interval '31 days' WHERE solicitud_id IN(1,2); UPDATE solicitudes_registro_junta SET resuelto_en=now()-interval '29 days' WHERE solicitud_id=2; UPDATE solicitudes_registro_junta SET fecha_solicitud=now()-interval '60 days' WHERE solicitud_id=3");
+  expect((await f.db.query('SELECT sp_purgar_ip_solicitudes(30) AS n')).rows[0]).toEqual({n:1});
+  expect((await f.db.query('SELECT solicitud_id FROM solicitudes_registro_junta WHERE ip_solicitud IS NOT NULL ORDER BY solicitud_id')).rows).toEqual([{solicitud_id:2},{solicitud_id:3},{solicitud_id:4}]);
+  expect((await f.db.query('SELECT sp_purgar_ip_solicitudes(30) AS n')).rows[0]).toEqual({n:0});
 });

@@ -13,10 +13,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOps, fuentePagoDetalle } from "@/lib/demo/fuentes"
+import { fuentePagoDetalle } from "@/lib/demo/fuentes"
 import { pagoDetalleSchema } from "@/lib/modulos/contratos"
 import { ETIQUETA_METODO, ETIQUETA_VERIFICACION, VARIANTE_VERIFICACION } from "@/lib/modulos/etiquetas"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { fechaCorta, lempiras, periodoCorto } from "@/lib/modulos/formato"
 
 const esquemaPago = pagoDetalleSchema.nullable()
@@ -33,9 +32,9 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
   onOpenChange: (open: boolean) => void
 }) {
   const auth = useAuth()
-  const fuente = React.useMemo(() => fuentePagoDetalle(pagoId), [pagoId])
+  const fuente = React.useMemo(() => fuentePagoDetalle(), [])
   const detalle = useModuloJunta({ permiso: "cobros.ver", sub: `/pagos/${pagoId}`, schema: esquemaPago, fuente })
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta(null)
   const [modo, setModo] = React.useState<Modo>("ver")
   const [motivo, setMotivo] = React.useState("")
   const [ocupado, setOcupado] = React.useState(false)
@@ -54,8 +53,7 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
     setError(null)
     try {
       await trabajo()
-      if (detalle.esDemo) avisarDemo()
-      else toast.success(mensaje)
+      toast.success(mensaje)
       setModo("ver")
       setMotivo("")
     } catch (razon) {
@@ -68,7 +66,6 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
   const verificar = (aprobado: boolean) => correr(() => ejecutar({
     esDemo: detalle.esDemo,
     real: (base) => api(`${base}/pagos/${pagoId}/verificacion`, { method: "POST", body: jsonBody({ aprobado }) }),
-    demo: (estado) => demoOps!.verificarPago(estado, pagoId, aprobado),
   }), aprobado ? "Pago verificado" : "Pago rechazado")
   const anular = (evento: React.FormEvent) => {
     evento.preventDefault()
@@ -76,7 +73,6 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
     void correr(() => ejecutar({
       esDemo: detalle.esDemo,
       real: (base) => api(`${base}/pagos/${pagoId}/anulacion`, { method: "POST", body: jsonBody({ motivo: motivo.trim() }) }),
-      demo: (estado) => demoOps!.anularPago(estado, pagoId, motivo),
     }), "Pago anulado")
   }
 

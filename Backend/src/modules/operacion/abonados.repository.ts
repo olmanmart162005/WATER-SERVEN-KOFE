@@ -2,7 +2,7 @@ import type { SqlConnection } from '../../security/repository.js';
 import type { Abonado, AbonadoConexion, AbonadoQuery, CreateAbonado, UpdateAbonado } from './abonados.schema.js';
 import { setClause } from './operacion.sql.js';
 
-const columns = `a.abonado_id AS "abonadoId",a.junta_id AS "juntaId",a.tipo_tarifa_id AS "tipoTarifaId",a.dni,a.telefono,a.correo,a.estado,
+const columns = `a.abonado_id AS "abonadoId",a.junta_id AS "juntaId",a.tipo_tarifa_id AS "tipoTarifaId",left(a.dni,4)||'-••••-•••••' AS dni,a.telefono,a.correo,a.estado,
   a.fecha_registro::text AS "fechaRegistro",a.primer_nombre AS "primerNombre",a.segundo_nombre AS "segundoNombre",
   a.primer_apellido AS "primerApellido",a.segundo_apellido AS "segundoApellido",a.fecha_nacimiento::text AS "fechaNacimiento",
   concat_ws(' ',a.primer_nombre,a.segundo_nombre,a.primer_apellido,a.segundo_apellido) AS "nombreCompleto",
@@ -18,7 +18,10 @@ export class PostgresAbonadosRepository {
   constructor(private readonly connection: SqlConnection) {}
   async list(juntaId: number, q: AbonadoQuery) {
     const values = [juntaId, q.estado ?? null, q.search ?? null];
-    const items = (await this.connection.query<Abonado>(`SELECT ${columns} FROM public.abonados a ${filters}
+    const items = (await this.connection.query<Abonado & { conexiones: number }>(`SELECT ${columns},
+      (SELECT count(*)::int FROM public.conexiones c
+        WHERE c.junta_id=a.junta_id AND c.abonado_id=a.abonado_id AND c.estado<>'cancelada') AS conexiones
+      FROM public.abonados a ${filters}
       ORDER BY a.fecha_registro DESC,a.abonado_id DESC LIMIT $4 OFFSET $5`, [...values,q.limit,q.offset])).rows;
     const total = (await this.connection.query<{ total: number }>(`SELECT count(*)::int AS total FROM public.abonados a ${filters}`, values)).rows[0]!.total;
     return { items, total };

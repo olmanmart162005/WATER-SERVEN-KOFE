@@ -18,9 +18,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('concurrencia HTTP entre conexio
     for (let index = 0; index < 10; index++) {
       const username = `race.admin_${index}`;
       const row = (await f.db.query<{ id: number }>(`INSERT INTO usuarios
-        (usuario,correo,junta_id,primer_nombre,primer_apellido,contrasena_hash,debe_cambiar_password)
-        SELECT $1,$2,1,'Prueba','Concurrencia',contrasena_hash,false FROM usuarios WHERE usuario_id=2
-        RETURNING usuario_id AS id`, [username, `${username}@example.test`])).rows[0]!;
+        (usuario,correo,junta_id,primer_nombre,primer_apellido,contrasena_hash,debe_cambiar_password,dni)
+        SELECT $1,$2,1,'Prueba','Concurrencia',contrasena_hash,false,$3 FROM usuarios WHERE usuario_id=2
+        RETURNING usuario_id AS id`, [username, `${username}@example.test`, `08011999001${String(index).padStart(2,"0")}`])).rows[0]!;
       await f.db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES($1,1,2)', [row.id]);
       usernames.push(username);
     }
@@ -81,7 +81,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('concurrencia HTTP entre conexio
 
   it('e: crear conexión y desactivar abonado nunca dejan una conexión viva con abonado inactivo', async () => {
     for (let index = 0; index < 10; index++) {
-      const abonado = (await f.req('POST', '/juntas/1/abonados', actors[0]!, abonadoBody(ids, { dni: null }), 201)).json();
+      const abonado = (await f.req('POST', '/juntas/1/abonados', actors[0]!, abonadoBody(ids, {}), 201)).json();
       const requests = [
         { method: 'PATCH' as const, url: `/juntas/1/abonados/${abonado.abonadoId}/estado`, headers: { authorization: `Bearer ${actors[0]}` }, payload: { activo: false } },
         { method: 'POST' as const, url: '/juntas/1/conexiones', headers: { authorization: `Bearer ${actors[1]}` }, payload: conexionBody(abonado.abonadoId, ids, { codigo: `RACE-${index}` }) },

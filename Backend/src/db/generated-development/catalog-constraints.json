@@ -693,6 +693,30 @@
       ]
     },
     {
+      "name": "roles_permisos_permiso_id_fkey",
+      "table_name": "roles_permisos",
+      "target": "permisos",
+      "definition": "FOREIGN KEY (permiso_id) REFERENCES permisos(permiso_id) ON DELETE CASCADE",
+      "columns_from": [
+        "permiso_id"
+      ],
+      "columns_to": [
+        "permiso_id"
+      ]
+    },
+    {
+      "name": "roles_permisos_rol_id_fkey",
+      "table_name": "roles_permisos",
+      "target": "roles",
+      "definition": "FOREIGN KEY (rol_id) REFERENCES roles(rol_id) ON DELETE CASCADE",
+      "columns_from": [
+        "rol_id"
+      ],
+      "columns_to": [
+        "rol_id"
+      ]
+    },
+    {
       "name": "saldos_bancarios_cuenta_id_fkey",
       "table_name": "saldos_bancarios",
       "target": "cuentas_bancarias",
@@ -726,6 +750,30 @@
       ],
       "columns_to": [
         "junta_id"
+      ]
+    },
+    {
+      "name": "solicitudes_registro_junta_junta_id_fkey",
+      "table_name": "solicitudes_registro_junta",
+      "target": "juntas",
+      "definition": "FOREIGN KEY (junta_id) REFERENCES juntas(junta_id)",
+      "columns_from": [
+        "junta_id"
+      ],
+      "columns_to": [
+        "junta_id"
+      ]
+    },
+    {
+      "name": "solicitudes_registro_junta_resuelto_por_fkey",
+      "table_name": "solicitudes_registro_junta",
+      "target": "usuarios",
+      "definition": "FOREIGN KEY (resuelto_por) REFERENCES usuarios(usuario_id)",
+      "columns_from": [
+        "resuelto_por"
+      ],
+      "columns_to": [
+        "usuario_id"
       ]
     },
     {
@@ -2025,6 +2073,26 @@
       ]
     },
     {
+      "name": "ix_roles_permisos_permiso",
+      "table_name": "roles_permisos",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_roles_permisos_permiso ON public.roles_permisos USING btree (permiso_id)",
+      "predicate": null,
+      "expressions": [
+        "permiso_id"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "permiso_id",
+          "isExpression": false
+        }
+      ]
+    },
+    {
       "name": "ix_saldos_bancarios_usuario_id",
       "table_name": "saldos_bancarios",
       "is_unique": false,
@@ -2068,6 +2136,34 @@
           "nulls": "first",
           "opclass": "date_ops",
           "expression": "fecha_corte",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ix_solicitud_registro_estado_fecha",
+      "table_name": "solicitudes_registro_junta",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_solicitud_registro_estado_fecha ON public.solicitudes_registro_junta USING btree (estado, fecha_solicitud DESC)",
+      "predicate": null,
+      "expressions": [
+        "estado",
+        "fecha_solicitud"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "text_ops",
+          "expression": "estado",
+          "isExpression": false
+        },
+        {
+          "asc": false,
+          "nulls": "first",
+          "opclass": "timestamptz_ops",
+          "expression": "fecha_solicitud",
           "isExpression": false
         }
       ]
@@ -2277,6 +2373,26 @@
       ]
     },
     {
+      "name": "ux_juntas_nombre",
+      "table_name": "juntas",
+      "is_unique": true,
+      "method": "btree",
+      "definition": "CREATE UNIQUE INDEX ux_juntas_nombre ON public.juntas USING btree (lower(regexp_replace(btrim((nombre)::text), '\\s+'::text, ' '::text, 'g'::text)))",
+      "predicate": null,
+      "expressions": [
+        "lower(regexp_replace(btrim((nombre)::text), '\\s+'::text, ' '::text, 'g'::text))"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "text_ops",
+          "expression": "lower(regexp_replace(btrim((nombre)::text), '\\s+'::text, ' '::t",
+          "isExpression": true
+        }
+      ]
+    },
+    {
       "name": "ux_movimiento_pago_categoria",
       "table_name": "movimientos",
       "is_unique": true,
@@ -2336,6 +2452,46 @@
           "nulls": "last",
           "opclass": "text_ops",
           "expression": "numero_recibo",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ux_solicitud_registro_correo_pendiente",
+      "table_name": "solicitudes_registro_junta",
+      "is_unique": true,
+      "method": "btree",
+      "definition": "CREATE UNIQUE INDEX ux_solicitud_registro_correo_pendiente ON public.solicitudes_registro_junta USING btree (lower((correo)::text)) WHERE ((estado)::text = 'pendiente'::text)",
+      "predicate": "((estado)::text = 'pendiente'::text)",
+      "expressions": [
+        "lower((correo)::text)"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "text_ops",
+          "expression": "lower((correo)::text)",
+          "isExpression": true
+        }
+      ]
+    },
+    {
+      "name": "ux_solicitud_registro_junta",
+      "table_name": "solicitudes_registro_junta",
+      "is_unique": true,
+      "method": "btree",
+      "definition": "CREATE UNIQUE INDEX ux_solicitud_registro_junta ON public.solicitudes_registro_junta USING btree (junta_id) WHERE (junta_id IS NOT NULL)",
+      "predicate": "(junta_id IS NOT NULL)",
+      "expressions": [
+        "junta_id"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "junta_id",
           "isExpression": false
         }
       ]
@@ -2413,6 +2569,26 @@
           "opclass": "text_ops",
           "expression": "lower(btrim((correo)::text))",
           "isExpression": true
+        }
+      ]
+    },
+    {
+      "name": "ux_usuarios_dni",
+      "table_name": "usuarios",
+      "is_unique": true,
+      "method": "btree",
+      "definition": "CREATE UNIQUE INDEX ux_usuarios_dni ON public.usuarios USING btree (dni)",
+      "predicate": null,
+      "expressions": [
+        "dni"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "text_ops",
+          "expression": "dni",
+          "isExpression": false
         }
       ]
     },

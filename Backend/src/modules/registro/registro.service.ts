@@ -46,13 +46,14 @@ export class RegistroService {
       return row;
     });
   }
-  async approve(identity: Identity,solicitudId: number) {
+  async approve(identity: Identity,solicitudId: number,dni: string) {
     const result=await this.withRoot(identity,async (repository,tx,actor) => {
       await repository.lockApprovals();
       const solicitud=await repository.find(solicitudId,true);
       if (!solicitud) throw new AppError('NOT_FOUND','Solicitud no encontrada');
       if (solicitud.estado!=='pendiente') throw new AppError('CONFLICT','La solicitud ya fue resuelta');
-      const conflict=await repository.conflicts(solicitud);
+      const conflict=await repository.conflicts(solicitud,dni);
+      if (conflict.dni) throw new AppError('CONFLICT','El DNI ya está registrado');
       if (conflict.correo) throw new AppError('CONFLICT','El correo ya pertenece a una cuenta');
       if (conflict.nombre) throw new AppError('CONFLICT','Ya existe una junta con ese nombre');
       const junta=await new PostgresJuntasRepository(tx.connection).create(createJuntaSchema.parse({ ...solicitud.junta,activa: true }));
@@ -62,7 +63,7 @@ export class RegistroService {
       await tx.checkRoles(actor,junta.id,[roleId]);
       const usuario=`admin_j${junta.id}`;
       const passwordTemporal=randomToken();
-      const userId=await repository.createUser(solicitud,junta.id,usuario,await hashPassword(passwordTemporal),roleId);
+      const userId=await repository.createUser(solicitud,junta.id,usuario,await hashPassword(passwordTemporal),roleId,dni);
       await repository.approve(solicitudId,actor.id,junta.id);
       await tx.audit(actor.id,junta.id,'CREAR_JUNTA','juntas',junta.id,{ fields: ['nombre','direccion','telefono','correo'] },'registro');
       await tx.audit(actor.id,junta.id,'CREAR_USUARIO','usuarios',userId,{ roleIds: [roleId] },'registro');

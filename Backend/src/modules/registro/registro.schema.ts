@@ -1,7 +1,7 @@
 import { z } from 'zod';
 const name = z.string().trim().min(1).max(150);
 const optionalName = z.string().trim().min(1).max(150).optional();
-const email = z.email().max(120).transform(value => value.toLowerCase());
+const email = z.string().trim().pipe(z.email().max(120)).transform(value => value.toLowerCase());
 export const registroInput = z.strictObject({
   junta: z.strictObject({ nombre: name, direccion: z.string().trim().min(1).max(250).optional(), telefono: z.string().trim().min(1).max(20).optional(), correo: email.optional() }),
   solicitante: z.strictObject({ primerNombre: name, segundoNombre: optionalName, primerApellido: name, segundoApellido: optionalName, correo: email }),
@@ -22,3 +22,5 @@ export type Solicitud = z.infer<typeof solicitudResponse>;
 export type RegistroQuery = z.infer<typeof registroQuery>;
 export const approvalResponse = z.strictObject({ solicitud: solicitudResponse,juntaId: id,correoEnviado: z.boolean(),aviso: z.string().optional() });
 export const rechazoInput = z.strictObject({ motivo: z.string().trim().min(1).max(200) });
+
+export const aprobacionInput = z.strictObject({ dni: z.string().trim().regex(/^\d{13}$/, "El DNI debe contener 13 dígitos") });

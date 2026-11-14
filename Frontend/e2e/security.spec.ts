@@ -35,7 +35,7 @@ async function createAccount(request: APIRequestContext) {
   const token = await apiLogin(request)
   const username = unique()
   const response = await request.post(`${apiBase}/juntas/1/usuarios`, { headers: { Authorization: `Bearer ${token}`, Origin: origin },
-    data: { username, email: `${username}@example.test`, firstName: username, lastName: "Prueba", password: temporary, roleIds: [3] } })
+    data: { dni: String(8100000000000n+BigInt(Date.now()%100000000000)), username, email: `${username}@example.test`, firstName: username, lastName: "Prueba", password: temporary, roleIds: [3] } })
   expect(response.status()).toBe(201)
   return { ...(await response.json()), username, email: `${username}@example.test` } as { id: number; username: string; email: string }
 }
@@ -49,7 +49,8 @@ test("V13: protege rutas anónimas y muestra credenciales incorrectas sin navega
   await expect(page.getByRole("alert").filter({ hasText: "Credenciales inválidas" })).toContainText("Credenciales inválidas")
   await expect(page).toHaveURL(/\/login$/)
   await page.goto("/registro")
-  await expect(page.getByText("Las cuentas son creadas por un administrador de tu junta.")).toBeVisible()
+  await expect(page).toHaveURL(/\/registro$/)
+  await expect(page.getByText("El registro de nuevas juntas no está disponible por ahora")).toBeVisible()
 })
 
 test("V13: login real, recarga con cookie y logout efectivo", async ({ page }) => {
@@ -104,6 +105,7 @@ test("V15/V21: crea cuenta, conserva errores de red y exige cambiar contraseña 
   await page.getByLabel("Primer nombre", { exact: true }).fill("Persona")
   await page.getByLabel("Primer apellido", { exact: true }).fill("Prueba")
   await page.getByLabel("Correo", { exact: true }).fill(`${username}@example.test`)
+  await page.getByLabel("DNI", { exact: true }).fill(String(8200000000000n+BigInt(Date.now()%100000000000)))
   await page.getByLabel("Nombre de usuario", { exact: true }).fill(username)
   await page.getByRole("checkbox", { name: "Tesorero demo", exact: true }).check()
   await page.getByLabel("Contraseña temporal", { exact: true }).fill(temporary)
@@ -198,7 +200,7 @@ test("V23/V24: superadmin crea un rol de su junta sin privilegios implícitos", 
   await page.getByLabel("Nombre del rol",{exact:true}).fill(name)
   await page.getByRole("button",{name:"Guardar rol",exact:true}).click()
   await expect(page.getByRole("status").filter({hasText:"Rol guardado"})).toHaveText("Rol guardado")
-  await expect(page.getByRole("row").filter({hasText:code})).toContainText("Sin administración de usuarios")
+  await expect(page.getByRole("row").filter({hasText:code})).toContainText("Sin permisos")
   await page.reload()
   await expect(page.getByRole("row").filter({hasText:code})).toBeVisible()
   await page.getByRole("button",{name:`Editar rol ${name}`,exact:true}).click()

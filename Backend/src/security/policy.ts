@@ -1,4 +1,4 @@
-export const administrationPermissions = ['usuarios.ver', 'usuarios.crear', 'usuarios.editar', 'usuarios.asignar_roles', 'roles.ver',
+export const administrationPermissions = ['usuarios.ver', 'usuarios.crear', 'usuarios.editar', 'usuarios.asignar_roles', 'roles.ver', 'roles.crear', 'roles.editar', 'roles.permisos',
   'juntas.ver', 'juntas.editar', 'catalogos.ver', 'catalogos.editar', 'bitacora.ver'] as const;
 export const operationPermissions = [
   'abonados.ver', 'abonados.crear', 'abonados.editar',
@@ -7,6 +7,3 @@ export const operationPermissions = [
   'finanzas.ver', 'finanzas.editar', 'servicio.ver', 'servicio.editar',
 ] as const;
 export const knownPermissions = [...administrationPermissions, ...operationPermissions] as const;
-export function permissionsForRole(code: string, juntaId: number): string[] {
-  return code === 'superadmin' || code === `admin_j${juntaId}` ? [...knownPermissions] : [];
-}

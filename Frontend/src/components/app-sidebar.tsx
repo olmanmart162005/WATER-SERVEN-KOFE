@@ -7,6 +7,7 @@ import {
   TagsIcon, TriangleAlertIcon, UserCogIcon, WalletIcon, WrenchIcon, ZapOffIcon, BadgePercentIcon,
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { useRegistroDisponible } from "@/hooks/use-registro-disponible"
 import { NavUser } from "@/components/nav-user"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
@@ -50,6 +51,7 @@ function RamaMenu({ rama, pathname }: { rama: Rama; pathname: string }) {
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const auth = useAuth()
+  const registro=useRegistroDisponible(Boolean(auth.session?.user.superadmin))
   const { isMobile } = useSidebar()
   const { pathname } = useLocation()
   const current = auth.juntas.find((j) => j.id === auth.juntaId)
@@ -66,6 +68,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         { title: "Mi perfil", url: "/mi-perfil", icon: CircleUserRoundIcon, allowed: true },
         { title: "Usuarios", url: "/usuarios", icon: UserCogIcon, allowed: auth.can("usuarios.ver") },
         { title: "Roles y permisos", url: "/roles-y-permisos", icon: ShieldIcon, allowed: auth.can("roles.ver") },
+        { title: "Solicitudes de registro", url: "/solicitudes-registro", icon: ClipboardCheckIcon, allowed: Boolean(auth.session?.user.superadmin)&&registro.state==='available' },
         { title: "Catálogos", url: "/catalogos", icon: ListIcon, allowed: catalogos },
         // Las pruebas E2E (calendario.spec.ts) buscan este enlace plano y con este nombre exacto: no moverlo ni renombrarlo sin avisar a QA.
         { title: "Calendario", url: "/calendario", icon: CalendarIcon, allowed: catalogos },

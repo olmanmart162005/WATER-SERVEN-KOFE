@@ -107,12 +107,12 @@ export function useAccionJunta<E>(almacen: AlmacenDemo<E> | null) {
     /** Petición real; solo se invoca fuera de demostración. */
     real: (base: string) => Promise<R>
     /** Operación equivalente sobre el estado de demostración. */
-    demo: (estado: E) => { estado: E; resultado: R }
+    demo?: (estado: E) => { estado: E; resultado: R }
     esDemo: boolean
   }): Promise<R> => {
     if (!auth.juntaId) throw new Error("Seleccioná una junta")
     if (opciones.esDemo) {
-      if (!almacen) throw new Error("La demostración no está disponible")
+      if (!almacen || !opciones.demo) throw new Error("La demostración no está disponible")
       const aplicado = opciones.demo(almacen.leer(identityKey))
       almacen.actualizar(identityKey, () => aplicado.estado)
       invalidarModulos()

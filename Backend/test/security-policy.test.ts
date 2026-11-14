@@ -1,13 +1,5 @@
 import { expect, it } from 'vitest';
-import { administrationPermissions, knownPermissions, operationPermissions, permissionsForRole } from '../src/security/policy.js';
-
-it('V23: solo códigos exactos de administración conceden privilegios', () => {
-  expect(permissionsForRole('superadmin', 1)).toEqual(knownPermissions);
-  expect(permissionsForRole('admin_j2', 2)).toEqual(knownPermissions);
-  for (const code of ['admin_j1', 'admin_j02', 'superadmin_extra', 'SUPERADMIN', 'tesorero_j2', 'secretario_j2', 'fontanero_j2', 'cobrador_j2', 'desconocido']) {
-    expect(permissionsForRole(code, 2), code).toEqual([]);
-  }
-});
+import { administrationPermissions, knownPermissions, operationPermissions } from '../src/security/policy.js';
 
 it('S2: los permisos operativos se suman a los de administración sin duplicados', () => {
   expect(knownPermissions).toEqual([...administrationPermissions, ...operationPermissions]);
@@ -24,7 +16,7 @@ it('S2: todo permiso sigue el formato modulo.accion', () => {
   for (const permission of knownPermissions) expect(permission).toMatch(/^[a-z]+\.[a-z_]+$/);
 });
 
-it('Fase 1: catálogo estático de 26 permisos, sin grupos retirados', () => {
-  expect(knownPermissions).toHaveLength(26);
+it('E1: catálogo de 29 permisos, sin grupos retirados', () => {
+  expect(knownPermissions).toHaveLength(29);
   expect(knownPermissions.some(code => /^(cargos|pagos|mensualidades)\./.test(code))).toBe(false);
 });
