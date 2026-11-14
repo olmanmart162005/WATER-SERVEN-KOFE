@@ -21,18 +21,17 @@ async function enterA(page: Page) {
   await expect(page.getByRole("table")).toBeVisible()
   await expect(page.getByText("Cargando usuarios…")).toHaveCount(0)
 }
-// Pagina hasta que la fila de la cuenta sea visible. Espera la condición real (fila visible o «Siguiente» habilitado) en vez de
-// comprobar que «Cargando usuarios…» no esté: esa comprobación pasa antes de que empiece la carga y el bucle pulsaba un botón
-// deshabilitado hasta agotar el tiempo en el CI (misma carrera que B8).
+// Pagina hasta que la fila de la cuenta sea visible. Cada intento reevalúa el estado real (fila presente, «Siguiente» habilitado) y el
+// clic tiene un tiempo corto: un bucle que decide una vez y luego espera el clic se quedaba esperando un botón que ya no volvía a
+// habilitarse (CI, misma familia que B8). Si la cuenta no aparece, falla con un mensaje claro en vez de agotar el tiempo de la prueba.
 async function mostrarFilaDeCuenta(page: Page, email: string) {
   const fila = page.getByRole("row").filter({ hasText: email })
   const siguiente = page.getByRole("button", { name: "Siguiente", exact: true, disabled: false })
-  for (let pagina = 0; pagina < 50; pagina++) {
-    await expect(fila.or(siguiente).first()).toBeVisible()
+  await expect(async () => {
     if (await fila.count()) return
-    await siguiente.click()
-  }
-  throw new Error(`No se encontró la cuenta ${email} en la paginación`)
+    if (await siguiente.count()) await siguiente.click({ timeout: 2_000 })
+    expect(await fila.count(), `La cuenta ${email} aún no aparece en la página actual`).toBeGreaterThan(0)
+  }).toPass({ timeout: 40_000, intervals: [250, 500, 1_000] })
 }
 async function signOut(page: Page, email = "demo.admin_a@example.test") {
   await page.getByRole("button", { name: new RegExp(email.replaceAll(".", "\\.")) }).click()
