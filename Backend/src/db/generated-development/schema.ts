@@ -1,4 +1,4 @@
-import { pgTable, customType, index, foreignKey, unique, check, integer, varchar, smallint, text, boolean, timestamp, numeric, date, uniqueIndex, jsonb, bigint, time, uuid, primaryKey, pgView } from "drizzle-orm/pg-core"
+import { pgTable, customType, index, foreignKey, unique, check, integer, varchar, smallint, text, boolean, timestamp, numeric, date, uniqueIndex, jsonb, bigint, time, uuid, inet, primaryKey, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -77,9 +77,9 @@ export const abonados = pgTable("abonados", {
 	abonadoId: integer("abonado_id").primaryKey().generatedAlwaysAsIdentity({ name: "abonados_abonado_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	juntaId: integer("junta_id").notNull(),
 	tipoTarifaId: integer("tipo_tarifa_id").notNull(),
-	dni: varchar({ length: 15 }),
+	dni: varchar({ length: 15 }).notNull(),
 	telefono: varchar({ length: 20 }),
-	correo: varchar({ length: 120 }),
+	correo: varchar({ length: 120 }).notNull(),
 	estado: varchar({ length: 10 }).default('activo').notNull(),
 	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	primerNombre: varchar("primer_nombre", { length: 150 }).notNull(),
@@ -327,36 +327,6 @@ export const roles = pgTable("roles", {
 	check("roles_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
 ]);
 
-export const usuarios = pgTable("usuarios", {
-	usuarioId: integer("usuario_id").primaryKey().generatedAlwaysAsIdentity({ name: "usuarios_usuario_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	usuario: varchar({ length: 50 }).notNull(),
-	juntaId: integer("junta_id").notNull(),
-	correo: varchar({ length: 120 }).notNull(),
-	contrasenaHash: varchar("contrasena_hash", { length: 255 }).notNull(),
-	primerNombre: varchar("primer_nombre", { length: 150 }).notNull(),
-	segundoNombre: varchar("segundo_nombre", { length: 150 }),
-	primerApellido: varchar("primer_apellido", { length: 150 }).notNull(),
-	segundoApellido: varchar("segundo_apellido", { length: 150 }),
-	estado: varchar({ length: 10 }).default('activo').notNull(),
-	debeCambiarPassword: boolean("debe_cambiar_password").default(true).notNull(),
-	ultimoAcceso: timestamp("ultimo_acceso", { withTimezone: true, mode: 'string' }),
-	fechaCreacion: timestamp("fecha_creacion", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	authVersion: integer("auth_version").default(1).notNull(),
-}, (table) => [
-	index("ix_usuarios_junta").using("btree", sql.raw("junta_id")),
-	uniqueIndex("ux_usuarios_correo_norm").using("btree", sql.raw("lower(btrim((correo)::text))")),
-	uniqueIndex("ux_usuarios_usuario_norm").using("btree", sql.raw("lower(btrim((usuario)::text))")),
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "usuarios_junta_id_fkey"
-		}),
-	unique("usuarios_usuario_key").on(table.usuario),
-	unique("usuarios_correo_key").on(table.correo),
-	unique("uq_usuarios_id_junta").on(table.juntaId, table.usuarioId),
-	check("usuarios_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
-]);
-
 export const calles = pgTable("calles", {
 	calleId: integer("calle_id").primaryKey().generatedAlwaysAsIdentity({ name: "calles_calle_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	sectorId: integer("sector_id").notNull(),
@@ -478,6 +448,7 @@ export const juntas = pgTable("juntas", {
 	distribucionHoraInicio: time("distribucion_hora_inicio").default('06:00:00').notNull(),
 	edadTerceraEdad: smallint("edad_tercera_edad").default(60).notNull(),
 }, (table) => [
+	uniqueIndex("ux_juntas_nombre").using("btree", sql.raw("lower(regexp_replace(btrim((nombre)::text), '\\s+'::text, ' '::text, 'g'::text))")),
 	check("ck_juntas_distribucion", sql`((distribucion_ciclo_dias IS NULL) OR ((distribucion_ciclo_dias >= 1) AND (distribucion_ciclo_dias <= 30))) AND ((distribucion_horas_turno IS NULL) OR ((distribucion_horas_turno > (0)::numeric) AND (distribucion_horas_turno <= (24)::numeric)))`),
 	check("ck_juntas_edad_tercera_edad", sql`(edad_tercera_edad >= 50) AND (edad_tercera_edad <= 90)`),
 	check("ck_juntas_etiqueta_ubicacion", sql`(etiqueta_ubicacion)::text = ANY ((ARRAY['calle'::character varying, 'bloque'::character varying])::text[])`),
@@ -486,6 +457,39 @@ export const juntas = pgTable("juntas", {
 	check("juntas_dia_vencimiento_mes_check", sql`(dia_vencimiento_mes >= 1) AND (dia_vencimiento_mes <= 28)`),
 	check("juntas_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
 	check("juntas_meses_suspension_check", sql`meses_suspension > 0`),
+]);
+
+export const usuarios = pgTable("usuarios", {
+	usuarioId: integer("usuario_id").primaryKey().generatedAlwaysAsIdentity({ name: "usuarios_usuario_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	usuario: varchar({ length: 50 }).notNull(),
+	juntaId: integer("junta_id").notNull(),
+	correo: varchar({ length: 120 }).notNull(),
+	contrasenaHash: varchar("contrasena_hash", { length: 255 }).notNull(),
+	primerNombre: varchar("primer_nombre", { length: 150 }).notNull(),
+	segundoNombre: varchar("segundo_nombre", { length: 150 }),
+	primerApellido: varchar("primer_apellido", { length: 150 }).notNull(),
+	segundoApellido: varchar("segundo_apellido", { length: 150 }),
+	estado: varchar({ length: 10 }).default('activo').notNull(),
+	debeCambiarPassword: boolean("debe_cambiar_password").default(true).notNull(),
+	ultimoAcceso: timestamp("ultimo_acceso", { withTimezone: true, mode: 'string' }),
+	fechaCreacion: timestamp("fecha_creacion", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	authVersion: integer("auth_version").default(1).notNull(),
+	dni: varchar({ length: 13 }).notNull(),
+}, (table) => [
+	index("ix_usuarios_junta").using("btree", sql.raw("junta_id")),
+	uniqueIndex("ux_usuarios_correo_norm").using("btree", sql.raw("lower(btrim((correo)::text))")),
+	uniqueIndex("ux_usuarios_dni").using("btree", sql.raw("dni")),
+	uniqueIndex("ux_usuarios_usuario_norm").using("btree", sql.raw("lower(btrim((usuario)::text))")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "usuarios_junta_id_fkey"
+		}),
+	unique("usuarios_usuario_key").on(table.usuario),
+	unique("usuarios_correo_key").on(table.correo),
+	unique("uq_usuarios_id_junta").on(table.juntaId, table.usuarioId),
+	check("ck_usuarios_dni_formato", sql`(dni)::text ~ '^[0-9]{13}$'::text`),
+	check("usuarios_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
 ]);
 
 export const pagoDetalle = pgTable("pago_detalle", {
@@ -610,6 +614,49 @@ export const authSesiones = pgTable("auth_sesiones", {
 			name: "auth_sesiones_usuario_id_fkey"
 		}),
 	check("ck_auth_sesiones_vigencia", sql`expira_en > creada_en`),
+]);
+
+export const solicitudesRegistroJunta = pgTable("solicitudes_registro_junta", {
+	solicitudId: integer("solicitud_id").primaryKey().generatedAlwaysAsIdentity({ name: "solicitudes_registro_junta_solicitud_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaNombre: varchar("junta_nombre", { length: 150 }).notNull(),
+	juntaDireccion: varchar("junta_direccion", { length: 250 }),
+	juntaTelefono: varchar("junta_telefono", { length: 20 }),
+	juntaCorreo: varchar("junta_correo", { length: 120 }),
+	primerNombre: varchar("primer_nombre", { length: 150 }).notNull(),
+	segundoNombre: varchar("segundo_nombre", { length: 150 }),
+	primerApellido: varchar("primer_apellido", { length: 150 }).notNull(),
+	segundoApellido: varchar("segundo_apellido", { length: 150 }),
+	correo: varchar({ length: 120 }).notNull(),
+	estado: varchar({ length: 10 }).default('pendiente').notNull(),
+	fechaSolicitud: timestamp("fecha_solicitud", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	ipSolicitud: inet("ip_solicitud"),
+	resueltoPor: integer("resuelto_por"),
+	resueltoEn: timestamp("resuelto_en", { withTimezone: true, mode: 'string' }),
+	motivoRechazo: varchar("motivo_rechazo", { length: 200 }),
+	juntaId: integer("junta_id"),
+}, (table) => [
+	index("ix_solicitud_registro_estado_fecha").using("btree", sql.raw("estado"), sql.raw("fecha_solicitud")),
+	uniqueIndex("ux_solicitud_registro_correo_pendiente").using("btree", sql.raw("lower((correo)::text)")).where(sql.raw("((estado)::text = 'pendiente'::text)")),
+	uniqueIndex("ux_solicitud_registro_junta").using("btree", sql.raw("junta_id")).where(sql.raw("(junta_id IS NOT NULL)")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "solicitudes_registro_junta_junta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.resueltoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "solicitudes_registro_junta_resuelto_por_fkey"
+		}),
+	check("ck_solicitud_aprobada", sql`((estado)::text <> 'aprobada'::text) OR ((junta_id IS NOT NULL) AND (resuelto_por IS NOT NULL) AND (resuelto_en IS NOT NULL))`),
+	check("ck_solicitud_correo_sin_espacios", sql`(correo)::text = btrim((correo)::text)`),
+	check("ck_solicitud_rechazada", sql`((estado)::text <> 'rechazada'::text) OR ((motivo_rechazo IS NOT NULL) AND (length(btrim((motivo_rechazo)::text)) > 0))`),
+	check("ck_solicitud_resolucion", sql`(((estado)::text = 'pendiente'::text) AND (resuelto_por IS NULL) AND (resuelto_en IS NULL)) OR (((estado)::text <> 'pendiente'::text) AND (resuelto_por IS NOT NULL) AND (resuelto_en IS NOT NULL))`),
+	check("solicitudes_registro_junta_correo_check", sql`length(btrim((correo)::text)) > 0`),
+	check("solicitudes_registro_junta_estado_check", sql`(estado)::text = ANY ((ARRAY['pendiente'::character varying, 'aprobada'::character varying, 'rechazada'::character varying])::text[])`),
+	check("solicitudes_registro_junta_junta_nombre_check", sql`length(btrim((junta_nombre)::text)) > 0`),
+	check("solicitudes_registro_junta_primer_apellido_check", sql`length(btrim((primer_apellido)::text)) > 0`),
+	check("solicitudes_registro_junta_primer_nombre_check", sql`length(btrim((primer_nombre)::text)) > 0`),
 ]);
 
 export const pagos = pgTable("pagos", {
@@ -772,6 +819,15 @@ export const bitacora = pgTable("bitacora", {
 		}),
 ]);
 
+export const permisos = pgTable("permisos", {
+	permisoId: integer("permiso_id").primaryKey().generatedAlwaysAsIdentity({ name: "permisos_permiso_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	codigo: varchar({ length: 60 }).notNull(),
+	descripcion: varchar({ length: 200 }),
+}, (table) => [
+	unique("permisos_codigo_key").on(table.codigo),
+	check("ck_permisos_codigo", sql`(codigo)::text ~ '^[a-z]+\.[a-z_]+$'::text`),
+]);
+
 export const authRefreshTokens = pgTable("auth_refresh_tokens", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	refreshId: bigint("refresh_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "auth_refresh_tokens_refresh_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
@@ -924,6 +980,24 @@ export const infracciones = pgTable("infracciones", {
 	unique("uq_infracciones_cargo").on(table.cargoId),
 	check("infracciones_estado_check", sql`(estado)::text = ANY ((ARRAY['registrada'::character varying, 'cobrada'::character varying, 'anulada'::character varying])::text[])`),
 	check("infracciones_monto_check", sql`monto > (0)::numeric`),
+]);
+
+export const rolesPermisos = pgTable("roles_permisos", {
+	rolId: integer("rol_id").notNull(),
+	permisoId: integer("permiso_id").notNull(),
+}, (table) => [
+	index("ix_roles_permisos_permiso").using("btree", sql.raw("permiso_id")),
+	foreignKey({
+			columns: [table.permisoId],
+			foreignColumns: [permisos.permisoId],
+			name: "roles_permisos_permiso_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.rolId],
+			foreignColumns: [roles.rolId],
+			name: "roles_permisos_rol_id_fkey"
+		}).onDelete("cascade"),
+	primaryKey({ columns: [table.permisoId, table.rolId], name: "roles_permisos_pkey"}),
 ]);
 
 export const contadoresRecibo = pgTable("contadores_recibo", {

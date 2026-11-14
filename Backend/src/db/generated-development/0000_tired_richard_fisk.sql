@@ -633,6 +633,20 @@ CREATE INDEX ix_infracciones_usuario_id ON public.infracciones USING btree (usua
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 CREATE VIEW "public"."vw_importacion_rechazos" AS (SELECT lote, junta_id, fila, codigo, nombre_completo, dni, calle, meses_adeudados, errores FROM importacion_abonados WHERE estado::text = 'rechazada'::text ORDER BY lote, junta_id, fila);--> statement-breakpoint
 CREATE VIEW "public"."vw_reporte_morosos" AS (WITH aplicado AS ( SELECT pd.cargo_id, sum(pd.monto_aplicado) AS pagado FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado::text = 'registrado'::text GROUP BY pd.cargo_id ), pend AS ( SELECT c.conexion_id, c.tipo, c.periodo, c.monto - COALESCE(a_1.pagado, 0::numeric) AS saldo FROM cargos c LEFT JOIN aplicado a_1 ON a_1.cargo_id = c.cargo_id WHERE c.estado::text <> 'anulado'::text AND c.fecha_vencimiento < fn_hoy() AND (c.monto - COALESCE(a_1.pagado, 0::numeric)) > 0::numeric ), res AS ( SELECT pend.conexion_id, count(DISTINCT pend.periodo) FILTER (WHERE pend.tipo::text = 'mensualidad'::text) AS meses_adeudados, COALESCE(sum(pend.saldo) FILTER (WHERE pend.tipo::text = 'mensualidad'::text), 0::numeric) AS deuda_mensualidades, COALESCE(sum(pend.saldo) FILTER (WHERE pend.tipo::text <> 'mensualidad'::text), 0::numeric) AS deuda_otros, sum(pend.saldo) AS deuda_total, min(pend.periodo) FILTER (WHERE pend.tipo::text = 'mensualidad'::text) AS desde_periodo, max(pend.periodo) FILTER (WHERE pend.tipo::text = 'mensualidad'::text) AS hasta_periodo FROM pend GROUP BY pend.conexion_id ) SELECT co.junta_id, co.conexion_id, co.codigo, co.abonado_id, a.dni, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS nombre_completo, se.nombre AS sector, ca.nombre AS calle, co.bloque, co.numero_casa, co.estado AS estado_conexion, r.meses_adeudados, r.deuda_mensualidades, r.deuda_otros, r.deuda_total, r.desde_periodo, r.hasta_periodo, j.meses_suspension AS umbral_meses, co.estado::text = 'activa'::text AND r.meses_adeudados >= j.meses_suspension AS candidata_suspension FROM res r JOIN conexiones co ON co.conexion_id = r.conexion_id JOIN juntas j ON j.junta_id = co.junta_id JOIN abonados a ON a.abonado_id = co.abonado_id AND a.junta_id = co.junta_id JOIN sectores se ON se.sector_id = co.sector_id LEFT JOIN calles ca ON ca.calle_id = co.calle_id);--> statement-breakpoint
 CREATE VIEW "public"."vw_candidatas_suspension_por_meses" AS (SELECT junta_id, conexion_id, codigo, abonado_id, nombre_completo, calle, meses_adeudados, umbral_meses, deuda_mensualidades FROM vw_reporte_morosos WHERE candidata_suspension);--> statement-breakpoint
