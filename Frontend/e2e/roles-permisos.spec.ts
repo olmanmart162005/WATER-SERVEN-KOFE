@@ -1,6 +1,6 @@
 import { test,expect,type Page,type APIRequestContext } from '@playwright/test'
 import {randomUUID} from 'node:crypto'
-import {demoPassword} from './fixtures'
+import { demoPassword, aviso } from "./fixtures"
 const base='http://localhost:3101'
 async function token(request:APIRequestContext,user='demo.admin_a'){
   const result=await request.post(`${base}/auth/login`,{data:{login:user,password:await demoPassword()}})
@@ -32,7 +32,7 @@ test('matriz real conserva edición ante fallo y concede acceso parcial después
   await expect(checkbox).toBeChecked();await expect(page.getByLabel('Nombre del rol',{exact:true})).toHaveValue(code)
   await page.unroute('**/roles/*/permisos')
   await page.getByRole('button',{name:'Guardar rol',exact:true}).click()
-  await expect(page.getByRole('status').filter({hasText:'Rol guardado'})).toBeVisible()
+  await expect(aviso(page,"Rol guardado")).toBeVisible()
   const access=await token(request),headers={Authorization:`Bearer ${access}`}
   const roles=await (await request.get(`${base}/juntas/1/roles`,{headers})).json()
   const role=roles.find((r:{code:string})=>r.code===code)
