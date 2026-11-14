@@ -1,5 +1,35 @@
 # Bitácora
 
+### 2026-11-13 · Frontend · Sección «Nuestro equipo» en la landing (carrusel) y foto del login a la derecha
+- Qué cambió: nueva sección `#equipo` bajo las preguntas frecuentes (`components/landing/equipo.tsx`, montada en `pages/landing.tsx`): título, texto sobre la clase (UNICAH Campus DES, Seminario y Taller de Software, III Periodo 2026) y un **carrusel** con los 11 integrantes. Cada tarjeta lleva foto circular, carril, nombre, rol y botones a su GitHub y a su correo (`mailto:`; Fabio David aún no tiene correo). Carrusel **infinito** que reutiliza el `Marquee` de la franja bajo el hero (sin dependencias nuevas): se desplaza solo, se pausa con el mouse, bordes difuminados, los 4 líderes (Backend, Frontend, DBA, QA) en las primeras tarjetas y luego el resto por carril; con «reducir movimiento» se detiene y se desplaza a mano. `ui/marquee.tsx` marca como `inert` las copias duplicadas para que el teclado y los lectores de pantalla vean cada enlace una sola vez. Enlace «Equipo» en la barra superior (menos separación y texto menor en 1024–1279 px para que quepa).
+- Datos: carriles y correos según el listado entregado por el responsable (reemplaza la primera lectura del PDF, que salía con columnas mezcladas): Backend (Edward, Miguel, Astrid), Frontend (Josue, Eduar), DBA (Óscar, Kenny, Fabio), QA (Sthefany, Kenneth, Olman). Se editan en `EQUIPO` de `equipo.tsx`. El usuario de GitHub de Fabio (`Fabio3ridkdjfifnsdjdsij`) parece provisional.
+- Fotos: las 11 ilustraciones del zip (2000×2000, ~1 MB c/u) se redujeron a WebP 384×384 (11–26 KB) en `Frontend/public/equipo/`.
+- Privacidad: los correos quedan visibles en una página pública por indicación del responsable.
+- Efecto de líderes: solo las 4 tarjetas de líderes reaccionan al hover (o al foco con teclado) con un anillo de 2 px del color del líder y un arco intenso que gira (`ui/shine-border.tsx`, estilo Magic UI con `conic-gradient` y la variable angular `--angulo-brillo` registrada con `@property` y animada por `shine` en `index.css`; la primera versión, con degradado radial y 2 px, casi no se notaba), resplandor discreto (40 % de la intensidad inicial, a petición del responsable porque el brillo fuerte parecía de IA) y elevación, y la foto crece un poco. Cada líder usa el color de fondo de su ilustración (Edward plateado `#a8adb5` por decisión del responsable, en lugar del azul de su fondo; Josue `#557c6b`, Óscar `#a42013`, Sthefany `#0d47a1`), definido en `color` de `EQUIPO`. Se detiene con «reducir movimiento».
+- Además: la foto del panel del login/registro se ancla a la derecha (`object-right`) en `pages/login.tsx` y `signup.tsx`.
+- Archivos: `Frontend/src/components/landing/{equipo,navbar}.tsx`, `Frontend/src/pages/{landing,login,signup}.tsx`, `Frontend/public/equipo/*`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en escritorio y móvil (390 px) y barra a 1024/1280 px; el desplazamiento avanza solo y solo hay 21 enlaces enfocables (11 GitHub + 10 correos); sin imágenes rotas.
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Fondo de cuadrícula interactiva en las pantallas de acceso
+- Actualización: la cuadrícula va **inclinada** (`skew-y-12`, como el demo de Magic UI) y con una máscara radial de 340 px anclada a la esquina inferior izquierda, de modo que solo se ve un fragmento y el resto se desvanece.
+- Qué cambió: nuevo `components/ui/interactive-grid-pattern.tsx` (estilo Magic UI: cada celda se ilumina al pasar el mouse y se apaga despacio) y `components/fondo-auth.tsx`, que la coloca en la esquina inferior izquierda desvaneciéndola en diagonal hacia el fondo, igual que en el selector de juntas. Se aplica a inicio de sesión, registro, recuperación de contraseña y cambio de contraseña. Los formularios y enlaces llevan `pointer-events-auto`; la capa de contenido no captura el mouse para que la cuadrícula reaccione debajo.
+- Archivos: `Frontend/src/components/{fondo-auth,ui/interactive-grid-pattern}.tsx`, `Frontend/src/pages/{login,signup,forgot-password,change-password}.tsx`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en claro y oscuro, con celdas iluminadas por el mouse y campo de usuario editable.
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Logo oficial de Water Seven en blanco y negro
+- Qué cambió: se incorpora el logo oficial (la «7», SVG entregado por el responsable) como componente `components/logo-water7.tsx` con `currentColor`: negro en el tema claro y blanco en el oscuro, sin archivos duplicados. Reemplaza la gota con fondo de color en la barra de la landing, el sidebar, la barra del selector de juntas, el login y el registro (que además decía «Acme Inc.») y aparece sobre el nombre en el pie. Archivos estáticos `public/logo/water7-negro.svg` y `water7-blanco.svg` (viewBox ajustado al trazo, que el original recortaba unos 14 px abajo) y `public/favicon.svg` nuevo que cambia a blanco con el modo oscuro del navegador (antes el favicon de Vite).
+- Archivos: `Frontend/src/components/logo-water7.tsx`, `landing/navbar.tsx`, `landing/cierre.tsx`, `app-sidebar.tsx`, `juntas-navbar.tsx`, `pages/login.tsx`, `pages/signup.tsx`, `public/favicon.svg`, `public/logo/*`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en landing, selector de juntas, login y sidebar en claro y oscuro.
+- Bloqueos / solicitudes abiertas: ninguno.
+
+### 2026-11-13 · Frontend · Pie de la landing (footer-component-11) con el escudo de la UNICAH
+- Qué cambió: el pie de `/` adopta el bloque shadcn studio «footer-component-11»: fila con divisores y enlaces a Funciones, Primeros pasos, Preguntas e Iniciar sesión, mensajes de agradecimiento a ambos lados del escudo y la leyenda «Propiedad de los alumnos de Seminario de Software III Parcial de la UNICAH, Campus DES». El escudo (PNG transparente, 512 px) cambia entre versión negra (tema claro) y blanca (oscuro): `public/landing/unicah-negro.png` y `unicah-blanco.png`. No se usaron las imágenes externas del bloque.
+- Archivos: `Frontend/src/components/landing/cierre.tsx`, `Frontend/public/landing/unicah-{negro,blanco}.png`.
+- Verificación: `tsc -b`, `oxlint`; revisión visual en claro y oscuro.
+- Bloqueos / solicitudes abiertas: ninguno.
+
 ### 2026-11-13 · Frontend · Barras de desplazamiento con el tema de la app
 - Qué cambió: en `Frontend/src/index.css`, todas las barras de desplazamiento (página, sidebar, tablas, drawers, calendario) son finas y usan los tokens del tema: pulgar con `--muted-foreground` al 45 % sobre pista transparente, así que cambian con el modo claro/oscuro y no estorban. `color-scheme` sigue a la clase `dark` para que los controles nativos y la barra del navegador usen la variante correcta. Respaldo `::-webkit-scrollbar` redondeado para navegadores sin `scrollbar-color`.
 - Verificación: valores calculados distintos en claro y oscuro (`scrollbar-color`, `scrollbar-width: thin`, `color-scheme`); `tsc -b`. El navegador sin interfaz no dibuja barras, así que no hay captura de la barra misma.

@@ -7,6 +7,7 @@ import {
   TagsIcon, TriangleAlertIcon, UserCogIcon, UsersIcon, MailPlusIcon, WalletIcon, WrenchIcon, ZapOffIcon, BadgePercentIcon,
   MapPinIcon, SignpostIcon, TagIcon, CircleDollarSignIcon,
 } from "lucide-react"
+import { LogoWater7 } from "@/components/logo-water7"
 import { useAuth } from "@/components/auth-provider"
 import { NavUser } from "@/components/nav-user"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -122,7 +123,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   ]
   const visible = (entrada: Hoja | Rama) => (esRama(entrada) ? entrada.hijos.some((h) => h.allowed) : entrada.allowed)
   return <Sidebar collapsible="offcanvas" {...props}>
-    <SidebarHeader><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild><Link to="/juntas"><DropletIcon /><span className="text-base font-semibold">Water Seven</span></Link></SidebarMenuButton></SidebarMenuItem>
+    <SidebarHeader><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild><Link to="/juntas"><LogoWater7 className="size-5" /><span className="text-base font-semibold">Water Seven</span></Link></SidebarMenuButton></SidebarMenuItem>
       <SidebarMenuItem><DropdownMenu><DropdownMenuTrigger asChild><SidebarMenuButton size="lg" aria-label="Cambiar de junta"><DropletIcon /><span className="flex-1 truncate">{current?.name ?? "Seleccionar junta"}</span><ChevronsUpDownIcon /></SidebarMenuButton></DropdownMenuTrigger>
         <DropdownMenuContent side={isMobile ? "bottom" : "right"} align="start"><DropdownMenuLabel>Cambiar de junta</DropdownMenuLabel>
           {auth.juntas.map((j) => <DropdownMenuItem key={j.id} disabled={!j.active} onSelect={() => auth.selectJunta(j.id)}>{j.name}</DropdownMenuItem>)}

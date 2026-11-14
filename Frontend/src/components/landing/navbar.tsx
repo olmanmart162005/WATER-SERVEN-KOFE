@@ -1,5 +1,6 @@
-import { DropletIcon, MenuIcon, MoonIcon, SunIcon, XIcon } from "lucide-react"
+import { MenuIcon, MoonIcon, SunIcon, XIcon } from "lucide-react"
 import * as React from "react"
+import { LogoWater7 } from "@/components/logo-water7"
 import { Link } from "react-router"
 
 import { useTheme } from "@/components/theme-provider"
@@ -11,6 +12,7 @@ const ENLACES = [
   { nombre: "Funciones", href: "#funciones" },
   { nombre: "Primeros pasos", href: "#pasos" },
   { nombre: "Preguntas", href: "#preguntas" },
+  { nombre: "Equipo", href: "#equipo" },
 ]
 
 function ThemeToggle() {
@@ -53,9 +55,7 @@ export function LandingNavbar() {
         <div className="relative flex flex-wrap items-center justify-between gap-6 py-2 lg:gap-0 lg:py-2.5">
           <div className="flex w-full items-center justify-between lg:w-auto">
             <Link to="/" aria-label="Inicio" className="flex items-center gap-2">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <DropletIcon className="size-5" />
-              </span>
+              <LogoWater7 className="size-8 text-foreground" />
               <span className="text-lg font-semibold">Water Seven</span>
             </Link>
             <button
@@ -69,10 +69,10 @@ export function LandingNavbar() {
             </button>
           </div>
 
-          <ul className="absolute inset-0 m-auto hidden size-fit gap-8 text-sm lg:flex">
+          <ul className="absolute inset-0 m-auto hidden size-fit gap-4 text-sm lg:flex xl:gap-6">
             {ENLACES.map((e) => (
               <li key={e.href}>
-                <a href={e.href} className="text-base text-foreground/75 [text-shadow:0_0_14px_var(--background),0_0_28px_var(--background),0_0_44px_var(--background)] duration-150 hover:text-foreground">
+                <a href={e.href} className="text-sm text-foreground/75 xl:text-base [text-shadow:0_0_14px_var(--background),0_0_28px_var(--background),0_0_44px_var(--background)] duration-150 hover:text-foreground">
                   {e.nombre}
                 </a>
               </li>

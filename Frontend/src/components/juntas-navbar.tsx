@@ -1,8 +1,9 @@
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
-import { BookOpenIcon, ChevronDownIcon, CircleUserRoundIcon, DropletIcon, LogOutIcon, PaletteIcon, RocketIcon, HelpCircleIcon } from "lucide-react"
+import { BookOpenIcon, ChevronDownIcon, CircleUserRoundIcon, LogOutIcon, PaletteIcon, RocketIcon, HelpCircleIcon } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
+import { LogoWater7 } from "@/components/logo-water7"
 import { Navbar1 } from "@/components/navbar1"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -60,7 +61,7 @@ export function JuntasNavbar({ onError }: { onError: (mensaje: string | null) =>
     <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md">
       <Navbar1
         className="py-3"
-        logo={{ url: "/", alt: "Water Seven", title: "Water Seven", icon: <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"><DropletIcon className="size-5" aria-hidden="true" /></span> }}
+        logo={{ url: "/", alt: "Water Seven", title: "Water Seven", icon: <LogoWater7 className="size-8 text-foreground" /> }}
         menu={MENU}
         actions={cuenta}
       />

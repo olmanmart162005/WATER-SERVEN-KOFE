@@ -4,6 +4,7 @@ import {
   PasosSection,
   PreguntasSection,
 } from "@/components/landing/cierre"
+import { EquipoSection } from "@/components/landing/equipo"
 import { FuncionesSection } from "@/components/landing/funciones"
 import { HeroSection } from "@/components/landing/hero"
 import { ModulosSection } from "@/components/landing/modulos"
@@ -19,6 +20,7 @@ export default function LandingPage() {
         <FuncionesSection />
         <PasosSection />
         <PreguntasSection />
+        <EquipoSection />
         <LlamadoSection />
       </main>
       <LandingFooter />

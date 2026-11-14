@@ -407,11 +407,22 @@
   }
 }
 
+/* Ángulo del borde con destello (ui/shine-border.tsx); registrado para poder animarlo. */
+@property --angulo-brillo {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 /* Landing: animaciones del carrusel de módulos y del botón con destello */
 @theme inline {
     --animate-marquee: marquee var(--duration) infinite linear;
     --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
     --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+    --animate-shine: shine var(--duration) infinite linear;
+    @keyframes shine {
+        to { --angulo-brillo: 360deg; }
+    }
     @keyframes marquee {
         from { transform: translateX(0); }
         to { transform: translateX(calc(-100% - var(--gap))); }
