@@ -1,69 +1,40 @@
 import { z } from 'zod';
 
-export const resourceId = z.coerce.number().int().positive().max(2147483647);
-
-// Decimal/dinero con máximo 12 enteros y 2 decimales
-export const moneySchema = z.union([
-  z.string().trim().regex(/^-?\d{1,12}(\.\d{1,2})?$/, 'Importe no valido'),
-  z.number().refine(n => n === Number(n.toFixed(2)), 'Maximo dos decimales'),
-]).transform(v => Number(v).toFixed(2));
-
-export const positiveMoneySchema = z.union([
-  z.string().trim().regex(/^\d{1,10}(\.\d{1,2})?$/, 'Importe no valido'),
-  z.number().min(0.01).max(9999999999.99).refine(n => n === Number(n.toFixed(2)), 'Maximo dos decimales'),
-]).transform(v => Number(v).toFixed(2)).refine(v => Number(v) > 0, 'El monto debe ser mayor que cero');
-
-export const dateSchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato de fecha debe ser YYYY-MM-DD');
+export const dinero = z.string().regex(/^-?\d+\.\d{2}$/, 'Importe decimal con dos decimales');
+export const id = z.coerce.number().int().positive().max(2147483647);
+export const fecha = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato de fecha debe ser YYYY-MM-DD');
+export const instante = z.string().datetime({ offset: true });
+export const entero = z.number().int().nonnegative();
 
 const notEmpty = (v: object) => Object.keys(v).length > 0;
 
-// ==========================================
-// 1. Categorías Financieras
-// ==========================================
-export const categoriaTipoEnum = z.enum(['ingreso', 'egreso']);
-export const categoriaEstadoEnum = z.enum(['activo', 'inactivo']);
+export const estadoRegistro = z.enum(['activo', 'inactivo']);
+export const tipoCargoSchema = z.enum(['mensualidad', 'reconexion', 'pegue', 'multa']);
+export const tipoCuentaSchema = z.enum(['ahorro', 'corriente', 'caja']);
+export const tipoCategoriaSchema = z.enum(['ingreso', 'egreso']);
+export const estadoMovimientoSchema = z.enum(['registrado', 'anulado']);
 
-export const createCategoriaSchema = z.strictObject({
-  nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(80, 'Maximo 80 caracteres'),
-  tipo: categoriaTipoEnum,
-  descripcion: z.string().trim().max(250, 'Maximo 250 caracteres').nullable().optional(),
-  activo: z.boolean().optional(),
+// ==========================================
+// 1. Cuentas Bancarias
+// ==========================================
+export const cuentaSchema = z.object({
+  cuentaId: id,
+  banco: z.string().nullable(),
+  numeroCuenta: z.string().nullable(),
+  tipo: tipoCuentaSchema,
+  alias: z.string().nullable(),
+  estado: estadoRegistro,
+  saldoInicial: dinero,
+  saldoCalculado: dinero,
 });
-
-export const updateCategoriaSchema = z.strictObject({
-  nombre: z.string().trim().min(1).max(80).optional(),
-  tipo: categoriaTipoEnum.optional(),
-  descripcion: z.string().trim().max(250).nullable().optional(),
-  activo: z.boolean().optional(),
-}).refine(notEmpty, 'Indique al menos un cambio');
-
-export const queryCategoriasSchema = z.strictObject({
-  tipo: categoriaTipoEnum.optional(),
-  activo: z.preprocess(v => v === 'true' ? true : v === 'false' ? false : v, z.boolean().optional()),
-});
-
-export const categoriaResponseSchema = z.object({
-  categoriaId: z.number(),
-  nombre: z.string(),
-  tipo: categoriaTipoEnum,
-  descripcion: z.string().nullable(),
-  activo: z.boolean(),
-});
-
-// ==========================================
-// 2. Cuentas Bancarias y Cajas
-// ==========================================
-export const cuentaTipoEnum = z.enum(['ahorro', 'corriente', 'caja']);
-export const cuentaEstadoEnum = z.enum(['activo', 'inactivo']);
+export const cuentasRespuestaSchema = z.array(cuentaSchema);
 
 export const createCuentaSchema = z.strictObject({
-  juntaId: resourceId.optional(),
-  alias: z.string().trim().min(1, 'El alias es obligatorio').max(60, 'Maximo 60 caracteres'),
-  tipo: cuentaTipoEnum.default('ahorro'),
-  banco: z.string().trim().min(1, 'El banco no puede estar vacio').max(80, 'Maximo 80 caracteres').nullable().optional(),
-  numeroCuenta: z.string().trim().min(1, 'El numero de cuenta no puede estar vacio').max(30, 'Maximo 30 caracteres').nullable().optional(),
-  saldoInicial: moneySchema.default('0.00'),
-  activo: z.boolean().optional(),
+  alias: z.string().trim().max(60).nullable().optional(),
+  tipo: tipoCuentaSchema.default('ahorro'),
+  banco: z.string().trim().max(80).nullable().optional(),
+  numeroCuenta: z.string().trim().max(30).nullable().optional(),
+  saldoInicial: dinero.optional().default('0.00'),
 }).refine(data => {
   if (data.tipo === 'caja') return true;
   return Boolean(data.banco && data.banco.trim() !== '' && data.numeroCuenta && data.numeroCuenta.trim() !== '');
@@ -73,186 +44,257 @@ export const createCuentaSchema = z.strictObject({
 });
 
 export const updateCuentaSchema = z.strictObject({
-  alias: z.string().trim().min(1).max(60).optional(),
-  tipo: cuentaTipoEnum.optional(),
-  banco: z.string().trim().min(1).max(80).nullable().optional(),
-  numeroCuenta: z.string().trim().min(1).max(30).nullable().optional(),
-  saldoInicial: moneySchema.optional(),
-  activo: z.boolean().optional(),
-}).refine(notEmpty, 'Indique al menos un cambio').refine(data => {
-  if (data.tipo === 'caja') return true;
-  if (data.tipo !== undefined) {
-    if ((data.banco !== undefined && !data.banco) || (data.numeroCuenta !== undefined && !data.numeroCuenta)) {
-      return false;
-    }
+  alias: z.string().trim().max(60).nullable().optional(),
+  banco: z.string().trim().max(80).nullable().optional(),
+  numeroCuenta: z.string().trim().max(30).nullable().optional(),
+}).refine(notEmpty, 'Indique al menos un cambio');
+
+export const estadoCuentaSchema = z.preprocess(val => {
+  if (val && typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    if ('activa' in obj && !('activo' in obj)) return { ...obj, activo: obj.activa };
+    if ('activo' in obj && !('activa' in obj)) return { ...obj, activa: obj.activo };
   }
-  return true;
-}, {
-  message: 'Las cuentas bancarias requieren banco y numero de cuenta validos',
-  path: ['banco'],
-});
+  return val;
+}, z.strictObject({ activa: z.boolean(), activo: z.boolean().optional() }));
 
 export const queryCuentasSchema = z.strictObject({
-  tipo: cuentaTipoEnum.optional(),
-  activo: z.preprocess(v => v === 'true' ? true : v === 'false' ? false : v, z.boolean().optional()),
+  estado: estadoRegistro.optional(),
 });
 
-export const cuentaResponseSchema = z.object({
-  cuentaId: z.number(),
-  juntaId: z.number(),
-  alias: z.string(),
-  tipo: cuentaTipoEnum,
+// ==========================================
+// 2. Movimientos
+// ==========================================
+export const anulacionSchema = z.object({
+  por: id,
+  en: instante,
+  motivo: z.string(),
+}).nullable();
+
+export const movimientoSchema = z.object({
+  movimientoId: id,
+  fecha: fecha,
+  pagoId: id.nullable(),
+  categoriaId: id,
+  categoria: z.string(),
+  tipoMovimiento: tipoCategoriaSchema,
+  cuentaId: id,
+  cuentaAlias: z.string().nullable(),
   banco: z.string().nullable(),
-  numeroCuenta: z.string().nullable(),
-  saldoInicial: z.string(),
-  activo: z.boolean(),
-  creadoEn: z.string(),
+  tipoCuenta: tipoCuentaSchema,
+  monto: dinero,
+  descripcion: z.string(),
+  comprobanteRef: z.string().nullable(),
+  estado: estadoMovimientoSchema,
+  usuarioId: id,
+  fechaRegistro: instante,
+  anulado: anulacionSchema,
 });
 
-// ==========================================
-// 3. Mapeo de Cargos a Categorías
-// ==========================================
-export const tipoCargoEnum = z.enum(['mensualidad', 'reconexion', 'pegue', 'multa']);
-
-export const updateMapeoCargoSchema = z.strictObject({
-  categoriaId: resourceId,
+export const movimientosRespuestaSchema = z.object({
+  items: z.array(movimientoSchema),
+  total: entero,
+  resumen: z.object({
+    ingresos: dinero,
+    egresos: dinero,
+    neto: dinero,
+  }),
 });
 
-export const mapeoCargoResponseSchema = z.object({
-  tipoCargo: tipoCargoEnum,
-  categoriaId: z.number(),
-  categoriaNombre: z.string().optional(),
-  categoriaTipo: z.string().optional(),
-});
-
-// ==========================================
-// 4. Movimientos (Ingresos y Egresos)
-// ==========================================
-export const movimientoTipoEnum = z.enum(['ingreso', 'egreso']);
-export const movimientoEstadoEnum = z.enum(['registrado', 'anulado']);
-
-export const createMovimientoManualSchema = z.strictObject({
-  cuentaId: resourceId,
-  categoriaId: resourceId,
-  monto: positiveMoneySchema,
-  fecha: dateSchema.optional(),
-  descripcion: z.string().trim().min(1, 'La descripcion es obligatoria').max(250, 'Maximo 250 caracteres'),
-  comprobanteRef: z.string().trim().max(60, 'Maximo 60 caracteres').nullable().optional(),
+export const createGastoManualSchema = z.strictObject({
+  categoriaId: id,
+  cuentaId: id,
+  fecha: fecha.optional(),
+  monto: dinero.refine(v => Number(v) > 0, 'El monto debe ser mayor que cero'),
+  descripcion: z.string().trim().min(1, 'La descripcion es obligatoria').max(250),
+  comprobanteRef: z.string().trim().max(60).nullable().optional(),
 });
 
 export const anularMovimientoSchema = z.strictObject({
-  motivo: z.string().trim().min(1, 'El motivo de anulacion es obligatorio').max(250, 'Maximo 250 caracteres'),
+  motivo: z.string().trim().min(1, 'El motivo de anulacion es obligatorio').max(200),
 });
 
-export const filtroMovimientosSchema = z.strictObject({
-  desde: dateSchema.optional(),
-  hasta: dateSchema.optional(),
-  cuentaId: resourceId.optional(),
-  categoriaId: resourceId.optional(),
-  tipo: movimientoTipoEnum.optional(),
-  estado: movimientoEstadoEnum.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+export const queryMovimientosSchema = z.strictObject({
+  q: z.string().trim().optional(),
+  tipo: tipoCategoriaSchema.optional(),
+  cuentaId: id.optional(),
+  categoriaId: id.optional(),
+  estado: estadoMovimientoSchema.optional(),
+  desde: fecha.optional(),
+  hasta: fecha.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(8),
   offset: z.coerce.number().int().min(0).max(1000000).default(0),
 }).refine(q => !q.desde || !q.hasta || q.hasta >= q.desde, {
-  message: 'Rango de fechas invalido: hasta debe ser posterior o igual a desde',
+  message: 'La fecha «desde» no puede ser posterior a «hasta»',
   path: ['hasta'],
 });
 
-export const movimientoResponseSchema = z.object({
-  movimientoId: z.number(),
-  cuentaId: z.number(),
-  cuentaAlias: z.string().optional(),
-  categoriaId: z.number(),
-  categoriaNombre: z.string().optional(),
-  tipoMovimiento: movimientoTipoEnum,
-  pagoId: z.number().nullable().optional(),
-  monto: z.string(),
-  fecha: z.string(),
-  descripcion: z.string(),
-  comprobanteRef: z.string().nullable(),
-  estado: movimientoEstadoEnum,
-  usuarioId: z.number(),
-  fechaRegistro: z.string(),
-  anuladoPor: z.number().nullable().optional(),
-  anuladoEn: z.string().nullable().optional(),
-  motivoAnulacion: z.string().nullable().optional(),
+// ==========================================
+// 3. Saldos de Corte y Conciliación
+// ==========================================
+export const saldoBancarioSchema = z.object({
+  saldoId: id,
+  cuentaId: id,
+  cuentaAlias: z.string().nullable(),
+  fechaCorte: fecha,
+  saldo: dinero,
+  usuarioId: id,
 });
+export const saldosRespuestaSchema = z.array(saldoBancarioSchema);
 
-// ==========================================
-// 5. Saldos Bancarios (Arqueos / Conciliación)
-// ==========================================
 export const createSaldoBancarioSchema = z.strictObject({
-  cuentaId: resourceId,
-  fechaCorte: dateSchema,
-  saldo: moneySchema,
+  cuentaId: id,
+  fechaCorte: fecha,
+  saldo: dinero,
 });
 
-export const filtroSaldosSchema = z.strictObject({
-  cuentaId: resourceId.optional(),
-  desde: dateSchema.optional(),
-  hasta: dateSchema.optional(),
+export const querySaldosSchema = z.strictObject({
+  cuentaId: id.optional(),
+  desde: fecha.optional(),
+  hasta: fecha.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).max(1000000).default(0),
-}).refine(q => !q.desde || !q.hasta || q.hasta >= q.desde, {
-  message: 'Rango de fechas invalido: hasta debe ser posterior o igual a desde',
-  path: ['hasta'],
 });
 
-export const saldoBancarioResponseSchema = z.object({
-  saldoId: z.number(),
-  cuentaId: z.number(),
-  cuentaAlias: z.string().optional(),
-  fechaCorte: z.string(),
-  saldo: z.string(),
-  usuarioId: z.number(),
-  registradoEn: z.string(),
+export const conciliacionItemSchema = z.object({
+  cuentaId: id,
+  alias: z.string().nullable(),
+  saldoRegistrado: dinero.nullable(),
+  saldoCalculado: dinero,
+  diferencia: dinero.nullable(),
+});
+export const conciliacionRespuestaSchema = z.array(conciliacionItemSchema);
+
+export const queryConciliacionSchema = z.strictObject({
+  fechaCorte: fecha.optional(),
 });
 
 // ==========================================
-// 6. Reportes y Vistas Financieras
+// 4. Categorías Financieras y Mapeo
 // ==========================================
-export const filtroTrimestralSchema = z.strictObject({
+export const categoriaSchema = z.object({
+  categoriaId: id,
+  nombre: z.string(),
+  tipo: tipoCategoriaSchema,
+  estado: estadoRegistro,
+});
+export const categoriasRespuestaSchema = z.array(categoriaSchema);
+
+export const createCategoriaSchema = z.strictObject({
+  nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(80),
+  tipo: tipoCategoriaSchema,
+});
+
+export const updateCategoriaSchema = z.strictObject({
+  nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(80),
+});
+
+export const estadoCategoriaSchema = z.preprocess(val => {
+  if (val && typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    if ('activa' in obj && !('activo' in obj)) return { ...obj, activo: obj.activa };
+    if ('activo' in obj && !('activa' in obj)) return { ...obj, activa: obj.activo };
+  }
+  return val;
+}, z.strictObject({ activa: z.boolean(), activo: z.boolean().optional() }));
+
+export const queryCategoriasSchema = z.strictObject({
+  tipo: tipoCategoriaSchema.optional(),
+  estado: estadoRegistro.optional(),
+});
+
+export const mapeoSchema = z.object({
+  tipoCargo: tipoCargoSchema,
+  categoriaId: id,
+  categoria: z.string(),
+});
+export const mapeoRespuestaSchema = z.array(mapeoSchema);
+
+export const updateMapeoCargoSchema = z.strictObject({
+  categoriaId: id,
+});
+
+// ==========================================
+// 5. Informes Financieros
+// ==========================================
+export const resumenMensualSchema = z.object({
+  mes: fecha,
+  ingresos: dinero,
+  egresos: dinero,
+  resultadoNeto: dinero,
+});
+export const resumenesMensualesSchema = z.array(resumenMensualSchema);
+
+export const resumenTrimestralSchema = z.object({
+  anio: z.number().int(),
+  trimestre: z.number().int().min(1).max(4),
+  inicio: fecha,
+  fin: fecha,
+  saldoInicial: dinero,
+  ingresosMensualidades: dinero,
+  otrosIngresos: dinero,
+  gastos: dinero,
+  saldoCalculado: dinero,
+  saldoRegistrado: dinero.nullable(),
+  diferencia: dinero.nullable(),
+});
+export const resumenesTrimestralesSchema = z.array(resumenTrimestralSchema);
+
+export const gastoCategoriaSchema = z.object({
+  mes: fecha,
+  categoriaId: id,
+  categoria: z.string(),
+  cantidadMovimientos: entero,
+  totalEgresos: dinero,
+});
+export const gastosCategoriaRespuestaSchema = z.array(gastoCategoriaSchema);
+
+export const recaudacionSchema = z.object({
+  fechaPago: fecha,
+  concepto: tipoCargoSchema,
+  aplicaciones: entero,
+  montoRecaudado: dinero,
+});
+export const recaudacionRespuestaSchema = z.array(recaudacionSchema);
+
+export const queryRangoFechasSchema = z.strictObject({
+  desde: fecha.optional(),
+  hasta: fecha.optional(),
+});
+
+export const queryTrimestralSchema = z.strictObject({
   anio: z.coerce.number().int().min(2000).max(2100).optional(),
-  trimestre: z.coerce.number().int().min(1).max(4).optional(),
-});
-
-export const resumenTrimestralResponseSchema = z.object({
-  juntaId: z.number(),
-  anio: z.number(),
-  trimestre: z.number(),
-  inicio: z.string(),
-  fin: z.string(),
-  saldoInicial: z.string(),
-  ingresosMensualidades: z.string(),
-  otrosIngresos: z.string(),
-  gastos: z.string(),
-  saldoCalculado: z.string(),
-  saldoRegistrado: z.string().nullable(),
-  diferencia: z.string().nullable(),
-});
-
-// Estado booleano genérico
-export const estadoFinanzasSchema = z.strictObject({
-  activo: z.boolean(),
 });
 
 // Tipos inferidos
-export type CreateCategoriaInput = z.infer<typeof createCategoriaSchema>;
-export type UpdateCategoriaInput = z.infer<typeof updateCategoriaSchema>;
-export type QueryCategoriasInput = z.infer<typeof queryCategoriasSchema>;
-
+export type Cuenta = z.infer<typeof cuentaSchema>;
 export type CreateCuentaInput = z.infer<typeof createCuentaSchema>;
 export type UpdateCuentaInput = z.infer<typeof updateCuentaSchema>;
 export type QueryCuentasInput = z.infer<typeof queryCuentasSchema>;
 
+export type Movimiento = z.infer<typeof movimientoSchema>;
+export type MovimientosRespuesta = z.infer<typeof movimientosRespuestaSchema>;
+export type CreateGastoManualInput = z.infer<typeof createGastoManualSchema>;
+export type AnularMovimientoInput = z.infer<typeof anularMovimientoSchema>;
+export type QueryMovimientosInput = z.infer<typeof queryMovimientosSchema>;
+
+export type SaldoBancario = z.infer<typeof saldoBancarioSchema>;
+export type CreateSaldoBancarioInput = z.infer<typeof createSaldoBancarioSchema>;
+export type QuerySaldosInput = z.infer<typeof querySaldosSchema>;
+export type ConciliacionItem = z.infer<typeof conciliacionItemSchema>;
+export type QueryConciliacionInput = z.infer<typeof queryConciliacionSchema>;
+
+export type Categoria = z.infer<typeof categoriaSchema>;
+export type CreateCategoriaInput = z.infer<typeof createCategoriaSchema>;
+export type UpdateCategoriaInput = z.infer<typeof updateCategoriaSchema>;
+export type QueryCategoriasInput = z.infer<typeof queryCategoriasSchema>;
+
+export type Mapeo = z.infer<typeof mapeoSchema>;
 export type UpdateMapeoCargoInput = z.infer<typeof updateMapeoCargoSchema>;
 
-export type CreateMovimientoManualInput = z.infer<typeof createMovimientoManualSchema>;
-export type AnularMovimientoInput = z.infer<typeof anularMovimientoSchema>;
-export type FiltroMovimientosInput = z.infer<typeof filtroMovimientosSchema>;
-
-export type CreateSaldoBancarioInput = z.infer<typeof createSaldoBancarioSchema>;
-export type FiltroSaldosInput = z.infer<typeof filtroSaldosSchema>;
-
-export type FiltroTrimestralInput = z.infer<typeof filtroTrimestralSchema>;
-export type EstadoFinanzasInput = z.infer<typeof estadoFinanzasSchema>;
+export type ResumenMensual = z.infer<typeof resumenMensualSchema>;
+export type ResumenTrimestral = z.infer<typeof resumenTrimestralSchema>;
+export type GastoCategoria = z.infer<typeof gastoCategoriaSchema>;
+export type Recaudacion = z.infer<typeof recaudacionSchema>;
+export type QueryRangoFechasInput = z.infer<typeof queryRangoFechasSchema>;
+export type QueryTrimestralInput = z.infer<typeof queryTrimestralSchema>;

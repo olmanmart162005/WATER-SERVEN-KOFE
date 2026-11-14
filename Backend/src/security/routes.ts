@@ -221,4 +221,3 @@ await registerSprint1(app, service);
 await registerOperacion(app, service);
 await registerFinanzasRoutes(app, service);
 }
-  }

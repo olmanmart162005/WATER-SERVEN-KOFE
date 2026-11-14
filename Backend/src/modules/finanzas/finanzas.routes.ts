@@ -7,28 +7,40 @@ import type { SecurityTx, User } from '../../security/repository.js';
 import { FinanzasService } from './finanzas.service.js';
 import { PostgresFinanzasRepository } from './finanzas.repository.js';
 import {
-  resourceId,
-  createCategoriaSchema,
-  updateCategoriaSchema,
-  queryCategoriasSchema,
-  categoriaResponseSchema,
+  id,
+  tipoCargoSchema,
   createCuentaSchema,
   updateCuentaSchema,
+  estadoCuentaSchema,
   queryCuentasSchema,
-  cuentaResponseSchema,
-  tipoCargoEnum,
-  updateMapeoCargoSchema,
-  mapeoCargoResponseSchema,
-  createMovimientoManualSchema,
+  cuentaSchema,
+  cuentasRespuestaSchema,
+  createGastoManualSchema,
   anularMovimientoSchema,
-  filtroMovimientosSchema,
-  movimientoResponseSchema,
+  queryMovimientosSchema,
+  movimientoSchema,
+  movimientosRespuestaSchema,
   createSaldoBancarioSchema,
-  filtroSaldosSchema,
-  saldoBancarioResponseSchema,
-  filtroTrimestralSchema,
-  resumenTrimestralResponseSchema,
-  estadoFinanzasSchema,
+  querySaldosSchema,
+  saldoBancarioSchema,
+  saldosRespuestaSchema,
+  queryConciliacionSchema,
+  conciliacionRespuestaSchema,
+  createCategoriaSchema,
+  updateCategoriaSchema,
+  estadoCategoriaSchema,
+  queryCategoriasSchema,
+  categoriaSchema,
+  categoriasRespuestaSchema,
+  updateMapeoCargoSchema,
+  mapeoSchema,
+  mapeoRespuestaSchema,
+  queryRangoFechasSchema,
+  queryTrimestralSchema,
+  resumenesMensualesSchema,
+  resumenesTrimestralesSchema,
+  gastosCategoriaRespuestaSchema,
+  recaudacionRespuestaSchema,
 } from './finanzas.schema.js';
 
 const empty = z.strictObject({});
@@ -113,9 +125,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
             }
 
             if (p.juntaId !== undefined) {
-              if (!options.rootOnly) {
-                await tx.authorize(actor, p.juntaId, options.permission);
-              }
+              await tx.authorize(actor, p.juntaId, options.permission);
               const target = (
                 await tx.rows<{ id: number }>('SELECT junta_id AS id FROM public.juntas WHERE junta_id=$1 FOR UPDATE', [
                   p.juntaId,
@@ -126,19 +136,13 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
               if (!actor.active) throw new AppError('FORBIDDEN', 'Usuario inactivo');
             }
 
-            if (body && typeof body === 'object' && 'juntaId' in body && (body as { juntaId?: number }).juntaId !== undefined) {
-              if (p.juntaId !== undefined && (body as { juntaId?: number }).juntaId !== p.juntaId) {
-                throw new AppError('BAD_REQUEST', 'La junta del cuerpo debe coincidir con la de la ruta');
-              }
-            }
-
             const repo = new PostgresFinanzasRepository(tx.connection);
             const finanzas = new FinanzasService(repo);
             const value = await options.work(finanzas, p, body as B, query, tx, actor);
 
             if (options.action && options.table) {
               const record = value as Record<string, unknown> | undefined;
-              const id =
+              const entityId =
                 p.registroId ??
                 (record?.categoriaId as number | undefined) ??
                 (record?.cuentaId as number | undefined) ??
@@ -152,7 +156,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
                 auditJunta,
                 options.action,
                 options.table,
-                Number.isFinite(id) ? (id as number) : null,
+                Number.isFinite(entityId) ? (entityId as number) : null,
                 { fields: body && typeof body === 'object' ? Object.keys(body) : [] },
                 'finanzas',
                 request.ip
@@ -168,15 +172,290 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
     }
 
     // ==========================================
-    // 1. Categorías Financieras (Catálogo Global)
+    // 1. Cuentas Bancarias y Cajas
+    // ==========================================
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/cuentas-bancarias',
+      permission: 'finanzas.ver',
+      summary: 'Listar cuentas bancarias y cajas con saldo calculado',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: queryCuentasSchema,
+      response: cuentasRespuestaSchema,
+      work: (finanzas, p, _b, q) => finanzas.listarCuentas(p.juntaId!, q),
+    });
+
+    route({
+      method: 'POST',
+      url: '/juntas/:juntaId/cuentas-bancarias',
+      permission: 'finanzas.editar',
+      summary: 'Crear cuenta bancaria o caja',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      body: createCuentaSchema,
+      response: cuentaSchema,
+      status: 201,
+      table: 'cuentas_bancarias',
+      action: 'CREAR_CUENTA_BANCARIA',
+      work: (finanzas, p, b) => finanzas.crearCuenta(p.juntaId!, b),
+    });
+
+    route({
+      method: 'PATCH',
+      url: '/juntas/:juntaId/cuentas-bancarias/:registroId',
+      permission: 'finanzas.editar',
+      summary: 'Editar cuenta bancaria o caja',
+      paramsSchema: z.strictObject({ juntaId: id, registroId: id }),
+      body: updateCuentaSchema,
+      response: cuentaSchema,
+      table: 'cuentas_bancarias',
+      action: 'EDITAR_CUENTA_BANCARIA',
+      work: (finanzas, p, b) => finanzas.actualizarCuenta(p.juntaId!, p.registroId!, b),
+    });
+
+    route({
+      method: 'PATCH',
+      url: '/juntas/:juntaId/cuentas-bancarias/:registroId/estado',
+      permission: 'finanzas.editar',
+      summary: 'Activar o desactivar cuenta bancaria o caja',
+      paramsSchema: z.strictObject({ juntaId: id, registroId: id }),
+      body: estadoCuentaSchema,
+      response: z.null(),
+      status: 204,
+      table: 'cuentas_bancarias',
+      action: 'ESTADO_CUENTA_BANCARIA',
+      work: (finanzas, p, b) => finanzas.cambiarEstadoCuenta(p.juntaId!, p.registroId!, b.activa),
+    });
+
+    // ==========================================
+    // 2. Libro de Movimientos
+    // ==========================================
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/movimientos',
+      permission: 'finanzas.ver',
+      summary: 'Listar movimientos con filtros, paginación y resumen financiero',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: queryMovimientosSchema,
+      response: movimientosRespuestaSchema,
+      work: (finanzas, p, _b, q) => finanzas.listarMovimientos(p.juntaId!, q),
+    });
+
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/movimientos/:registroId',
+      permission: 'finanzas.ver',
+      summary: 'Consultar detalle de un movimiento',
+      paramsSchema: z.strictObject({ juntaId: id, registroId: id }),
+      response: movimientoSchema,
+      work: (finanzas, p) => finanzas.consultarMovimiento(p.juntaId!, p.registroId!),
+    });
+
+    route({
+      method: 'POST',
+      url: '/juntas/:juntaId/movimientos',
+      permission: 'finanzas.editar',
+      summary: 'Registrar gasto manual',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      body: createGastoManualSchema,
+      response: movimientoSchema,
+      status: 201,
+      table: 'movimientos',
+      action: 'REGISTRAR_GASTO',
+      work: (finanzas, p, b, _q, _tx, actor) => finanzas.registrarGastoManual(p.juntaId!, actor.id, b),
+    });
+
+    route({
+      method: 'POST',
+      url: '/juntas/:juntaId/movimientos/:registroId/anulacion',
+      permission: 'finanzas.editar',
+      summary: 'Anular movimiento de gasto manual con motivo',
+      paramsSchema: z.strictObject({ juntaId: id, registroId: id }),
+      body: anularMovimientoSchema,
+      response: movimientoSchema,
+      status: 200,
+      table: 'movimientos',
+      action: 'ANULAR_MOVIMIENTO',
+      work: (finanzas, p, b, _q, _tx, actor) => finanzas.anularMovimiento(p.juntaId!, p.registroId!, actor.id, b),
+    });
+
+    // ==========================================
+    // 3. Saldos de Corte y Conciliación
+    // ==========================================
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/saldos-bancarios',
+      permission: 'finanzas.ver',
+      summary: 'Listar saldos bancarios de corte registrados',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: querySaldosSchema,
+      response: saldosRespuestaSchema,
+      work: (finanzas, p, _b, q) => finanzas.listarSaldos(p.juntaId!, q),
+    });
+
+    route({
+      method: 'POST',
+      url: '/juntas/:juntaId/saldos-bancarios',
+      permission: 'finanzas.editar',
+      summary: 'Registrar saldo real de corte para una cuenta',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      body: createSaldoBancarioSchema,
+      response: saldoBancarioSchema,
+      status: 201,
+      table: 'saldos_bancarios',
+      action: 'REGISTRAR_SALDO_CORTE',
+      work: (finanzas, p, b, _q, _tx, actor) => finanzas.registrarSaldo(p.juntaId!, actor.id, b),
+    });
+
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/saldos-bancarios/conciliacion',
+      permission: 'finanzas.ver',
+      summary: 'Conciliación de saldos por fecha de corte',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: queryConciliacionSchema,
+      response: conciliacionRespuestaSchema,
+      work: (finanzas, p, _b, q) => finanzas.obtenerConciliacion(p.juntaId!, q),
+    });
+
+    // ==========================================
+    // 4. Categorías Financieras y Mapeo Contable
+    // ==========================================
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/categorias-financieras',
+      permission: 'finanzas.ver',
+      summary: 'Listar categorias financieras',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: queryCategoriasSchema,
+      response: categoriasRespuestaSchema,
+      work: (finanzas, _p, _b, q) => finanzas.listarCategorias(q),
+    });
+
+    route({
+      method: 'POST',
+      url: '/juntas/:juntaId/categorias-financieras',
+      permission: 'finanzas.editar',
+      summary: 'Superadmin: Crear categoria financiera',
+      rootOnly: true,
+      paramsSchema: z.strictObject({ juntaId: id }),
+      body: createCategoriaSchema,
+      response: categoriaSchema,
+      status: 201,
+      table: 'categorias_financieras',
+      action: 'CREAR_CATEGORIA_FINANCIERA',
+      work: (finanzas, _p, b) => finanzas.crearCategoria(b),
+    });
+
+    route({
+      method: 'PATCH',
+      url: '/juntas/:juntaId/categorias-financieras/:registroId',
+      permission: 'finanzas.editar',
+      summary: 'Superadmin: Editar categoria financiera',
+      rootOnly: true,
+      paramsSchema: z.strictObject({ juntaId: id, registroId: id }),
+      body: updateCategoriaSchema,
+      response: categoriaSchema,
+      table: 'categorias_financieras',
+      action: 'EDITAR_CATEGORIA_FINANCIERA',
+      work: (finanzas, p, b) => finanzas.actualizarCategoria(p.registroId!, b),
+    });
+
+    route({
+      method: 'PATCH',
+      url: '/juntas/:juntaId/categorias-financieras/:registroId/estado',
+      permission: 'finanzas.editar',
+      summary: 'Superadmin: Activar o desactivar categoria financiera',
+      rootOnly: true,
+      paramsSchema: z.strictObject({ juntaId: id, registroId: id }),
+      body: estadoCategoriaSchema,
+      response: z.null(),
+      status: 204,
+      table: 'categorias_financieras',
+      action: 'ESTADO_CATEGORIA_FINANCIERA',
+      work: (finanzas, p, b) => finanzas.cambiarEstadoCategoria(p.registroId!, b.activa),
+    });
+
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/mapeo-cargo-categoria',
+      permission: 'finanzas.ver',
+      summary: 'Listar mapeo contable de cargos a categorias',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      response: mapeoRespuestaSchema,
+      work: (finanzas) => finanzas.listarMapeosCargos(),
+    });
+
+    route({
+      method: 'PUT',
+      url: '/juntas/:juntaId/mapeo-cargo-categoria/:tipoCargo',
+      permission: 'finanzas.editar',
+      summary: 'Superadmin: Actualizar mapeo de cargo a categoria',
+      rootOnly: true,
+      paramsSchema: z.strictObject({ juntaId: id, tipoCargo: tipoCargoSchema }),
+      body: updateMapeoCargoSchema,
+      response: mapeoSchema,
+      table: 'mapeo_cargo_categoria',
+      action: 'ACTUALIZAR_MAPEO_CARGO',
+      work: (finanzas, p, b) => finanzas.actualizarMapeoCargo(p.tipoCargo!, b.categoriaId),
+    });
+
+    // ==========================================
+    // 5. Informes Financieros
+    // ==========================================
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/informes/resumen-mensual',
+      permission: 'finanzas.ver',
+      summary: 'Informe financiero: resumen mensual',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: queryRangoFechasSchema,
+      response: resumenesMensualesSchema,
+      work: (finanzas, p, _b, q) => finanzas.obtenerResumenMensual(p.juntaId!, q),
+    });
+
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/informes/resumen-trimestral',
+      permission: 'finanzas.ver',
+      summary: 'Informe financiero: resumen trimestral',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: queryTrimestralSchema,
+      response: resumenesTrimestralesSchema,
+      work: (finanzas, p, _b, q) => finanzas.obtenerResumenTrimestral(p.juntaId!, q),
+    });
+
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/informes/gastos-por-categoria',
+      permission: 'finanzas.ver',
+      summary: 'Informe financiero: gastos agrupados por mes y categoria',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: queryRangoFechasSchema,
+      response: gastosCategoriaRespuestaSchema,
+      work: (finanzas, p, _b, q) => finanzas.obtenerGastosPorCategoria(p.juntaId!, q),
+    });
+
+    route({
+      method: 'GET',
+      url: '/juntas/:juntaId/informes/recaudacion-por-concepto',
+      permission: 'finanzas.ver',
+      summary: 'Informe financiero: recaudación agrupada por concepto y fecha',
+      paramsSchema: z.strictObject({ juntaId: id }),
+      query: queryRangoFechasSchema,
+      response: recaudacionRespuestaSchema,
+      work: (finanzas, p, _b, q) => finanzas.obtenerRecaudacionPorConcepto(p.juntaId!, q),
+    });
+
+    // ==========================================
+    // Alias globales (compatibilidad hacia atrás)
     // ==========================================
     route({
       method: 'GET',
       url: '/finanzas/categorias',
       permission: 'finanzas.ver',
-      summary: 'Listar categorias financieras de ingresos y egresos',
+      summary: 'Listar categorias financieras (global)',
       query: queryCategoriasSchema,
-      response: z.array(categoriaResponseSchema),
+      response: categoriasRespuestaSchema,
       work: (finanzas, _p, _b, q) => finanzas.listarCategorias(q),
     });
 
@@ -184,10 +463,10 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       method: 'POST',
       url: '/finanzas/categorias',
       permission: 'finanzas.editar',
-      summary: 'Superadmin: Crear categoria financiera',
+      summary: 'Superadmin: Crear categoria financiera (global)',
       rootOnly: true,
       body: createCategoriaSchema,
-      response: categoriaResponseSchema,
+      response: categoriaSchema,
       status: 201,
       table: 'categorias_financieras',
       action: 'CREAR_CATEGORIA_FINANCIERA',
@@ -198,11 +477,11 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       method: 'PATCH',
       url: '/finanzas/categorias/:registroId',
       permission: 'finanzas.editar',
-      summary: 'Superadmin: Editar categoria financiera',
+      summary: 'Superadmin: Editar categoria financiera (global)',
       rootOnly: true,
-      paramsSchema: z.strictObject({ registroId: resourceId }),
+      paramsSchema: z.strictObject({ registroId: id }),
       body: updateCategoriaSchema,
-      response: categoriaResponseSchema,
+      response: categoriaSchema,
       table: 'categorias_financieras',
       action: 'EDITAR_CATEGORIA_FINANCIERA',
       work: (finanzas, p, b) => finanzas.actualizarCategoria(p.registroId!, b),
@@ -212,203 +491,15 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       method: 'PATCH',
       url: '/finanzas/categorias/:registroId/estado',
       permission: 'finanzas.editar',
-      summary: 'Superadmin: Activar o desactivar categoria financiera',
+      summary: 'Superadmin: Activar o desactivar categoria financiera (global)',
       rootOnly: true,
-      paramsSchema: z.strictObject({ registroId: resourceId }),
-      body: estadoFinanzasSchema,
+      paramsSchema: z.strictObject({ registroId: id }),
+      body: estadoCategoriaSchema,
       response: z.null(),
       status: 204,
       table: 'categorias_financieras',
       action: 'ESTADO_CATEGORIA_FINANCIERA',
-      work: (finanzas, p, b) => finanzas.cambiarEstadoCategoria(p.registroId!, b.activo),
-    });
-
-    // ==========================================
-    // 2. Cuentas Bancarias y Cajas (Por Junta)
-    // ==========================================
-    route({
-      method: 'GET',
-      url: '/juntas/:juntaId/finanzas/cuentas',
-      permission: 'finanzas.ver',
-      summary: 'Listar cuentas bancarias y cajas de la junta',
-      paramsSchema: z.strictObject({ juntaId: resourceId }),
-      query: queryCuentasSchema,
-      response: z.array(cuentaResponseSchema),
-      work: (finanzas, p, _b, q) => finanzas.listarCuentas(p.juntaId!, q),
-    });
-
-    route({
-      method: 'POST',
-      url: '/juntas/:juntaId/finanzas/cuentas',
-      permission: 'finanzas.editar',
-      summary: 'Registrar cuenta bancaria o caja para la junta',
-      paramsSchema: z.strictObject({ juntaId: resourceId }),
-      body: createCuentaSchema,
-      response: cuentaResponseSchema,
-      status: 201,
-      table: 'cuentas_bancarias',
-      action: 'CREAR_CUENTA_BANCARIA',
-      work: (finanzas, p, b) => finanzas.crearCuenta(p.juntaId!, b),
-    });
-
-    route({
-      method: 'PATCH',
-      url: '/juntas/:juntaId/finanzas/cuentas/:registroId',
-      permission: 'finanzas.editar',
-      summary: 'Editar informacion de cuenta bancaria o caja',
-      paramsSchema: z.strictObject({ juntaId: resourceId, registroId: resourceId }),
-      body: updateCuentaSchema,
-      response: cuentaResponseSchema,
-      table: 'cuentas_bancarias',
-      action: 'EDITAR_CUENTA_BANCARIA',
-      work: (finanzas, p, b) => finanzas.actualizarCuenta(p.juntaId!, p.registroId!, b),
-    });
-
-    route({
-      method: 'PATCH',
-      url: '/juntas/:juntaId/finanzas/cuentas/:registroId/estado',
-      permission: 'finanzas.editar',
-      summary: 'Activar o desactivar cuenta bancaria o caja',
-      paramsSchema: z.strictObject({ juntaId: resourceId, registroId: resourceId }),
-      body: estadoFinanzasSchema,
-      response: z.null(),
-      status: 204,
-      table: 'cuentas_bancarias',
-      action: 'ESTADO_CUENTA_BANCARIA',
-      work: (finanzas, p, b) => finanzas.cambiarEstadoCuenta(p.juntaId!, p.registroId!, b.activo),
-    });
-
-    // ==========================================
-    // 3. Mapeo de Cargos a Categorías
-    // ==========================================
-    route({
-      method: 'GET',
-      url: '/finanzas/mapeos-cargos',
-      permission: 'finanzas.ver',
-      summary: 'Consultar mapeo de tipos de cargos del sistema a categorias financieras',
-      response: z.array(mapeoCargoResponseSchema),
-      work: finanzas => finanzas.listarMapeosCargos(),
-    });
-
-    route({
-      method: 'PATCH',
-      url: '/finanzas/mapeos-cargos/:tipoCargo',
-      permission: 'finanzas.editar',
-      summary: 'Superadmin: Modificar la categoria asociada a un tipo de cargo',
-      rootOnly: true,
-      paramsSchema: z.strictObject({ tipoCargo: tipoCargoEnum }),
-      body: updateMapeoCargoSchema,
-      response: mapeoCargoResponseSchema,
-      table: 'mapeo_cargo_categoria',
-      action: 'EDITAR_MAPEO_CARGO',
-      work: (finanzas, p, b) => finanzas.actualizarMapeoCargo(p.tipoCargo!, b.categoriaId),
-    });
-
-    // ==========================================
-    // 4. Movimientos (Libro Mayor)
-    // ==========================================
-    route({
-      method: 'GET',
-      url: '/juntas/:juntaId/finanzas/movimientos',
-      permission: 'finanzas.ver',
-      summary: 'Consultar libro de movimientos (ingresos y egresos) con filtros',
-      paramsSchema: z.strictObject({ juntaId: resourceId }),
-      query: filtroMovimientosSchema,
-      response: z.array(movimientoResponseSchema),
-      work: (finanzas, p, _b, q) => finanzas.listarMovimientos(p.juntaId!, q),
-    });
-
-    route({
-      method: 'GET',
-      url: '/juntas/:juntaId/finanzas/movimientos/:registroId',
-      permission: 'finanzas.ver',
-      summary: 'Consultar detalle de un movimiento especifico',
-      paramsSchema: z.strictObject({ juntaId: resourceId, registroId: resourceId }),
-      response: movimientoResponseSchema,
-      work: (finanzas, p) => finanzas.consultarMovimiento(p.juntaId!, p.registroId!),
-    });
-
-    route({
-      method: 'POST',
-      url: '/juntas/:juntaId/finanzas/movimientos/gastos',
-      permission: 'finanzas.editar',
-      summary: 'Registrar gasto operativo manual (egreso)',
-      paramsSchema: z.strictObject({ juntaId: resourceId }),
-      body: createMovimientoManualSchema,
-      response: movimientoResponseSchema,
-      status: 201,
-      table: 'movimientos',
-      action: 'CREAR_GASTO_MANUAL',
-      work: (finanzas, p, b, _q, _tx, actor) => finanzas.registrarGastoManual(p.juntaId!, actor.id, b),
-    });
-
-    route({
-      method: 'POST',
-      url: '/juntas/:juntaId/finanzas/movimientos/ingresos',
-      permission: 'finanzas.editar',
-      summary: 'Registrar ingreso manual no proveniente de recibos',
-      paramsSchema: z.strictObject({ juntaId: resourceId }),
-      body: createMovimientoManualSchema,
-      response: movimientoResponseSchema,
-      status: 201,
-      table: 'movimientos',
-      action: 'CREAR_INGRESO_MANUAL',
-      work: (finanzas, p, b, _q, _tx, actor) => finanzas.registrarIngresoManual(p.juntaId!, actor.id, b),
-    });
-
-    route({
-      method: 'POST',
-      url: '/juntas/:juntaId/finanzas/movimientos/:registroId/anular',
-      permission: 'finanzas.editar',
-      summary: 'Anular movimiento manual indicando motivo',
-      paramsSchema: z.strictObject({ juntaId: resourceId, registroId: resourceId }),
-      body: anularMovimientoSchema,
-      response: movimientoResponseSchema,
-      table: 'movimientos',
-      action: 'ANULAR_MOVIMIENTO',
-      work: (finanzas, p, b, _q, _tx, actor) => finanzas.anularMovimiento(p.juntaId!, p.registroId!, actor.id, b),
-    });
-
-    // ==========================================
-    // 5. Saldos Bancarios (Arqueos / Conciliación)
-    // ==========================================
-    route({
-      method: 'GET',
-      url: '/juntas/:juntaId/finanzas/saldos',
-      permission: 'finanzas.ver',
-      summary: 'Consultar historial de saldos registrados por cuenta y fecha de corte',
-      paramsSchema: z.strictObject({ juntaId: resourceId }),
-      query: filtroSaldosSchema,
-      response: z.array(saldoBancarioResponseSchema),
-      work: (finanzas, p, _b, q) => finanzas.listarSaldos(p.juntaId!, q),
-    });
-
-    route({
-      method: 'POST',
-      url: '/juntas/:juntaId/finanzas/saldos',
-      permission: 'finanzas.editar',
-      summary: 'Registrar arqueo o saldo a fecha de corte para una cuenta',
-      paramsSchema: z.strictObject({ juntaId: resourceId }),
-      body: createSaldoBancarioSchema,
-      response: saldoBancarioResponseSchema,
-      status: 201,
-      table: 'saldos_bancarios',
-      action: 'REGISTRAR_SALDO_BANCARIO',
-      work: (finanzas, p, b, _q, _tx, actor) => finanzas.registrarSaldo(p.juntaId!, actor.id, b),
-    });
-
-    // ==========================================
-    // 6. Resumen Trimestral y Reportes
-    // ==========================================
-    route({
-      method: 'GET',
-      url: '/juntas/:juntaId/finanzas/resumen-trimestral',
-      permission: 'finanzas.ver',
-      summary: 'Consultar resumen financiero trimestral consolidado (ingresos, gastos, arqueos y diferencia)',
-      paramsSchema: z.strictObject({ juntaId: resourceId }),
-      query: filtroTrimestralSchema,
-      response: z.array(resumenTrimestralResponseSchema),
-      work: (finanzas, p, _b, q) => finanzas.obtenerResumenTrimestral(p.juntaId!, q),
+      work: (finanzas, p, b) => finanzas.cambiarEstadoCategoria(p.registroId!, b.activa),
     });
   });
 }
