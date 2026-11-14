@@ -30,7 +30,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('ciclo de vida de bases PostgreS
       await first.db.query('INSERT INTO sectores(junta_id,nombre) VALUES($1,$2)', [1, 'Solo primera']);
       expect((await second.db.query('SELECT 1 FROM sectores')).rows).toEqual([]);
       const tables = (await second.db.query<{ n: number }>("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname='public'")).rows[0]!.n;
-      expect(tables).toBe(31);
+      expect(tables).toBe(34);
     } finally {
       try { await first.close(); await second?.close(); }
       finally {

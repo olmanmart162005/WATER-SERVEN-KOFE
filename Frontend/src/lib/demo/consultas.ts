@@ -5,6 +5,7 @@ import type {
 import type { Consulta } from "../modulos/fuente.ts"
 import { aCentavos, aTexto, HOY, SECTORES, tipoTarifaDe, type EstadoDemo } from "./base.ts"
 import { morosos, pagosPorVerificar, previaMensualidades, proyectarCargos } from "./vistas.ts"
+import { centavosATexto,sumarDinero } from "../modulos/formato.ts"
 
 /* Lo que devolvería el servidor para cada lista: mismos filtros, orden y paginación que el contrato. */
 
@@ -74,7 +75,8 @@ export const consultarPagoDetalle = (e: EstadoDemo, pagoId: number): PagoDetalle
 
 export function consultarPorVerificar(e: EstadoDemo, c: Consulta): PagosPorVerificarRespuesta {
   const todos = pagosPorVerificar(e).sort((a, b) => a.fechaPago.localeCompare(b.fechaPago) || a.pagoId - b.pagoId)
-  return { items: cortar(todos, c), total: todos.length }
+  const subtotal=(items:typeof todos)=>({cantidad:items.length,total:centavosATexto(sumarDinero(items.map(item=>item.total)))})
+  return { items: cortar(todos, c), total: todos.length,resumen:{...subtotal(todos),depositos:subtotal(todos.filter(item=>item.metodo==='deposito')),transferencias:subtotal(todos.filter(item=>item.metodo==='transferencia'))} }
 }
 
 export function consultarMorosos(e: EstadoDemo, c: Consulta): MorososRespuesta {

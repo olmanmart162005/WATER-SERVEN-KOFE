@@ -26,9 +26,9 @@ const ALT =
 /** Funde los cuatro bordes del haz para que el canvas nunca se vea recortado. */
 const FADE: React.CSSProperties = {
   maskImage:
-    "linear-gradient(to bottom, black calc(100% - 140px), transparent), linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
+    "linear-gradient(to bottom, transparent 96px, black 200px, black calc(100% - 140px), transparent), linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
   WebkitMaskImage:
-    "linear-gradient(to bottom, black calc(100% - 140px), transparent), linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
+    "linear-gradient(to bottom, transparent 96px, black 200px, black calc(100% - 140px), transparent), linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
   maskComposite: "intersect",
   WebkitMaskComposite: "source-in",
 }

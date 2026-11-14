@@ -14,8 +14,8 @@ export default function SignupPage() {
             Water Seven
           </Link>
         </div>
-        <div className="flex flex-1 items-center justify-center">
-          <div className="pointer-events-auto w-full max-w-xs">
+        <div className="flex flex-1 items-center justify-center py-6">
+          <div className="pointer-events-auto w-full max-w-lg">
             <SignupForm />
           </div>
         </div>

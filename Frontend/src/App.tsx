@@ -1,7 +1,6 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router"
+import { BrowserRouter, Route, Routes } from "react-router"
 
 import { BitacoraProvider } from "@/components/bitacora-provider"
-import { AbonadosProvider } from "@/components/abonados-provider"
 import { CatalogosProvider } from "@/components/catalogos-provider"
 import { AuthProvider, RequireAuth, useAuth } from "@/components/auth-provider"
 import { RolesProvider } from "@/components/roles-provider"
@@ -30,6 +29,7 @@ import ChangePasswordPage from "@/pages/change-password"
 import ForgotPasswordPage from "@/pages/forgot-password"
 import JuntasPage from "@/pages/juntas"
 import LandingPage from "@/pages/landing"
+import AcercaPage from "@/pages/acerca"
 import LoginPage from "@/pages/login"
 import DashboardPage from "@/pages/dashboard"
 import MiPerfilPage from "@/pages/mi-perfil"
@@ -37,10 +37,12 @@ import PreferencesPage from "@/pages/preferences"
 import RolesPermisosPage from "@/pages/roles-permisos"
 import BitacoraPage from "@/pages/bitacora"
 import UsuariosPage from "@/pages/usuarios"
+import SignupPage from "@/pages/signup"
+import SolicitudesRegistroPage from "@/pages/solicitudes-registro"
 
 function ScopedAppLayout() {
   const auth = useAuth()
-  return <RolesProvider><CatalogosProvider key={`${auth.identityKey}:${auth.juntaId}`}><BitacoraProvider><AbonadosProvider><AppLayout /></AbonadosProvider></BitacoraProvider></CatalogosProvider></RolesProvider>
+  return <RolesProvider><CatalogosProvider key={`${auth.identityKey}:${auth.juntaId}`}><BitacoraProvider><AppLayout /></BitacoraProvider></CatalogosProvider></RolesProvider>
 }
 
 export default function App() {
@@ -75,6 +77,7 @@ export default function App() {
             <Route path="finanzas/informes" element={<FinanzasInformesPage />} />
           </Route>
           <Route path="mi-perfil" element={<MiPerfilPage />} />
+          <Route path="solicitudes-registro" element={<SolicitudesRegistroPage />} />
           <Route path="preferencias" element={<PreferencesPage />} />
           <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>
           <Route element={<RequireAuth permission="bitacora.ver" />}><Route path="bitacora" element={<BitacoraPage />} /></Route>
@@ -83,8 +86,9 @@ export default function App() {
         <Route path="juntas" element={<JuntasPage />} />
       </Route>
       <Route index element={<LandingPage />} />
+      <Route path="acerca" element={<AcercaPage />} />
       <Route path="login" element={<LoginPage />} />
-      <Route path="registro" element={<Navigate to="/login" replace state={{ registrationManaged: true }} />} />
+      <Route path="registro" element={<SignupPage />} />
       <Route path="olvide-contrasena" element={<ForgotPasswordPage />} />
       <Route path="cambiar-contrasena" element={<ChangePasswordPage />} />
     </Routes>

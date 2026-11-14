@@ -1,7 +1,8 @@
+import { authorizeRoleManagement,replaceRolePermissions } from './role-management.js';
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../errors/app-error.js';
 import { AccessTokens, hashPassword, randomToken, tokenHash, verifyPassword } from './crypto.js';
-import { permissionsForRole, knownPermissions } from './policy.js';
+import { knownPermissions } from './policy.js';
 import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type User, userColumns } from './repository.js';
 
 export interface ResetMailer { sendReset(email: string, token: string): Promise<void> }
@@ -9,7 +10,7 @@ export type SecuritySettings = { accessSeconds: number; sessionSeconds: number; 
 export const defaultSecuritySettings: SecuritySettings = {
   accessSeconds: 900, sessionSeconds: 28800, idleSeconds: 1800, resetSeconds: 900,
 };
-export type NewUser = { username: string; email: string; firstName: string; middleName?: string | null; lastName: string; secondLastName?: string | null; password: string; roleIds: number[] };
+export type NewUser = { dni: string; username: string; email: string; firstName: string; middleName?: string | null; lastName: string; secondLastName?: string | null; password: string; roleIds: number[] };
 export type MemberView = ReturnType<typeof publicUser> & { roleIds: number[] };
 export type RoleView = { id: number; code: string; name: string; description: string | null; permissions: string[]; juntaId: number; active: boolean };
 const unauthenticated = () => new AppError('UNAUTHORIZED', 'Sesión no válida o vencida');
@@ -201,9 +202,9 @@ export class SecurityService {
       await tx.authorize(actor,juntaId,'usuarios.asignar_roles');
       await tx.checkRoles(actor,juntaId,input.roleIds);
       const hash=await hashPassword(input.password);
-      const row=(await tx.rows<{id:number}>(`INSERT INTO public.usuarios(usuario,correo,junta_id,primer_nombre,segundo_nombre,primer_apellido,segundo_apellido,contrasena_hash,debe_cambiar_password)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,true) RETURNING usuario_id AS id`,
-        [input.username,input.email.toLowerCase(),juntaId,input.firstName,input.middleName || null,input.lastName,input.secondLastName || null,hash]))[0]!;
+      const row=(await tx.rows<{id:number}>(`INSERT INTO public.usuarios(usuario,correo,junta_id,primer_nombre,segundo_nombre,primer_apellido,segundo_apellido,contrasena_hash,debe_cambiar_password,dni)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,true,$9) RETURNING usuario_id AS id`,
+        [input.username,input.email.toLowerCase(),juntaId,input.firstName,input.middleName || null,input.lastName,input.secondLastName || null,hash,input.dni]))[0]!;
       for(const id of input.roleIds) await tx.rows('INSERT INTO public.usuarios_roles(usuario_id,junta_id,rol_id) VALUES($1,$2,$3)',[row.id,juntaId,id]);
       await tx.audit(actor.id,juntaId,'CREAR_USUARIO','usuarios',row.id,{roleIds:input.roleIds});
       return publicUser((await tx.user(row.id))!);
@@ -213,6 +214,12 @@ export class SecurityService {
     const target=await tx.user(targetId,true);
     if(!target || target.juntaId!==juntaId) throw new AppError('NOT_FOUND','Usuario no encontrado en la junta');
     if(!actor.superadmin && (actor.id===targetId || target.superadmin)) throw new AppError('FORBIDDEN','No puede modificar esta cuenta');
+    if(!actor.superadmin){
+      const targetAccess=await tx.accountPrivileges(targetId,juntaId);
+      const owned=(await tx.memberships(actor.id))[0]?.permissions??[];
+      if(targetAccess.codes.includes('superadmin') || targetAccess.permissions.some(code=>!owned.includes(code)) ||
+        (targetAccess.codes.includes(`admin_j${juntaId}`)&&!await tx.isJuntaAdmin(actor.id,juntaId))) throw new AppError('FORBIDDEN','No puede modificar una cuenta con acceso superior al suyo');
+    }
     return target;
   }
   setAccountState(identity: Identity,juntaId:number,targetId:number,active:boolean) {
@@ -256,13 +263,13 @@ export class SecurityService {
       if(juntaId===undefined) globalOnly(actor); else await tx.authorize(actor,juntaId,'roles.ver');
       const roles=await tx.rows<Omit<RoleView,'permissions'>>(`SELECT rol_id AS id,junta_id AS "juntaId",codigo AS code,nombre AS name,descripcion AS description,estado='activo' AS active
         FROM public.roles ${juntaId===undefined?'':'WHERE junta_id=$1'} ORDER BY rol_id`,juntaId===undefined?[]:[juntaId]);
-      return roles.map(r=>({...r,permissions:r.active?permissionsForRole(r.code,r.juntaId):[]}));
+      return Promise.all(roles.map(async r=>({...r,permissions:r.code==='superadmin'?[...knownPermissions]:await tx.rolePermissions(r.id)})));
     });
   }
   saveRole(identity:Identity,input:{code:string;name:string;description?:string|null;juntaId:number},roleId?:number){
     return this.withActor(identity,async(tx,actor)=>{
-      globalOnly(actor);
-      await tx.authorize(actor,input.juntaId,'roles.ver');
+      await authorizeRoleManagement(tx,actor,input.juntaId,roleId===undefined?'roles.crear':'roles.editar',roleId);
+      if(input.code==='superadmin') throw new AppError('FORBIDDEN','Rol protegido');
       if(roleId!==undefined){
         const current=(await tx.rows<{code:string;juntaId:number}>('SELECT codigo AS code,junta_id AS "juntaId" FROM public.roles WHERE rol_id=$1 FOR UPDATE',[roleId]))[0];
         if(!current) throw new AppError('NOT_FOUND','Rol no encontrado');
@@ -277,16 +284,19 @@ export class SecurityService {
   }
   setRoleState(identity: Identity, roleId: number, active: boolean) {
     return this.withActor(identity, async (tx, actor) => {
-      globalOnly(actor);
       const role = (await tx.rows<{ code: string; juntaId: number }>('SELECT codigo AS code,junta_id AS "juntaId" FROM public.roles WHERE rol_id=$1 FOR UPDATE', [roleId]))[0];
       if (!role) throw new AppError('NOT_FOUND', 'Rol no encontrado');
-      await tx.authorize(actor, role.juntaId, 'roles.ver');
+      await authorizeRoleManagement(tx,actor,role.juntaId,'roles.editar',roleId);
       if (role.code === 'superadmin') throw new AppError('CONFLICT', 'El rol superadmin no se puede desactivar');
       await tx.rows('UPDATE public.roles SET estado=$2 WHERE rol_id=$1', [roleId, active ? 'activo' : 'inactivo']);
       await tx.audit(actor.id, role.juntaId, 'ESTADO_ROL', 'roles', roleId, { active });
     });
   }
-  permissions(identity:Identity){return this.withActor(identity,async(_tx,actor)=>{globalOnly(actor);return knownPermissions.map((code,i)=>({id:i+1,code,description:'Política fija del backend'}));});}
+  setRolePermissions(identity:Identity,roleId:number,codes:string[]){return this.withActor(identity,(tx,actor)=>replaceRolePermissions(tx,actor,roleId,codes));}
+  permissions(identity:Identity){return this.withActor(identity,async(tx,actor)=>{
+    if(!actor.superadmin) await tx.authorize(actor,actor.juntaId,'roles.ver');
+    return tx.rows<{id:number;code:string;description:string|null}>('SELECT permiso_id AS id,codigo AS code,descripcion AS description FROM permisos ORDER BY codigo');
+  });}
   listAccounts(identity:Identity,limit:number,offset:number){return this.withActor(identity,async(tx,actor)=>{
     globalOnly(actor);
     return (await tx.rows<User>(`SELECT ${userColumns} FROM public.usuarios u JOIN public.juntas j USING(junta_id) ORDER BY u.usuario_id LIMIT $1 OFFSET $2`,[limit,offset])).map(publicUser);
@@ -294,7 +304,7 @@ export class SecurityService {
   private async editAccount(tx:SecurityTx,actor:User,target:User,input:AccountUpdate){
     const targetId=target.id;
     if(actor.id===targetId && input.active===false) throw new AppError('CONFLICT','No puede desactivar su propia cuenta');
-    const fields={username:'usuario',email:'correo',firstName:'primer_nombre',middleName:'segundo_nombre',lastName:'primer_apellido',secondLastName:'segundo_apellido',active:'estado'} as const;
+    const fields={dni:'dni',username:'usuario',email:'correo',firstName:'primer_nombre',middleName:'segundo_nombre',lastName:'primer_apellido',secondLastName:'segundo_apellido',active:'estado'} as const;
     const entries=Object.entries(input).filter(([,v])=>v!==undefined) as [keyof typeof fields,string|boolean|null][];
     if(!entries.length) throw new AppError('BAD_REQUEST','Debe indicar al menos un cambio');
     await tx.rows(`UPDATE public.usuarios SET ${entries.map(([k],i)=>`${fields[k]}=$${i+2}`).join(',')} WHERE usuario_id=$1`,[targetId,...entries.map(([k,v])=>k==='active'?(v?'activo':'inactivo'):k==='email'?String(v).toLowerCase():v||null)]);
@@ -319,4 +329,4 @@ export class SecurityService {
   });}
 }
 export type NameFields={firstName:string;middleName?:string|null;lastName:string;secondLastName?:string|null};
-export type AccountUpdate=Partial<NameFields>&{username?:string;email?:string;active?:boolean};
+export type AccountUpdate=Partial<NameFields>&{dni?:string;username?:string;email?:string;active?:boolean};

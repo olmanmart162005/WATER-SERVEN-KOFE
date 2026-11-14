@@ -280,6 +280,12 @@ END
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.fn_permisos_auth_version()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$ BEGIN UPDATE usuarios SET auth_version = auth_version + 1 WHERE usuario_id IN (SELECT ur.usuario_id FROM usuarios_roles ur JOIN roles_permisos rp ON rp.rol_id = ur.rol_id WHERE rp.permiso_id IN (SELECT permiso_id FROM new_rows)); RETURN NULL; END $function$
+;
+
 CREATE OR REPLACE FUNCTION public.fn_primer_dia_mes(p_fecha date)
  RETURNS date
  LANGUAGE sql
@@ -399,6 +405,18 @@ END
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.fn_roles_permisos_auth_version()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$ BEGIN IF TG_OP IN ('INSERT', 'UPDATE') THEN UPDATE usuarios SET auth_version = auth_version + 1 WHERE usuario_id IN (SELECT ur.usuario_id FROM usuarios_roles ur WHERE ur.rol_id IN (SELECT rol_id FROM new_rows)); END IF; IF TG_OP IN ('DELETE', 'UPDATE') THEN UPDATE usuarios SET auth_version = auth_version + 1 WHERE usuario_id IN (SELECT ur.usuario_id FROM usuarios_roles ur WHERE ur.rol_id IN (SELECT rol_id FROM old_rows)); END IF; RETURN NULL; END $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_roles_permisos_proteger_superadmin()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$ DECLARE v_rol integer; BEGIN v_rol := CASE WHEN TG_OP = 'DELETE' THEN OLD.rol_id ELSE NEW.rol_id END; IF EXISTS (SELECT 1 FROM roles WHERE rol_id = v_rol AND codigo = 'superadmin') OR (TG_OP = 'UPDATE' AND EXISTS (SELECT 1 FROM roles WHERE rol_id = OLD.rol_id AND codigo = 'superadmin')) THEN RAISE EXCEPTION 'Los permisos del rol superadmin no se pueden modificar'; END IF; RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END $function$
+;
+
 CREATE OR REPLACE FUNCTION public.fn_set_junta_desde_conexion()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -459,7 +477,9 @@ AS $function$
 BEGIN
     IF NEW.contrasena_hash       IS DISTINCT FROM OLD.contrasena_hash
     OR NEW.estado                IS DISTINCT FROM OLD.estado
-    OR NEW.debe_cambiar_password IS DISTINCT FROM OLD.debe_cambiar_password THEN
+    OR NEW.debe_cambiar_password IS DISTINCT FROM OLD.debe_cambiar_password
+    OR NEW.dni                   IS DISTINCT FROM OLD.dni
+    OR lower(btrim(NEW.correo))  IS DISTINCT FROM lower(btrim(OLD.correo)) THEN
         NEW.auth_version := OLD.auth_version + 1;
     END IF;
     RETURN NEW;
@@ -559,6 +579,12 @@ BEGIN
   PERFORM fn_bitacora(v_junta, p_usuario, 'PAGO_ANULADO', 'pagos', p_pago, jsonb_build_object('motivo', p_motivo));
 END
 $function$
+;
+
+CREATE OR REPLACE FUNCTION public.sp_crear_roles_junta(p_junta_id integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$ DECLARE v_n integer; BEGIN IF NOT EXISTS (SELECT 1 FROM juntas WHERE junta_id = p_junta_id) THEN RAISE EXCEPTION 'La junta % no existe', p_junta_id; END IF; INSERT INTO roles (junta_id, codigo, nombre, descripcion, estado) SELECT p_junta_id, v.prefijo || '_j' || p_junta_id, v.nombre, v.descripcion, 'activo' FROM (VALUES ('admin', 'Administrador', 'Presidente o administrador de la junta'), ('tesorero', 'Tesorero', 'Cobros, pagos, cargos y finanzas de la junta'), ('secretario', 'Secretario', 'Reclamos y gestion administrativa de la junta'), ('fontanero', 'Fontanero', 'Mantenimientos e interrupciones del servicio'), ('cobrador', 'Cobrador', 'Registro de pagos de abonados')) AS v(prefijo, nombre, descripcion) ON CONFLICT (junta_id, codigo) DO NOTHING; GET DIAGNOSTICS v_n = ROW_COUNT; INSERT INTO roles_permisos (rol_id, permiso_id) SELECT r.rol_id, p.permiso_id FROM roles r CROSS JOIN permisos p WHERE r.junta_id = p_junta_id AND r.codigo = 'admin_j' || p_junta_id ON CONFLICT DO NOTHING; RETURN v_n; END $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.sp_distribucion_finalizar(p_id integer, p_usuario integer)
@@ -872,6 +898,12 @@ END
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.sp_purgar_ip_solicitudes(p_dias integer DEFAULT 30)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$ DECLARE v_n integer; BEGIN IF p_dias IS NULL OR p_dias < 0 THEN RAISE EXCEPTION 'p_dias debe ser 0 o mayor'; END IF; UPDATE public.solicitudes_registro_junta SET ip_solicitud = NULL WHERE ip_solicitud IS NOT NULL AND estado <> 'pendiente' AND resuelto_en < now() - make_interval(days => p_dias); GET DIAGNOSTICS v_n = ROW_COUNT; RETURN v_n; END $function$
+;
+
 CREATE OR REPLACE FUNCTION public.sp_reconectar_conexion(p_conexion integer, p_usuario integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -983,7 +1015,12 @@ CREATE CONSTRAINT TRIGGER trg_pagos_cuadra AFTER INSERT OR UPDATE OF total, esta
 CREATE TRIGGER trg_pagos_estado_cargos AFTER UPDATE OF estado ON pagos FOR EACH ROW WHEN (old.estado::text IS DISTINCT FROM new.estado::text) EXECUTE FUNCTION fn_pagos_estado_cargos();
 CREATE TRIGGER trg_pagos_set_junta BEFORE INSERT ON pagos FOR EACH ROW EXECUTE FUNCTION fn_set_junta_desde_conexion();
 CREATE TRIGGER trg_pagos_valida BEFORE UPDATE ON pagos FOR EACH ROW EXECUTE FUNCTION fn_pagos_valida();
+CREATE TRIGGER trg_permisos_auth_upd AFTER UPDATE ON permisos REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION fn_permisos_auth_version();
 CREATE TRIGGER trg_reclamos_set_junta BEFORE INSERT ON reclamos FOR EACH ROW EXECUTE FUNCTION fn_set_junta_desde_conexion();
+CREATE TRIGGER trg_roles_permisos_auth_del AFTER DELETE ON roles_permisos REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION fn_roles_permisos_auth_version();
+CREATE TRIGGER trg_roles_permisos_auth_ins AFTER INSERT ON roles_permisos REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION fn_roles_permisos_auth_version();
+CREATE TRIGGER trg_roles_permisos_auth_upd AFTER UPDATE ON roles_permisos REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION fn_roles_permisos_auth_version();
+CREATE TRIGGER trg_roles_permisos_proteger_superadmin BEFORE INSERT OR DELETE OR UPDATE ON roles_permisos FOR EACH ROW EXECUTE FUNCTION fn_roles_permisos_proteger_superadmin();
 CREATE TRIGGER trg_usuarios_auth_version BEFORE UPDATE ON usuarios FOR EACH ROW EXECUTE FUNCTION fn_usuarios_auth_version();
 CREATE TRIGGER trg_usuarios_roles_auth_version AFTER INSERT OR DELETE OR UPDATE ON usuarios_roles FOR EACH ROW EXECUTE FUNCTION fn_usuarios_roles_auth_version();
 CREATE TRIGGER trg_usuarios_roles_set_junta BEFORE INSERT ON usuarios_roles FOR EACH ROW EXECUTE FUNCTION fn_usuarios_roles_set_junta();

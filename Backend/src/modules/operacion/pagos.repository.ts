@@ -1,3 +1,4 @@
+import type { PagosPendientesQuery } from './pagos.schema.js';
 import type { SqlConnection } from '../../security/repository.js';
 import type { Pago, PagoLinea, PagoQuery, RegistrarPago } from './pagos.schema.js';
 
@@ -16,12 +17,18 @@ const filters = `WHERE p.junta_id=$1 AND ($2::int IS NULL OR p.conexion_id=$2) A
 
 export class PostgresPagosRepository {
   constructor(private readonly connection: SqlConnection) {}
-  async pendientes(juntaId: number, q: { limit: number; offset: number }) {
+  async pendientes(juntaId: number, q: PagosPendientesQuery) {
+    const values=[juntaId,q.q??null,q.desde??null,q.hasta??null,q.metodo??null];
+    const where=`FROM public.vw_pagos_sin_verificar WHERE junta_id=$1
+      AND ($2::text IS NULL OR position(lower($2) in lower(concat_ws(' ',numero_recibo,conexion,referencia_comprobante)))>0)
+      AND ($3::date IS NULL OR fecha_pago>=$3) AND ($4::date IS NULL OR fecha_pago<=$4) AND ($5::text IS NULL OR metodo=$5)`;
     const items = (await this.connection.query(`SELECT pago_id::int AS "pagoId",numero_recibo AS "numeroRecibo",fecha_pago::text AS "fechaPago",metodo,
       referencia_comprobante AS "referenciaComprobante",total::text AS total,conexion,greatest(dias_pendiente,0)::int AS "diasPendiente"
-      FROM public.vw_pagos_sin_verificar WHERE junta_id=$1 ORDER BY fecha_pago,pago_id LIMIT $2 OFFSET $3`, [juntaId,q.limit,q.offset])).rows;
-    const total = (await this.connection.query<{ total: number }>('SELECT count(*)::int AS total FROM public.vw_pagos_sin_verificar WHERE junta_id=$1',[juntaId])).rows[0]!.total;
-    return { items,total };
+      ${where} ORDER BY fecha_pago,pago_id LIMIT $6 OFFSET $7`, [...values,q.limit,q.offset])).rows;
+    const row=(await this.connection.query<{cantidad:number;total:string;depositos:{cantidad:number;total:string};transferencias:{cantidad:number;total:string}}>(`SELECT count(*)::int AS cantidad,coalesce(sum(total),0)::numeric(20,2)::text AS total,
+      jsonb_build_object('cantidad',count(*) FILTER (WHERE metodo='deposito'),'total',coalesce(sum(total) FILTER (WHERE metodo='deposito'),0)::numeric(20,2)::text) AS depositos,
+      jsonb_build_object('cantidad',count(*) FILTER (WHERE metodo='transferencia'),'total',coalesce(sum(total) FILTER (WHERE metodo='transferencia'),0)::numeric(20,2)::text) AS transferencias ${where}`,values)).rows[0]!;
+    return { items,total:row.cantidad,resumen:row };
   }
   async conexionExiste(juntaId: number, conexionId: number) {
     return (await this.connection.query('SELECT 1 FROM public.conexiones WHERE junta_id=$1 AND conexion_id=$2', [juntaId, conexionId])).rows.length > 0;

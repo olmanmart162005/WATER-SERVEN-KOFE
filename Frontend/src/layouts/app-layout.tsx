@@ -7,6 +7,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 const TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/roles-y-permisos": "Roles y permisos",
+  "/solicitudes-registro": "Solicitudes de registro",
   "/abonados": "Abonados y conexiones",
   "/catalogos": "Catálogos · Sectores",
   "/catalogos/calles": "Catálogos · Calles",

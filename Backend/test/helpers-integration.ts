@@ -7,9 +7,9 @@ import { SecurityRepository } from '../src/security/repository.js';
 import { SecurityService } from '../src/security/service.js';
 import { hashPassword } from '../src/security/crypto.js';
 import { testConfig } from './helpers.js';
-import { readFile } from 'node:fs/promises';
 
 export const password = 'Temporal.segura.2026!';
+let syntheticAbonadoSequence=0;
 
 export type Fixture = {
   db: IntegrationDatabase;
@@ -21,11 +21,10 @@ export type Fixture = {
   close: () => Promise<void>;
 };
 
-export async function startFixture(setup?: (app: FastifyInstance, service: SecurityService) => void | Promise<void>, options: { registro?: boolean } = {}): Promise<Fixture> {
+export async function startFixture(setup?: (app: FastifyInstance, service: SecurityService) => void | Promise<void>): Promise<Fixture> {
   const { db, pool, mode } = await createIntegrationDatabase();
   let app: FastifyInstance | undefined;
   try {
-    if (options.registro) await db.exec(await readFile(new URL('./fixtures/solicitudes-registro-pendiente-dba.sql',import.meta.url),'utf8'));
     const hash = await hashPassword(password);
     const service = await SecurityService.create(new SecurityRepository(pool),
       'testing-secret-with-at-least-thirty-two-bytes', { async sendReset() {} });
@@ -37,6 +36,7 @@ export async function startFixture(setup?: (app: FastifyInstance, service: Secur
     return {
       db, app: readyApp, mode,
       reset: async () => {
+        syntheticAbonadoSequence=0;
         await db.exec('TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE');
         await seedDevelopmentFixture(db, hash);
       },
@@ -77,7 +77,7 @@ export async function seedOperacion(db: DevelopmentDatabase): Promise<SeedIds> {
 }
 
 export const abonadoBody = (ids: SeedIds, overrides: Record<string, unknown> = {}) => ({
-  primerNombre: 'Ana', primerApellido: 'Lopez', dni: '0801199012345', telefono: '99990000',
+  primerNombre: 'Ana', primerApellido: 'Lopez', dni: String(801199012345n+BigInt(syntheticAbonadoSequence++)).padStart(13,'0'), telefono: '99990000',
   correo: 'ana@example.test', tipoTarifaId: ids.generalId, ...overrides,
 });
 

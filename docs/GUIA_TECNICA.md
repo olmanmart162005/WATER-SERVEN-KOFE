@@ -121,13 +121,15 @@ Las rutas siguientes se muestran sin prefijo. `API_PREFIX` permite montarlas baj
 | `PATCH /juntas/:juntaId/usuarios/:usuarioId/estado` | `{active}`; estado y revocación de sesiones |
 | `PUT /juntas/:juntaId/usuarios/:usuarioId/roles` | `{roleIds}`; roles activos de la misma junta |
 | `GET /juntas/:juntaId/roles` | Catálogo local y capacidades |
-| `GET/POST /roles`, `PUT /roles/:rolId` | Catálogo por junta exclusivo de superadmin |
-| `GET /permisos` | Política fija de solo lectura, exclusiva de superadmin |
+| `GET /roles` | Catálogo global exclusivo de superadmin |
+| `POST /roles`, `PUT /roles/:rolId`, `PATCH /roles/:rolId/estado` | Superadmin o administrador exacto de su junta, con el permiso correspondiente |
+| `PUT /roles/:rolId/permisos` | Reemplazo idempotente de asignaciones sin escalada ni edición de roles propios |
+| `GET /permisos` | Catálogo de BD de solo lectura; superadmin o cuenta con roles.ver |
 | `GET /usuarios`, `PATCH /usuarios/:usuarioId` | Cuentas globales, exclusivo de superadmin |
 
-Crear cuenta requiere `username,email,firstName,lastName,password,roleIds`; `middleName` y `secondLastName` son opcionales. Las respuestas incluyen nombres separados, `name` compuesto y `juntaId`. No se acepta una bandera `superadmin` ni cambiar la junta de una cuenta.
+Crear cuenta requiere `dni,username,email,firstName,lastName,password,roleIds`; `middleName` y `secondLastName` son opcionales. DNI exige 13 dígitos y las respuestas lo enmascaran. Las respuestas incluyen nombres separados, `name` compuesto y `juntaId`. No se acepta una bandera `superadmin` ni cambiar la junta de una cuenta.
 
-Crear/editar un rol requiere `juntaId,code,name,description?`. Código y junta son inmutables al editar. No existen rutas de membresías compartidas, whitelist ni creación/edición de permisos. Un código nuevo desconocido no recibe privilegios. Los listados paginados de usuarios usan `limit` (1–100; inicial 25) y `offset`.
+Crear/editar un rol requiere `juntaId,code,name,description?`. Código y junta son inmutables al editar. No existen rutas de membresías compartidas ni de alta/edición de códigos del catálogo; sus asignaciones se reemplazan en `PUT /roles/:rolId/permisos` con `{permisos}`. Un rol nuevo nace sin permisos. Los listados paginados de usuarios usan `limit` (1–100; inicial 25) y `offset`.
 
 ### Juntas, configuración, catálogos y bitácora
 
@@ -218,23 +220,25 @@ Para rutas nuevas, declarar esquemas Zod de entrada/respuesta, usar `AppError` y
 
 ## Seguridad y autorización
 
-Una cuenta pertenece a una junta mediante `usuarios.junta_id`. Los roles pertenecen a una junta y `usuarios_roles` tiene FK compuestas para impedir asignaciones cruzadas. No hay cuentas compartidas entre juntas ni catálogo de permisos mutable en BD.
+Una cuenta pertenece a una junta mediante `usuarios.junta_id`. Los roles pertenecen a una junta y `usuarios_roles` tiene FK compuestas para impedir asignaciones cruzadas. El catálogo `permisos` tiene códigos fijos y `roles_permisos` contiene las asignaciones editables autorizadas. No hay cuentas compartidas entre juntas.
 
 | Operación | Superadmin exacto | `admin_jN` de su junta | Otros códigos |
 | --- | --- | --- | --- |
 | Perfil propio y cambio de contraseña | Sí | Sí | Sí |
-| Usuarios y asignación de roles | Global | Su junta activa | No |
-| Crear/editar catálogo de roles | Sí | No | No |
-| Datos de juntas, configuración y catálogos | Juntas activas | Su junta activa | No |
+| Usuarios y asignación de roles | Global | Su junta y permisos, sin escalada | Según permisos asignados, sin escalada |
+| Crear/editar roles y sus permisos | Sí, con protecciones | Su junta y permiso correspondiente | No |
+| Datos de juntas, configuración y catálogos | Juntas activas | Según permisos de su junta | Según permisos asignados |
 | Crear/cambiar estado de juntas | Sí | No | No |
-| Bitácora de junta | Juntas activas | Su junta activa | No |
+| Bitácora de junta | Juntas activas | Con bitacora.ver | Con bitacora.ver |
 | Bitácora global | Sí | No | No |
 
-La política de [policy.ts](../Backend/src/security/policy.ts) reconoce códigos exactos y roles activos; un rol desconocido no concede acceso administrativo. Sus capacidades son `usuarios.ver`, `usuarios.crear`, `usuarios.editar`, `usuarios.asignar_roles`, `roles.ver`, `juntas.ver`, `juntas.editar`, `catalogos.ver`, `catalogos.editar`, `bitacora.ver`. Las operaciones exclusivas de superadmin añaden esa comprobación en el servidor.
+El catálogo único de [policy.ts](../Backend/src/security/policy.ts) contiene los 29 códigos. La guardia obtiene de BD la unión de permisos de roles activos en cada petición; un rol sin asignaciones concede cero. Solo `superadmin` exacto recibe todo el catálogo por su identidad. Las operaciones exclusivas de superadmin añaden esa comprobación en el servidor.
+
+Crear o reasignar usuarios no permite conceder un rol con permisos superiores a los del actor ni delegar la identidad administrativa desde un rol delegado. Reiniciar contraseña, cambiar correo o modificar una cuenta superior también se rechaza; se consideran sus roles inactivos para impedir apropiación al reactivar. El administrador o superadmin exacto conserva las operaciones permitidas por su ámbito y capacidades.
 
 Admin no modifica su propio acceso ni cuentas superadmin y no asigna superadmin. Superadmin no se desactiva a sí mismo ni retira su último rol superadmin por estas rutas, y no puede desactivar la junta de su propia cuenta. Para reactivar juntas se utiliza la ruta específica de estado.
 
-Contraseñas nuevas: 12–128 caracteres; Argon2id, 19 MiB, dos iteraciones y paralelismo 1. Hashes bcrypt existentes se verifican y se actualizan al ingresar correctamente. Alta administrativa exige cambio inicial antes de operar. Registro público deshabilitado; no se acordó todavía invitación o alta con junta nueva.
+Contraseñas nuevas: 12–128 caracteres; Argon2id, 19 MiB, dos iteraciones y paralelismo 1. Hashes bcrypt existentes se verifican y se actualizan al ingresar correctamente. Alta administrativa exige cambio inicial antes de operar. Registro de juntas implementado con revisión y aprobación de superadmin, DNI al aprobar y contraseña temporal por correo posterior al commit; `REGISTRO_JUNTAS_HABILITADO` continúa apagado por defecto.
 
 JWT con firma, algoritmo, issuer, audience y vencimiento verificados. Cada operación vuelve a comprobar sesión, estado, versión y permisos. Access token solo en memoria del navegador; refresh HttpOnly, Secure en producción. Rotación transaccional; reutilizar un refresh consumido revoca la sesión. Web Locks serializa renovaciones entre pestañas y BroadcastChannel propaga logout.
 
@@ -249,6 +253,8 @@ Sin SMTP, development escribe correos `.eml` en `Backend/.local/mail/`; la demo 
 ## Base de datos y coordinación DBA
 
 Referencia introspectada en Neon development el 5 de noviembre: **31 tablas, 291 columnas de tablas y 14 vistas**; 425 columnas contando vistas. El esquema local vigente está en [generated-development](../Backend/src/db/generated-development/schema.ts), con relaciones, SQL y `catalog-constraints.json`. Sustituye la referencia anterior de 28 tablas; obtener el modelo no significa implementar los módulos de sprints futuros que ya existan en la BD.
+
+Actualización entregada por el responsable el 13 de noviembre: **34 tablas, 43 rutinas y 18 triggers**, con permisos, solicitudes y restricciones nuevas de identidad. La referencia se conserva sin regenerarla; el fixture local completa las diferencias del SQL anterior a partir de los metadatos introspectados y reproduce sus NOT NULL.
 
 `db:pull` se limita a development y no aplica migraciones. El normalizador contrasta FK/índices con `pg_constraint`/`pg_index`, corrige `bytea` y ordena vistas por dependencias. [development-behavior.sql](../Backend/database/reference/development-behavior.sql) conserva funciones, procedimientos, triggers y exclusión de tarifas para reconstruir PostgreSQL local. Solo los fixtures ejecutan estos artefactos.
 
@@ -374,7 +380,7 @@ Para Neon usar `VITE_API_URL=http://localhost:3000` y credenciales DBA. Las cuen
 | Contraseña actual incorrecta al cambiarla | 401; permite corregirla |
 | Duplicado normalizado de usuario/correo o vigencias superpuestas | 409 |
 | Logout seguido de uso del JWT anterior | 200 y luego 401 |
-| `POST /permisos` o edición de permisos | 404 |
+| Alta/edición de códigos del catálogo de permisos | 404; asignación de roles vía PUT autorizada por roles.permisos |
 | Calendario con contrato semanal antiguo, rango inválido o fin anterior al inicio | 400 |
 | Calendario superpuesto o edición de turno cancelado/iniciado/completado | 409 |
 
@@ -508,3 +514,22 @@ Se consolidaron el README de Backend, seguridad, pruebas manuales, API integrada
 Las reglas de trabajo del equipo están en [RULES.md](../RULES.md) y el historial de cambios en [BITACORA.md](BITACORA.md). `SPEC.md` conserva objetivos, restricciones técnicas, invariantes, tareas pendientes y causas de fallos para implementación. `FORMAT.md`, `CLAUDE.md`, `AGENTS.md`, `Frontend/CLAUDE.md` y `.agents/skills/` son instrucciones de herramientas, no guías adicionales de Backend para el equipo. Se conservan sus reglas y contenidos.
 
 Los antecedentes técnicos incluyen correcciones de FK/índices/bytea/vistas de Drizzle, rate limit y errores, recuperación ligada a versión, aislamiento de datos E2E, sincronización de cambios de contexto, selectores de avisos y HMR. Los detalles de defectos permanecen en la sección de bugs de `SPEC.md`; no se sustituyen por afirmaciones de QA aprobada.
+# Registro: DNI del administrador y retención de IP (E1, 2026-11-13)
+
+Abonados (E6 del plan actualizado): el alta exige `dni` textual de 13 dígitos y `correo` válido de hasta 120 caracteres. El correo se normaliza con trim y minúsculas; PATCH puede omitir ambos para conservarlos, pero no enviarlos nulos o vacíos. DNI repetido en una junta devuelve 409 seguro; el mismo DNI puede registrarse en otra junta. La API entrega el DNI enmascarado, conservando únicamente sus cuatro primeros dígitos. El formulario de edición deja vacío el campo de corrección del DNI y lo omite al guardar si no se reemplaza.
+
+## RBAC dinámico (E2)
+
+Pagos por verificar (E5): `GET /juntas/:juntaId/pagos/por-verificar` acepta `q` (recibo, conexión o referencia, máximo 80), `desde`, `hasta`, `metodo`, `limit` hasta 100 y `offset`. Conserva `items,total` y agrega `resumen:{cantidad,total,depositos:{cantidad,total},transferencias:{cantidad,total}}`; todos los totales monetarios son texto con dos decimales, calculados en SQL sobre el conjunto filtrado completo antes de paginar. La pantalla solicita únicamente la página visible; no recorre el conjunto en el cliente.
+
+Antes de desplegar cada entorno, el DBA debe aplicar la carga 018. El arranque comprueba que `permisos` contiene exactamente los 29 códigos del Backend; una tabla vacía o distinta impide iniciar con el mensaje «catálogo de permisos no cargado: aplique el script 018 del DBA». No existe interruptor de RBAC ni respaldo estático por nombre de rol. Cada petición resuelve la unión de permisos de los roles activos en la junta del recurso; el superadmin exacto conserva el catálogo completo.
+
+`GET /permisos` y las lecturas de roles publican el catálogo y asignaciones reales. `POST /roles`, `PUT /roles/:rolId` y `PATCH /roles/:rolId/estado` requieren `roles.crear` o `roles.editar`. `PUT /roles/:rolId/permisos` exige `{permisos: string[]}` y `roles.permisos`; reemplaza el conjunto de manera idempotente y audita códigos añadidos y retirados dentro de la transacción. Solo superadmin o el administrador exacto de esa junta gestionan roles. No se modifica superadmin ni ningún rol propio; no se otorgan permisos que el actor no posee. Los administradores conservan `usuarios.ver`, `usuarios.crear`, `usuarios.editar`, `usuarios.asignar_roles`, `roles.ver`, `roles.crear`, `roles.editar` y `roles.permisos`. Los triggers invalidan las sesiones de titulares afectados; deben iniciar sesión nuevamente.
+
+El alta administrativa de junta y la aprobación crean la plantilla del DBA: cinco roles, todos los permisos para `admin_j<N>`, cero para los otros cuatro. Los roles creados desde la API nacen sin permisos.
+
+El registro público conserva sus cuatro campos obligatorios y no solicita DNI. La aprobación privada exige `{dni}` con exactamente 13 dígitos; un DNI existente devuelve 409 sin identificar a su titular. El alta administrativa de usuarios también exige DNI y la edición permite corregirlo. Las respuestas muestran únicamente los cuatro primeros dígitos y ocultan el resto. La aprobación crea los cinco roles locales mediante `sp_crear_roles_junta` dentro de la transacción y asigna los permisos del catálogo al administrador.
+
+La API ejecuta `sp_purgar_ip_solicitudes` al arrancar y cada 24 horas. `PURGE_IP_DAYS` es un entero entre 0 y 36500, con valor inicial 30. Solo se elimina la IP de solicitudes resueltas cuya resolución supera esa antigüedad; pendientes y recientes conservan su IP. No se solapan ejecuciones, los fallos producen un mensaje genérico y el apagado espera la ejecución activa antes de cerrar la base. El temporizador se inicia exclusivamente en `server.ts`, nunca en `buildApp`; no requiere Cron Job.
+
+Ejecución manual por el operador: `npx tsx scripts/purge-solicitudes-ip.ts` desde Backend, con las variables ya exportadas (`DB_TARGET`, su `DATABASE_URL_*` y opcionalmente `PURGE_IP_DAYS`). El script no carga archivos `.env`, imprime solo el número de IP purgadas y no cambia el catálogo. No se ha ejecutado contra ningún entorno compartido durante esta entrega.

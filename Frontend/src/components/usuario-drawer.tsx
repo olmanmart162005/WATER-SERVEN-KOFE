@@ -11,19 +11,20 @@ import type { Account, ApiRole } from "@/lib/api"
 
 export type UserRow = Omit<Account, "superadmin"> & { superadmin?: boolean; roleIds?: number[] }
 export type UserEditMode = "create" | "roles" | "account"
-export type UserFormValues = { firstName: string; middleName: string; lastName: string; secondLastName: string; username: string; email: string; password: string; roleIds: number[]; active: boolean }
+export type UserFormValues = { dni: string; firstName: string; middleName: string; lastName: string; secondLastName: string; username: string; email: string; password: string; roleIds: number[]; active: boolean }
 function UserForm({ row, mode, roles, onSave, onCancel }: { row: UserRow | null; mode: UserEditMode; roles: ApiRole[]; onSave: (value: UserFormValues) => Promise<void>; onCancel: () => void }) {
-  const [form, setForm] = useState<UserFormValues>({ firstName: row?.firstName ?? "", middleName: row?.middleName ?? "", lastName: row?.lastName ?? "", secondLastName: row?.secondLastName ?? "", username: row?.username ?? "", email: row?.email ?? "", password: "", roleIds: (row?.roleIds ?? []).filter(id => roles.some(role => role.id === id)), active: row?.active ?? true })
+  const [form, setForm] = useState<UserFormValues>({ dni: "", firstName: row?.firstName ?? "", middleName: row?.middleName ?? "", lastName: row?.lastName ?? "", secondLastName: row?.secondLastName ?? "", username: row?.username ?? "", email: row?.email ?? "", password: "", roleIds: (row?.roleIds ?? []).filter(id => roles.some(role => role.id === id)), active: row?.active ?? true })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const editable = mode !== "roles"
-  const valid = mode === "roles" ? form.roleIds.length > 0 : Boolean(form.firstName.trim() && form.lastName.trim() && form.email.trim() && form.username.trim()) && (mode !== "create" || (isPasswordLengthValid(form.password) && form.roleIds.length > 0))
+  const valid = mode === "roles" ? form.roleIds.length > 0 : Boolean(form.firstName.trim() && form.lastName.trim() && form.email.trim() && form.username.trim()) && (mode === "create" ? /^\d{13}$/.test(form.dni) && isPasswordLengthValid(form.password) && form.roleIds.length > 0 : !form.dni || /^\d{13}$/.test(form.dni))
   return <form className="flex min-h-0 flex-1 flex-col" onSubmit={async (event) => {
     event.preventDefault(); if (!valid || busy) return
     setBusy(true); setError(null)
     try { await onSave(form); setForm((previous) => ({ ...previous, password: "" })) }
     catch (reason) { setError((reason as Error).message) } finally { setBusy(false) }
   }}><div className="flex-1 overflow-y-auto px-4 pb-4"><FieldGroup>
+    {editable && <Field><FieldLabel htmlFor="usuario-dni">DNI</FieldLabel><Input id="usuario-dni" inputMode="numeric" pattern="[0-9]{13}" maxLength={13} required={mode==="create"} disabled={busy} value={form.dni} onChange={e=>setForm({...form,dni:e.target.value})}/><FieldDescription>{mode==="create" ? "13 dígitos, sin guiones." : `Actual: ${row?.dni ?? "oculto"}. Dejá vacío para conservarlo o escribí los 13 dígitos para corregirlo.`}</FieldDescription></Field>}
     {([{key:"firstName",label:"Primer nombre",required:true},{key:"middleName",label:"Segundo nombre",required:false},{key:"lastName",label:"Primer apellido",required:true},{key:"secondLastName",label:"Segundo apellido",required:false}] as const).map(field => <Field key={field.key}><FieldLabel htmlFor={field.key}>{field.label}</FieldLabel><Input id={field.key} required={editable && field.required} maxLength={150} readOnly={!editable} disabled={busy} value={form[field.key]} onChange={e=>setForm({...form,[field.key]:e.target.value})} /></Field>)}
     <Field><FieldLabel htmlFor="correo">Correo</FieldLabel><Input id="correo" type="email" required={editable} maxLength={120} readOnly={!editable} disabled={busy} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
     <Field><FieldLabel htmlFor="usuario">Nombre de usuario</FieldLabel><Input id="usuario" required={editable} pattern="[A-Za-z0-9_.-]{3,50}" maxLength={50} readOnly={!editable} disabled={busy} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></Field>
