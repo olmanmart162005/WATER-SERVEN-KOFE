@@ -21,6 +21,19 @@ async function enterA(page: Page) {
   await expect(page.getByRole("table")).toBeVisible()
   await expect(page.getByText("Cargando usuarios…")).toHaveCount(0)
 }
+// Pagina hasta que la fila de la cuenta sea visible. Espera la condición real (fila visible o «Siguiente» habilitado) en vez de
+// comprobar que «Cargando usuarios…» no esté: esa comprobación pasa antes de que empiece la carga y el bucle pulsaba un botón
+// deshabilitado hasta agotar el tiempo en el CI (misma carrera que B8).
+async function mostrarFilaDeCuenta(page: Page, email: string) {
+  const fila = page.getByRole("row").filter({ hasText: email })
+  const siguiente = page.getByRole("button", { name: "Siguiente", exact: true, disabled: false })
+  for (let pagina = 0; pagina < 50; pagina++) {
+    await expect(fila.or(siguiente).first()).toBeVisible()
+    if (await fila.count()) return
+    await siguiente.click()
+  }
+  throw new Error(`No se encontró la cuenta ${email} en la paginación`)
+}
 async function signOut(page: Page, email = "demo.admin_a@example.test") {
   await page.getByRole("button", { name: new RegExp(email.replaceAll(".", "\\.")) }).click()
   await page.getByRole("menuitem", { name: "Cerrar sesión", exact: true }).click()
@@ -229,10 +242,7 @@ test("V15: administra roles, estado y datos de cuentas de una junta", async ({ p
   await enterA(page)
   const search = page.getByRole("textbox", { name: "Buscar usuarios en esta página" })
   // La búsqueda está limitada a la página; la cuenta más reciente puede estar al final.
-  while (!(await page.getByRole("row").filter({ hasText: account.email }).count())) {
-    await page.getByRole("button", { name: "Siguiente", exact: true }).click()
-    await expect(page.getByText("Cargando usuarios…")).toHaveCount(0)
-  }
+  await mostrarFilaDeCuenta(page, account.email)
   await search.fill(account.username)
   await page.getByRole("button", { name: `Acciones de ${account.username}`, exact: true }).click()
   await page.getByRole("menuitem", { name: "Editar roles", exact: true }).click()
@@ -245,11 +255,7 @@ test("V15: administra roles, estado y datos de cuentas de una junta", async ({ p
   await page.getByRole("menuitem", { name: "Desactivar acceso", exact: true }).click()
   await expect(page.getByRole("row").filter({ hasText: account.email })).toContainText("Inactiva")
   await irA(page, "Usuarios", "Todas las cuentas")
-  await expect(page.getByText("Cargando usuarios…")).toHaveCount(0)
-  while (!(await page.getByRole("row").filter({ hasText: account.email }).count())) {
-    await page.getByRole("button", { name: "Siguiente", exact: true }).click()
-    await expect(page.getByText("Cargando usuarios…")).toHaveCount(0)
-  }
+  await mostrarFilaDeCuenta(page, account.email)
   await search.fill(account.username)
   await page.getByRole("button", { name: `Acciones de ${account.username}`, exact: true }).click()
   await page.getByRole("menuitem", { name: "Editar cuenta", exact: true }).click()
