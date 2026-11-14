@@ -15,6 +15,8 @@ const {btree_gist}=requireBackend('@electric-sql/pglite/contrib/btree_gist') as 
 let db:InstanceType<typeof PGlite>,app:Awaited<ReturnType<typeof buildApp>>,service:SecurityService,apiBase:string,hash:string,delivered:ApprovalMail[],mailFails:boolean
 const config={nodeEnv:'test' as const,host:'127.0.0.1',port:0,corsOrigins:['http://localhost:5184'],bodyLimit:1048576,exposeErrors:false}
 const body=(n=1)=>({junta:{nombre:`Junta Registro ${n}`},solicitante:{primerNombre:'Ana',primerApellido:'Prueba',correo:`registro${n}@example.test`}})
+// Cada prueba reconstruye la base y la API y usa varios inicios de sesión con hash Argon2: en el CI (más lento que un equipo local) el tiempo base de 45 s no alcanza y fallaba la fase de cierre.
+test.describe.configure({timeout:120_000})
 test.beforeAll(async()=>{
   db=new PGlite({extensions:{btree_gist}});await initializeDevelopmentFixture(db);hash=await hashPassword(await demoPassword())
   service=await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)),'testing-secret-with-at-least-thirty-two-bytes',{async sendReset(){}})
