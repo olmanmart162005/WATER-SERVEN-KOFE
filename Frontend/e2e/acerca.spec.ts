@@ -45,6 +45,8 @@ async function comprobarContraste(page: Page, selector: string) {
 }
 
 test("landing y página pública recorren enlaces, índice y regreso", async ({ page }) => {
+  // Recorrido largo con desplazamientos y la landing completa: en runners lentos del CI superó los 45 s.
+  test.slow()
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/")
   await abrirMenu(page)

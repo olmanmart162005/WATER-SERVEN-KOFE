@@ -1,6 +1,6 @@
 # Índice de solicitudes de traspaso
 
-Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+Actualizado: 2026-11-14. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
 
 ## Para DBA
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -10,7 +10,7 @@ Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` | 2026-11-13 | alta | pendiente | — |
 | `dba/2026-11-13T12-48-41-almacenamiento-foto-de-perfil.md` | 2026-11-13 | baja | pendiente | — |
 | `dba/2026-11-13T12-55-34-tabla-invitaciones.md` | 2026-11-13 | media | pendiente | — |
-| `dba/2026-11-13T20-00-00-carga-permisos-rbac.md` | 2026-11-13 | alta | pendiente | (fecha y motivo al cambiar de estado; se refleja en `docs/solicitudes/INDICE.md`) |
+| `dba/2026-11-13T20-00-00-carga-permisos-rbac.md` | 2026-11-13 | alta | atendida | 2026-11-13 — el DBA aplicó el script 018 sin cambios en development, qa y production (29 permisos; admin_jN con todos; otros roles sin permisos; superadmin sin filas) e igualó las tres ramas (informe «Carga de permisos (018) e igualación de ramas»). |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -27,7 +27,7 @@ Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`
 |---|---|---|---|---|
 | `frontend/2026-11-12T06-20-34-contratos-api-s2-y-rbac.md` | 2026-11-12 | media | pendiente | Backend T9–T12 disponible localmente; consumo en Frontend, CI y QA pendientes. |
 | `frontend/2026-11-12T11-40-00-respuesta-alineacion-contratos-cobros.md` | 2026-11-12 | media | pendiente | — |
-| `frontend/2026-11-12T23-17-36-contrato-registro-de-juntas.md` | 2026-11-12 | media | atendida | 2026-11-13, E4 integrada localmente; despliegue/correo real/QA pendientes |
+| `frontend/2026-11-12T23-17-36-contrato-registro-de-juntas.md` | 2026-11-12 | media | atendida | 2026-11-13T20:01:00-06:00. Integración implementada y verificada localmente en E4 del plan secuencial; aprobación con DNI obligatorio y consulta pública de disponibilidad. El interruptor de los entornos permanece apagado; correo real, despliegue y aceptación QA pendientes. |
 | `frontend/2026-11-13T16-20-00-observaciones-diseno-y-landing.md` | 2026-11-13 | baja | pendiente | — |
 
 ## Para QA
@@ -37,9 +37,9 @@ Sin solicitudes.
 Sin solicitudes.
 
 ## Resumen por estado
-- pendiente: 11
-- atendida: 4
 - rechazada: 1
+- pendiente: 10
+- atendida: 5
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |
