@@ -40,10 +40,11 @@ const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable
 export const abonadoInputSchema = z.strictObject({
   primerNombre: z.string().trim().min(1).max(150), segundoNombre: optionalText(150),
   primerApellido: z.string().trim().min(1).max(150), segundoApellido: optionalText(150),
-  dni: z.string().regex(/^[0-9]{13}$/, "El DNI debe tener 13 dígitos").nullable().optional(),
-  telefono: optionalText(20), correo: z.email().max(120).nullable().optional(),
+  dni: z.string().trim().regex(/^[0-9]{13}$/, "El DNI debe tener 13 dígitos"),
+  telefono: optionalText(20), correo: z.string().trim().pipe(z.email().max(120)).transform(value=>value.toLowerCase()),
   fechaNacimiento: z.iso.date().nullable().optional(), tipoTarifaId: id,
 })
+export const abonadoUpdateSchema=abonadoInputSchema.partial()
 export const conexionInputSchema = z.strictObject({
   abonadoId: id, sectorId: id, calleId: id.nullable().optional(), codigo: z.string().trim().min(1).max(10),
   direccion: z.string().trim().min(1).max(200), tieneCisterna: z.boolean().optional(), requisitosCompletos: z.boolean().optional(),
@@ -57,6 +58,7 @@ export type AbonadoDetalleApi = z.infer<typeof abonadoDetalleSchema>
 export type ConexionApi = z.infer<typeof conexionSchema>
 export type ConexionDetalleApi = z.infer<typeof conexionDetalleSchema>
 export type AbonadoInput = z.infer<typeof abonadoInputSchema>
+export type AbonadoUpdate = z.infer<typeof abonadoUpdateSchema>
 export type ConexionInput = z.infer<typeof conexionInputSchema>
 export type ReconexionApi = z.infer<typeof reconexionSchema>
 export const ESTADO_CONEXION = { solicitada: "En trámite", activa: "Activa", suspendida: "Suspendida", cancelada: "Cancelada" } as const

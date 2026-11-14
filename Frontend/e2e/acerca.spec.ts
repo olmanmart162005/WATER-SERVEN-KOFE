@@ -107,8 +107,9 @@ test("el informe conserva nueve secciones de alcance completo y acceso por tecla
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByLabel("Usuario o correo")).toBeVisible()
   await page.goto("/registro")
-  await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByText("Las cuentas son creadas por un administrador de tu junta.")).toBeVisible()
+  await expect(page).toHaveURL(/\/registro$/)
+  await expect(page.getByText("El registro de nuevas juntas no está disponible por ahora")).toBeVisible()
+  await expect(page.getByRole("link",{name:"Iniciar sesión",exact:true})).toBeVisible()
 })
 
 test("una sesión activa también puede consultar el informe público", async ({ page }) => {

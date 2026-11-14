@@ -1,6 +1,6 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
 import { createRequire } from "node:module"
-import { demoPassword } from "./fixtures"
+import { demoPassword,syntheticAbonado } from "./fixtures"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
 import { SecurityRepository } from "../../Backend/src/security/repository"
@@ -51,6 +51,7 @@ test.beforeEach(async ({ page, request }) => {
 })
 
 async function crear(request: APIRequestContext, path: string, data: object, status = 201) {
+  if(path==='/abonados')data={...syntheticAbonado(),...data}
   const response = await request.post(`${apiBase}/juntas/1${path}`, { headers: { Authorization: `Bearer ${access}` }, data })
   expect(response.status(), await response.text()).toBe(status)
   return response.json()
@@ -77,16 +78,22 @@ test("V24/V29 alta con nombres separados y error que conserva el formulario", as
   await dialog.getByLabel("Primer apellido", { exact: false }).fill("Lopez")
   await dialog.getByLabel("Segundo apellido", { exact: true }).fill("Perez")
   await dialog.getByLabel("Fecha de nacimiento", { exact: true }).fill("1950-01-01")
-  await dialog.getByLabel("DNI", { exact: true }).fill("123")
+  await dialog.getByLabel("Correo *", { exact: true }).fill("ana.sintetica@example.test")
+  await dialog.getByLabel("DNI *", { exact: true }).fill("123")
   await expect(dialog.getByRole("button", { name: "Guardar abonado", exact: true })).toBeDisabled()
-  await expect(dialog.getByLabel("DNI", { exact: true })).toHaveAttribute("aria-invalid", "true")
-  await dialog.getByLabel("DNI", { exact: true }).fill("0801195012345")
+  await expect(dialog.getByLabel("DNI *", { exact: true })).toHaveAttribute("aria-invalid", "true")
+  await dialog.getByLabel("DNI *", { exact: true }).fill("0801195012345")
   await dialog.getByRole("combobox", { name: /Tipo de tarifa/ }).click()
   await page.getByRole("option", { name: "General real", exact: true }).click()
+  await dialog.getByLabel('Correo *',{exact:true}).fill('')
+  await expect(dialog.getByRole('button',{name:'Guardar abonado',exact:true})).toBeDisabled()
+  await dialog.getByLabel('Correo *',{exact:true}).fill('ana.sintetica@example.test')
   await page.route("**/juntas/1/abonados", route => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "No se pudo guardar el abonado" } }) }) : route.fallback())
   await dialog.getByRole("button", { name: "Guardar abonado", exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("No se pudo guardar")
   await expect(dialog.getByLabel("Primer nombre", { exact: false })).toHaveValue("Ana")
+  await expect(dialog.getByLabel('DNI *',{exact:true})).toHaveValue('0801195012345')
+  await expect(dialog.getByLabel('Correo *',{exact:true})).toHaveValue('ana.sintetica@example.test')
   await expect(dialog.getByLabel("Fecha de nacimiento", { exact: true })).toHaveValue("1950-01-01")
   await page.unroute("**/juntas/1/abonados")
   await dialog.getByRole("button", { name: "Guardar abonado", exact: true }).click()
@@ -117,10 +124,18 @@ test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ p
   await expect(page.getByRole("row").filter({ hasText: "Persona4 Real" }).getByLabel("Conexiones no canceladas 0", { exact: true })).toHaveText("0")
   await page.getByRole("button", { name: "Editar Persona4 Real", exact: true }).click()
   const dialog = page.getByRole("dialog")
+  const original=(await db.query<{dni:string}>("SELECT dni FROM abonados WHERE primer_nombre='Persona4'")).rows[0]!.dni
+  await expect(dialog.getByLabel('DNI (corregir)',{exact:true})).toHaveValue('')
   await dialog.getByLabel("Teléfono", { exact: true }).fill("99992222")
+  await dialog.getByLabel('Correo *',{exact:true}).fill('editado@example.test')
+  const guardado=page.waitForResponse(response=>response.request().method()==='PATCH'&&/\/abonados\/\d+$/.test(new URL(response.url()).pathname))
   await dialog.getByRole("button", { name: "Guardar cambios", exact: true }).click()
+  const response=await guardado
+  expect(response.status()).toBe(200)
+  expect(response.request().postDataJSON()).not.toHaveProperty('dni')
   await expect(dialog).toBeHidden()
   expect((await db.query("SELECT telefono FROM abonados WHERE primer_nombre=$1", ["Persona4"])).rows).toEqual([{ telefono: "99992222" }])
+  expect((await db.query("SELECT dni,correo FROM abonados WHERE primer_nombre='Persona4'")).rows[0]).toEqual({dni:original,correo:'editado@example.test'})
   await page.getByRole("button", { name: "Desactivar Persona4 Real", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()
   await expect(dialog).toBeHidden()

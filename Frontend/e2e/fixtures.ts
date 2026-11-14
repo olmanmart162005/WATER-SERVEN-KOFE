@@ -1,4 +1,6 @@
 import {readFile} from "node:fs/promises"
+let abonadoDni=8500000000000n
+export function syntheticAbonado(){const dni=String(abonadoDni++);return {dni,correo:`abonado${dni}@example.test`}}
 
 export function demoDirectory(){
  const name=process.env.WATER7_E2E_DATA_NAME

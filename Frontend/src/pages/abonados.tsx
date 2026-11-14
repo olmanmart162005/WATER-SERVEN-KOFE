@@ -19,7 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useDebounced } from "@/hooks/use-debounced"
 import { sinContenidoSchema, useMutacionOperacion, useOperacion } from "@/hooks/use-abonados-api"
 import { enmascararDni, enmascararTelefono, iniciales } from "@/lib/abonados"
-import { abonadoSchema, abonadosListaSchema, conexionesListaSchema, conexionDetalleSchema, ESTADO_CONEXION, type AbonadoApi, type AbonadoInput, type ConexionApi } from "@/lib/modulos/contratos-operacion"
+import { abonadoSchema, abonadosListaSchema, conexionesListaSchema, conexionDetalleSchema, ESTADO_CONEXION, type AbonadoApi, type AbonadoInput, type AbonadoUpdate, type ConexionApi } from "@/lib/modulos/contratos-operacion"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
 import { VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
 import { conexionTarifaDetalleSchema } from "@/lib/modulos/contratos"
@@ -148,10 +148,10 @@ export default function AbonadosPage() {
     setDrawer(d => ({ tipo, item, id: item?.abonadoId ?? 0, clave: (d?.clave ?? 0) + 1 }))
     setAbierto(true)
   }
-  async function guardar(input: AbonadoInput) {
+  async function guardar(input: AbonadoInput | AbonadoUpdate) {
     const item = drawer?.item
     if (item) {
-      const cambios = Object.fromEntries(Object.entries(input).filter(([key, value]) => value !== item[key as keyof AbonadoApi]))
+      const cambios = Object.fromEntries(Object.entries(input).filter(([key, value]) => value !== undefined && value !== item[key as keyof AbonadoApi]))
       if (Object.keys(cambios).length === 0) return
       await mutar(`/abonados/${item.abonadoId}`, "PATCH", cambios, abonadoSchema)
     } else await mutar("/abonados", "POST", input, abonadoSchema)

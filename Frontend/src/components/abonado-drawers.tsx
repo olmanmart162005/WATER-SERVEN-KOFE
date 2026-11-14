@@ -10,7 +10,7 @@ import { EstadoModulo } from "@/components/modulo-estado"
 import { useOperacion, useMutacionOperacion } from "@/hooks/use-abonados-api"
 import { useDebounced } from "@/hooks/use-debounced"
 import { ApiError } from "@/lib/api"
-import { abonadoDetalleSchema, abonadoInputSchema, abonadosListaSchema, conexionInputSchema, conexionUpdateSchema, conexionSchema, reconexionSchema, suspensionSchema, ESTADO_CONEXION, type AbonadoApi, type AbonadoInput, type ConexionApi, type ReconexionApi } from "@/lib/modulos/contratos-operacion"
+import { abonadoDetalleSchema, abonadoInputSchema, abonadoUpdateSchema, abonadosListaSchema, conexionInputSchema, conexionUpdateSchema, conexionSchema, reconexionSchema, suspensionSchema, ESTADO_CONEXION, type AbonadoApi, type AbonadoInput, type AbonadoUpdate, type ConexionApi, type ReconexionApi } from "@/lib/modulos/contratos-operacion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -63,27 +63,27 @@ type AbonadoForm = {
 
 export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBase & {
   item: AbonadoApi | null
-  onGuardar: (input: AbonadoInput) => Promise<unknown>
+  onGuardar: (input: AbonadoInput | AbonadoUpdate) => Promise<unknown>
 }) {
   const { tipos } = useCatalogos()
   const [form, setForm] = React.useState<AbonadoForm>(() => ({
     primerNombre: item?.primerNombre ?? "", segundoNombre: item?.segundoNombre ?? "",
     primerApellido: item?.primerApellido ?? "", segundoApellido: item?.segundoApellido ?? "",
-    dni: item?.dni ?? "", telefono: item?.telefono ?? "", correo: item?.correo ?? "",
+    dni: "", telefono: item?.telefono ?? "", correo: item?.correo ?? "",
     fechaNacimiento: item?.fechaNacimiento ?? "", tipoTarifaId: item?.tipoTarifaId ?? 0,
   }))
   const set = <K extends keyof AbonadoForm>(campo: K, value: AbonadoForm[K]) => setForm(f => ({ ...f, [campo]: value }))
   const input = {
     ...form, segundoNombre: form.segundoNombre.trim() || null, segundoApellido: form.segundoApellido.trim() || null,
-    dni: form.dni.trim() || null, telefono: form.telefono.trim() || null, correo: form.correo.trim() || null,
+    dni: item&&!form.dni.trim()?undefined:form.dni.trim(), telefono: form.telefono.trim() || null, correo: form.correo.trim(),
     fechaNacimiento: form.fechaNacimiento || null,
   }
-  const validacion = abonadoInputSchema.safeParse(input)
+  const validacion = (item?abonadoUpdateSchema:abonadoInputSchema).safeParse(input)
   const errores = new Map(validacion.success ? [] : validacion.error.issues.map(issue => [String(issue.path[0]), issue.message]))
   const campos = [
     ["primerNombre", "Primer nombre *", 150], ["segundoNombre", "Segundo nombre", 150],
     ["primerApellido", "Primer apellido *", 150], ["segundoApellido", "Segundo apellido", 150],
-    ["dni", "DNI", 13], ["telefono", "Teléfono", 20], ["correo", "Correo", 120],
+    ["dni", item?"DNI (corregir)":"DNI *", 13], ["telefono", "Teléfono", 20], ["correo", "Correo *", 120],
   ] as const
   return (
     <FormDrawer
@@ -95,7 +95,7 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
       etiquetaGuardar={item ? "Guardar cambios" : "Guardar abonado"}
 
       valido={validacion.success}
-      onSubmit={() => onGuardar(abonadoInputSchema.parse(input))}
+      onSubmit={() => onGuardar((item?abonadoUpdateSchema:abonadoInputSchema).parse(input))}
     >
       {campos.map(([campo, etiqueta, max]) => (
         <Field key={campo} data-invalid={Boolean(form[campo] && errores.has(campo))}>
@@ -109,6 +109,8 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
                 id={`ab-${campo}`}
                 inputMode={campo === "dni" ? "numeric" : "tel"}
                 maxLength={max}
+                required={campo==='dni'&&!item}
+                pattern={campo==='dni'?'[0-9]{13}':undefined}
 
                 value={form[campo]}
                 onChange={e => set(campo, e.target.value)}
@@ -121,7 +123,7 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
             type={campo === "correo" ? "email" : "text"}
 
             maxLength={max}
-            required={campo === "primerNombre" || campo === "primerApellido"}
+            required={campo === "primerNombre" || campo === "primerApellido" || campo==='correo'}
 
             value={form[campo]}
             onChange={e => set(campo, e.target.value)}
@@ -130,6 +132,7 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
           {form[campo] && errores.has(campo) && <FieldDescription>{errores.get(campo)}</FieldDescription>}
         </Field>
       ))}
+      {item&&<FieldDescription>DNI actual: {item.dni}. Dejá DNI vacío para conservarlo o escribí 13 dígitos para corregirlo.</FieldDescription>}
       <Field>
         <FieldLabel htmlFor="ab-nacimiento">Fecha de nacimiento</FieldLabel>
         <Input

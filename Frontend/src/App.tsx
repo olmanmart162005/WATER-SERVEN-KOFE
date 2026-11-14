@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router"
+import { BrowserRouter, Route, Routes } from "react-router"
 
 import { BitacoraProvider } from "@/components/bitacora-provider"
 import { CatalogosProvider } from "@/components/catalogos-provider"
@@ -36,6 +36,8 @@ import PreferencesPage from "@/pages/preferences"
 import RolesPermisosPage from "@/pages/roles-permisos"
 import BitacoraPage from "@/pages/bitacora"
 import UsuariosPage from "@/pages/usuarios"
+import SignupPage from "@/pages/signup"
+import SolicitudesRegistroPage from "@/pages/solicitudes-registro"
 
 function ScopedAppLayout() {
   const auth = useAuth()
@@ -74,6 +76,7 @@ export default function App() {
             <Route path="finanzas/informes" element={<FinanzasInformesPage />} />
           </Route>
           <Route path="mi-perfil" element={<MiPerfilPage />} />
+          <Route path="solicitudes-registro" element={<SolicitudesRegistroPage />} />
           <Route path="preferencias" element={<PreferencesPage />} />
           <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>
           <Route element={<RequireAuth permission="bitacora.ver" />}><Route path="bitacora" element={<BitacoraPage />} /></Route>
@@ -84,7 +87,7 @@ export default function App() {
       <Route index element={<LandingPage />} />
       <Route path="acerca" element={<AcercaPage />} />
       <Route path="login" element={<LoginPage />} />
-      <Route path="registro" element={<Navigate to="/login" replace state={{ registrationManaged: true }} />} />
+      <Route path="registro" element={<SignupPage />} />
       <Route path="olvide-contrasena" element={<ForgotPasswordPage />} />
       <Route path="cambiar-contrasena" element={<ChangePasswordPage />} />
     </Routes>
