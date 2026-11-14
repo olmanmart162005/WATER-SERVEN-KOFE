@@ -1,4 +1,5 @@
 import { registerSprint1 } from '../modules/juntas/integrated.routes.js';
+import { registerFinanzasRoutes } from '../modules/finanzas/finanzas.routes.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -188,4 +189,5 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
   };
   await app.register(routes);
   await registerSprint1(app, service);
+  await registerFinanzasRoutes(app, service);
 }
