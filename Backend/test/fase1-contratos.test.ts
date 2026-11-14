@@ -9,11 +9,11 @@ beforeAll(async () => { f = await startFixture(); }, 60_000);
 beforeEach(async () => { await f.reset(); ids = await seedOperacion(f.db); });
 afterAll(async () => { await f?.close(); });
 
-it('T1: catálogo y sesión publican los 26 permisos; rol desconocido conserva cero', async () => {
+it('T1: catálogo y sesión publican los 29 permisos; rol desconocido conserva cero', async () => {
   const root = await f.token('demo.root');
-  expect((await f.req('GET', '/permisos', root)).json().map((p: { code: string }) => p.code)).toEqual(knownPermissions);
+  expect((await f.req('GET', '/permisos', root)).json().map((p: { code: string }) => p.code).sort()).toEqual([...knownPermissions].sort());
   const me = (await f.req('GET', '/auth/me', await f.token())).json();
-  expect(me.juntas[0].permissions).toEqual(knownPermissions);
+  expect(me.juntas[0].permissions.sort()).toEqual([...knownPermissions].sort());
   expect((await f.req('GET', '/auth/me', await f.token('demo.tesorero'))).json().juntas[0].permissions).toEqual([]);
 });
 
@@ -58,7 +58,7 @@ it('T4: anulación de cargo por POST conserva actor, motivo y auditoría', async
 it('T5: listas con total filtrado, página vacía y orden estable por fecha e ID descendente', async () => {
   const access = await f.token();
   const records = [];
-  for (let index = 0; index < 3; index++) records.push(await conexionActiva(f, access, ids, { abonado: { dni: null }, conexion: { codigo: `ORD-${index}` } }));
+  for (let index = 0; index < 3; index++) records.push(await conexionActiva(f, access, ids, { abonado: {}, conexion: { codigo: `ORD-${index}` } }));
   await f.db.query('UPDATE abonados SET fecha_registro=$1', ['2026-01-01']);
   await f.db.query('UPDATE conexiones SET fecha_solicitud=$1,fecha_alta=$1', ['2026-01-01']);
   const abonados = (await f.req('GET', '/juntas/1/abonados?search=ana&limit=1&offset=1', access)).json();

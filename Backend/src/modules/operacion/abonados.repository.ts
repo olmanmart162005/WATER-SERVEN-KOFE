@@ -2,7 +2,7 @@ import type { SqlConnection } from '../../security/repository.js';
 import type { Abonado, AbonadoConexion, AbonadoQuery, CreateAbonado, UpdateAbonado } from './abonados.schema.js';
 import { setClause } from './operacion.sql.js';
 
-const columns = `a.abonado_id AS "abonadoId",a.junta_id AS "juntaId",a.tipo_tarifa_id AS "tipoTarifaId",a.dni,a.telefono,a.correo,a.estado,
+const columns = `a.abonado_id AS "abonadoId",a.junta_id AS "juntaId",a.tipo_tarifa_id AS "tipoTarifaId",left(a.dni,4)||'-••••-•••••' AS dni,a.telefono,a.correo,a.estado,
   a.fecha_registro::text AS "fechaRegistro",a.primer_nombre AS "primerNombre",a.segundo_nombre AS "segundoNombre",
   a.primer_apellido AS "primerApellido",a.segundo_apellido AS "segundoApellido",a.fecha_nacimiento::text AS "fechaNacimiento",
   concat_ws(' ',a.primer_nombre,a.segundo_nombre,a.primer_apellido,a.segundo_apellido) AS "nombreCompleto",

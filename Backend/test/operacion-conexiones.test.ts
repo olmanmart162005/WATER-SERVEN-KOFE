@@ -15,7 +15,7 @@ it('S2 bitácora filtra registro y tabla, pagina y conserva permisos y aislamien
   const admin = await f.token();
   const root = await f.token('demo.root');
   const { conexionId } = await conexionActiva(f, admin, ids);
-  const otra = await conexionActiva(f, admin, ids, { abonado: { dni: null }, conexion: { codigo: 'OTRA' } });
+  const otra = await conexionActiva(f, admin, ids, { abonado: {}, conexion: { codigo: 'OTRA' } });
   await f.req('PATCH', `/juntas/1/conexiones/${conexionId}`, admin, { observaciones: 'Cambio registrado' });
   await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, admin, { forzar: true });
   const filtro = `registroId=${conexionId}&tabla=conexiones`;
@@ -61,7 +61,7 @@ it('S1 totales exactos de cargos, aplicaciones y anulaciones por conexión', asy
   await comprobar('150.25', '0.00', '150.25');
   await f.req('POST', `/juntas/1/cargos/${cargo.cargoId}/anulacion`, admin, { motivo: 'Cargo incorrecto' });
   await comprobar('0.00', '0.00', '0.00');
-  const otra = await conexionActiva(f, admin, ids, { abonado: { dni: null }, conexion: { codigo: 'OTRA' } });
+  const otra = await conexionActiva(f, admin, ids, { abonado: {}, conexion: { codigo: 'OTRA' } });
   await f.req('POST', `/juntas/1/conexiones/${otra.conexionId}/cargo-pegue`, admin, { monto: '99.99' }, 201);
   await comprobar('0.00', '0.00', '0.00');
   await f.req('GET', `/juntas/2/conexiones/${conexionId}`, await f.token('demo.root'), undefined, 404);

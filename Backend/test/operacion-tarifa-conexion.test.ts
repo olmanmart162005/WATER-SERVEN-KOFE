@@ -9,7 +9,7 @@ afterAll(async () => { await f?.close(); });
 it('B1: lista tarifa con filtros y resumen de activas independiente del filtro y la página', async () => {
   const access = await f.token();
   await conexionActiva(f, access, ids);
-  await conexionActiva(f, access, ids, { abonado: { dni: null, fechaNacimiento: '1950-01-01' }, conexion: { codigo: 'C-002' } });
+  await conexionActiva(f, access, ids, { abonado: { fechaNacimiento: '1950-01-01' }, conexion: { codigo: 'C-002' } });
   const response = (await f.req('GET', '/juntas/1/conexiones-tarifa?terceraEdad=true', access)).json();
   expect(response.total).toBe(1);
   expect(response.items[0]).toMatchObject({ tarifa: 'TER', montoVigente: '75.00', esTerceraEdad: true, tieneExcepcion: false });
@@ -51,7 +51,7 @@ it('B4: auditoría fallida revierte excepción y resumen suma solo activas, incl
   const cancelled = await conexionActiva(f, access, ids);
   await f.req('POST', `/juntas/1/conexiones/${cancelled.conexionId}/cancelar`, access, {});
   await f.db.exec("INSERT INTO tipos_tarifa(junta_id,codigo,nombre,requiere_cisterna) VALUES(1,'CIS','Cisterna',true)");
-  const { conexionId } = await conexionActiva(f, access, ids, { abonado: { dni: null }, conexion: { codigo: 'CIS', tieneCisterna: true } });
+  const { conexionId } = await conexionActiva(f, access, ids, { abonado: {}, conexion: { codigo: 'CIS', tieneCisterna: true } });
   await f.db.exec(`CREATE FUNCTION reject_exception_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
     IF NEW.accion='EDITAR_EXCEPCION_TARIFA' THEN RAISE EXCEPTION 'audit unavailable'; END IF; RETURN NEW; END; $$;
     CREATE TRIGGER reject_exception_audit BEFORE INSERT ON bitacora FOR EACH ROW EXECUTE FUNCTION reject_exception_audit();`);

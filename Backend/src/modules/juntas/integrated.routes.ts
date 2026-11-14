@@ -76,7 +76,9 @@ export async function registerSprint1(app:FastifyInstance,service:SecurityServic
      return status===204?reply.code(status).send():reply.code(status).send(result);
     }});
   }
-  route({method:'POST',url:'/juntas',permission:'juntas.editar',summary:'Superadmin: crear junta',rootOnly:true,body:createJuntaSchema,response:juntaResponse,status:201,table:'juntas',action:'CREAR_JUNTA',work:(s,_p,b)=>s.juntas.create(b)});
+  route({method:'POST',url:'/juntas',permission:'juntas.editar',summary:'Superadmin: crear junta',rootOnly:true,body:createJuntaSchema,response:juntaResponse,status:201,table:'juntas',action:'CREAR_JUNTA',work:async(s,_p,b,_q,tx)=>{
+   const junta=await s.juntas.create(b); await tx.rows('SELECT public.sp_crear_roles_junta($1)',[junta.id]); return junta;
+  }});
   route({method:'GET',url:'/juntas/:juntaId',permission:'juntas.ver',summary:'Consultar junta autorizada',response:juntaResponse,work:(s,p)=>s.juntas.get(p.juntaId!)});
   route({method:'PATCH',url:'/juntas/:juntaId',permission:'juntas.editar',summary:'Editar datos de la junta',body:updateJuntaSchema,response:juntaResponse,table:'juntas',action:'EDITAR_JUNTA',work:async(s,p,b,_q,_tx,actor)=>{
    if(b.activa!==undefined && !actor.superadmin) throw new AppError('FORBIDDEN','Solo superadmin cambia el estado de juntas');return s.juntas.update(p.juntaId!,b);
