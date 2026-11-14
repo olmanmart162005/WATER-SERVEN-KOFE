@@ -1,5 +1,6 @@
 import * as React from "react"
-import { CalendarIcon, PencilIcon, PlusIcon, PowerIcon, SearchIcon } from "lucide-react"
+import { useLocation } from "react-router"
+import { CalendarIcon, CircleCheckIcon, CircleDollarSignIcon, CircleOffIcon, MapPinIcon, PencilIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, SignpostIcon, TagIcon, type LucideIcon } from "lucide-react"
 
 import {
   CalleDrawer,
@@ -8,19 +9,14 @@ import {
   TipoDrawer,
 } from "@/components/catalogo-drawers"
 import { useAuth } from "@/components/auth-provider"
+import { avisarError, avisarExito } from "@/lib/avisar"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
+import { EncabezadoOrdenable, type SentidoOrden } from "@/components/tabla/encabezado-ordenable"
 import { vigenteEn, hoyLocal } from "@/lib/operaciones-api"
 import { useCatalogos } from "@/components/catalogos-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field"
 import {
   InputGroup,
   InputGroupAddon,
@@ -42,7 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import {
   SIN_SECTOR,
   fechaCorta,
@@ -87,27 +83,6 @@ function Acciones({
   )
 }
 
-function FiltroEstado({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="todos">Estado: todos</SelectItem>
-        <SelectItem value="activo">Activos</SelectItem>
-        <SelectItem value="inactivo">Inactivos</SelectItem>
-      </SelectContent>
-    </Select>
-  )
-}
-
 function Buscador({
   placeholder,
   value,
@@ -118,11 +93,12 @@ function Buscador({
   onChange: (value: string) => void
 }) {
   return (
-    <InputGroup className="min-w-48 flex-1 sm:max-w-xs">
+    <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
       <InputGroupAddon>
         <SearchIcon />
       </InputGroupAddon>
       <InputGroupInput
+        aria-label={placeholder.replace("...", "")}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -137,20 +113,35 @@ const coincide = (texto: string, busqueda: string) =>
 const pasaEstado = (activo: boolean, estado: string) =>
   estado === "todos" || (estado === "activo") === activo
 
+// Cada catálogo es una ruta del submenú «Catálogos»; `key` reinicia búsqueda y filtros al cambiar de uno a otro.
 export default function CatalogosPage() {
-  const [pestana, setPestana] = React.useState<Pestana>("sectores")
+  const { pathname } = useLocation()
+  const actual: Pestana = pathname.endsWith("/calles") ? "calles" : pathname.endsWith("/tipos") ? "tipos" : pathname.endsWith("/tarifas") ? "tarifas" : "sectores"
+  return <CatalogosVista key={actual} pestana={actual} />
+}
+
+const ICONO_VACIO: Record<Pestana, LucideIcon> = { sectores: MapPinIcon, calles: SignpostIcon, tipos: TagIcon, tarifas: CircleDollarSignIcon }
+
+const TITULOS: Record<Pestana, { titulo: string; texto: string }> = {
+  sectores: { titulo: "Sectores", texto: "Zonas en las que se organiza la junta." },
+  calles: { titulo: "Calles", texto: "Calles de cada sector de la junta." },
+  tipos: { titulo: "Tipos de tarifa", texto: "Categorías de tarifa según el perfil del abonado." },
+  tarifas: { titulo: "Tarifas", texto: "Montos y vigencias de cada tipo de tarifa." },
+}
+
+function CatalogosVista({ pestana }: { pestana: Pestana }) {
   const auth = useAuth()
   const [today] = React.useState(hoyLocal)
   const { sectores, calles, tipos, tarifas, loading, error, reload, guardarSector, guardarCalle, guardarTipo, guardarTarifa, estado: guardarEstado } = useCatalogos()
   const [busy, setBusy] = React.useState(false)
-  const [message, setMessage] = React.useState<string | null>(null)
+  const setMessage = (texto: string | null) => { if (texto) avisarExito(texto) }
   const [mutationError, setMutationError] = React.useState<string | null>(null)
   const canEdit = auth.can("catalogos.editar")
   async function changeState(recurso: "sectores"|"calles"|"tipos-tarifa", id: string, activo: boolean) {
     if (busy) return
     setBusy(true); setMutationError(null); setMessage(null)
     try { await guardarEstado(recurso,id,activo); setMessage("Estado actualizado") }
-    catch(reason) { setMutationError((reason as Error).message) }
+    catch(reason) { avisarError("No se pudo cambiar el estado", reason) }
     finally { setBusy(false) }
   }
   async function saved(work: () => Promise<void>) { setMessage(null); await work(); setMessage("Cambios guardados") }
@@ -204,307 +195,241 @@ export default function CatalogosPage() {
     tipo: tipos.find((t) => t.id === drawer?.id) ?? null,
   }
 
+  const [orden, setOrden] = React.useState<{ clave: string; sentido: SentidoOrden } | null>(null)
+  const sentidoDe = (clave: string) => (orden?.clave === clave ? orden.sentido : null)
+  const alternar = (clave: string) => setOrden((actual) => (actual?.clave !== clave ? { clave, sentido: "asc" } : actual.sentido === "asc" ? { clave, sentido: "desc" } : null))
+  const ordenar = <T,>(items: T[], valores: (item: T) => Record<string, string | number | boolean>) => {
+    if (!orden) return items
+    const signo = orden.sentido === "asc" ? 1 : -1
+    return items.slice().sort((x, y) => {
+      const u = valores(x)[orden.clave], v = valores(y)[orden.clave]
+      return (typeof u === "string" && typeof v === "string" ? u.localeCompare(v, "es") : Number(u) - Number(v)) * signo
+    })
+  }
+  const conteoEstado = (activos: number, total: number) => ({ todos: total, activo: activos, inactivo: total - activos })
+  const selectEstado = (value: string, onChange: (v: string) => void, activos: number, total: number) => {
+    const c = conteoEstado(activos, total)
+    return <>
+      <label htmlFor="estado-catalogo" className="text-xs text-muted-foreground">Estado</label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id="estado-catalogo" className="w-40 bg-background"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="todos">Todos ({c.todos})</SelectItem><SelectItem value="activo">Activos ({c.activo})</SelectItem><SelectItem value="inactivo">Inactivos ({c.inactivo})</SelectItem></SelectContent>
+      </Select>
+    </>
+  }
+  const botonNuevo = <Button className="ml-auto" disabled={!canEdit || busy} onClick={() => abrir(pestana)}><PlusIcon /> {BOTON_NUEVO[pestana]}</Button>
+  const cabeceraTabla = (titulo: string, n: number) => <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">{titulo} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{n}</span></div>
+  const vacio = (total: number, singular: string, plural: string, limpiar: () => void) => total === 0
+    ? <EstadoVacio icono={ICONO_VACIO[pestana]} titulo={`Aún no hay ${plural}`} descripcion={canEdit ? `Creá ${singular} para empezar a usar este catálogo.` : "Cuando se registren, aparecerán aquí."} accion={canEdit ? <Button disabled={busy} onClick={() => abrir(pestana)}><PlusIcon /> {BOTON_NUEVO[pestana]}</Button> : undefined} />
+    : <EstadoVacio icono={SearchXIcon} titulo={`Ningún ${singular.replace(/^(un|una) /, "")} coincide`} descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+  const limpiar = () => { setBusqueda({ sectores: "", calles: "", tipos: "" }); setEstado({ sectores: "todos", calles: "todos", tipos: "todos" }); setFiltroSector("todos") }
+  const estadoBadge = (activo: boolean, f: "o" | "a") => <Badge variant={activo ? "default" : "secondary"} className="gap-1">{activo ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{activo ? `Activ${f}` : `Inactiv${f}`}</Badge>
+  const tiposVisibles = tiposActivos.filter((t) => coincide(t.nombre, busqueda.tipos))
+
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{TITULOS[pestana].titulo}</h1><p className="text-sm text-muted-foreground">{TITULOS[pestana].texto}</p></div>
       {(error || mutationError) && <p role="alert" className="text-destructive">{error || mutationError}</p>}
       {error && <Button variant="outline" onClick={reload}>Reintentar catálogos</Button>}
-      {message && <p role="status" className="text-success">{message}</p>}
       {loading && <p role="status">Cargando catálogos…</p>}
-      {!loading && !error && sectores.length === 0 && calles.length === 0 && tipos.length === 0 && <p>No hay catálogos registrados en esta junta.</p>}
       {!loading && !error && <>
-      <Tabs value={pestana} onValueChange={(v) => setPestana(v as Pestana)} className="gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList>
-            <TabsTrigger value="sectores">Sectores</TabsTrigger>
-            <TabsTrigger value="calles">Calles</TabsTrigger>
-            <TabsTrigger value="tipos">Tipos de tarifa</TabsTrigger>
-            <TabsTrigger value="tarifas">Tarifas</TabsTrigger>
-          </TabsList>
-          <Button disabled={!canEdit || busy} onClick={() => abrir(pestana)}>
-            <PlusIcon /> {BOTON_NUEVO[pestana]}
-          </Button>
-        </div>
+      <Tabs value={pestana} className="flex-1 gap-4">
 
         {/* Sectores */}
-        <TabsContent value="sectores" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Buscador
-              placeholder="Buscar sector..."
-              value={busqueda.sectores}
-              onChange={(v) => setBusqueda({ ...busqueda, sectores: v })}
-            />
-            <FiltroEstado
-              value={estado.sectores}
-              onChange={(v) => setEstado({ ...estado, sectores: v })}
-            />
-            <span className="ml-auto text-sm text-muted-foreground">
-              {sectoresFiltrados.length} sectores
-            </span>
-          </div>
-          <Card className="py-0">
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Sector</TableHead>
-                    <TableHead className="text-right">Calles</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead className="text-right">Acciones</TableHead>
+        <TabsContent value="sectores" className="flex flex-1 flex-col gap-4">
+          <BandaFiltros etiqueta="Filtrar sectores">
+            <Buscador placeholder="Buscar sector..." value={busqueda.sectores} onChange={(v) => setBusqueda({ ...busqueda, sectores: v })} />
+            {selectEstado(estado.sectores, (v) => setEstado({ ...estado, sectores: v }), sectores.filter((s) => s.activo).length, sectores.length)}
+            {botonNuevo}
+          </BandaFiltros>
+          {sectoresFiltrados.length === 0 ? vacio(sectores.length, "un sector", "sectores", limpiar) : <div className="overflow-hidden rounded-xl border bg-card">
+            {cabeceraTabla("Sectores", sectoresFiltrados.length)}
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <EncabezadoOrdenable etiqueta="Sector" sentido={sentidoDe("nombre")} onOrdenar={() => alternar("nombre")} />
+                  <EncabezadoOrdenable etiqueta="Calles" className="text-right" sentido={sentidoDe("calles")} onOrdenar={() => alternar("calles")} />
+                  <EncabezadoOrdenable etiqueta="Estado" sentido={sentidoDe("estado")} onOrdenar={() => alternar("estado")} />
+                  <TableHead className="text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ordenar(sectoresFiltrados, (s) => ({ nombre: s.nombre, calles: s.calles, estado: s.activo })).map((s) => (
+                  <TableRow key={s.id}>
+                    <TableCell className="font-medium">{s.nombre}</TableCell>
+                    <TableCell className="text-right">{s.calles}</TableCell>
+                    <TableCell>{estadoBadge(s.activo, "o")}</TableCell>
+                    <TableCell>
+                      <Acciones disabled={!canEdit || busy} etiqueta={s.nombre} activo={s.activo} onEditar={() => abrir("sectores", s.id)} onAlternar={() => void changeState("sectores", s.id, !s.activo)} />
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sectoresFiltrados.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="font-medium">{s.nombre}</TableCell>
-                      <TableCell className="text-right">{s.calles}</TableCell>
-                      <TableCell>
-                        <Badge variant={s.activo ? "default" : "secondary"}>
-                          {s.activo ? "Activo" : "Inactivo"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Acciones disabled={!canEdit || busy}
-                          etiqueta={s.nombre}
-                          activo={s.activo}
-                          onEditar={() => abrir("sectores", s.id)}
-                          onAlternar={() =>
-                            void changeState("sectores", s.id, !s.activo)
-                          }
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                ))}
+              </TableBody>
+            </Table>
+          </div>}
         </TabsContent>
 
         {/* Calles */}
-        <TabsContent value="calles" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Buscador
-              placeholder="Buscar calle..."
-              value={busqueda.calles}
-              onChange={(v) => setBusqueda({ ...busqueda, calles: v })}
-            />
+        <TabsContent value="calles" className="flex flex-1 flex-col gap-4">
+          <BandaFiltros etiqueta="Filtrar calles">
+            <Buscador placeholder="Buscar calle..." value={busqueda.calles} onChange={(v) => setBusqueda({ ...busqueda, calles: v })} />
+            <label htmlFor="sector-calles" className="text-xs text-muted-foreground">Sector</label>
             <Select value={filtroSector} onValueChange={setFiltroSector}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
+              <SelectTrigger id="sector-calles" className="w-48 bg-background"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Todos los sectores</SelectItem>
                 <SelectItem value={SIN_SECTOR}>Sin sector</SelectItem>
-                {sectores.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.nombre}
-                  </SelectItem>
-                ))}
+                {sectores.map((s) => (<SelectItem key={s.id} value={s.id}>{s.nombre}</SelectItem>))}
               </SelectContent>
             </Select>
-            <FiltroEstado
-              value={estado.calles}
-              onChange={(v) => setEstado({ ...estado, calles: v })}
-            />
-            <span className="ml-auto text-sm text-muted-foreground">
-              {callesFiltradas.length} calles
-            </span>
-          </div>
-          <Card className="py-0">
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Calle</TableHead>
-                    <TableHead>Sector</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead className="text-right">Acciones</TableHead>
+            {selectEstado(estado.calles, (v) => setEstado({ ...estado, calles: v }), calles.filter((c) => c.activa).length, calles.length)}
+            {botonNuevo}
+          </BandaFiltros>
+          {callesFiltradas.length === 0 ? vacio(calles.length, "una calle", "calles", limpiar) : <div className="overflow-hidden rounded-xl border bg-card">
+            {cabeceraTabla("Calles", callesFiltradas.length)}
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <EncabezadoOrdenable etiqueta="Calle" sentido={sentidoDe("nombre")} onOrdenar={() => alternar("nombre")} />
+                  <EncabezadoOrdenable etiqueta="Sector" sentido={sentidoDe("sector")} onOrdenar={() => alternar("sector")} />
+                  <EncabezadoOrdenable etiqueta="Estado" sentido={sentidoDe("estado")} onOrdenar={() => alternar("estado")} />
+                  <TableHead className="text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ordenar(callesFiltradas, (c) => ({ nombre: c.nombre, sector: nombreSector(c.sectorId) ?? "", estado: c.activa })).map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-medium">{c.nombre}</TableCell>
+                    <TableCell><Badge variant={c.sectorId ? "outline" : "secondary"}>{nombreSector(c.sectorId) ?? "Sin sector"}</Badge></TableCell>
+                    <TableCell>{estadoBadge(c.activa, "a")}</TableCell>
+                    <TableCell>
+                      <Acciones disabled={!canEdit || busy} etiqueta={c.nombre} activo={c.activa} onEditar={() => abrir("calles", c.id)} onAlternar={() => void changeState("calles", c.id, !c.activa)} />
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {callesFiltradas.map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell className="font-medium">{c.nombre}</TableCell>
-                      <TableCell>
-                        <Badge variant={c.sectorId ? "outline" : "secondary"}>
-                          {nombreSector(c.sectorId) ?? "Sin sector"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={c.activa ? "default" : "secondary"}>
-                          {c.activa ? "Activa" : "Inactiva"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Acciones disabled={!canEdit || busy}
-                          etiqueta={c.nombre}
-                          activo={c.activa}
-                          onEditar={() => abrir("calles", c.id)}
-                          onAlternar={() =>
-                            void changeState("calles", c.id, !c.activa)
-                          }
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                ))}
+              </TableBody>
+            </Table>
+          </div>}
         </TabsContent>
 
         {/* Tipos de tarifa */}
-        <TabsContent value="tipos" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Buscador
-              placeholder="Buscar tipo de tarifa..."
-              value={busqueda.tipos}
-              onChange={(v) => setBusqueda({ ...busqueda, tipos: v })}
-            />
-            <FiltroEstado
-              value={estado.tipos}
-              onChange={(v) => setEstado({ ...estado, tipos: v })}
-            />
-            <span className="ml-auto text-sm text-muted-foreground">
-              {tiposFiltrados.length} tipos
-            </span>
-          </div>
-          <Card className="py-0">
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead>Descripción</TableHead>
-                    <TableHead>Tarifa vigente</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead className="text-right">Acciones</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {tiposFiltrados.map((t) => {
-                    const f = tarifaVigenteDe(t.id)
-                    return (
-                      <TableRow key={t.id}>
-                        <TableCell className="font-medium">{t.nombre}</TableCell>
-                        <TableCell>{t.descripcion}</TableCell>
-                        <TableCell>{f ? moneda(f.monto) : "—"}</TableCell>
-                        <TableCell>
-                          <Badge variant={t.activo ? "default" : "secondary"}>
-                            {t.activo ? "Activo" : "Inactivo"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Acciones disabled={!canEdit || busy}
-                            etiqueta={t.nombre}
-                            activo={t.activo}
-                            onEditar={() => abrir("tipos", t.id)}
-                            onAlternar={() =>
-                              void changeState("tipos-tarifa", t.id, !t.activo)
-                            }
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+        <TabsContent value="tipos" className="flex flex-1 flex-col gap-4">
+          <BandaFiltros etiqueta="Filtrar tipos de tarifa">
+            <Buscador placeholder="Buscar tipo de tarifa..." value={busqueda.tipos} onChange={(v) => setBusqueda({ ...busqueda, tipos: v })} />
+            {selectEstado(estado.tipos, (v) => setEstado({ ...estado, tipos: v }), tipos.filter((t) => t.activo).length, tipos.length)}
+            {botonNuevo}
+          </BandaFiltros>
+          {tiposFiltrados.length === 0 ? vacio(tipos.length, "un tipo de tarifa", "tipos de tarifa", limpiar) : <div className="overflow-hidden rounded-xl border bg-card">
+            {cabeceraTabla("Tipos de tarifa", tiposFiltrados.length)}
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <EncabezadoOrdenable etiqueta="Tipo" sentido={sentidoDe("nombre")} onOrdenar={() => alternar("nombre")} />
+                  <TableHead>Descripción</TableHead>
+                  <EncabezadoOrdenable etiqueta="Tarifa vigente" sentido={sentidoDe("monto")} onOrdenar={() => alternar("monto")} />
+                  <EncabezadoOrdenable etiqueta="Estado" sentido={sentidoDe("estado")} onOrdenar={() => alternar("estado")} />
+                  <TableHead className="text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ordenar(tiposFiltrados, (t) => ({ nombre: t.nombre, monto: Number(tarifaVigenteDe(t.id)?.monto ?? -1), estado: t.activo })).map((t) => {
+                  const f = tarifaVigenteDe(t.id)
+                  return (
+                    <TableRow key={t.id}>
+                      <TableCell className="font-medium">{t.nombre}</TableCell>
+                      <TableCell>{t.descripcion}</TableCell>
+                      <TableCell>{f ? moneda(f.monto) : "—"}</TableCell>
+                      <TableCell>{estadoBadge(t.activo, "o")}</TableCell>
+                      <TableCell>
+                        <Acciones disabled={!canEdit || busy} etiqueta={t.nombre} activo={t.activo} onEditar={() => abrir("tipos", t.id)} onAlternar={() => void changeState("tipos-tarifa", t.id, !t.activo)} />
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>}
         </TabsContent>
 
         {/* Tarifas */}
-        <TabsContent value="tarifas" className="grid gap-4 lg:grid-cols-[20rem_1fr]">
-          <Card>
-            <CardHeader>
-              <CardTitle>Tipo de tarifa</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <RadioGroup value={tipoElegido?.id} onValueChange={setTipoElegidoId}>
-                {tiposActivos.map((t) => {
+        <TabsContent value="tarifas" className="flex flex-1 flex-col gap-4">
+          <BandaFiltros etiqueta="Buscar tipo de tarifa">
+            <Buscador placeholder="Buscar tipo de tarifa..." value={busqueda.tipos} onChange={(v) => setBusqueda({ ...busqueda, tipos: v })} />
+            {botonNuevo}
+          </BandaFiltros>
+          {tiposActivos.length === 0 ? <EstadoVacio icono={TagIcon} titulo="Aún no hay tipos de tarifa activos" descripcion="Para registrar tarifas primero hace falta un tipo de tarifa activo." /> : (
+          <div className="-mx-4 -mt-4 grid border-b lg:-mx-6 lg:grid-cols-[20rem_1fr] lg:divide-x">
+            {/* Tipos de tarifa */}
+            <section aria-label="Tipos de tarifa" className="flex flex-col max-lg:border-b">
+              <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium lg:px-6">Tipo de tarifa <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{tiposVisibles.length}</span></div>
+              <RadioGroup value={tipoElegido?.id} onValueChange={setTipoElegidoId} className="gap-0">
+                {tiposVisibles.map((t) => {
                   const f = tarifaVigenteDe(t.id)
+                  const elegido = tipoElegido?.id === t.id
                   return (
-                    <FieldLabel key={t.id} htmlFor={`tipo-${t.id}`}>
-                      <Field orientation="horizontal">
-                        <FieldContent>
-                          <FieldTitle>{t.nombre}</FieldTitle>
-                          <FieldDescription>
-                            {f ? `${moneda(f.monto)} / mes` : "Sin tarifa vigente"}
-                          </FieldDescription>
-                        </FieldContent>
-                        <RadioGroupItem value={t.id} id={`tipo-${t.id}`} />
-                      </Field>
-                    </FieldLabel>
+                    <label key={t.id} htmlFor={`tipo-${t.id}`} className={`flex cursor-pointer items-center justify-between gap-3 border-b px-4 py-3 transition-colors last:border-b-0 hover:bg-muted/40 lg:px-6 ${elegido ? "bg-primary/5" : ""}`}>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{t.nombre}</span>
+                        <span className={`block text-xs ${f ? "text-muted-foreground tabular-nums" : "text-muted-foreground/70"}`}>{f ? `${moneda(f.monto)} / mes` : "Sin tarifa vigente"}</span>
+                      </span>
+                      <RadioGroupItem value={t.id} id={`tipo-${t.id}`} />
+                    </label>
                   )
                 })}
               </RadioGroup>
-            </CardContent>
-          </Card>
+              {tiposVisibles.length === 0 && <p className="px-4 py-6 text-sm text-muted-foreground lg:px-6">Ningún tipo coincide con la búsqueda.</p>}
+            </section>
 
-          <div className="flex flex-col gap-4">
-            <Card>
-              <CardHeader>
-                <CardDescription>Tarifa vigente · {tipoElegido?.nombre}</CardDescription>
-                {vigente && (
-                  <CardAction>
-                    <Badge>Vigente</Badge>
-                  </CardAction>
-                )}
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2">
+            <div className="flex min-w-0 flex-col">
+              {/* Tarifa vigente */}
+              <section aria-label="Tarifa vigente" className="relative isolate overflow-hidden border-b px-4 py-6 lg:px-6">
+                <CircleDollarSignIcon aria-hidden="true" strokeWidth={1.25} className={`pointer-events-none absolute -right-6 -bottom-10 -z-10 size-44 rotate-12 ${vigente ? "text-primary opacity-[0.08]" : "text-muted-foreground opacity-[0.06]"}`} />
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">Tarifa vigente · {tipoElegido?.nombre}</p>
+                  {vigente && <Badge className="gap-1"><CircleCheckIcon aria-hidden="true" />Vigente</Badge>}
+                </div>
                 {vigente ? (
                   <>
-                    <p className="text-4xl font-bold tabular-nums">
-                      {moneda(vigente.monto)}{" "}
-                      <span className="text-base font-normal text-muted-foreground">
-                        por mes
-                      </span>
-                    </p>
-                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <CalendarIcon className="size-4" />
-                      Desde {fechaCorta(vigente.desde)} · sin fecha final
-                    </p>
+                    <p className="mt-2 text-4xl font-bold tracking-tight tabular-nums">{moneda(vigente.monto)}{" "}<span className="text-base font-normal text-muted-foreground">por mes</span></p>
+                    <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><CalendarIcon className="size-4" />Desde {fechaCorta(vigente.desde)} · sin fecha final</p>
                   </>
                 ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Este tipo no tiene una tarifa vigente.
-                  </p>
+                  <p className="mt-2 text-sm text-muted-foreground">Este tipo no tiene una tarifa vigente.</p>
                 )}
-              </CardContent>
-            </Card>
+              </section>
 
-            <Card className="py-0">
-              <CardHeader className="pt-6">
-                <CardTitle>Historial de precios</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Monto mensual</TableHead>
-                      <TableHead>Vigente desde</TableHead>
-                      <TableHead>Vigente hasta</TableHead>
-                      <TableHead>Estado</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {historial.map((f) => (
-                      <TableRow key={f.id}>
-                        <TableCell className="font-medium">{moneda(f.monto)}</TableCell>
-                        <TableCell>{fechaCorta(f.desde)}</TableCell>
-                        <TableCell>{f.hasta ? fechaCorta(f.hasta) : "—"}</TableCell>
-                        <TableCell>
-                          <Badge variant={vigenteEn(f.desde,f.hasta,today) ? "default" : "secondary"}>
-                            {vigenteEn(f.desde,f.hasta,today) ? "Vigente" : f.desde > today ? "Programada" : "Cerrada"}
-                          </Badge>
-                        </TableCell>
+              {/* Historial de precios */}
+              <section aria-label="Historial de precios" className="flex flex-1 flex-col">
+                <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium lg:px-6">Historial de precios <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{historial.length}</span></div>
+                {historial.length === 0
+                  ? <EstadoVacio className="flex-1" icono={CalendarIcon} titulo="Sin historial de precios" descripcion="Este tipo todavía no tiene tarifas registradas." accion={canEdit ? <Button disabled={busy} onClick={() => abrir("tarifas")}><PlusIcon /> Nueva tarifa</Button> : undefined} />
+                  : <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="ps-4 lg:ps-6">Monto mensual</TableHead>
+                        <TableHead>Vigente desde</TableHead>
+                        <TableHead>Vigente hasta</TableHead>
+                        <TableHead>Estado</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
+                    </TableHeader>
+                    <TableBody>
+                      {historial.map((f) => (
+                        <TableRow key={f.id}>
+                          <TableCell className="ps-4 font-medium tabular-nums lg:ps-6">{moneda(f.monto)}</TableCell>
+                          <TableCell>{fechaCorta(f.desde)}</TableCell>
+                          <TableCell>{f.hasta ? fechaCorta(f.hasta) : "—"}</TableCell>
+                          <TableCell>
+                            <Badge variant={vigenteEn(f.desde,f.hasta,today) ? "default" : "secondary"}>
+                              {vigenteEn(f.desde,f.hasta,today) ? "Vigente" : f.desde > today ? "Programada" : "Cerrada"}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>}
+              </section>
+            </div>
+          </div>)}
         </TabsContent>
       </Tabs>
 

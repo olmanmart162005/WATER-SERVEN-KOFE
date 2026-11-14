@@ -21,4 +21,20 @@ describe('V22: conexiones por entorno', () => {
     expect(() => databaseUrl({ DATABASE_URL_DEV: 'https://secret.invalid/db' })).toThrow('DATABASE_URL_DEV debe ser');
     expect(() => databaseUrl({ NODE_ENV: 'otro' })).toThrow('NODE_ENV inválido');
   });
+  it('D4: DB_TARGET separa destino de NODE_ENV para conexiones agrupadas y directas', () => {
+    const synthetic = { NODE_ENV: 'production', DATABASE_URL_DEV: 'postgres://localhost/dev', DATABASE_URL_DIRECT_DEV: 'postgres://localhost/direct_dev',
+      DATABASE_URL_QA: 'postgres://localhost/qa', DATABASE_URL_DIRECT_QA: 'postgres://localhost/direct_qa', DATABASE_URL_PROD: 'postgres://localhost/prod', DATABASE_URL_DIRECT_PROD: 'postgres://localhost/direct_prod' };
+    for (const target of ['dev','qa','prod']) {
+      const key = target.toUpperCase();
+      expect(databaseUrl({ ...synthetic, DB_TARGET: target })).toBe(synthetic[`DATABASE_URL_${key}` as keyof typeof synthetic]);
+      expect(databaseUrl({ ...synthetic, DB_TARGET: target },true)).toBe(synthetic[`DATABASE_URL_DIRECT_${key}` as keyof typeof synthetic]);
+    }
+    expect(databaseTarget({ NODE_ENV: 'production', DB_TARGET: 'qa' })).toEqual({ environment: 'qa', pooledKey: 'DATABASE_URL_QA', directKey: 'DATABASE_URL_DIRECT_QA' });
+  });
+  it('D4: QA ausente o inválido nunca toma DEV, PROD ni conexión directa como respaldo', () => {
+    const synthetic = { ...env, DB_TARGET: 'qa', DATABASE_URL_DIRECT_QA: 'postgres://localhost/qa' };
+    expect(() => databaseUrl(synthetic)).toThrow('Falta DATABASE_URL_QA');
+    expect(() => databaseUrl({ ...synthetic,DATABASE_URL_QA: 'https://private.invalid/secret' })).toThrow('DATABASE_URL_QA debe ser');
+    expect(() => databaseTarget({ DB_TARGET: 'otro' })).toThrow('DB_TARGET inválido');
+  });
 });

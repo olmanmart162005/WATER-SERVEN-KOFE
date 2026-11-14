@@ -1,5 +1,5 @@
 export type Account = {
-  id: number; username: string; email: string; name: string; active: boolean; juntaId: number;
+  id: number; dni: string; username: string; email: string; name: string; active: boolean; juntaId: number;
   firstName: string; middleName: string; lastName: string; secondLastName: string;
   superadmin: boolean; mustChangePassword: boolean
 }
@@ -112,6 +112,7 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
     throw error
   }
 }
+export const publicApi = raw
 export const jsonBody = (value: unknown) => JSON.stringify(value)
 export async function login(loginName: string, password: string) {
   const value = await withRefreshLock(() => raw<Session>("/auth/login", { method: "POST", body: jsonBody({ login: loginName, password }) }))

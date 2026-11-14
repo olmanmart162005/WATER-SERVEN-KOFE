@@ -7,12 +7,30 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 const TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/roles-y-permisos": "Roles y permisos",
+  "/solicitudes-registro": "Solicitudes de registro",
   "/abonados": "Abonados y conexiones",
-  "/catalogos": "Catálogos",
+  "/catalogos": "Catálogos · Sectores",
+  "/catalogos/calles": "Catálogos · Calles",
+  "/catalogos/tipos": "Catálogos · Tipos de tarifa",
+  "/catalogos/tarifas": "Catálogos · Tarifas",
   "/calendario": "Calendario de distribución",
+  "/cobros/cargos": "Cobros · Cargos y facturación",
+  "/cobros/emision": "Cobros · Emisión masiva de mensualidades",
+  "/cobros/caja": "Cobros · Caja y ventanilla",
+  "/cobros/verificar": "Cobros · Pagos por verificar",
+  "/cobros/morosos": "Cobros · Morosos y suspensiones",
+  "/tarifas/conexiones": "Tarifas · Tarifa aplicada por conexión",
+  "/servicio/interrupciones": "Servicio · Interrupciones y cortes de agua",
+  "/servicio/mantenimientos": "Servicio · Mantenimientos",
+  "/finanzas/cuentas": "Finanzas · Cuentas y fondos",
+  "/finanzas/movimientos": "Finanzas · Libro de movimientos",
+  "/finanzas/saldos": "Finanzas · Saldos de corte",
+  "/finanzas/categorias": "Finanzas · Categorías y mapeo",
+  "/finanzas/informes": "Finanzas · Informes y resúmenes",
   "/mi-perfil": "Mi perfil",
   "/bitacora": "Bitácora",
-  "/usuarios": "Usuarios",
+  "/usuarios": "Usuarios · Miembros de la junta",
+  "/usuarios/invitaciones": "Usuarios · Invitaciones",
   "/preferencias": "Preferencias de diseño",
 }
 
@@ -38,7 +56,7 @@ export default function AppLayout() {
         />
         <div className="flex flex-1 flex-col">
           <div className="@container/main flex flex-1 flex-col gap-2">
-            <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
+            <div className="flex flex-1 flex-col gap-4 py-4 md:gap-6 md:py-6">
               <Outlet />
             </div>
           </div>

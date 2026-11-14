@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { PGlite } from '@electric-sql/pglite';
-import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
-import { initializeDevelopmentFixture,seedDevelopmentFixture } from '../scripts/development-fixture.js';
+import { seedDevelopmentFixture } from '../scripts/development-fixture.js';
+import { createIntegrationDatabase, type IntegrationDatabase } from './integration-database.js';
 import { is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { inspectSecuritySchema } from '../src/security/schema-readiness.js';
@@ -19,7 +18,7 @@ import * as generatedSchema from '../src/db/generated-development/schema.js';
 const password = 'Temporal.segura.2026!';
 const nextPassword = 'Nueva.segura.2026!!';
 const origin = 'http://localhost:5173';
-let db: PGlite;
+let db: IntegrationDatabase;
 let app: FastifyInstance;
 let service: SecurityService;
 let now: Date;
@@ -48,10 +47,10 @@ async function login(username = 'admin') {
 const refresh = (cookie: string, reqOrigin = origin) => app.inject({ method: 'POST', url: '/auth/refresh', headers: { origin: reqOrigin, cookie } });
 
 beforeAll(async () => {
-  db = new PGlite({extensions:{btree_gist}});
-  await initializeDevelopmentFixture(db);
+  const fixture = await createIntegrationDatabase();
+  db = fixture.db;
   hash = await hashPassword(password);
-  service = await SecurityService.create(new SecurityRepository(new EmbeddedPool()), 'testing-secret-with-at-least-thirty-two-bytes', {
+  service = await SecurityService.create(new SecurityRepository(fixture.mode === 'postgres' ? fixture.pool : new EmbeddedPool()), 'testing-secret-with-at-least-thirty-two-bytes', {
     async sendReset(email, token) { if (mailFails) throw new Error('offline'); mails.push({ email, token }); },
   }, defaultSecuritySettings, () => now);
   app = await buildApp(testConfig(), { security: { service, secureCookie: true, sameSite: 'lax', allowedOrigins: [origin], rateLimitMax: 1000 } });
@@ -171,9 +170,10 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
     expect(inactive.statusCode).toBe(401);
   });
 
-  it('V5: admin no edita catálogo, se autoasigna ni concede superadmin',async()=>{
+  it('V5,V54: admin crea roles locales sin autoasignación ni superadmin',async()=>{
     const admin=await login();
-    expect((await app.inject({method:'POST',url:'/roles',headers:headers(admin.accessToken),payload:{code:'test',name:'Test',juntaId:1}})).statusCode).toBe(403);
+    expect((await app.inject({method:'POST',url:'/roles',headers:headers(admin.accessToken),payload:{code:'test',name:'Test',juntaId:1}})).statusCode).toBe(201);
+    expect((await app.inject({method:'POST',url:'/roles',headers:headers(admin.accessToken),payload:{code:'ajeno',name:'Ajeno',juntaId:2}})).statusCode).toBe(403);
     for(const [user,roles] of [[2,[3]],[3,[1]],[3,[4]]] as const) expect((await app.inject({method:'PUT',url:`/juntas/1/usuarios/${user}/roles`,headers:headers(admin.accessToken),payload:{roleIds:roles}})).statusCode).toBe(403);
     expect((await app.inject({method:'PUT',url:'/juntas/1/usuarios/3/roles',headers:headers(admin.accessToken),payload:{roleIds:[2]}})).statusCode).toBe(200);
   });
@@ -190,11 +190,19 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
 
   it('V5,V8: crear usuario fuerza cambio inicial y rechaza campos de elevación', async () => {
     const admin = await login();
-    const body = { username: 'nuevo', email: 'nuevo@example.test', firstName: 'Nuevo', lastName: 'Usuario', password, roleIds: [2] };
+    const body = { dni: '0801199900090', username: 'nuevo', email: 'nuevo@example.test', firstName: 'Nuevo', lastName: 'Usuario', password, roleIds: [2] };
+    for (const dni of [undefined,'123','abcdefghijklm']) {
+      expect((await app.inject({method:'POST',url:'/juntas/1/usuarios',headers:headers(admin.accessToken),payload:{...body,dni}})).statusCode).toBe(400);
+    }
+    const duplicate=await app.inject({method:'POST',url:'/juntas/1/usuarios',headers:headers(admin.accessToken),payload:{...body,dni:'0801199900002'}});
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.body).not.toContain('demo.admin');
     expect((await app.inject({ method: 'POST', url: '/juntas/1/usuarios', headers: headers(admin.accessToken), payload: { ...body, superadmin: true } })).statusCode).toBe(400);
     const created = await app.inject({ method: 'POST', url: '/juntas/1/usuarios', headers: headers(admin.accessToken), payload: body });
     expect(created.statusCode, created.body).toBe(201);
     expect(created.json().mustChangePassword).toBe(true);
+    expect(created.json().dni).toBe('0801-••••-•••••');
+    expect(created.body).not.toContain(body.dni);
     const session = await login('nuevo');
     expect((await app.inject({ url: '/auth/me', headers: headers(session.accessToken) })).statusCode).toBe(200);
     expect((await app.inject({ url: '/juntas/1/usuarios', headers: headers(session.accessToken) })).statusCode).toBe(403);
@@ -246,7 +254,7 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
     await db.exec(`CREATE FUNCTION test_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit offline'; END $$;
       CREATE TRIGGER test_audit BEFORE INSERT ON bitacora FOR EACH ROW EXECUTE FUNCTION test_reject_audit();`);
     try {
-      const result = await app.inject({ method: 'POST', url: '/juntas/1/usuarios', headers: headers(admin.accessToken), payload: { username: 'rollback', email: 'rollback@example.test', firstName: 'Rollback', lastName: 'Usuario', password, roleIds: [2] } });
+      const result = await app.inject({ method: 'POST', url: '/juntas/1/usuarios', headers: headers(admin.accessToken), payload: { dni: '0801199900091', username: 'rollback', email: 'rollback@example.test', firstName: 'Rollback', lastName: 'Usuario', password, roleIds: [2] } });
       expect(result.statusCode).toBe(500);
       expect((await db.query("SELECT 1 FROM usuarios WHERE usuario='rollback'")).rows).toHaveLength(0);
     } finally { await db.exec('DROP TRIGGER test_audit ON bitacora; DROP FUNCTION test_reject_audit();'); }
@@ -267,13 +275,13 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
       expect(blocked.json().error.code).toBe('TOO_MANY_REQUESTS');
     } finally { await limited.close(); }
   });
-  it('V10,V25: snapshot DBA verifica 31 tablas, triggers y FK que rechazan cruces',async()=>{
+  it('V10,V25: snapshot DBA verifica 34 tablas, triggers y FK que rechazan cruces',async()=>{
     expect((await inspectSecuritySchema(new EmbeddedPool())).ready).toBe(true);
     const count=await db.query<{n:number}>("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
-    expect(count.rows[0]!.n).toBe(31);
+    expect(count.rows[0]!.n).toBe(34);
     await expect(db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(2,2,4)')).rejects.toMatchObject({code:'23503'});
     await expect(db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(2,1,4)')).rejects.toMatchObject({code:'23503'});
-    await expect(db.query("INSERT INTO usuarios(usuario,correo,junta_id,primer_nombre,primer_apellido,contrasena_hash) VALUES(' ADMIN ','new@example.test',1,'Dup','Usuario',$1)",[hash])).rejects.toMatchObject({code:'23505'});
+    await expect(db.query("INSERT INTO usuarios(usuario,correo,junta_id,primer_nombre,primer_apellido,contrasena_hash,dni) VALUES(' ADMIN ','new@example.test',1,'Dup','Usuario',$1,'0801199900092')",[hash])).rejects.toMatchObject({code:'23505'});
   });
 
   it('V2,V10: el trigger invalida sesiones ante cambios externos de contraseña', async () => {
@@ -321,6 +329,12 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
     const admin=await login();
     const request=(junta:number,id:number,payload:unknown)=>app.inject({method:'PATCH',url:`/juntas/${junta}/usuarios/${id}`,headers:headers(admin.accessToken),payload:payload as Record<string,unknown>});
     expect((await request(1,3,{firstName:'Editado'})).statusCode).toBe(200);
+    expect((await request(1,3,{dni:'invalido'})).statusCode).toBe(400);
+    expect((await request(1,3,{dni:'0801199900002'})).statusCode).toBe(409);
+    const corrected=await request(1,3,{dni:'0802199900093'});
+    expect(corrected.statusCode,corrected.body).toBe(200);
+    expect(corrected.json().dni).toBe('0802-••••-•••••');
+    expect(corrected.body).not.toContain('0802199900093');
     expect((await request(1,4,{firstName:'Ajeno'})).statusCode).toBe(404);
     expect((await request(2,4,{firstName:'Ajeno'})).statusCode).toBe(403);
     expect((await request(1,3,{juntaId:2})).statusCode).toBe(400);

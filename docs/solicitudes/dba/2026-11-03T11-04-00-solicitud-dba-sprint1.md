@@ -1,7 +1,8 @@
 - Fecha: 2026-11-03 11:04 (hora de modificación del archivo original)
 - De: Backend
 - Para: DBA
-- Estado: histórica — el DBA entregó un esquema distinto (31 tablas, ver `Backend/database/reference/`); el SQL adjunto no debe aplicarse al modelo vigente
+- Estado: rechazada
+- Resolución: histórica — el DBA entregó un esquema distinto (31 tablas, ver `Backend/database/reference/`); el SQL adjunto no debe aplicarse al modelo vigente.
 - SQL adjunto: `2026-11-03T10-46-00-001_security.sql` (en esta misma carpeta; el texto de abajo lo llama `proposals/001_security.sql`)
 
 ---

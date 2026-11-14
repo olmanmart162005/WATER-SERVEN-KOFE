@@ -1,9 +1,13 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
 import { readFile } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
-import {demoPassword} from "./fixtures"
+import {demoPassword, irA} from "./fixtures"
 
 const apiBase = "http://localhost:3101"
+async function opcion(page: Page, nombre: string, item: string) {
+  await page.getByRole("button", { name: `Opciones de ${nombre}`, exact: true }).click()
+  await page.getByRole("menuitem", { name: item, exact: true }).click()
+}
 const unique = () => `Prueba ${randomUUID().slice(0, 8)}`
 const password = demoPassword
 async function signIn(page: Page, user = "demo.admin_a") {
@@ -16,8 +20,8 @@ async function signIn(page: Page, user = "demo.admin_a") {
 }
 async function catalogos(page: Page) {
   await page.getByRole("button", { name: "Entrar a Demo Junta A", exact: true }).click()
-  await page.getByRole("link", { name: "Catálogos", exact: true }).click()
-  await expect(page.getByRole("button", { name: "Nuevo sector", exact: true })).toBeEnabled()
+  await irA(page, "Catálogos", "Sectores")
+  await expect(page.getByRole("button", { name: "Nuevo sector", exact: true }).first()).toBeEnabled()
   await expect(page.getByText("Cargando catálogos…", { exact: true })).toHaveCount(0)
 }
 async function token(request: APIRequestContext) {
@@ -34,7 +38,7 @@ test("V29: sector/calle persisten y un error conserva el formulario para reinten
   const nombre = unique(), calle = unique()
   await signIn(page)
   await catalogos(page)
-  await page.getByRole("button", { name: "Nuevo sector", exact: true }).click()
+  await page.getByRole("button", { name: "Nuevo sector", exact: true }).first().click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Nombre del sector").fill(nombre)
   await page.route("**/juntas/1/sectores", route => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "Fallo de prueba al guardar" } }) }) : route.continue())
@@ -45,8 +49,8 @@ test("V29: sector/calle persisten y un error conserva el formulario para reinten
   await dialog.getByRole("button", { name: "Crear sector", exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("row").filter({ hasText: nombre })).toBeVisible()
-  await page.getByRole("tab", { name: "Calles", exact: true }).click()
-  await page.getByRole("button", { name: "Nueva calle", exact: true }).click()
+  await irA(page, "Catálogos", "Calles")
+  await page.getByRole("button", { name: "Nueva calle", exact: true }).first().click()
   await dialog.getByLabel("Nombre de la calle").fill(calle)
   await expect(dialog.getByRole("button", { name: "Crear calle", exact: true })).toBeDisabled()
   await dialog.getByRole("combobox").click()
@@ -59,7 +63,6 @@ test("V29: sector/calle persisten y un error conserva el formulario para reinten
   await expect(row).toContainText("Inactiva")
   await page.reload()
   await expect(page.getByText("Cargando catálogos…", { exact: true })).toHaveCount(0)
-  await page.getByRole("tab", { name: "Calles", exact: true }).click()
   await expect(page.getByRole("row").filter({ hasText: calle })).toContainText("Inactiva")
 })
 
@@ -68,8 +71,8 @@ test("V29/V30/V31: tipo y tarifa inicial se guardan y una nueva tarifa cierra la
   const year = new Date().getFullYear()
   await signIn(page)
   await catalogos(page)
-  await page.getByRole("tab", { name: "Tipos de tarifa", exact: true }).click()
-  await page.getByRole("button", { name: "Nuevo tipo", exact: true }).click()
+  await irA(page, "Catálogos", "Tipos de tarifa")
+  await page.getByRole("button", { name: "Nuevo tipo", exact: true }).first().click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Nombre", { exact: false }).fill(nombre)
   await dialog.getByRole("switch", { name: "Requiere cisterna", exact: true }).click()
@@ -81,9 +84,9 @@ test("V29/V30/V31: tipo y tarifa inicial se guardan y una nueva tarifa cierra la
   await page.getByRole("row").filter({ hasText: nombre }).getByRole("button", { name: `Editar ${nombre}`, exact: true }).click()
   await expect(dialog.getByRole("switch", { name: "Requiere cisterna", exact: true })).toBeChecked()
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
-  await page.getByRole("tab", { name: "Tarifas", exact: true }).click()
+  await irA(page, "Catálogos", "Tarifas")
   await page.getByRole("radio", { name: new RegExp(nombre) }).click()
-  await page.getByRole("button", { name: "Nueva tarifa", exact: true }).click()
+  await page.getByRole("button", { name: "Nueva tarifa", exact: true }).first().click()
   await dialog.getByLabel("Monto mensual").fill("222.00")
   await dialog.getByLabel("Vigente desde").fill(`${year + 1}-01-01`)
   await dialog.getByRole("button", { name: "Crear tarifa", exact: true }).click()
@@ -91,7 +94,7 @@ test("V29/V30/V31: tipo y tarifa inicial se guardan y una nueva tarifa cierra la
   await expect(page.getByRole("table").getByRole("row").filter({ hasText: "110.50" })).toContainText(`31/12/${year}`)
   await expect(page.getByRole("table").getByRole("row").filter({ hasText: "222.00" })).toContainText("Programada")
   await page.reload()
-  await page.getByRole("tab", { name: "Tipos de tarifa", exact: true }).click()
+  await irA(page, "Catálogos", "Tipos de tarifa")
   await expect(page.getByRole("row").filter({ hasText: nombre })).toContainText("110.50")
 })
 
@@ -104,28 +107,28 @@ test("V29: superadmin crea junta, edita datos/configuracion y cambia estado", as
   await dialog.getByRole("button", { name: "Crear junta", exact: true }).click()
   await expect(dialog).toBeHidden()
   await page.getByLabel("Buscar junta").fill(nombre)
-  await page.getByRole("button", { name: `Editar ${nombre}`, exact: true }).click()
+  await opcion(page, nombre, "Editar datos")
   await dialog.getByLabel("Dirección").fill("Dirección persistida")
   await dialog.getByRole("button", { name: "Guardar cambios", exact: true }).click()
   await expect(dialog).toBeHidden()
-  await page.getByRole("button", { name: `Configurar ${nombre}`, exact: true }).click()
+  await opcion(page, nombre, "Configurar")
   await dialog.getByLabel("Costo de reconexión").fill("230.50")
   await dialog.getByLabel("Día de vencimiento mensual").fill("27")
   await dialog.getByRole("button", { name: "Guardar configuración", exact: true }).click()
   await expect(dialog).toBeHidden()
   await page.reload()
   await page.getByLabel("Buscar junta").fill(nombre)
-  await page.getByRole("button", { name: `Editar ${nombre}`, exact: true }).click()
+  await opcion(page, nombre, "Editar datos")
   await expect(dialog.getByLabel("Dirección")).toHaveValue("Dirección persistida")
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
-  await page.getByRole("button", { name: `Configurar ${nombre}`, exact: true }).click()
+  await opcion(page, nombre, "Configurar")
   await expect(dialog.getByLabel("Costo de reconexión")).toHaveValue("230.50")
   await expect(dialog.getByLabel("Multa por inasistencia")).toHaveCount(0)
   await expect(dialog.getByLabel("Reposición de talonario")).toHaveCount(0)
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
-  await page.getByRole("button", { name: `Desactivar ${nombre}`, exact: true }).click()
+  await opcion(page, nombre, "Desactivar junta")
   await expect(page.getByRole("button", { name: `Entrar a ${nombre}`, exact: true })).toBeDisabled()
-  await page.getByRole("button", { name: `Activar ${nombre}`, exact: true }).click()
+  await opcion(page, nombre, "Activar junta")
   await expect(page.getByRole("button", { name: `Entrar a ${nombre}`, exact: true })).toBeEnabled()
 })
 

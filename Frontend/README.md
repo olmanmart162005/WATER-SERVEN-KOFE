@@ -50,6 +50,12 @@ El access token se conserva en memoria y la cookie HttpOnly restaura la sesión 
 
 La selección de junta establece el contexto. Las pantallas de juntas/configuración, catálogos, calendario de distribución y bitácora ya consumen la API, con accesos según permisos y sin datos simulados en esas pantallas. Calendario permite programar/editar/cancelar turnos por fecha y generarlos desde el ciclo DBA; la ejecución real de turnos queda fuera de esta integración. Abonados y pagos también quedan fuera. El [contrato de seguridad](../docs/GUIA_TECNICA.md#seguridad) y la [guía manual](../docs/GUIA_TECNICA.md#pruebas-manuales) describen los flujos disponibles.
 
+## Módulos de Cobros, Finanzas, Tarifas y Servicio (documentación para QA)
+
+Las pantallas de **Cobros** (cargos, emisión masiva, caja, pagos por verificar, morosos), **Finanzas** (cuentas, libro de movimientos, saldos de corte, categorías y mapeo, informes), **Tarifa por conexión** e **Interrupciones y Mantenimientos** se construyen contra un contrato acordado con Backend ([`docs/solicitudes/backend/`](../docs/solicitudes/backend/)). Mientras Backend no publica esos endpoints, **solo en desarrollo** muestran datos de demostración en memoria, con la insignia «Datos de demostración»; nada se envía al servidor y no existen en una compilación de producción (excepción temporal a SPEC V29, tarea T32).
+
+Qué hace cada pantalla, sus flujos, reglas, criterios de aceptación y casos de prueba están en **[`docs/`](docs/README.md)**. Empezá por [Cómo probar](docs/qa/00-como-probar.md).
+
 ## Modelo DBA vigente
 
 Cada cuenta pertenece a una sola junta. Los formularios separan primer/segundo nombre y primer/segundo

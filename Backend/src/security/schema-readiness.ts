@@ -1,4 +1,6 @@
 import type { SqlConnection } from './repository.js';
+import { knownPermissions } from './policy.js';
+export const permissionCatalogError='catálogo de permisos no cargado: aplique el script 018 del DBA';
 export async function inspectSecuritySchema(connection: SqlConnection) {
   const expected: Record<string, string[]> = {
     usuarios: ['usuario_id','junta_id','usuario','correo','contrasena_hash','primer_nombre','primer_apellido','estado','debe_cambiar_password','auth_version'],
@@ -26,5 +28,7 @@ export async function inspectSecuritySchema(connection: SqlConnection) {
   if (!exclusions.some(c => c.name === 'ex_tarifas_sin_traslape')) pending.push('ex_tarifas_sin_traslape');
   const routines=(await connection.query<{exists:boolean}>("SELECT to_regprocedure('public.sp_distribucion_generar(integer,date,date)') IS NOT NULL AS exists",[])).rows;
   if(!routines[0]?.exists)pending.push('sp_distribucion_generar(integer,date,date)');
+  const catalog=(await connection.query<{code:string}>('SELECT codigo AS code FROM public.permisos ORDER BY codigo')).rows.map(row => row.code);
+  if (catalog.length!==knownPermissions.length || catalog.some(code => !(knownPermissions as readonly string[]).includes(code))) throw new Error(permissionCatalogError);
   return { ready: pending.length === 0, pending };
 }

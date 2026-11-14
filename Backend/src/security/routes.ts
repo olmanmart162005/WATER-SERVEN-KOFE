@@ -1,3 +1,4 @@
+import { registerOperacion } from '../modules/operacion/index.js';
 import { registerSprint1 } from '../modules/juntas/integrated.routes.js';
 import { registerFinanzasRoutes } from '../modules/finanzas/finanzas.routes.js';
 import cookie from '@fastify/cookie';
@@ -14,13 +15,14 @@ export type SecurityRuntime = {
   allowedOrigins: string[]; rateLimitMax?: number;
 };
 const id = z.coerce.number().int().positive().max(2147483647);
+const dni = z.string().trim().regex(/^\d{13}$/, "El DNI debe contener 13 dígitos");
 const password = z.string().min(12).max(128);
 const uniqueIds = z.array(z.number().int().positive().max(2147483647)).max(100)
   .refine((ids) => new Set(ids).size === ids.length, 'No se permiten identificadores repetidos');
 const message = z.object({ message: z.string() });
 const nameFields = { firstName: z.string().trim().min(1).max(150), middleName: z.string().trim().max(150).nullable().optional(), lastName: z.string().trim().min(1).max(150), secondLastName: z.string().trim().max(150).nullable().optional() };
 const user = z.object({
-  ...nameFields, juntaId: z.number(),
+  ...nameFields, dni: z.string(), juntaId: z.number(),
   id: z.number(), username: z.string(), email: z.string(), name: z.string(),
   active: z.boolean(), superadmin: z.boolean(), mustChangePassword: z.boolean(),
 });
@@ -36,7 +38,7 @@ const memberParams = z.object({ juntaId: id, usuarioId: id });
 const bearerSecurity = [{ bearerAuth: [] }];
 const cookieName = 'water7_refresh';
 
-export async function registerSecurity(app: FastifyInstance, runtime: SecurityRuntime) {
+export async function registerSecurity(app: FastifyInstance, runtime: SecurityRuntime, apiPrefix = '') {
   await app.register(cookie);
   await app.register(rateLimit, {
     global: false,
@@ -54,10 +56,11 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
     if (!header || !/^Bearer [^\s]+$/.test(header)) throw new AppError('UNAUTHORIZED', 'Se requiere un token de acceso');
     return { ...await service.identity(header.slice(7)), ip: request.ip };
   };
-  const clear = (reply: FastifyReply) => reply.clearCookie(cookieName, { path: '/auth', httpOnly: true, secure: runtime.secureCookie, sameSite: runtime.sameSite });
+  const cookiePath = `${apiPrefix}/auth`;
+  const clear = (reply: FastifyReply) => reply.clearCookie(cookieName, { path: cookiePath, httpOnly: true, secure: runtime.secureCookie, sameSite: runtime.sameSite });
   const sessionReply = (reply: FastifyReply, session: Awaited<ReturnType<SecurityService['login']>>) => {
     reply.setCookie(cookieName, session.refreshToken, {
-      path: '/auth', httpOnly: true, secure: runtime.secureCookie,
+      path: cookiePath, httpOnly: true, secure: runtime.secureCookie,
       sameSite: runtime.sameSite, maxAge: service.settings.sessionSeconds,
     });
     const { refreshToken: _private, ...body } = session;
@@ -133,10 +136,14 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
         querystring: z.object({ limit: z.coerce.number().int().min(1).max(100).default(25), offset: z.coerce.number().int().min(0).max(1_000_000).default(0) }),
         response: { 200: z.array(user.extend({ roleIds: z.array(z.number()) })), ...errors } },
     }, async (request) => service.listUsers(await identity(request), request.params.juntaId, request.query.limit, request.query.offset));
+    api.get('/juntas/:juntaId/usuarios/:usuarioId', {
+      schema: { tags: ['Usuarios'], summary: 'Detalle de una cuenta de la junta', security: bearerSecurity, params: memberParams,
+        response: { 200: user.extend({ roleIds: z.array(z.number()) }), ...errors } },
+    }, async (request) => service.getJuntaUser(await identity(request), request.params.juntaId, request.params.usuarioId));
     api.post('/juntas/:juntaId/usuarios', {
       schema: { tags: ['Usuarios'], summary: 'Crear cuenta en esta junta con contraseña temporal', security: bearerSecurity, params: juntaParams,
         body: z.strictObject({ username: z.string().trim().regex(/^[A-Za-z0-9_.-]{3,50}$/), email: z.email().max(120), ...nameFields,
-          password, roleIds: uniqueIds.refine((ids) => ids.length > 0, 'Debe asignar al menos un rol') }), response: { 201: user, ...errors } },
+          dni, password, roleIds: uniqueIds.refine((ids) => ids.length > 0, 'Debe asignar al menos un rol') }), response: { 201: user, ...errors } },
     }, async (request, reply) => reply.code(201).send(await service.createUser(await identity(request), request.params.juntaId, request.body)));
     api.patch('/juntas/:juntaId/usuarios/:usuarioId/estado', {
       schema: { tags: ['Usuarios'], summary: 'Activar/desactivar la cuenta de la junta', security: bearerSecurity, params: memberParams,
@@ -144,6 +151,14 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
     }, async (request) => {
       await service.setAccountState(await identity(request), request.params.juntaId, request.params.usuarioId, request.body.active);
       return { message: 'Estado de cuenta actualizado' };
+    });
+    api.post('/juntas/:juntaId/usuarios/:usuarioId/reset-password', {
+      config: authLimit,
+      schema: { tags: ['Usuarios'], summary: 'Asignar contraseña temporal; la cuenta debe cambiarla al ingresar', security: bearerSecurity, params: memberParams,
+        body: z.strictObject({ password }), response: { 200: message, ...errors } },
+    }, async (request) => {
+      await service.resetJuntaUserPassword(await identity(request), request.params.juntaId, request.params.usuarioId, request.body.password);
+      return { message: 'Contraseña temporal asignada. La cuenta deberá cambiarla al ingresar.' };
     });
     api.put('/juntas/:juntaId/usuarios/:usuarioId/roles', {
       schema: { tags: ['Usuarios'], summary: 'Reemplazar roles de una cuenta de esta junta', security: bearerSecurity,
@@ -165,10 +180,24 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
       schema: { tags: ['Roles'], summary: 'Superadmin: editar nombre y descripción del rol', security: bearerSecurity, params: z.object({ rolId: id }), body: roleInput,
         response: { 200: z.object({ id: z.number() }), ...errors } },
     }, async (request) => service.saveRole(await identity(request), request.body, request.params.rolId));
+    api.patch('/roles/:rolId/estado', {
+      schema: { tags: ['Roles'], summary: 'Superadmin: activar o desactivar un rol', security: bearerSecurity, params: z.object({ rolId: id }),
+        body: z.strictObject({ active: z.boolean() }), response: { 200: message, ...errors } },
+    }, async (request) => {
+      await service.setRoleState(await identity(request), request.params.rolId, request.body.active);
+      return { message: 'Estado del rol actualizado' };
+    });
     api.get('/permisos', {
       schema: { tags: ['Roles'], summary: 'Superadmin: política de permisos de solo lectura', security: bearerSecurity,
         response: { 200: z.array(z.object({ id: z.number(), code: z.string(), description: z.string().nullable() })), ...errors } },
     }, async (request) => service.permissions(await identity(request)));
+    api.put('/roles/:rolId/permisos', {
+      schema:{tags:['Roles'],summary:'Reemplazar permisos sin escalada; invalida sesiones del rol',security:bearerSecurity,
+        params:z.strictObject({rolId:id}),body:z.strictObject({permisos:z.array(z.string().regex(/^[a-z]+\.[a-z_]+$/)).max(29)}),response:{200:message,...errors}},
+    },async request => {
+      await service.setRolePermissions(await identity(request),request.params.rolId,request.body.permisos);
+      return {message:'Permisos actualizados. Los usuarios con este rol deberán iniciar sesión de nuevo'};
+    });
     api.get('/usuarios', {
       schema: { tags: ['Usuarios'], summary: 'Superadmin: cuentas globales', security: bearerSecurity,
         querystring: z.object({ limit: z.coerce.number().int().min(1).max(100).default(25), offset: z.coerce.number().int().min(0).max(1_000_000).default(0) }),
@@ -177,17 +206,19 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
     api.patch('/usuarios/:usuarioId', {
       schema: { tags: ['Usuarios'], summary: 'Superadmin: editar cuenta global y revocar sus sesiones', security: bearerSecurity, params: z.object({ usuarioId: id }),
         body: z.strictObject({ username: z.string().trim().regex(/^[A-Za-z0-9_.-]{3,50}$/).optional(), email: z.email().max(120).optional(),
-          firstName: nameFields.firstName.optional(), middleName: nameFields.middleName, lastName: nameFields.lastName.optional(), secondLastName: nameFields.secondLastName, active: z.boolean().optional() })
+          dni: dni.optional(), firstName: nameFields.firstName.optional(), middleName: nameFields.middleName, lastName: nameFields.lastName.optional(), secondLastName: nameFields.secondLastName, active: z.boolean().optional() })
           .refine((body) => Object.keys(body).length > 0, 'Debe indicar al menos un cambio'), response: { 200: user, ...errors } },
     }, async (request) => service.updateAccount(await identity(request), request.params.usuarioId, request.body));
     api.patch('/juntas/:juntaId/usuarios/:usuarioId', {
       schema: { tags: ['Usuarios'], summary: 'Editar cuenta de la junta y revocar sus sesiones', security: bearerSecurity, params: memberParams,
         body: z.strictObject({ username: z.string().trim().regex(/^[A-Za-z0-9_.-]{3,50}$/).optional(), email: z.email().max(120).optional(),
-          firstName: nameFields.firstName.optional(), middleName: nameFields.middleName, lastName: nameFields.lastName.optional(), secondLastName: nameFields.secondLastName, active: z.boolean().optional() })
+          dni: dni.optional(), firstName: nameFields.firstName.optional(), middleName: nameFields.middleName, lastName: nameFields.lastName.optional(), secondLastName: nameFields.secondLastName, active: z.boolean().optional() })
           .refine((body) => Object.keys(body).length > 0, 'Debe indicar al menos un cambio'), response: { 200: user, ...errors } },
     }, async (request) => service.updateJuntaUser(await identity(request), request.params.juntaId, request.params.usuarioId, request.body));
   };
-  await app.register(routes);
-  await registerSprint1(app, service);
-  await registerFinanzasRoutes(app, service);
+await app.register(routes);
+await registerSprint1(app, service);
+await registerOperacion(app, service);
+await registerFinanzasRoutes(app, service);
 }
+  }
