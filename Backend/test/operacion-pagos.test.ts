@@ -15,6 +15,24 @@ async function conDeuda(admin: string, periodos: string[] = ['2026-01-01', '2026
 }
 const cargos = async (admin: string, conexionId: number) => (await f.req('GET', `/juntas/1/cargos?conexionId=${conexionId}`, admin)).json().items as { estado: string; saldo: string; pagado: string }[];
 
+it('E5: pendientes filtra en servidor y resume numeric antes de paginar, con aislamiento y validación',async()=>{
+  const admin=await f.token(),conexionId=await conDeuda(admin);
+  await f.db.exec("INSERT INTO cuentas_bancarias(junta_id,tipo,banco,numero_cuenta,alias) VALUES(1,'corriente','Banco','001','Banco de prueba')");
+  for(const [metodo,fecha,referenciaComprobante,monto] of [['deposito','2026-01-10','BUSCAR-A','10.10'],['deposito','2026-01-11','BUSCAR-B','20.20'],['transferencia','2026-02-01','BUSCAR-C','30.30']] as const){
+    await f.req('POST','/juntas/1/pagos',admin,{conexionId,metodo,fecha,referenciaComprobante,monto},201);
+  }
+  const url='/juntas/1/pagos/por-verificar?q=buscar&desde=2026-01-01&hasta=2026-01-31&metodo=deposito&limit=1';
+  const first=(await f.req('GET',url,admin)).json();
+  expect(first.total).toBe(2);expect(first.items).toHaveLength(1);
+  expect(first.resumen).toMatchObject({cantidad:2,total:'30.30',depositos:{cantidad:2,total:'30.30'},transferencias:{cantidad:0,total:'0.00'}});
+  const second=(await f.req('GET',url+'&offset=1',admin)).json();expect(second.items[0].pagoId).not.toBe(first.items[0].pagoId);expect(second.resumen).toEqual(first.resumen);
+  const outside=(await f.req('GET',url+'&offset=99',admin)).json();expect(outside.items).toEqual([]);expect(outside.total).toBe(2);expect(outside.resumen).toEqual(first.resumen);
+  const empty=(await f.req('GET','/juntas/2/pagos/por-verificar',await f.token('demo.root'))).json();expect(empty.resumen).toMatchObject({cantidad:0,total:'0.00'});
+  await f.req('GET',url,await f.token('demo.tesorero'),undefined,403);
+  await f.req('GET','/juntas/2/pagos/por-verificar',admin,undefined,403);
+  for(const query of ['limit=101','offset=-1','metodo=bitcoin','desde=2026-02-30','desde=2026-02-01&hasta=2026-01-01','q='])await f.req('GET','/juntas/1/pagos/por-verificar?'+query,admin,undefined,400);
+});
+
 it('registra un pago parcial: aplica al cargo más viejo, deja parcial, genera recibo y detalle', async () => {
   const admin = await f.token();
   const conexionId = await conDeuda(admin);

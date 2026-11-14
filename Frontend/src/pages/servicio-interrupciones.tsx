@@ -1,6 +1,6 @@
 import * as React from "react"
 import { BellOffIcon, CalendarClockIcon, PencilIcon, PlusIcon, RotateCcwIcon, SquareCheckBigIcon, ZapOffIcon } from "lucide-react"
-import { toast } from "sonner"
+import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
@@ -73,9 +73,9 @@ export default function ServicioInterrupcionesPage() {
         }),
       })
       if (lista.esDemo) avisarDemo()
-      else toast.success("Interrupción finalizada")
+      else avisarExito("Interrupción finalizada")
     } catch (razon) {
-      toast.error((razon as Error).message)
+      avisarError("No se pudo finalizar la interrupción", razon)
     } finally {
       setOcupada(null)
     }

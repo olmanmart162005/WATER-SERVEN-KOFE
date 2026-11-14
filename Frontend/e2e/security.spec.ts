@@ -1,7 +1,7 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
 import { readFile, readdir } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
-import {demoPassword,demoDirectory} from "./fixtures"
+import { demoPassword, demoDirectory, aviso, irA } from "./fixtures"
 
 const apiBase = "http://localhost:3101"
 const origin = "http://localhost:5184"
@@ -35,7 +35,7 @@ async function createAccount(request: APIRequestContext) {
   const token = await apiLogin(request)
   const username = unique()
   const response = await request.post(`${apiBase}/juntas/1/usuarios`, { headers: { Authorization: `Bearer ${token}`, Origin: origin },
-    data: { username, email: `${username}@example.test`, firstName: username, lastName: "Prueba", password: temporary, roleIds: [3] } })
+    data: { dni: String(8100000000000n+BigInt(Date.now()%100000000000)), username, email: `${username}@example.test`, firstName: username, lastName: "Prueba", password: temporary, roleIds: [3] } })
   expect(response.status()).toBe(201)
   return { ...(await response.json()), username, email: `${username}@example.test` } as { id: number; username: string; email: string }
 }
@@ -49,7 +49,8 @@ test("V13: protege rutas anónimas y muestra credenciales incorrectas sin navega
   await expect(page.getByRole("alert").filter({ hasText: "Credenciales inválidas" })).toContainText("Credenciales inválidas")
   await expect(page).toHaveURL(/\/login$/)
   await page.goto("/registro")
-  await expect(page.getByText("Las cuentas son creadas por un administrador de tu junta.")).toBeVisible()
+  await expect(page).toHaveURL(/\/registro$/)
+  await expect(page.getByRole("heading",{name:"Solicitar registro de junta",exact:true})).toBeVisible()
 })
 
 test("V13: login real, recarga con cookie y logout efectivo", async ({ page }) => {
@@ -104,6 +105,7 @@ test("V15/V21: crea cuenta, conserva errores de red y exige cambiar contraseña 
   await page.getByLabel("Primer nombre", { exact: true }).fill("Persona")
   await page.getByLabel("Primer apellido", { exact: true }).fill("Prueba")
   await page.getByLabel("Correo", { exact: true }).fill(`${username}@example.test`)
+  await page.getByLabel("DNI", { exact: true }).fill(String(8200000000000n+BigInt(Date.now()%100000000000)))
   await page.getByLabel("Nombre de usuario", { exact: true }).fill(username)
   await page.getByRole("checkbox", { name: "Tesorero demo", exact: true }).check()
   await page.getByLabel("Contraseña temporal", { exact: true }).fill(temporary)
@@ -122,7 +124,7 @@ test("V15/V21: crea cuenta, conserva errores de red y exige cambiar contraseña 
     await page.getByRole("button", { name: "Registrar usuario", exact: true }).click()
     // La confirmación y la carga de la tabla comparten role=status deliberadamente.
     await expect(page.getByRole("status").filter({ hasText: "Cargando usuarios…" })).toBeVisible()
-    await expect(page.getByRole("status").filter({ hasText: "Usuario registrado" })).toContainText("Usuario registrado")
+    await expect(aviso(page,"Usuario registrado")).toContainText("Usuario registrado")
   } finally {
     releaseReload()
   }
@@ -181,7 +183,7 @@ test("V15: perfil guarda el nombre en la API y lo conserva al recargar", async (
     await page.goto("/mi-perfil")
     await page.getByLabel("Primer nombre", { exact: true }).fill(changedName)
     await page.getByRole("button", { name: "Guardar datos", exact: true }).click()
-    await expect(page.getByRole("status").filter({ hasText: "Nombre actualizado" })).toHaveText("Nombre actualizado")
+    await expect(aviso(page,"Nombre actualizado")).toContainText("Nombre actualizado")
     await page.reload()
     await expect(page.getByLabel("Primer nombre", { exact: true })).toHaveValue(changedName)
   } finally {
@@ -197,7 +199,7 @@ test("V23/V24: superadmin crea un rol de su junta sin privilegios implícitos", 
   await page.getByLabel("Código del rol",{exact:true}).fill(code)
   await page.getByLabel("Nombre del rol",{exact:true}).fill(name)
   await page.getByRole("button",{name:"Guardar rol",exact:true}).click()
-  await expect(page.getByRole("status").filter({hasText:"Rol guardado"})).toHaveText("Rol guardado")
+  await expect(aviso(page,"Rol guardado")).toContainText("Rol guardado")
   await expect(page.getByRole("row").filter({hasText:code})).toContainText("Sin administración de usuarios")
   await page.reload()
   await expect(page.getByRole("row").filter({hasText:code})).toBeVisible()
@@ -242,7 +244,7 @@ test("V15: administra roles, estado y datos de cuentas de una junta", async ({ p
   await page.getByRole("button", { name: `Acciones de ${account.username}`, exact: true }).click()
   await page.getByRole("menuitem", { name: "Desactivar acceso", exact: true }).click()
   await expect(page.getByRole("row").filter({ hasText: account.email })).toContainText("Inactiva")
-  await page.getByRole("tab", { name: "Todas las cuentas", exact: true }).click()
+  await irA(page, "Usuarios", "Todas las cuentas")
   await expect(page.getByText("Cargando usuarios…")).toHaveCount(0)
   while (!(await page.getByRole("row").filter({ hasText: account.email }).count())) {
     await page.getByRole("button", { name: "Siguiente", exact: true }).click()

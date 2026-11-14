@@ -1,6 +1,6 @@
 import * as React from "react"
 import { ArrowDownLeftIcon, ArrowUpRightIcon, PencilIcon, PlusIcon, PowerIcon, SaveIcon, TagsIcon } from "lucide-react"
-import { toast } from "sonner"
+import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { Buscador, Indicador } from "@/components/cobros/bloques"
@@ -64,9 +64,9 @@ export default function FinanzasCategoriasPage() {
         demo: (estado) => demoOpsFinanzas!.estadoCategoria(estado, c.categoriaId, activa),
       })
       if (categorias.esDemo) avisarDemo()
-      else toast.success(activa ? "Categoría activada" : "Categoría desactivada")
+      else avisarExito(activa ? "Categoría activada" : "Categoría desactivada")
     } catch (razon) {
-      toast.error((razon as Error).message)
+      avisarError("No se pudo cambiar la categoría", razon)
     } finally {
       setOcupada(null)
     }
@@ -86,9 +86,9 @@ export default function FinanzasCategoriasPage() {
       }
       setEleccion({})
       if (mapeo.esDemo) avisarDemo()
-      else toast.success("Mapeo guardado")
+      else avisarExito("Mapeo guardado")
     } catch (razon) {
-      toast.error((razon as Error).message)
+      avisarError("No se pudo guardar el mapeo", razon)
     } finally {
       setGuardando(false)
     }

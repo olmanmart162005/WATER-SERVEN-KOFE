@@ -1,0 +1,52 @@
+import { is, SQL } from 'drizzle-orm';
+import { getTableConfig, PgDialect, PgTable } from 'drizzle-orm/pg-core';
+import { readFile } from 'node:fs/promises';
+import * as schema from '../src/db/generated-development/schema.js';
+import type { DevelopmentDatabase } from './development-fixture.js';
+
+/** Completa exclusivamente la base desechable desde la referencia introspectada, sin reescribirla. */
+export async function restoreDevelopmentMetadata(db: DevelopmentDatabase, ddl: string) {
+  const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+  const dialect = new PgDialect();
+  for (const table of Object.values(schema)) {
+    if (!is(table, PgTable)) continue;
+    const config = getTableConfig(table);
+    const present = ddl.includes(`CREATE TABLE "${config.name}"`);
+    const existing = present ? (await db.query<{ column_name: string;is_nullable:string }>(
+      "SELECT column_name,is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name=$1", [config.name])).rows : [];
+    const fields = config.columns.map(column => {
+      let field = `${quote(column.name)} ${column.getSQLType()}`;
+      if (column.generatedIdentity) field += ' GENERATED ALWAYS AS IDENTITY';
+      else if (column.default !== undefined) {
+        const value = is(column.default, SQL) ? dialect.sqlToQuery(column.default).sql
+          : typeof column.default === 'string' ? `'${column.default.replaceAll("'", "''")}'` : String(column.default);
+        field += ` DEFAULT ${value}`;
+      }
+      if (column.primary) field += ' PRIMARY KEY';
+      if (column.notNull) field += ' NOT NULL';
+      return field;
+    });
+    if (present) {
+      for (const [index, column] of config.columns.entries()) {
+        if (!existing.some(item => item.column_name === column.name)) await db.exec(`ALTER TABLE public.${quote(config.name)} ADD COLUMN ${fields[index]}`);
+        else if(column.notNull&&existing.some(item=>item.column_name===column.name&&item.is_nullable==='YES')) await db.exec(`ALTER TABLE public.${quote(config.name)} ALTER COLUMN ${quote(column.name)} SET NOT NULL`);
+      }
+    } else {
+      for (const key of config.primaryKeys) fields.push(`CONSTRAINT ${quote(key.getName())} PRIMARY KEY (${key.columns.map(c => quote(c.name)).join(',')})`);
+      for (const key of config.uniqueConstraints) fields.push(`CONSTRAINT ${quote(key.getName() ?? `${config.name}_${key.columns.map(c => c.name).join("_")}_unique`)} UNIQUE (${key.columns.map(c => quote(c.name)).join(',')})`);
+      for (const key of config.foreignKeys) {
+        const reference = key.reference();
+        fields.push(`CONSTRAINT ${quote(key.getName())} FOREIGN KEY (${reference.columns.map(c => quote(c.name)).join(',')}) REFERENCES public.${quote(getTableConfig(reference.foreignTable).name)} (${reference.foreignColumns.map(c => quote(c.name)).join(',')}) ON DELETE ${key.onDelete ?? 'no action'}`);
+      }
+      await db.exec(`CREATE TABLE public.${quote(config.name)} (${fields.join(',')})`);
+    }
+    const constraints = (await db.query<{ conname: string }>('SELECT conname FROM pg_constraint WHERE conrelid=$1::regclass', [`public.${config.name}`])).rows;
+    for (const check of config.checks) {
+      if (!constraints.some(item => item.conname === check.name)) {
+        await db.exec(`ALTER TABLE public.${quote(config.name)} ADD CONSTRAINT ${quote(check.name)} CHECK (${dialect.sqlToQuery(check.value).sql})`);
+      }
+    }
+  }
+  const catalog = JSON.parse(await readFile(new URL('../src/db/generated-development/catalog-constraints.json', import.meta.url), 'utf8'));
+  for (const index of catalog.indexes) await db.exec(index.definition.replace(/CREATE (UNIQUE )?INDEX /, 'CREATE $1INDEX IF NOT EXISTS '));
+}

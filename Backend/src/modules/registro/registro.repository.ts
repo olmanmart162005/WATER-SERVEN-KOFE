@@ -8,20 +8,21 @@ const filters = `WHERE ($1::text IS NULL OR s.estado=$1) AND ($2::text IS NULL O
 export class RegistroRepository {
   constructor(private readonly connection: SqlConnection) {}
   async lockApprovals() { await this.connection.query("SELECT pg_advisory_xact_lock(hashtext('registro_juntas_aprobacion'))"); }
-  async conflicts(solicitud: Solicitud) {
-    const exists=(await this.connection.query<{ correo: boolean; nombre: boolean }>(`SELECT
+  async conflicts(solicitud: Solicitud,dni: string) {
+    const exists=(await this.connection.query<{ correo: boolean; nombre: boolean; dni: boolean }>(`SELECT
       EXISTS(SELECT 1 FROM public.usuarios WHERE lower(btrim(correo))=lower($1::text)) AS correo,
-      EXISTS(SELECT 1 FROM public.juntas WHERE lower(btrim(nombre))=lower($2::text)) AS nombre`,[solicitud.solicitante.correo,solicitud.junta.nombre])).rows[0]!;
+      EXISTS(SELECT 1 FROM public.juntas WHERE lower(btrim(nombre))=lower($2::text)) AS nombre, EXISTS(SELECT 1 FROM public.usuarios WHERE dni=$3) AS dni`,[solicitud.solicitante.correo,solicitud.junta.nombre,dni])).rows[0]!;
     return exists;
   }
   async createRole(juntaId: number) {
-    return (await this.connection.query<{ id: number }>("INSERT INTO public.roles(junta_id,codigo,nombre) VALUES($1,$2,'Administrador') RETURNING rol_id AS id",[juntaId,`admin_j${juntaId}`])).rows[0]!.id;
+    await this.connection.query("SELECT public.sp_crear_roles_junta($1)",[juntaId]);
+    return (await this.connection.query<{ id: number }>("SELECT rol_id AS id FROM public.roles WHERE junta_id=$1 AND codigo=$2",[juntaId,`admin_j${juntaId}`])).rows[0]!.id;
   }
-  async createUser(solicitud: Solicitud,juntaId: number,username: string,hash: string,roleId: number) {
+  async createUser(solicitud: Solicitud,juntaId: number,username: string,hash: string,roleId: number,dni: string) {
     const person=solicitud.solicitante;
     const id=(await this.connection.query<{ id: number }>(`INSERT INTO public.usuarios
-      (usuario,correo,junta_id,primer_nombre,segundo_nombre,primer_apellido,segundo_apellido,contrasena_hash,debe_cambiar_password)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,true) RETURNING usuario_id AS id`,[username,person.correo,juntaId,person.primerNombre,person.segundoNombre,person.primerApellido,person.segundoApellido,hash])).rows[0]!.id;
+      (usuario,correo,junta_id,primer_nombre,segundo_nombre,primer_apellido,segundo_apellido,contrasena_hash,debe_cambiar_password,dni)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,true,$9) RETURNING usuario_id AS id`,[username,person.correo,juntaId,person.primerNombre,person.segundoNombre,person.primerApellido,person.segundoApellido,hash,dni])).rows[0]!.id;
     await this.connection.query('INSERT INTO public.usuarios_roles(usuario_id,junta_id,rol_id) VALUES($1,$2,$3)',[id,juntaId,roleId]);
     return id;
   }

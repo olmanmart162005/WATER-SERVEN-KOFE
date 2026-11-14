@@ -32,13 +32,13 @@ it('A2: previa equivale a generar con edad, vigencia, alta, repetición y anulad
   await adelantarAlta(f.db, first.conexionId);
   await f.req('POST', '/juntas/1/mensualidades/generar', access, { periodo: '2026-01-01' });
   for (const [codigo, fechaNacimiento] of [['NEW', null], ['TER', '1950-01-01']] as const) {
-    const connection = await conexionActiva(f, access, ids, { abonado: { dni: null, fechaNacimiento }, conexion: { codigo } });
+    const connection = await conexionActiva(f, access, ids, { abonado: { fechaNacimiento }, conexion: { codigo } });
     await adelantarAlta(f.db, connection.conexionId);
   }
   await f.db.exec("INSERT INTO tipos_tarifa(junta_id,codigo,nombre,requiere_cisterna) VALUES(1,'CIS','Cisterna',true)");
-  const missing = await conexionActiva(f, access, ids, { abonado: { dni: null }, conexion: { codigo: 'SIN', tieneCisterna: true } });
+  const missing = await conexionActiva(f, access, ids, { abonado: {}, conexion: { codigo: 'SIN', tieneCisterna: true } });
   await adelantarAlta(f.db, missing.conexionId);
-  await conexionActiva(f, access, ids, { abonado: { dni: null }, conexion: { codigo: 'ALTA' } });
+  await conexionActiva(f, access, ids, { abonado: {}, conexion: { codigo: 'ALTA' } });
   const before = (await f.db.query('SELECT count(*)::int AS n FROM bitacora')).rows;
   const preview = (await f.req('GET', '/juntas/1/mensualidades/previa?periodo=2026-01-17', access)).json();
   expect(preview.resumen).toEqual({ periodo: '2026-01-01', conexionesActivas: 4, porCrear: 2, yaExistentes: 1, sinTarifa: 1, montoEstimado: '225.00' });
@@ -64,9 +64,9 @@ it('A3: pagos por verificar usa la vista por junta, orden antiguo primero y tota
   const pago = (await f.req('POST', '/juntas/1/pagos', access, { conexionId, monto: '25.00', metodo: 'transferencia', referenciaComprobante: 'TEST', fecha: '2026-01-02' }, 201)).json();
   const result = (await f.req('GET', '/juntas/1/pagos/por-verificar', access)).json();
   expect(result).toMatchObject({ total: 1, items: [{ pagoId: pago.pagoId, conexion: 'C-001', total: '25.00', fechaPago: '2026-01-02' }] });
-  expect((await f.req('GET', '/juntas/1/pagos/por-verificar?offset=99', access)).json()).toEqual({ items: [], total: 1 });
+  expect((await f.req('GET', '/juntas/1/pagos/por-verificar?offset=99', access)).json()).toEqual({ items: [], total: 1,resumen:{cantidad:1,total:'25.00',depositos:{cantidad:0,total:'0.00'},transferencias:{cantidad:1,total:'25.00'}} });
   await f.req('POST', `/juntas/1/pagos/${pago.pagoId}/verificacion`, access, { aprobado: true });
-  expect((await f.req('GET', '/juntas/1/pagos/por-verificar', access)).json()).toEqual({ items: [], total: 0 });
+  expect((await f.req('GET', '/juntas/1/pagos/por-verificar', access)).json()).toEqual({ items: [], total: 0,resumen:{cantidad:0,total:'0.00',depositos:{cantidad:0,total:'0.00'},transferencias:{cantidad:0,total:'0.00'}} });
 });
 
 it('A5: caja busca por DNI parcial sin exponerlo y devuelve tarifa y deuda textuales', async () => {

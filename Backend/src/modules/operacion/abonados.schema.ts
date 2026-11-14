@@ -5,8 +5,8 @@ const required = (max: number) => z.string().trim().min(1).max(max);
 export const createAbonadoSchema = z.strictObject({
   primerNombre: required(150), segundoNombre: optionalText(150),
   primerApellido: required(150), segundoApellido: optionalText(150),
-  dni: z.string().regex(/^[0-9]{13}$/, 'El DNI debe tener 13 dígitos').nullable().optional(),
-  telefono: optionalText(20), correo: z.email().max(120).nullable().optional(),
+  dni: z.string().trim().regex(/^[0-9]{13}$/, 'El DNI debe tener 13 dígitos'),
+  telefono: optionalText(20), correo: z.string().trim().pipe(z.email().max(120)).transform(value=>value.toLowerCase()),
   fechaNacimiento: isoDate.nullable().optional(), tipoTarifaId: idSchema,
 });
 export const updateAbonadoSchema = createAbonadoSchema.partial().refine((value) => Object.keys(value).length > 0, 'Indique al menos un cambio');
@@ -29,4 +29,4 @@ export type AbonadoQuery = z.infer<typeof abonadoQuerySchema>;
 export type Abonado = z.infer<typeof abonadoResponse>;
 export type AbonadoConexion = z.infer<typeof abonadoDetalleResponse>['conexiones'][number];
 
-export const abonadosListaResponse = z.strictObject({ items: z.array(abonadoResponse), total: z.number().int().nonnegative() });
+export const abonadosListaResponse = z.strictObject({ items: z.array(abonadoResponse.extend({ conexiones: z.number().int().nonnegative() })), total: z.number().int().nonnegative() });

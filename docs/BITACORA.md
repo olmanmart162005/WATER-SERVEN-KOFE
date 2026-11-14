@@ -1,5 +1,141 @@
 # Bitácora
 
+### 2026-11-14 · Frontend (QA) · Pruebas E2E ajustadas al rediseño y dos funciones restauradas
+- Qué cambió: tras fusionar el rediseño de Frontend (PR #17: menú con grupos, catálogos por ruta, calendario en cuadrícula, avisos con `sileo`, hora en formato 12 h) se ajustaron las pruebas E2E de catálogos, juntas, calendario, usuarios, roles, historial, registro y avisos; nuevo asistente `aviso()` y `irA()` en `Frontend/e2e/fixtures.ts`. Se restauraron dos funciones que el rediseño había dejado inaccesibles: el botón «Nuevo usuario» de la página de usuarios y la vista «Todas las cuentas» del superadmin (ruta `/usuarios/cuentas` y entrada de menú).
+- Por qué / quién lo pidió: coordinación Backend, para que el PR de `develop` a `main` pase el CI. Cambios de producto mínimos y solo para recuperar funciones existentes (V5, V15, V24); se avisa a quien hizo el rediseño.
+- Archivos: Frontend/e2e/{abonados-conexiones,acerca,calendario,fixtures,operaciones,roles-permisos,security}.spec.ts|ts; Frontend/src/{App.tsx,components/app-sidebar.tsx,pages/usuarios.tsx}.
+- Verificación: lint y build correctos; suite E2E completa con CI=true: 80 aprobadas (9,8 min).
+- Bloqueos / solicitudes abiertas: CI remoto y QA pendientes; las «Invitaciones» siguen solo en desarrollo hasta que Backend publique su API.
+
+### 2026-11-13 - Backend y Frontend - E6 identidad obligatoria de Abonados y cierre de revision
+- Pedido: responsable mediante seccion E6 incorporada al plan vigente, ejecutada despues de E5. DNI de 13 digitos y correo obligatorios al alta; PATCH conserva al omitir y rechaza nulos/vacios. Correo normalizado, conflicto seguro por junta y respuesta DNI enmascarada. El fixture reproduce NOT NULL de la referencia existente sin regenerarla. Formulario, datos sinteticos unicos y E2E de Abonados/Conexiones/Cobros/Tarifa adaptados; demo incluye correo.
+- Verificacion: rojo de alta sin DNI (201 en vez de 400), verde para faltantes/formato/nulos/duplicados/normalizacion/aislamiento/mascara y NOT NULL. Backend 307 aprobadas, 8 omisiones previstas, 50,71 s; tipos/build Backend y lint/build Frontend correctos; tipos estrictos E2E correctos. Campana enfocada 38/39 identifica fallo real de edicion; corregido, enfocados finales 4/4 en 32,3 s. Edicion de telefono/correo sin enviar DNI preserva valor original en BD. Suite completa final ampliada pendiente de registrar.
+- Revision independiente E1-E5: dos P1 reproducidos y corregidos: creacion/asignacion de roles existentes mas poderosos (201 antes, 403 despues) y reinicio/cambio de correo de cuentas superiores (200 antes, 403 despues). Guardia compartida acota permisos e identidad administrativa, incluye roles inactivos y conserva edicion equivalente; 306 Backend verdes antes de E6. Revision adicional E6: P2 de envio con esquema de alta al editar, reproducido por dialogo que no cerraba; se usa esquema parcial correcto y se prueba PATCH sin DNI.
+- Desviaciones: E6 se agrego al plan durante la ejecucion; aplicado segun instruccion de continuar con defaults. La API previa entregaba DNI de abonados completo, pese al supuesto del plan; ahora se oculta y el formulario permite correccion opcional. Contratos Backend de otros modulos no declaran estos campos opcionales, por lo que no se editaron. Sin cambios a referencia, SPEC/RULES, dependencias ni servicios. CI remoto y QA pendientes.
+
+
+### 2026-11-13 - Backend y Frontend - E5 pendientes con filtros e indicadores SQL
+- Pedido: responsable, quinta entrega secuencial. GET pagos/por-verificar agrega q, desde, hasta, metodo, limit <=100, offset y resumen monetario textual calculado con numeric antes de paginar, preservando items/total. Pantalla consulta una pagina por respuesta y usa filtros, fechas y paginacion del servidor; descarta estado al cambiar de identidad/junta. Contrato y pruebas actualizados.
+- Verificacion: regresion roja 400 al combinar filtros, verde de filtros/paginacion/resumen/aislamiento/negativos. Tipos y Backend 304 aprobadas, 8 omisiones previstas en 52,93 s. Lint/build Frontend correctos con advertencias previas; E2E CI 2/2 en 21,1 s prueba 12 pagos, limite 8, pagina siguiente, filtro combinado y totales completos sin descarga de todas las paginas.
+- Desviaciones: resumen incluye subtotales de depositos y transferencias para conservar los tres indicadores existentes, todos calculados en SQL. Fixture heredado Frontend/src/lib/demo/consultas.ts agrega el resumen exigido por el tipo; esta pantalla sigue usando exclusivamente la API. StrictMode genera una peticion abortada en desarrollo; E2E verifica respuestas completadas y ausencia de offsets adicionales automaticos. CI remoto y QA pendientes.
+
+
+### 2026-11-13 - Frontend y Backend - E4 registro publico y revision de solicitudes
+- Pedido: responsable, cuarta entrega secuencial. Registro publico con cuatro campos obligatorios y opcionales del contrato, sin DNI ni credenciales, validacion Zod, exito generico y conservacion ante error. Superadmin revisa lista global paginada con filtros, detalle y confirmacion; aprobacion pide DNI de 13 digitos; rechazo exige motivo. Correo fallido muestra aviso de reinicio administrativo sin volver a aprobar. Menu exclusivo de superadmin cuando disponible; apagado muestra estado no disponible y enlace a login.
+- Verificacion: regresion roja/verde de disponibilidad; tipos correctos y Backend 303 aprobadas/8 omisiones en 62,02 s. Lint/build Frontend correctos con advertencias previas. E2E CI 6/6 en 42,8 s: API aislada con PGlite y correo simulado; cuenta creada, permisos y cambio inicial reales, rechazo, duplicados, 429, no superadmin, apagado, datos conservados, teclado y 16 capturas revisadas de formulario/detalle a cuatro anchos y dos temas.
+- Desviacion: endpoint aditivo GET /registro-juntas/disponibilidad devuelve solo disponible:true con modulo activo, 404 apagado; necesario para formulario y menu sin consultar datos personales. Contrato actualizado. E2E anterior de Acerca adapta solo expectativa del enlace registro; las preferencias de movimiento reducido siguen intactas. Sin cambios a configuracion CI/demo ni interruptores de entornos. CI remoto y QA pendientes.
+
+
+### 2026-11-13 - Frontend - E3 matriz de roles y DNI de usuarios
+- Pedido: responsable, tercera entrega secuencial. Matriz agrupada por modulo desde catalogo real, alta/edicion/estado y permisos por API; roles propios/superadmin solo lectura, permisos no poseidos no se otorgan, aviso de reinicio de sesion, preservacion ante 409 y sin doble envio. Cambio de junta descarta el editor. Alta de usuarios pide DNI de 13 digitos; edicion permite correccion sin sustituirlo por el valor enmascarado; E2E usa DNI sinteticos unicos.
+- Verificacion: tipos y Backend 302 aprobadas/8 omisiones previstas en 51,87 s; lint/build Frontend correctos con advertencias previas. CI E2E enfocadas 5/5 en 30,9 s, incluido usuario con solo abonados.ver, error/reintento real de matriz, rechazo de escalada por API, proteccion del rol propio, teclado y cambio de junta. Ocho capturas revisadas a 375/768/1024/1440 px, claro/oscuro, sin desbordamiento.
+- Desviaciones: el API separa datos, permisos y estado del rol; si falla despues de crear se conserva el ID y el formulario para reintentar sin duplicar el rol. Se ajusta selector E2E al encabezado existente Abonados y conexiones; no hay cambio de producto para ese fallo. CI remoto y QA pendientes.
+
+
+### 2026-11-13 - Backend - E2 RBAC dinamico y gestion de roles
+- Pedido: responsable, segunda entrega del plan aprobado. Guardia consulta permisos efectivos en BD; proyeccion de sesion comparte resolver y snapshot limitado a la transaccion de cada peticion. Sin mapa estatico ni interruptor.
+- Roles: crear/editar/estado y PUT de permisos con identidad superadmin/admin_jN, proteccion de roles propios y superadmin, minimo administrativo, prohibicion de otorgar permisos no poseidos, auditoria atomica con diferencias e idempotencia. Altas administrativas de junta tambien usan plantilla DBA. Catalogo real y arranque fallido si vacio o distinto de los 29 codigos.
+- Verificacion: tipos correctos, Backend 302 aprobadas y 8 omisiones previstas en 54,25 s; lint/build Frontend correctos con advertencias anteriores; E2E CI 2/2 en 18,7 s. Ocho regresiones nuevas verdes, incluyendo rollback, sesiones, union y dos PUT concurrentes. PGlite serializa conexiones: no se presenta como prueba de bloqueo real entre conexiones PostgreSQL; ese modo local sigue disponible y no se ejecuto.
+- Desviaciones: pruebas antiguas de prohibicion de alta de roles por admin actualizadas a la autorizacion expresa V54 y conservan negativo de otra junta; comparacion del catalogo independiente del orden SQL. CI remoto/QA y carga externa 018 pendientes.
+
+
+### 2026-11-13 · Backend · E1 referencia DBA, registro con DNI y purga de IP
+- Pedido: responsable, plan secuencial RBAC/registro aprobado y decision adicional del DNI; implementacion local sin servicios externos ni commits.
+- Cambios: fixture completa tablas/columnas desde metadatos introspectados sin regenerar ni modificar la referencia; verificacion exacta 34 tablas, 43 rutinas, 18 triggers. Registro usa sp_crear_roles_junta en la transaccion, exige DNI del administrador al aprobar y conserva 409 seguro/rollback. Alta y correccion administrativa validan DNI; respuestas enmascaradas. Semillas sinteticas unicas. Contrato Frontend actualizado; formulario de usuarios corresponde a E3.
+- Purga: funcion DBA al arrancar y diariamente, sin solapamiento y apagado ordenado, retencion configurable PURGE_IP_DAYS=30; script manual y guia. Catalogo unico de 29 permisos comparado exactamente con el SQL de la solicitud inmutable del DBA.
+- Verificacion: tipos Backend correctos; suite 295 aprobadas y 8 omisiones previstas en 49,06 s; lint/build Frontend correctos con advertencias previas; E2E CI de sesion 1/1 en 13,7 s. Registro/seguridad focal 50 aprobadas, 1 omision antes de ampliar regresiones.
+- Desviaciones: DDL generado conserva 31 tablas y omite usuarios.dni aunque schema.ts contiene 34 y DNI; se reconstruye solo la base desechable desde esos metadatos y el catalogo de indices, sin tocar referencia. Skills de raiz ausentes; se usa Frontend/.agents/skills. Confirmacion del DNI por DBA pendiente ya documentada en su solicitud; no bloquea ejecucion. CI remoto y QA pendientes.
+
+
+### 2026-11-13 · Docs · Cambio de reglas: RBAC dinámico (SPEC §C, V5, V23, V39, T33, V54–V57; RULES §6.3)
+- Qué cambió: los permisos de cada rol pasan a leerse de las tablas `permisos` y `roles_permisos` (catálogo de códigos fijo; asignación editable por el superadmin y, en su junta, por el administrador, sin escalada ni tocar su propio rol de administrador). Nuevas invariantes V54–V57 y T33 pasa de «sin implementación autorizada» a «implementación autorizada; cada entorno se despliega después de que el DBA cargue los permisos (script 018)». Sin interruptor: el servicio se niega a arrancar si el catálogo de permisos está vacío.
+- Por qué / quién lo pidió: decisión y confirmación del responsable del proyecto el 2026-11-13 (RULES §1.2), tras explicar alcance, riesgos y beneficio; el DBA ya aplicó la estructura en development.
+- Archivos: SPEC.md, RULES.md.
+- Verificación: solo documentos; sin código ni pruebas en esta entrada.
+- Bloqueos / solicitudes abiertas: carga de permisos por el DBA (script 018) y plan de implementación en Backend y Frontend pendientes de ejecución.
+
+### 2026-11-13 · Backend y Frontend · S3 conexiones por abonado
+- Qué cambió: lista de abonados agrega conexiones, entero de conexiones no canceladas, mediante subconsulta en el SELECT existente. El padrón muestra el conteo y conserva Ver conexiones; detalle y escrituras mantienen sus contratos previos.
+- Por qué / quién lo pidió: responsable, S3 del plan secuencial aprobado.
+- Verificación: dos pruebas rojas por campo ausente, verde 9/9. Conteos 0/3/1 entre dos juntas, canceladas excluidas, detalle coherente, filtros/páginas y permisos; spy de repositorio verifica dos consultas para una y varias filas. Suite Backend 290 aprobadas, 8 omisiones, 43,57 s; tipos y build Backend correctos. Lint/build Frontend correctos, E2E padrón CI 1/1 en 22,1 s y revisión final 2/2 en 25,1 s; tipos estrictos E2E correctos.
+- Revisión final: se corrigió fecha civil aplicada al timestamp del historial S2. Aserción roja observó fecha mal formada y verde valida fecha/hora local reutilizando fechaHora. Revisión estática independiente sin hallazgos pendientes. Suite completa Frontend CI 71/71 en 295,363 s. Reporte único docs/analisis/backend/2026-11-13T17-51-46-reporte-mejoras-secuenciales.md con desviaciones, propuestas de SPEC y commits sugeridos. CI remoto y QA pendientes.
+
+### 2026-11-13 · Backend y Frontend · S2 historial de conexión
+- Qué cambió: bitácora local/global acepta registroId validado y parametrizado, combinable con tabla. Historial de conexión consulta tabla conexiones y su registro_id, muestra fecha/acción/usuario, pagina en servidor y ofrece carga, vacío y error/reintento; verifica bitacora.ver antes de consultar.
+- Por qué / quién lo pidió: responsable, S2 del plan aprobado. Se confirmó el ID en las rutas de auditoría y en las funciones DBA de suspensión/reconexión.
+- Verificación: rojo 400 por parámetro desconocido; verde con filtros, paginación, aislamiento, permisos, ID inválido y cuenta inactiva. Suite Backend 289 aprobadas y 8 omisiones en 43,55 s, tipos correctos; lint/build correctos, E2E CI 3/3 en 30,1 s.
+- Desviaciones: la respuesta de bitácora es un array sin total, se solicita una fila adicional para habilitar siguiente página. Usuarios se identifican por su ID existente. La política real solo admite permisos completos o ninguno; E2E de guarda visual proyecta una sesión sin bitacora.ver, mientras Backend comprueba el 403 real. CI remoto y QA pendientes.
+
+### 2026-11-13 · Backend y Frontend · S1 totales por conexión
+- Qué cambió: detalle de conexión agrega totalCargado y totalPagado, dinero textual de dos decimales calculado en SQL numeric. La cuenta presenta los totales reales y sus esquemas los exigen.
+- Por qué / quién lo pidió: responsable, S1 del plan secuencial aprobado, excepción de carril autorizada.
+- Verificación: dos pruebas rojas por campos ausentes; verde 12/12. Casos vacío, pendiente, parcial, pagado, anulaciones, otra conexión/junta, sin permiso y cuenta inactiva; igualdad exacta con saldo mediante BigInt en prueba. Tipos y suite Backend 288 aprobadas, 8 omisiones, 42,45 s; lint/build correctos y E2E cuenta/pago CI 1/1 en 22,6 s.
+- Archivos: conexiones.repository/schema, contratos-operacion-frontend.test, operacion-conexiones.test; contrato y cuenta Frontend, E2E abonados-conexiones. CI remoto y QA pendientes.
+
+### 2026-11-13 · Frontend · S0 presentación del alcance completo
+- Qué cambió: Acerca de y su tarjeta resumen presentan los nueve módulos aprobados como sistema entregado. Se conservan estructura, imágenes, acceso y preferencia de movimiento reducido en E2E.
+- Por qué / quién lo pidió: responsable del proyecto, plan secuencial aprobado de 17:10; excepción de carril autorizada para esta ejecución.
+- Verificación: lint y build correctos con advertencias previas; Acerca CI 13/13 en 56,3 s; tipos Backend correctos y suite 287 aprobadas, 8 omisiones previstas, 46,57 s.
+- Desviaciones: skills de raíz ausentes, se utiliza Frontend/.agents/skills/shadcn; términos excluidos aparecen únicamente en las aserciones negativas del archivo E2E. Texto público revisado con la lista cerrada del plan. CI remoto y QA pendientes.
+
+### 2026-11-13 · Frontend · Estabilización local de E2E de Acerca de
+- Qué cambió: las dos pruebas afectadas activan movimiento reducido antes de navegar, aprovechando la preferencia accesible existente de la barra. Se conservan las aserciones, capturas y umbrales de contraste. Un único intento de corrección.
+- Por qué / quién lo pidió: responsable del proyecto, por timeouts intermitentes en GitHub. El timeout exacto de Ubuntu quedó sin reproducir localmente; trazas y mediciones confirman presión de renderizado WebGL. Mediana de la prueba de barra de 27,157 a 9,919 s con dos CPU.
+- Archivos: Frontend/e2e/acerca.spec.ts; docs/analisis/frontend/2026-11-13T17-05-16-reporte-estabilizacion-e2e-acerca.md, con evidencia, propuesta B34 y commit sugerido.
+- Verificación: original normal 13/13; original CI repetido 130/130; corregido CI repetido 130/130, ambas campañas con diez repeticiones, un worker, dos CPU y carga temporal acotada. Suite completa corregida CI 69/69. Lint y build correctos con advertencias preexistentes. Implementado y validado localmente; confirmación en GitHub y aceptación QA pendientes.
+- Hallazgo fuera de alcance: LaserFlow puede reactivar dibujos bajo movimiento reducido tras mover el puntero por una discrepancia entre active y settling; evidencia y causa documentadas en el reporte para una entrega posterior.
+
+### 2026-11-13 · Frontend · Desvanecimiento del rayo bajo la navegación
+- Qué cambió: el haz permanece transparente en sus primeros 96 px y aparece gradualmente hasta los 200 px. Se retiró el fondo añadido al estado inicial de la barra y su desenfoque; el fondo del estado compacto queda condicionado al desplazamiento.
+- Por qué / quién lo pidió: responsable del proyecto, para probar el desvanecimiento del rayo y retirar el fondo incorporado en el chat anterior.
+- Archivos: Frontend/src/components/landing/hero.tsx y navbar.tsx.
+- Verificación: lint y build correctos con advertencias preexistentes; prueba existente de amplitud, compactación, regreso y contraste en ambos temas aprobada (1/1). Capturas de navegación inicial en claro y oscuro revisadas. Implementado localmente; CI y aceptación QA pendientes.
+
+### 2026-11-13 · Frontend · Legibilidad de la navegación sobre el efecto de luz
+- Qué cambió: fondo semitransparente y desenfoque detrás de la barra, con texto de enlaces en color de primer plano completo. La animación se limita a geometría y borde para mantener contraste al cambiar de tema.
+- Por qué / quién lo pidió: responsable del proyecto; «Primeros pasos» perdía legibilidad al coincidir con el rayo. La causa era el fondo transparente y el texto atenuado; corresponde a la regla de contraste vigente de accesibilidad.
+- Archivos: Frontend/src/components/landing/navbar.tsx y Frontend/e2e/acerca.spec.ts.
+- Verificación: lint, tipos y build correctos con advertencias preexistentes. Prueba de amplitud y compactación aprobada, ampliada para comprobar contraste en ambos temas; capturas de claro y oscuro revisadas. Implementado localmente; CI y QA pendientes.
+
+### 2026-11-13 · Frontend · Navegación amplia al inicio y compacta al desplazarse
+- Qué cambió: barra pública con ancho máximo de 1536 px y más espacio vertical al inicio; al desplazar más de 50 px se reduce a 1152 px, baja su altura y adopta el contorno redondeado. La transición respeta movimiento reducido.
+- Por qué / quién lo pidió: responsable del proyecto, tomando como referencia la amplitud de la navegación de Resend y conservando la animación de compactación.
+- Archivos: Frontend/src/components/landing/navbar.tsx y Frontend/e2e/acerca.spec.ts.
+- Verificación: prueba nueva que reproduce la amplitud insuficiente y luego comprueba compactación, separación entre grupos y restauración al volver arriba. Cinco E2E aprobadas, incluidas vistas de 375 y 1440 px en ambos temas; capturas de los dos estados revisadas. Lint, tipos y build correctos con advertencias preexistentes. Implementado localmente; CI y QA pendientes.
+
+### 2026-11-13 · Frontend · Espaciado de enlaces de la navegación pública
+- Qué cambió: separación horizontal de los enlaces de la barra de 16 a 24 px para dar espacio a «Acerca de».
+- Por qué / quién lo pidió: responsable del proyecto, para mejorar la legibilidad de las opciones.
+- Archivos: Frontend/src/components/landing/navbar.tsx.
+- Verificación: lint, tipos y build correctos, con advertencias preexistentes. Implementado localmente; CI y QA pendientes.
+
+### 2026-11-13 · Frontend · Mayor presencia del enlace al informe
+- Qué cambió: botón «Leer el informe completo» con fondo sólido de alto contraste, mayor altura, forma redondeada, sombra y flecha de avance.
+- Por qué / quién lo pidió: responsable del proyecto, para destacar el acceso al informe desde la landing.
+- Archivos: Frontend/src/components/landing/acerca.tsx.
+- Verificación: lint, tipos y build correctos, con advertencias preexistentes; dos pruebas visuales y de contraste aprobadas en claro y oscuro a 375 px. Implementado localmente; CI y QA pendientes.
+
+### 2026-11-13 · Frontend · Acerca de Water Seven en la landing
+- Qué cambió: resumen entre la presentación y los módulos, enlace de navegación e informe público de nueve secciones con índice adaptable. El contenido describe el alcance entregado, la llamada final ofrece iniciar sesión y el contacto queda señalado mediante TODO en código. Se reutilizan componentes e imágenes existentes y se respeta movimiento reducido. Los botones nuevos usan la variante outline tras comprobar contraste en tema oscuro.
+- Por qué / quién lo pidió: responsable del proyecto y coordinación Backend, mediante el plan aprobado T1–T6. Se registra la excepción de carril autorizada para esta página y la revisión pendiente del coordinador de Frontend.
+- Archivos: components/landing/acerca.tsx, pages/acerca.tsx, e2e/acerca.spec.ts; navbar.tsx, landing.tsx y App.tsx; reporte de ejecución de 14:54:37.
+- Verificación: lint, tipos y build correctos en cada cierre, con advertencias preexistentes. Suite completa con 68 E2E aprobadas, incluidas doce nuevas. Dieciséis capturas revisadas a 375/768/1024/1440 px en claro y oscuro, teclado, sesión activa, acceso público con API inaccesible y contraste textual mínimo de 4,5:1 en los elementos comprobados.
+- Bloqueos / solicitudes abiertas: revisión editorial de Funciones y otras secciones existentes de la landing, idioma global y aceptación del coordinador y QA. Se utilizó la guía shadcn de Frontend ante ausencia de skills en la raíz. Implementado localmente, CI verde por verificar y aceptación de QA pendiente. Los mensajes de commit propuestos están en el reporte.
+
+### 2026-11-13 · Backend · Script de prueba de humo para la aceptación T24
+- Qué cambió: `Backend/scripts/smoke-qa.ts`, prueba de humo HTTP contra una API desplegada (QA o producción): salud, 401 sin sesión, credencial inválida genérica, login con cookie HttpOnly/SameSite/Secure y no-store, perfil, aislamiento entre juntas, refresh con Origin, reutilización de refresh revoca la sesión, logout inmediato, registro de juntas apagado y recuperación real opcional (comprueba el correo). Sin DDL/DML directo ni conexión a la base.
+- Por qué / quién lo pidió: coordinación Backend; apoyo a T24 (aceptación Neon/correo/QA). Lo ejecuta el responsable con una cuenta autorizada; las credenciales van por variables de entorno del terminal.
+- Archivos: Backend/scripts/smoke-qa.ts.
+- Verificación: typecheck correcto; ejecutado contra la demo local aislada: 21 comprobaciones correctas. No se ejecutó contra Neon ni producción.
+- Bloqueos / solicitudes abiertas: T24 sigue abierta hasta ejecutarlo en QA con cuentas del DBA, SMTP real configurado y aceptación de QA.
+
+### 2026-11-13 · Frontend · Integración real de Abonados y Conexiones
+- Qué cambió: padrón, conexiones, formularios, estados y cuenta consultan la API real. Alta y edición usan nombres separados, nacimiento, DNI y tarifa; tercera edad y tarifa aplicada provienen del servidor. Activar, suspender con fuerza explícita, reconectar y cancelar requieren confirmación. Los pagos persisten, muestran recibo real y conservan el formulario ante error; se retiraron el proveedor en memoria, sus semillas y la auditoría local. Historial y secciones sin contrato informan su indisponibilidad.
+- Por qué / quién lo pidió: responsable del proyecto y coordinación Backend, mediante el Plan B aprobado T1–T7. Se registra la excepción de carril autorizada para integrar Frontend y agregar una prueba contractual en Backend; revisión del coordinador de Frontend pendiente. La rama se conservó por instrucción expresa.
+- Archivos: contratos-operacion.ts, use-abonados-api.ts, contratos-operacion-frontend.test.ts, abonados-conexiones.spec.ts; pantallas y drawers de abonados/conexiones/pago, utilidades de abonados/cuenta y árbol de proveedores; reporte de ejecución de 12:43:25.
+- Verificación: TDD, lint/build Frontend y tipos/suite completa Backend al cerrar tareas. Cierre: 287 pruebas Backend aprobadas y ocho omisiones previstas; 56 E2E aprobadas. Se revisaron 64 capturas en cuatro anchos y dos temas, además de teclado, foco, persistencia, errores, doble envío, permisos, aislamiento de junta y tarifa por cisterna. Sin reintroducir Idempotency-Key ni cambiar contratos del servidor.
+- Bloqueos / solicitudes abiertas: DBA debe resolver Talonarios/Asistencias/Reclamos; Backend no ofrece historial por registro ni totales cargado/pagado por conexión, que quedan no disponibles. Maquetación móvil de pestañas y datos propios del Dashboard quedan para otra entrega. Se utilizó la guía shadcn de Frontend ante ausencia de skills en la raíz. Implementado localmente; CI verde no verificado y aceptación por QA pendiente. Sin commits ejecutados.
+
 ### 2026-11-13 · Frontend · Integración real de Cobros y Tarifa por conexión
 - Qué cambió: cargos, caja, emisión, pagos por verificar y tarifa aplicada consultan la API sin respaldo de demostración. Las escrituras esperan la persistencia, conservan formularios ante error e invalidan las consultas tras guardar. Pagos por verificar recorre páginas de hasta 100 registros y Caja ordena la aplicación por vencimiento e identificador. Se retiró la cabecera Idempotency-Key sin soporte en servidor.
 - Por qué / quién lo pidió: coordinación Backend y responsable del proyecto, mediante el plan aprobado de integración T1–T6. Se registra la excepción de carril autorizada para integrar Frontend y agregar una prueba contractual en Backend. La revisión del coordinador de Frontend queda pendiente.

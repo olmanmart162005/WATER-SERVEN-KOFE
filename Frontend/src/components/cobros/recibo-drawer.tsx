@@ -1,6 +1,6 @@
 import * as React from "react"
 import { BanIcon, CheckIcon, XIcon } from "lucide-react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { DemoBadge } from "@/components/demo-badge"
@@ -53,7 +53,7 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
     setError(null)
     try {
       await trabajo()
-      toast.success(mensaje)
+      avisarExito(mensaje)
       setModo("ver")
       setMotivo("")
     } catch (razon) {

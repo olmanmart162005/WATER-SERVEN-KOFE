@@ -128,7 +128,7 @@ it('V4/V23: los 32 endpoints rechazan token ausente, rol sin permiso, junta ajen
   const treasurer = await f.token('demo.tesorero');
   const other = await f.token('demo.admin_b');
   const routes: [import('fastify').HTTPMethods, string, object?][] = [
-    ['GET', '/abonados'], ['POST', '/abonados', { primerNombre: 'Ana', primerApellido: 'Lopez', tipoTarifaId: ids.generalId }],
+    ['GET', '/abonados'], ['POST', '/abonados', { primerNombre: 'Ana', primerApellido: 'Lopez', tipoTarifaId: ids.generalId,dni:'0801199900001',correo:'ana@example.test' }],
     ['GET', '/abonados/1'], ['PATCH', '/abonados/1', { telefono: '99990000' }], ['PATCH', '/abonados/1/estado', { activo: false }],
     ['GET', '/conexiones'], ['POST', '/conexiones', { abonadoId: 1, sectorId: ids.sectorId, codigo: 'C-1', direccion: 'Centro' }],
     ['GET', '/conexiones/1'], ['PATCH', '/conexiones/1', { direccion: 'Centro' }],

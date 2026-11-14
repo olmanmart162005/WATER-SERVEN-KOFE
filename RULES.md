@@ -61,7 +61,7 @@ Cada persona (o IA trabajando para ella) modifica **solo su carril**. Si detecta
 
 1. **Denegar por defecto.** Rol desconocido o ausencia de roles = cero permisos. Nunca se concede acceso por falta de datos (V23).
 2. El servidor verifica sesión, cuenta activa, junta, rol y recurso en **cada** operación, incluidas lecturas. Ocultar botones o rutas en React es UX, no seguridad (V4).
-3. **Autorización estática ordenada:** un mapa único `rol → permisos` en código, slugs `modulo.accion`, una sola función de guardia, pruebas negativas. No se crea catálogo mutable de permisos sin análisis y solicitud al DBA (decisión vigente: SPEC §C).
+3. **Autorización por rol en base de datos:** permisos asignados a cada rol en las tablas `permisos` y `roles_permisos` (catálogo de códigos fijo con slugs `modulo.accion`, alta de códigos solo por migración del DBA), una sola función de guardia que los lee en cada petición, sin escalada de privilegios y con pruebas negativas. La asignación la editan el superadmin y, en su junta, el administrador (decisión del responsable, 2026-11-13; SPEC §C y V54–V57).
 4. **Validación con Zod en el servidor** para toda entrada. La validación del formulario es UX.
 5. **Secretos:** solo en `.env` / `.env.local`, nunca en el repositorio, logs ni con prefijo `VITE_`. `.env.example` sin credenciales. Falta de variable requerida → fallo claro al arrancar.
 6. **Auditoría:** cambios sensibles y su bitácora comparten transacción; si la auditoría falla, se revierte (V7). Registrar actor, ámbito, acción e ID; nunca contraseñas, hashes, tokens ni filas completas. Separar auditoría de negocio de logs técnicos.

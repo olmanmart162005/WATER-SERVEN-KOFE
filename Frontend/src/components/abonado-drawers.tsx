@@ -1,8 +1,16 @@
 import * as React from "react"
+import { toast } from "sonner"
 import { LockIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { CampoEstado, FormDrawer } from "@/components/catalogo-drawers"
+import { useAuth } from "@/components/auth-provider"
+import { useCatalogos } from "@/components/catalogos-provider"
+import { EstadoModulo } from "@/components/modulo-estado"
+import { useOperacion, useMutacionOperacion } from "@/hooks/use-abonados-api"
+import { useDebounced } from "@/hooks/use-debounced"
+import { ApiError } from "@/lib/api"
+import { abonadoDetalleSchema, abonadoInputSchema, abonadoUpdateSchema, abonadosListaSchema, conexionInputSchema, conexionUpdateSchema, conexionSchema, reconexionSchema, suspensionSchema, ESTADO_CONEXION, type AbonadoApi, type AbonadoInput, type AbonadoUpdate, type ConexionApi, type ReconexionApi } from "@/lib/modulos/contratos-operacion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,7 +21,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
-import { Field, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   InputGroup,
@@ -24,23 +32,20 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectGroup,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  ABONADO_VACIO,
-  ESTADOS_CONEXION,
-  type EstadoConexion,
   TIPOS_TALONARIO,
   enmascararDni,
   enmascararTelefono,
-  type Abonado,
   type Conexion,
   type Talonario,
 } from "@/lib/abonados"
-import { fechaCorta, moneda, type Calle, type TipoTarifa } from "@/lib/catalogos"
+import { fechaCorta } from "@/lib/modulos/formato"
 
 // Cada drawer se remonta con una `key` nueva cada vez que se abre (lo hace la página).
 
@@ -51,294 +56,338 @@ type DrawerBase = {
 
 // ---------- Abonado (crear / editar) ----------
 
-type AbonadoForm = Omit<Abonado, "id" | "fichaCreada" | "conexiones">
+type AbonadoForm = {
+  primerNombre: string; segundoNombre: string; primerApellido: string; segundoApellido: string
+  dni: string; telefono: string; correo: string; fechaNacimiento: string; tipoTarifaId: number
+}
 
-export function AbonadoDrawer({
-  open,
-  onOpenChange,
-  item,
-  onGuardar,
-}: DrawerBase & { item: Abonado | null; onGuardar: (abonado: Abonado) => void }) {
-  const [form, setForm] = React.useState<AbonadoForm>(() => {
-    const { id: _id, fichaCreada: _f, conexiones: _c, ...datos } = item ?? {
-      id: "",
-      ...ABONADO_VACIO,
-    }
-    return datos
-  })
-  const set = <K extends keyof AbonadoForm>(campo: K, valor: AbonadoForm[K]) =>
-    setForm((f) => ({ ...f, [campo]: valor }))
-
+export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBase & {
+  item: AbonadoApi | null
+  onGuardar: (input: AbonadoInput | AbonadoUpdate) => Promise<unknown>
+}) {
+  const { tipos } = useCatalogos()
+  const [form, setForm] = React.useState<AbonadoForm>(() => ({
+    primerNombre: item?.primerNombre ?? "", segundoNombre: item?.segundoNombre ?? "",
+    primerApellido: item?.primerApellido ?? "", segundoApellido: item?.segundoApellido ?? "",
+    dni: "", telefono: item?.telefono ?? "", correo: item?.correo ?? "",
+    fechaNacimiento: item?.fechaNacimiento ?? "", tipoTarifaId: item?.tipoTarifaId ?? 0,
+  }))
+  const set = <K extends keyof AbonadoForm>(campo: K, value: AbonadoForm[K]) => setForm(f => ({ ...f, [campo]: value }))
+  const input = {
+    ...form, segundoNombre: form.segundoNombre.trim() || null, segundoApellido: form.segundoApellido.trim() || null,
+    dni: item&&!form.dni.trim()?undefined:form.dni.trim(), telefono: form.telefono.trim() || null, correo: form.correo.trim(),
+    fechaNacimiento: form.fechaNacimiento || null,
+  }
+  const validacion = (item?abonadoUpdateSchema:abonadoInputSchema).safeParse(input)
+  const errores = new Map(validacion.success ? [] : validacion.error.issues.map(issue => [String(issue.path[0]), issue.message]))
+  const campos = [
+    ["primerNombre", "Primer nombre *", 150], ["segundoNombre", "Segundo nombre", 150],
+    ["primerApellido", "Primer apellido *", 150], ["segundoApellido", "Segundo apellido", 150],
+    ["dni", item?"DNI (corregir)":"DNI *", 13], ["telefono", "Teléfono", 20], ["correo", "Correo *", 120],
+  ] as const
   return (
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
       titulo={item ? "Editar abonado" : "Nuevo abonado"}
+
       descripcion="Datos personales del abonado."
       etiquetaGuardar={item ? "Guardar cambios" : "Guardar abonado"}
-      valido={form.nombre.trim() !== ""}
-      onSubmit={() =>
-        onGuardar({
-          ...form,
-          nombre: form.nombre.trim(),
-          id: item?.id ?? crypto.randomUUID(),
-          fichaCreada: item?.fichaCreada ?? new Date().toISOString().slice(0, 10),
-          conexiones: item?.conexiones ?? 0,
-        })
-      }
+
+      valido={validacion.success}
+      onSubmit={() => onGuardar((item?abonadoUpdateSchema:abonadoInputSchema).parse(input))}
     >
-      <Field>
-        <FieldLabel htmlFor="ab-nombre">Nombre completo *</FieldLabel>
-        <Input id="ab-nombre" value={form.nombre} onChange={(e) => set("nombre", e.target.value)} />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="ab-dni">DNI</FieldLabel>
-          <InputGroup>
-            <InputGroupAddon>
-              <LockIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              id="ab-dni"
-              placeholder="0801-0000-00000"
-              value={form.dni}
-              onChange={(e) => set("dni", e.target.value)}
-            />
-          </InputGroup>
+      {campos.map(([campo, etiqueta, max]) => (
+        <Field key={campo} data-invalid={Boolean(form[campo] && errores.has(campo))}>
+          <FieldLabel htmlFor={`ab-${campo}`}>{etiqueta}</FieldLabel>
+          {campo === "dni" || campo === "telefono" ? (
+            <InputGroup>
+              <InputGroupAddon>
+                <LockIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                id={`ab-${campo}`}
+                inputMode={campo === "dni" ? "numeric" : "tel"}
+                maxLength={max}
+                required={campo==='dni'&&!item}
+                pattern={campo==='dni'?'[0-9]{13}':undefined}
+
+                value={form[campo]}
+                onChange={e => set(campo, e.target.value)}
+                aria-invalid={Boolean(form[campo] && errores.has(campo))}
+              />
+            </InputGroup>
+          ) : <Input
+            id={`ab-${campo}`}
+            autoFocus={campo === "primerNombre"}
+            type={campo === "correo" ? "email" : "text"}
+
+            maxLength={max}
+            required={campo === "primerNombre" || campo === "primerApellido" || campo==='correo'}
+
+            value={form[campo]}
+            onChange={e => set(campo, e.target.value)}
+            aria-invalid={Boolean(form[campo] && errores.has(campo))}
+          />}
+          {form[campo] && errores.has(campo) && <FieldDescription>{errores.get(campo)}</FieldDescription>}
         </Field>
-        <Field>
-          <FieldLabel htmlFor="ab-telefono">Teléfono</FieldLabel>
-          <InputGroup>
-            <InputGroupAddon>
-              <LockIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              id="ab-telefono"
-              placeholder="0000-0000"
-              value={form.telefono}
-              onChange={(e) => set("telefono", e.target.value)}
-            />
-          </InputGroup>
-        </Field>
-      </div>
+      ))}
+      {item&&<FieldDescription>DNI actual: {item.dni}. Dejá DNI vacío para conservarlo o escribí 13 dígitos para corregirlo.</FieldDescription>}
       <Field>
-        <FieldLabel htmlFor="ab-correo">Correo</FieldLabel>
+        <FieldLabel htmlFor="ab-nacimiento">Fecha de nacimiento</FieldLabel>
         <Input
-          id="ab-correo"
-          type="email"
-          placeholder="correo@ejemplo.hn"
-          value={form.correo}
-          onChange={(e) => set("correo", e.target.value)}
+          id="ab-nacimiento"
+          type="date"
+          value={form.fechaNacimiento}
+          onChange={e => set("fechaNacimiento", e.target.value)}
         />
       </Field>
-      <CampoEstado
-        id="ab-tercera"
-        etiqueta="Tercera edad"
-        checked={form.terceraEdad}
-        onChange={(v) => set("terceraEdad", v)}
-      />
-      <CampoEstado
-        id="ab-activo"
-        etiqueta="Abonado activo"
-        checked={form.activo}
-        onChange={(v) => set("activo", v)}
-      />
+      <Field>
+        <FieldLabel htmlFor="ab-tipo">Tipo de tarifa *</FieldLabel>
+        <Select
+          value={form.tipoTarifaId ? String(form.tipoTarifaId) : ""}
+          onValueChange={value => set("tipoTarifaId", Number(value))}
+        >
+          <SelectTrigger id="ab-tipo">
+            <SelectValue placeholder="Selecciona un tipo" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {tipos.filter(t => t.activo || Number(t.id) === item?.tipoTarifaId).map(t => <SelectItem key={t.id} value={t.id}>{t.nombre}</SelectItem>)}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+      {item && <FieldDescription>Tercera edad: {item.terceraEdad === null ? "Sin fecha de nacimiento" : item.terceraEdad ? "Sí" : "No"}. Se calcula desde la fecha de nacimiento.</FieldDescription>}
     </FormDrawer>
   )
 }
 
-// ---------- Detalle de solo lectura ----------
-
-function Detalle({
-  open,
-  onOpenChange,
-  titulo,
-  descripcion,
-  filas,
-  children,
-}: DrawerBase & {
-  titulo: string
-  descripcion: string
-  filas: [string, React.ReactNode][]
-  children?: React.ReactNode
-}) {
+export function AbonadoDetalleDrawer({ open, onOpenChange, abonadoId }: DrawerBase & { abonadoId: number }) {
+  const auth = useAuth()
+  const detalle = useOperacion("abonados.ver", `/abonados/${abonadoId}`, abonadoDetalleSchema)
+  const abonado = detalle.data
   return (
     <Drawer open={open} onOpenChange={onOpenChange} direction="right">
-      <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md">
+      <DrawerContent
+        className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md"
+      >
         <DrawerHeader>
-          <DrawerTitle>{titulo}</DrawerTitle>
-          <DrawerDescription>{descripcion}</DrawerDescription>
+          <DrawerTitle>Ficha del abonado</DrawerTitle>
+          <DrawerDescription>Información registrada del abonado.</DrawerDescription>
         </DrawerHeader>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
-          <dl className="flex flex-col gap-3 text-sm">
-            {filas.map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="text-right font-medium">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          {children}
+          <EstadoModulo origen={detalle.origen} error={detalle.error} nombre="el abonado" onReintentar={detalle.reload}>
+            {abonado && <>
+              <dl className="flex flex-col gap-3 text-sm">
+                {[
+                  ["Nombre", abonado.nombreCompleto], ["Estado", abonado.estado === "activo" ? "Activo" : "Inactivo"],
+                  ["Tercera edad", abonado.terceraEdad === null ? "Sin fecha de nacimiento" : abonado.terceraEdad ? "Sí" : "No"],
+                  ["DNI", enmascararDni(abonado.dni ?? "")], ["Teléfono", enmascararTelefono(abonado.telefono ?? "")],
+                  ["Correo", abonado.correo ?? "—"], ["Ficha creada", fechaCorta(abonado.fechaRegistro.slice(0, 10))],
+                ].map(([k, v]) => <div key={k} className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="text-right font-medium">{v}</dd>
+                </div>)}
+              </dl>
+              <Separator />
+              <p className="text-sm font-medium">Conexiones</p>
+              {abonado.conexiones.length === 0 ? <p className="text-sm text-muted-foreground">Sin conexiones registradas.</p> : (
+                <ul className="flex flex-col gap-2 text-sm">{abonado.conexiones.map(c => (
+                  <li key={c.conexionId} className="flex items-center justify-between gap-2">
+                    <Button variant="link" className="h-auto p-0 font-semibold" asChild>
+                      <Link to={`/abonados/conexiones/${encodeURIComponent(c.codigo)}?junta=${auth.juntaId}`}>{c.codigo}</Link>
+                    </Button>
+                    <Badge variant="outline">{c.estado}</Badge>
+                  </li>
+                ))}</ul>
+              )}
+            </>}
+          </EstadoModulo>
         </div>
         <DrawerFooter className="border-t">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cerrar
-          </Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cerrar</Button>
         </DrawerFooter>
       </DrawerContent>
     </Drawer>
   )
 }
+// ---------- Conexión (crear / editar) ----------
 
-export function AbonadoDetalleDrawer({
-  open,
-  onOpenChange,
-  abonado,
-  conexiones,
-  nombreTipo,
-}: DrawerBase & {
-  abonado: Abonado | null
-  conexiones: Conexion[]
-  nombreTipo: (id: string) => string
-}) {
-  return (
-    <Detalle
-      open={open}
-      onOpenChange={onOpenChange}
-      titulo="Ficha del abonado"
-      descripcion="Información registrada del abonado."
-      filas={
-        abonado
-          ? [
-              ["Nombre", abonado.nombre],
-              ["Estado", <Badge key="e" variant={abonado.activo ? "default" : "secondary"}>{abonado.activo ? "Activo" : "Inactivo"}</Badge>],
-              ["Tercera edad", abonado.terceraEdad ? "Sí" : "No"],
-              ["DNI", enmascararDni(abonado.dni)],
-              ["Teléfono", enmascararTelefono(abonado.telefono)],
-              ["Correo", abonado.correo || "—"],
-              ["Ficha creada", fechaCorta(abonado.fichaCreada)],
-            ]
-          : []
-      }
-    >
-      {abonado && (
-        <>
-          <Separator />
-          <p className="text-sm font-medium">Conexiones</p>
-          {conexiones.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Sin conexiones registradas.</p>
-          ) : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {conexiones.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-2">
-                  <span>
-                    <Button variant="link" className="h-auto p-0 font-semibold" asChild>
-                      <Link to={`/abonados/conexiones/${c.codigo}`}>{c.codigo}</Link>
-                    </Button>{" "}
-                    <span className="text-muted-foreground">{nombreTipo(c.tipoId)}</span>
-                  </span>
-                  <Badge variant="outline">{c.estado}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </Detalle>
-  )
-}
-
-// ---------- Nueva conexión ----------
-
-export function ConexionDrawer({
-  open,
-  onOpenChange,
-  abonados,
-  calles,
-  tipos,
-  siguienteCodigo,
-  onGuardar,
-}: DrawerBase & {
-  abonados: Abonado[]
-  calles: Calle[]
-  tipos: TipoTarifa[]
-  siguienteCodigo: string
-  onGuardar: (conexion: Conexion) => void
-}) {
-  const [abonadoId, setAbonadoId] = React.useState("")
-  const [calleId, setCalleId] = React.useState("")
-  const [tipoId, setTipoId] = React.useState("")
-
+export function ConexionDrawer({ open, onOpenChange, item = null }: DrawerBase & { item?: ConexionApi | null }) {
+  const auth = useAuth()
+  const catalogos = useCatalogos()
+  const mutar = useMutacionOperacion()
+  const [busqueda, setBusqueda] = React.useState("")
+  const search = useDebounced(busqueda.trim(), 300)
+  const abonados = useOperacion("abonados.ver", item ? null : "/abonados", abonadosListaSchema, { estado: "activo", search: search || undefined, limit: 20 })
+  const abonadoActual = useOperacion("abonados.ver", item ? `/abonados/${item.abonadoId}` : null, abonadoDetalleSchema)
+  const [form, setForm] = React.useState(() => ({
+    abonadoId: item?.abonadoId ?? 0, sectorId: item?.sectorId ?? 0, calleId: item?.calleId ?? 0,
+    codigo: item?.codigo ?? "", direccion: item?.direccion ?? "", tieneCisterna: item?.tieneCisterna ?? false,
+    requisitosCompletos: item?.requisitosCompletos ?? false, observaciones: item?.observaciones ?? "",
+    tipoTarifaId: item?.tipoTarifaId ?? 0, bloque: item?.bloque ?? "", numeroCasa: item?.numeroCasa ?? "",
+  }))
+  const set = <K extends keyof typeof form>(campo: K, value: (typeof form)[K]) => setForm(f => ({ ...f, [campo]: value }))
+  const input = {
+    ...form, calleId: form.calleId || null, tipoTarifaId: form.tipoTarifaId || null,
+    observaciones: form.observaciones.trim() || null, bloque: form.bloque.trim() || null, numeroCasa: form.numeroCasa.trim() || null
+  }
+  const valido = conexionInputSchema.safeParse(input).success && !catalogos.loading && !catalogos.error && auth.can(item ? "conexiones.editar" : "conexiones.crear")
   return (
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      titulo="Nueva conexión"
-      descripcion={`Se creará con el código ${siguienteCodigo} y quedará en trámite.`}
-      etiquetaGuardar="Crear conexión"
-      valido={abonadoId !== "" && calleId !== "" && tipoId !== ""}
-      onSubmit={() =>
-        onGuardar({
-          id: crypto.randomUUID(),
-          codigo: siguienteCodigo,
-          abonadoId,
-          calleId,
-          tipoId,
-          estado: "En trámite",
-          fechaAlta: new Date().toISOString().slice(0, 10),
-          observaciones: "",
-        })
-      }
+      titulo={item ? `Editar conexión ${item.codigo}` : "Nueva conexión"}
+
+      descripcion={item ? "Un cambio de tipo de tarifa solo afecta a los cargos que se generen desde ahora." : "La conexión quedará en trámite."}
+
+      etiquetaGuardar={item ? "Guardar cambios" : "Crear conexión"}
+      valido={valido}
+      onSubmit={async () => {
+        const validado = conexionInputSchema.parse(input)
+        if (item) {
+          const cambios = Object.fromEntries(Object.entries(validado).filter(([key, value]) => key !== "abonadoId" && key !== "codigo" && value !== item[key as keyof ConexionApi]))
+          if (!Object.keys(cambios).length) return
+          await mutar(`/conexiones/${item.conexionId}`, "PATCH", conexionUpdateSchema.parse(cambios), conexionSchema)
+        } else await mutar("/conexiones", "POST", validado, conexionSchema)
+        toast.success(item ? "Conexión actualizada" : "Conexión registrada")
+      }}
     >
+      {!item && <Field>
+        <FieldLabel htmlFor="cx-buscar">Buscar abonado</FieldLabel>
+        <Input id="cx-buscar" autoFocus value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+      </Field>}
       <Field>
         <FieldLabel htmlFor="cx-abonado">Abonado *</FieldLabel>
-        <Select value={abonadoId} onValueChange={setAbonadoId}>
-          <SelectTrigger id="cx-abonado">
-            <SelectValue placeholder="Selecciona un abonado" />
+        {item ? <Input id="cx-abonado" readOnly value={abonadoActual.data?.nombreCompleto ?? `Abonado #${item.abonadoId}`} /> : (
+          <EstadoModulo
+            origen={abonados.origen}
+            error={abonados.error}
+            nombre="los abonados"
+            onReintentar={abonados.reload}
+          >
+            <Select
+              value={form.abonadoId ? String(form.abonadoId) : ""}
+              onValueChange={value => set("abonadoId", Number(value))}
+            >
+              <SelectTrigger id="cx-abonado">
+                <SelectValue placeholder="Selecciona un abonado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>{abonados.data?.items.map(a => <SelectItem key={a.abonadoId} value={String(a.abonadoId)}>{a.nombreCompleto}</SelectItem>)}</SelectGroup>
+              </SelectContent>
+            </Select>
+          </EstadoModulo>
+        )}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="cx-codigo">Código *</FieldLabel>
+        <Input
+          id="cx-codigo"
+          value={form.codigo}
+          readOnly={Boolean(item)}
+          maxLength={10}
+          required
+          onChange={e => set("codigo", e.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="cx-direccion">Dirección *</FieldLabel>
+        <Input
+          id="cx-direccion"
+          autoFocus={Boolean(item)}
+          value={form.direccion}
+          maxLength={200}
+          required
+          onChange={e => set("direccion", e.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="cx-sector">Sector *</FieldLabel>
+        <Select
+          value={form.sectorId ? String(form.sectorId) : ""}
+          onValueChange={value => setForm(f => ({ ...f, sectorId: Number(value), calleId: 0 }))}
+        >
+          <SelectTrigger id="cx-sector">
+            <SelectValue placeholder="Selecciona un sector" />
           </SelectTrigger>
           <SelectContent>
-            {abonados.map((a) => (
-              <SelectItem key={a.id} value={a.id}>
-                {a.nombre}
-              </SelectItem>
-            ))}
+            <SelectGroup>{catalogos.sectores.filter(s => s.activo || Number(s.id) === item?.sectorId).map(s => <SelectItem key={s.id} value={s.id}>{s.nombre}</SelectItem>)}</SelectGroup>
           </SelectContent>
         </Select>
       </Field>
       <Field>
-        <FieldLabel htmlFor="cx-calle">Calle *</FieldLabel>
-        <Select value={calleId} onValueChange={setCalleId}>
+        <FieldLabel htmlFor="cx-calle">Calle</FieldLabel>
+        <Select
+          value={form.calleId ? String(form.calleId) : "ninguna"}
+          disabled={!form.sectorId}
+          onValueChange={value => set("calleId", value === "ninguna" ? 0 : Number(value))}
+        >
           <SelectTrigger id="cx-calle">
-            <SelectValue placeholder="Selecciona una calle" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {calles.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.nombre}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              <SelectItem value="ninguna">Sin calle</SelectItem>{catalogos.calles.filter(c => Number(c.sectorId) === form.sectorId && (c.activa || Number(c.id) === item?.calleId)).map(c => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}</SelectGroup>
           </SelectContent>
         </Select>
       </Field>
       <Field>
-        <FieldLabel htmlFor="cx-tipo">Tipo de tarifa *</FieldLabel>
-        <Select value={tipoId} onValueChange={setTipoId}>
+        <FieldLabel htmlFor="cx-tipo">Tipo de tarifa</FieldLabel>
+        <Select
+          value={form.tipoTarifaId ? String(form.tipoTarifaId) : "ninguna"}
+          onValueChange={value => set("tipoTarifaId", value === "ninguna" ? 0 : Number(value))}
+        >
           <SelectTrigger id="cx-tipo">
-            <SelectValue placeholder="Selecciona un tipo" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {tipos.map((t) => (
-              <SelectItem key={t.id} value={t.id}>
-                {t.nombre}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              <SelectItem value="ninguna">Usar tarifa del abonado</SelectItem>{catalogos.tipos.filter(t => t.activo || Number(t.id) === item?.tipoTarifaId).map(t => <SelectItem key={t.id} value={t.id}>{t.nombre}</SelectItem>)}</SelectGroup>
           </SelectContent>
         </Select>
       </Field>
+      <CampoEstado
+        id="cx-cisterna"
+        etiqueta="Tiene cisterna"
+        checked={form.tieneCisterna}
+        onChange={value => set("tieneCisterna", value)}
+      />
+      <CampoEstado
+        id="cx-requisitos"
+        etiqueta="Requisitos completos"
+        checked={form.requisitosCompletos}
+        onChange={value => set("requisitosCompletos", value)}
+      />
+      <Field>
+        <FieldLabel htmlFor="cx-bloque">Bloque</FieldLabel>
+        <Input id="cx-bloque" maxLength={30} value={form.bloque} onChange={e => set("bloque", e.target.value)} />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="cx-casa">Número de casa</FieldLabel>
+        <Input
+          id="cx-casa"
+          maxLength={20}
+          value={form.numeroCasa}
+          onChange={e => set("numeroCasa", e.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="cx-obs">Observaciones</FieldLabel>
+        <Textarea
+          id="cx-obs"
+          maxLength={300}
+          value={form.observaciones}
+          onChange={e => set("observaciones", e.target.value)}
+        />
+      </Field>
+      {catalogos.error && <>
+        <p role="alert">{catalogos.error}</p>
+        <Button type="button" variant="outline" onClick={catalogos.reload}>Reintentar catálogos</Button></>}
     </FormDrawer>
   )
 }
-
 // ---------- Registrar entrega de talonario ----------
 
 export function TalonarioDrawer({
@@ -362,12 +411,19 @@ export function TalonarioDrawer({
 
   return (
     <FormDrawer
+
       open={open}
+
       onOpenChange={onOpenChange}
+
       titulo="Registrar entrega"
+
       descripcion="Registra la entrega o reposición de un talonario."
+
       etiquetaGuardar="Registrar entrega"
+
       valido={conexionId !== "" && /^\d{4}$/.test(anio) && fecha !== ""}
+
       onSubmit={() =>
         onGuardar({
           conexionId,
@@ -377,6 +433,7 @@ export function TalonarioDrawer({
           observaciones: observaciones.trim(),
         })
       }
+
     >
       <Field>
         <FieldLabel htmlFor="tal-conexion">Conexión *</FieldLabel>
@@ -426,159 +483,71 @@ export function TalonarioDrawer({
   )
 }
 
-// ---------- Editar conexión ----------
+// ---------- Editar conexión y acciones de estado ----------
 
-export function ConexionEditarDrawer({
-  open,
-  onOpenChange,
-  conexion,
-  calles,
-  tipos,
-  onGuardar,
-}: DrawerBase & {
-  conexion: Conexion
-  calles: Calle[]
-  tipos: TipoTarifa[]
-  onGuardar: (conexion: Conexion) => void
-}) {
-  const [calleId, setCalleId] = React.useState(conexion.calleId)
-  const [tipoId, setTipoId] = React.useState(conexion.tipoId)
-  const [observaciones, setObservaciones] = React.useState(conexion.observaciones)
-
-  return (
-    <FormDrawer
-      open={open}
-      onOpenChange={onOpenChange}
-      titulo={`Editar conexión ${conexion.codigo}`}
-      descripcion="Un cambio de tipo de tarifa solo afecta a los cargos que se generen desde ahora."
-      etiquetaGuardar="Guardar cambios"
-      valido={calleId !== "" && tipoId !== ""}
-      onSubmit={() =>
-        onGuardar({ ...conexion, calleId, tipoId, observaciones: observaciones.trim() })
-      }
-    >
-      <Field>
-        <FieldLabel htmlFor="ed-calle">Calle *</FieldLabel>
-        <Select value={calleId} onValueChange={setCalleId}>
-          <SelectTrigger id="ed-calle">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {calles.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.nombre}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="ed-tipo">Tipo de tarifa *</FieldLabel>
-        <Select value={tipoId} onValueChange={setTipoId}>
-          <SelectTrigger id="ed-tipo">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {tipos.map((t) => (
-              <SelectItem key={t.id} value={t.id}>
-                {t.nombre}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="ed-obs">Observaciones</FieldLabel>
-        <Textarea
-          id="ed-obs"
-          value={observaciones}
-          onChange={(e) => setObservaciones(e.target.value)}
-        />
-      </Field>
-    </FormDrawer>
-  )
+export function ConexionEditarDrawer(props: DrawerBase & { conexion: ConexionApi }) {
+  return <ConexionDrawer open={props.open} onOpenChange={props.onOpenChange} item={props.conexion} />
 }
 
-// ---------- Cambiar estado ----------
+export type AccionConexion = "activar" | "suspension" | "reconexion" | "cancelar"
+const CONFIRMACION = {
+  activar: ["Activar conexión", "Confirmar activación"], suspension: ["Suspender conexión", "Confirmar suspensión"],
+  reconexion: ["Reconectar conexión", "Confirmar reconexión"], cancelar: ["Cancelar conexión", "Confirmar cancelación"],
+} as const
 
-export function CambiarEstadoDrawer({
-  open,
-  onOpenChange,
-  conexion,
-  costoReconexion,
-  onGuardar,
-}: DrawerBase & {
-  conexion: Conexion
-  /** costo de reconexión de los parámetros de la junta (0 = no se cobra) */
-  costoReconexion: number
-  onGuardar: (cambio: {
-    a: EstadoConexion
-    motivo: string
-    cargo?: { concepto: string; monto: number }
-  }) => void
+export function CambiarEstadoDrawer({ open, onOpenChange, conexion, accion, onResultado }: DrawerBase & {
+  conexion: ConexionApi; accion: AccionConexion; onResultado: (resultado: ReconexionApi) => void
 }) {
-  // "En trámite" es el estado inicial: no se puede volver a él
-  const destinos = ESTADOS_CONEXION.filter(
-    (e) => e !== conexion.estado && e !== "En trámite"
-  )
-  const [destino, setDestino] = React.useState<EstadoConexion | "">("")
+  const auth = useAuth()
+  const mutar = useMutacionOperacion()
   const [motivo, setMotivo] = React.useState("")
-  const [generarCargo, setGenerarCargo] = React.useState(true)
-
-  const esReconexion =
-    conexion.estado === "Suspendida" && destino === "Activa" && costoReconexion > 0
-
+  const [ofrecerForzado, setOfrecerForzado] = React.useState(false)
+  const [forzar, setForzar] = React.useState(false)
+  const permiso = accion === "suspension" || accion === "reconexion" ? "cobros.suspender" : "conexiones.estado"
   return (
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      titulo={`Cambiar estado de ${conexion.codigo}`}
-      descripcion="El cambio queda registrado en el historial de estados."
-      etiquetaGuardar="Cambiar estado"
-      valido={destino !== "" && motivo.trim() !== ""}
-      onSubmit={() =>
-        destino !== "" &&
-        onGuardar({
-          a: destino,
-          motivo: motivo.trim(),
-          cargo:
-            esReconexion && generarCargo
-              ? { concepto: "Reconexión", monto: costoReconexion }
-              : undefined,
-        })
-      }
+      titulo={`${CONFIRMACION[accion][0]} ${conexion.codigo}`}
+
+      descripcion="El cambio queda registrado por el servidor."
+
+      etiquetaGuardar={accion === "suspension" && forzar ? "Confirmar suspensión forzada" : CONFIRMACION[accion][1]}
+
+      valido={auth.can(permiso) && (!ofrecerForzado || forzar)}
+      onSubmit={async () => {
+        const path = `/conexiones/${conexion.conexionId}/${accion}`
+        try {
+          if (accion === "reconexion") {
+            const resultado = await mutar(path, "POST", {}, reconexionSchema)
+            onResultado(resultado)
+            if (resultado.reconectada) toast.success("Conexión reconectada")
+          } else if (accion === "suspension") {
+            await mutar(path, "POST", { motivo: motivo.trim() || undefined, forzar }, suspensionSchema)
+            toast.success("Conexión suspendida")
+          } else {
+            await mutar(path, "POST", accion === "activar" ? {} : { motivo: motivo.trim() || undefined }, conexionSchema)
+            toast.success(accion === "activar" ? "Conexión activada" : "Conexión cancelada")
+          }
+        } catch (error) {
+          if (accion === "suspension" && error instanceof ApiError && error.status === 409 && /junta suspende desde/i.test(error.message)) setOfrecerForzado(true)
+          throw error
+        }
+      }}
     >
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">Estado actual</span>
-        <Badge variant="outline">{conexion.estado}</Badge>
-      </div>
-      <Field>
-        <FieldLabel htmlFor="ce-destino">Nuevo estado *</FieldLabel>
-        <Select value={destino} onValueChange={(v) => setDestino(v as EstadoConexion)}>
-          <SelectTrigger id="ce-destino">
-            <SelectValue placeholder="Selecciona el nuevo estado" />
-          </SelectTrigger>
-          <SelectContent>
-            {destinos.map((e) => (
-              <SelectItem key={e} value={e}>
-                {e}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="ce-motivo">Motivo *</FieldLabel>
-        <Textarea id="ce-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-      </Field>
-      {esReconexion && (
-        <CampoEstado
-          id="ce-cargo"
-          etiqueta={`Generar cargo de reconexión (${moneda(costoReconexion)})`}
-          checked={generarCargo}
-          onChange={setGenerarCargo}
-        />
-      )}
+      <FieldDescription>Estado actual: {ESTADO_CONEXION[conexion.estado]}</FieldDescription>
+      {(accion === "suspension" || accion === "cancelar") && <Field>
+        <FieldLabel htmlFor="ce-motivo">Motivo</FieldLabel>
+        <Textarea id="ce-motivo" maxLength={200} value={motivo} onChange={e => setMotivo(e.target.value)} />
+      </Field>}
+      {accion === "cancelar" && <FieldDescription>La cancelación es definitiva.</FieldDescription>}
+      {accion === "reconexion" && <FieldDescription>El servidor comprobará la deuda y el cargo de reconexión antes de restablecer el servicio.</FieldDescription>}
+      {ofrecerForzado && <CampoEstado
+        id="ce-forzar"
+        etiqueta="Confirmo suspender sin alcanzar el umbral de mora"
+        checked={forzar}
+        onChange={setForzar}
+      />}
     </FormDrawer>
   )
 }

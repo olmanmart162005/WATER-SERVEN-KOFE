@@ -48,6 +48,7 @@ it('las nueve lecturas con cargos, aplicaciones y transferencia cumplen el contr
   await read(`/pagos/${pagos.items[0].pagoId}`, 'pagoDetalleSchema', access);
   const pendientes = await read('/pagos/por-verificar?limit=1&offset=0', 'pagosPorVerificarRespuestaSchema', access);
   expect(pendientes.total).toBe(1);
+  expect(pendientes.resumen).toMatchObject({cantidad:1,total:'25.00'});
   expect((await read(`/mensualidades/previa?periodo=${period}&limit=1`, 'previaRespuestaSchema', access)).total).toBe(1);
   expect(await read('/cobros/conexiones?q=C-001&limit=1', 'conexionesCobroSchema', access)).toHaveLength(1);
   expect((await read('/conexiones-tarifa?q=C-001&limit=1', 'conexionesTarifaRespuestaSchema', access)).total).toBe(1);

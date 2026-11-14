@@ -1,6 +1,6 @@
 import {test,expect,type Page,type APIRequestContext} from "@playwright/test"
 import {randomUUID} from "node:crypto"
-import {demoPassword} from "./fixtures"
+import {demoPassword,aviso} from "./fixtures"
 
 const apiBase="http://localhost:3101"
 const nombre=()=>`Calendario ${randomUUID().slice(0,8)}`
@@ -22,20 +22,23 @@ test("V29/V32/V33: programa, conserva error, edita/cancela y genera ciclo sin du
  await page.route("**/juntas/1/calendario",route=>route.request().method()==="POST"?route.fulfill({status:500,json:{error:{code:"INTERNAL_ERROR",message:"Fallo de prueba del calendario"}}}):route.continue())
  await dialog.getByRole("button",{name:"Crear turno",exact:true}).click();await expect(dialog.getByRole("alert")).toContainText("Fallo de prueba");await expect(dialog.getByLabel("Observaciones")).toHaveValue("Turno manual verificable")
  await page.unroute("**/juntas/1/calendario");await dialog.getByRole("button",{name:"Crear turno",exact:true}).click();await expect(dialog).toBeHidden()
- const row=page.getByRole("row").filter({hasText:sector});await expect(row).toContainText("Turno manual verificable")
- await row.getByRole("button",{name:/Editar turno/}).click();await dialog.getByLabel("Observaciones").fill("Observación persistida");await dialog.getByRole("button",{name:"Guardar turno",exact:true}).click();await expect(dialog).toBeHidden()
- await page.reload();await expect(page.getByRole("row").filter({hasText:sector})).toContainText("Observación persistida")
- await page.getByRole("row").filter({hasText:sector}).getByRole("button",{name:/Cancelar turno/}).click();await dialog.getByRole("button",{name:"Confirmar cancelación",exact:true}).click();await expect(dialog).toBeHidden();await expect(row).toContainText("Cancelada");await expect(row.getByRole("button",{name:/Editar turno/})).toBeDisabled()
+ const evento=page.getByRole("button",{name:new RegExp(sector)}),detalle=page.getByRole("dialog",{name:/Turno de/})
+ await evento.click();await expect(detalle).toContainText("Turno manual verificable")
+ await detalle.getByRole("button",{name:/Editar turno/}).click();await dialog.getByLabel("Observaciones").fill("Observación persistida");await dialog.getByRole("button",{name:"Guardar turno",exact:true}).click();await expect(dialog).toBeHidden()
+ await page.reload();await evento.click();await expect(detalle).toContainText("Observación persistida")
+ await detalle.getByRole("button",{name:/Cancelar turno/}).click();await dialog.getByRole("button",{name:"Confirmar cancelación",exact:true}).click();await expect(dialog).toBeHidden()
+ await evento.click();await expect(detalle).toContainText("Cancelada");await expect(detalle.getByRole("button",{name:/Editar turno/})).toBeDisabled();await expect(detalle.getByRole("button",{name:/Cancelar turno/})).toBeDisabled();await page.keyboard.press("Escape");await expect(detalle).toBeHidden()
  await page.getByRole("button",{name:"Configurar distribución",exact:true}).click();await dialog.getByLabel("Días del ciclo").fill("30");await dialog.getByLabel("Horas por turno").fill("1.00");await dialog.getByLabel("Fecha base",{exact:true}).fill(rango.desde);await dialog.getByRole("button",{name:"Guardar ciclo",exact:true}).click();await expect(dialog).toBeHidden()
- await page.getByRole("button",{name:"Generar turnos",exact:true}).click();await dialog.getByLabel("Desde",{exact:true}).fill(rango.desde);await dialog.getByLabel("Hasta",{exact:true}).fill(rango.hasta);await dialog.getByRole("button",{name:"Generar turnos",exact:true}).click();await expect(dialog).toBeHidden();await expect(page.getByRole("status").filter({hasText:"Generación completada"})).toContainText("1 turnos nuevos")
- await page.getByRole("button",{name:"Generar turnos",exact:true}).click();await dialog.getByRole("button",{name:"Generar turnos",exact:true}).click();await expect(dialog).toBeHidden();await expect(page.getByRole("status").filter({hasText:"Generación completada"})).toContainText("0 turnos nuevos")
+ await page.getByRole("button",{name:"Generar turnos",exact:true}).click();await dialog.getByLabel("Desde",{exact:true}).fill(rango.desde);await dialog.getByLabel("Hasta",{exact:true}).fill(rango.hasta);await dialog.getByRole("button",{name:"Generar turnos",exact:true}).click();await expect(dialog).toBeHidden();await expect(aviso(page,"Generación completada")).toContainText("1 turnos nuevos")
+ await expect(aviso(page,"1 turnos nuevos")).toHaveCount(0,{timeout:20_000})
+ await page.getByRole("button",{name:"Generar turnos",exact:true}).click();await dialog.getByLabel("Desde",{exact:true}).fill(rango.desde);await dialog.getByLabel("Hasta",{exact:true}).fill(rango.hasta);await dialog.getByRole("button",{name:"Generar turnos",exact:true}).click();await expect(aviso(page,"0 turnos nuevos")).toBeVisible();await expect(dialog).toBeHidden()
 })
 
 test("V14/V32: cambio de junta oculta el calendario anterior mientras carga el siguiente",async({page,request})=>{
  const token=await rootToken(request),a=nombre(),b=nombre(),rango=fechas()
  for(const [junta,label] of [[1,a],[2,b]] as const){const sectorId=await seedSector(request,token,junta,label);const r=await request.post(`${apiBase}/juntas/${junta}/calendario`,{headers:{Authorization:`Bearer ${token}`},data:{sectorId,fecha:rango.desde,horaInicio:"20:00",horaFin:"21:00"}});expect(r.status()).toBe(201)}
- await login(page,"demo.root");await expect(page.getByRole("row").filter({hasText:a})).toBeVisible()
+ await login(page,"demo.root");await expect(page.getByRole("button",{name:new RegExp(a)})).toBeVisible()
  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve})
  await page.route("**/juntas/2/calendario?*",async route=>{await gate;await route.continue()})
- try{await page.getByRole("button",{name:"Cambiar de junta",exact:true}).click();await page.getByRole("menuitem",{name:"Demo Junta B",exact:true}).click();await expect(page.getByText("Cargando calendario…",{exact:true})).toBeVisible();await expect(page.getByRole("row").filter({hasText:a})).toHaveCount(0);release();await expect(page.getByRole("row").filter({hasText:b})).toBeVisible()}finally{release()}
+ try{await page.getByRole("button",{name:"Cambiar de junta",exact:true}).click();await page.getByRole("menuitem",{name:"Demo Junta B",exact:true}).click();await expect(page.getByText("Cargando calendario…",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:new RegExp(a)})).toHaveCount(0);release();await expect(page.getByRole("button",{name:new RegExp(b)})).toBeVisible()}finally{release()}
 })

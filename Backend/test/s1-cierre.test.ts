@@ -102,10 +102,10 @@ it('V6,V7: fallo de auditoría revierte clave, cambio obligatorio, sesiones y re
   expect(audit.rows[0]!.n).toBe(2);
 });
 
-it('PATCH /roles/:id/estado: no desactiva superadmin, exige superadmin y valida el cuerpo', async () => {
+it('PATCH /roles/:id/estado: no desactiva superadmin, exige administrador autorizado y valida el cuerpo', async () => {
   const root = await f.token('demo.root');
   const rootRole = (await f.db.query<{ id: number }>("SELECT rol_id AS id FROM roles WHERE codigo='superadmin'")).rows[0]!.id;
-  await f.req('PATCH', `/roles/${rootRole}/estado`, root, { active: false }, 409);
+  await f.req('PATCH', `/roles/${rootRole}/estado`, root, { active: false }, 403);
   await f.req('PATCH', `/roles/${rootRole}/estado`, await f.token(), { active: true }, 403);
   await f.req('PATCH', '/roles/9999/estado', root, { active: false }, 404);
   await f.req('PATCH', `/roles/${rootRole}/estado`, root, { activo: false }, 400);

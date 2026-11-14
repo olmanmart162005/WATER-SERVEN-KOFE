@@ -11,6 +11,65 @@ async function abonado(access: string, overrides: Record<string, unknown> = {}) 
   return (await f.req('POST', '/juntas/1/abonados', access, abonadoBody(ids, overrides), 201)).json().abonadoId as number;
 }
 
+it('S2 bitácora filtra registro y tabla, pagina y conserva permisos y aislamiento', async () => {
+  const admin = await f.token();
+  const root = await f.token('demo.root');
+  const { conexionId } = await conexionActiva(f, admin, ids);
+  const otra = await conexionActiva(f, admin, ids, { abonado: {}, conexion: { codigo: 'OTRA' } });
+  await f.req('PATCH', `/juntas/1/conexiones/${conexionId}`, admin, { observaciones: 'Cambio registrado' });
+  await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, admin, { forzar: true });
+  const filtro = `registroId=${conexionId}&tabla=conexiones`;
+  const eventos = (await f.req('GET', `/juntas/1/bitacora?${filtro}`, admin)).json();
+  expect(eventos.map((evento: { accion: string }) => evento.accion))
+    .toEqual(['CONEXION_SUSPENDIDA', 'EDITAR_CONEXION', 'ACTIVAR_CONEXION', 'CREAR_CONEXION']);
+  expect(eventos.every((evento: { registroId: string; juntaId: number }) => evento.registroId === String(conexionId) && evento.juntaId === 1)).toBe(true);
+  expect((await f.req('GET', `/juntas/1/bitacora?${filtro}&limit=1&offset=1`, admin)).json()).toEqual([eventos[1]]);
+  const soloRegistro = (await f.req('GET', `/juntas/1/bitacora?registroId=${otra.conexionId}`, admin)).json();
+  expect(soloRegistro.length).toBeGreaterThan(0);
+  expect(soloRegistro.every((evento: { registroId: string }) => evento.registroId === String(otra.conexionId))).toBe(true);
+  expect((await f.req('GET', `/bitacora?${filtro}`, root)).json()).toEqual(eventos);
+  expect((await f.req('GET', `/juntas/2/bitacora?${filtro}`, root)).json()).toEqual([]);
+  await f.req('GET', `/juntas/1/bitacora?${filtro}`, await f.token('demo.admin_b'), undefined, 403);
+  await f.req('GET', `/juntas/1/bitacora?${filtro}`, await f.token('demo.tesorero'), undefined, 403);
+  await f.req('GET', `/bitacora?${filtro}`, admin, undefined, 403);
+  for (const id of ['0', '-1', '1.5', 'abc', '2147483648']) {
+    await f.req('GET', `/juntas/1/bitacora?registroId=${id}`, admin, undefined, 400);
+  }
+  await f.db.query("UPDATE usuarios SET estado='inactivo' WHERE usuario_id=$1", [2]);
+  await f.req('GET', `/juntas/1/bitacora?${filtro}`, admin, undefined, 401);
+});
+
+it('S1 totales exactos de cargos, aplicaciones y anulaciones por conexión', async () => {
+  const admin = await f.token();
+  const { conexionId } = await conexionActiva(f, admin, ids);
+  async function comprobar(totalCargado: string, totalPagado: string, saldoPendiente: string) {
+    const detail = (await f.req('GET', `/juntas/1/conexiones/${conexionId}`, admin)).json();
+    expect(detail).toMatchObject({ totalCargado, totalPagado, saldoPendiente });
+    expect(BigInt(detail.totalCargado.replace('.', '')) - BigInt(detail.totalPagado.replace('.', '')))
+      .toBe(BigInt(detail.saldoPendiente.replace('.', '')));
+  }
+  await comprobar('0.00', '0.00', '0.00');
+  const cargo = (await f.req('POST', `/juntas/1/conexiones/${conexionId}/cargo-pegue`, admin, { monto: '150.25' }, 201)).json();
+  await comprobar('150.25', '0.00', '150.25');
+  const parcial = (await f.req('POST', '/juntas/1/pagos', admin, { conexionId, monto: '25.50', metodo: 'efectivo' }, 201)).json();
+  await comprobar('150.25', '25.50', '124.75');
+  const completo = (await f.req('POST', '/juntas/1/pagos', admin, { conexionId, monto: '124.75', metodo: 'efectivo' }, 201)).json();
+  await comprobar('150.25', '150.25', '0.00');
+  await f.req('POST', `/juntas/1/pagos/${parcial.pagoId}/anulacion`, admin, { motivo: 'Corrección de recibo' });
+  await comprobar('150.25', '124.75', '25.50');
+  await f.req('POST', `/juntas/1/pagos/${completo.pagoId}/anulacion`, admin, { motivo: 'Corrección de recibo' });
+  await comprobar('150.25', '0.00', '150.25');
+  await f.req('POST', `/juntas/1/cargos/${cargo.cargoId}/anulacion`, admin, { motivo: 'Cargo incorrecto' });
+  await comprobar('0.00', '0.00', '0.00');
+  const otra = await conexionActiva(f, admin, ids, { abonado: {}, conexion: { codigo: 'OTRA' } });
+  await f.req('POST', `/juntas/1/conexiones/${otra.conexionId}/cargo-pegue`, admin, { monto: '99.99' }, 201);
+  await comprobar('0.00', '0.00', '0.00');
+  await f.req('GET', `/juntas/2/conexiones/${conexionId}`, await f.token('demo.root'), undefined, 404);
+  await f.req('GET', `/juntas/1/conexiones/${conexionId}`, await f.token('demo.tesorero'), undefined, 403);
+  await f.db.query("UPDATE usuarios SET estado='inactivo' WHERE usuario_id=$1", [2]);
+  await f.req('GET', `/juntas/1/conexiones/${conexionId}`, admin, undefined, 401);
+});
+
 it('crea una conexión solicitada, la edita, la lista y la detalla', async () => {
   const admin = await f.token();
   const a = await abonado(admin);

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { FormDrawer } from "@/components/catalogo-drawers"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -45,7 +45,7 @@ export function SaldoDrawer({ open, onOpenChange, esDemo, cuentaInicial, fechaIn
           demo: (estado) => demoOpsFinanzas!.registrarSaldo(estado, { cuentaId: Number(cuentaId), fechaCorte: fecha, saldo: valor }),
         })
         if (esDemo) avisarDemo()
-        else toast.success("Saldo registrado")
+        else avisarExito("Saldo registrado")
       }}
     >
       <Field>
@@ -98,7 +98,7 @@ export function CategoriaDrawer({ open, onOpenChange, categoria, esDemo }: {
             : demoOpsFinanzas!.crearCategoria(estado, { nombre, tipo })),
         })
         if (esDemo) avisarDemo()
-        else toast.success(categoria ? "Categoría actualizada" : "Categoría creada")
+        else avisarExito(categoria ? "Categoría actualizada" : "Categoría creada")
       }}
     >
       <Field>

@@ -26,6 +26,7 @@ export const conexionResponse = z.object({
 });
 export const conexionDetalleResponse = conexionResponse.extend({
   mesesAdeudados: z.number(), saldoPendiente: z.string(),
+  totalCargado: z.string().regex(/^\d+\.\d{2}$/), totalPagado: z.string().regex(/^\d+\.\d{2}$/),
   suspensionAbierta: z.object({ suspensionId: z.number(), fechaSuspension: z.string(), motivo: z.string() }).nullable(),
 });
 export const suspensionResponse = z.strictObject({ suspensionId: idSchema });

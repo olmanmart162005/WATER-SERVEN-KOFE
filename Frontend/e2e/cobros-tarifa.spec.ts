@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
-import { demoPassword } from "./fixtures"
+import { demoPassword,syntheticAbonado } from "./fixtures"
 import { createRequire } from "node:module"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
@@ -54,6 +54,7 @@ const hoy = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Teguciga
 
 async function datosReales(request: APIRequestContext) {
   async function crear(path: string, data: object, status = 201) {
+    if(path==='/abonados')data={...syntheticAbonado(),...data}
     const response = await request.post(`${apiBase}/juntas/1${path}`, { headers: { Authorization: `Bearer ${access}` }, data })
     expect(response.status(), await response.text()).toBe(status)
     return response.json()
@@ -93,6 +94,40 @@ test("V29 pagos por verificar acepta la consulta de la pantalla", async ({ page 
   await entrar(page)
   await page.goto("/cobros/verificar?junta=1")
   await expect(page.getByText("No hay pagos pendientes de verificar.", { exact: true })).toBeVisible()
+})
+
+test('E5 filtros, resumen y paginación de pendientes se resuelven en servidor',async({page,request})=>{
+  const datos=await datosReales(request)
+  await db.exec("INSERT INTO cuentas_bancarias(junta_id,tipo,banco,numero_cuenta) VALUES(1,'corriente','Prueba','SINTETICA')")
+  for(let i=0;i<12;i++){
+    const result=await request.post(`${apiBase}/juntas/1/pagos`,{headers:{Authorization:`Bearer ${access}`},data:{conexionId:datos.conexionId,monto:'1.01',metodo:i<10?'deposito':'transferencia',referenciaComprobante:`SERIE-${i}`,fecha:hoy()}})
+    expect(result.status(),await result.text()).toBe(201)
+  }
+  await entrar(page)
+  const consultas:string[]=[]
+  page.on('request',r=>{if(r.url().includes('/pagos/por-verificar?'))consultas.push(r.url())})
+  const respuestas:string[]=[]
+  page.on('response',r=>{if(r.ok()&&r.url().includes('/pagos/por-verificar?'))respuestas.push(r.url())})
+  await page.goto('/cobros/verificar?junta=1')
+  await expect(page.getByRole('row')).toHaveCount(9)
+  await expect(page.getByText('12 operaciones en espera',{exact:true})).toBeVisible()
+  // StrictMode inicia y aborta una consulta de desarrollo; solo una página llega a completarse.
+  expect(respuestas).toHaveLength(1)
+  expect(consultas.every(url=>new URL(url).searchParams.get('offset')==='0')).toBe(true)
+  expect(new URL(consultas[0]!).searchParams.get('limit')).toBe('8')
+  await page.getByRole('button',{name:'Siguiente',exact:true}).click()
+  await expect(page.getByRole('row')).toHaveCount(5)
+  await expect(page.getByText('12 operaciones en espera',{exact:true})).toBeVisible()
+  expect(new URL(consultas.at(-1)!).searchParams.get('offset')).toBe('8')
+  await page.getByRole('tab',{name:/^Depósitos/}).click()
+  await expect(page.getByText('10 operaciones en espera',{exact:true})).toBeVisible()
+  expect(new URL(consultas.at(-1)!).searchParams.get('metodo')).toBe('deposito')
+  await page.getByRole('textbox',{name:'Buscar pago',exact:true}).fill('SERIE-9')
+  await page.getByLabel('Desde',{exact:true}).fill(hoy());await page.getByLabel('Hasta',{exact:true}).fill(hoy())
+  await expect(page.getByRole('row')).toHaveCount(2)
+  await expect(page.getByRole('row').nth(1)).toContainText('SERIE-9')
+  const query=new URL(consultas.at(-1)!).searchParams
+  expect(query.get('q')).toBe('SERIE-9');expect(query.get('desde')).toBe(hoy());expect(query.get('hasta')).toBe(hoy());expect(query.get('offset')).toBe('0')
 })
 
 test("V29 Tarifa informa ruta ausente sin demostración", async ({ page }) => {

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { BanIcon } from "lucide-react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { DemoBadge } from "@/components/demo-badge"
@@ -50,7 +50,7 @@ export function MovimientoDrawer({ movimientoId, open, onOpenChange }: { movimie
         demo: (estado) => demoOpsFinanzas!.anularMovimiento(estado, movimientoId, motivo),
       })
       if (detalle.esDemo) avisarDemo()
-      else toast.success("Movimiento anulado")
+      else avisarExito("Movimiento anulado")
       setAnulando(false)
       setMotivo("")
     } catch (razon) {
