@@ -1,5 +1,52 @@
 # Bitácora
 
+### 2026-11-13 - Backend y Frontend - E6 identidad obligatoria de Abonados y cierre de revision
+- Pedido: responsable mediante seccion E6 incorporada al plan vigente, ejecutada despues de E5. DNI de 13 digitos y correo obligatorios al alta; PATCH conserva al omitir y rechaza nulos/vacios. Correo normalizado, conflicto seguro por junta y respuesta DNI enmascarada. El fixture reproduce NOT NULL de la referencia existente sin regenerarla. Formulario, datos sinteticos unicos y E2E de Abonados/Conexiones/Cobros/Tarifa adaptados; demo incluye correo.
+- Verificacion: rojo de alta sin DNI (201 en vez de 400), verde para faltantes/formato/nulos/duplicados/normalizacion/aislamiento/mascara y NOT NULL. Backend 307 aprobadas, 8 omisiones previstas, 50,71 s; tipos/build Backend y lint/build Frontend correctos; tipos estrictos E2E correctos. Campana enfocada 38/39 identifica fallo real de edicion; corregido, enfocados finales 4/4 en 32,3 s. Edicion de telefono/correo sin enviar DNI preserva valor original en BD. Suite completa final ampliada pendiente de registrar.
+- Revision independiente E1-E5: dos P1 reproducidos y corregidos: creacion/asignacion de roles existentes mas poderosos (201 antes, 403 despues) y reinicio/cambio de correo de cuentas superiores (200 antes, 403 despues). Guardia compartida acota permisos e identidad administrativa, incluye roles inactivos y conserva edicion equivalente; 306 Backend verdes antes de E6. Revision adicional E6: P2 de envio con esquema de alta al editar, reproducido por dialogo que no cerraba; se usa esquema parcial correcto y se prueba PATCH sin DNI.
+- Desviaciones: E6 se agrego al plan durante la ejecucion; aplicado segun instruccion de continuar con defaults. La API previa entregaba DNI de abonados completo, pese al supuesto del plan; ahora se oculta y el formulario permite correccion opcional. Contratos Backend de otros modulos no declaran estos campos opcionales, por lo que no se editaron. Sin cambios a referencia, SPEC/RULES, dependencias ni servicios. CI remoto y QA pendientes.
+
+
+### 2026-11-13 - Backend y Frontend - E5 pendientes con filtros e indicadores SQL
+- Pedido: responsable, quinta entrega secuencial. GET pagos/por-verificar agrega q, desde, hasta, metodo, limit <=100, offset y resumen monetario textual calculado con numeric antes de paginar, preservando items/total. Pantalla consulta una pagina por respuesta y usa filtros, fechas y paginacion del servidor; descarta estado al cambiar de identidad/junta. Contrato y pruebas actualizados.
+- Verificacion: regresion roja 400 al combinar filtros, verde de filtros/paginacion/resumen/aislamiento/negativos. Tipos y Backend 304 aprobadas, 8 omisiones previstas en 52,93 s. Lint/build Frontend correctos con advertencias previas; E2E CI 2/2 en 21,1 s prueba 12 pagos, limite 8, pagina siguiente, filtro combinado y totales completos sin descarga de todas las paginas.
+- Desviaciones: resumen incluye subtotales de depositos y transferencias para conservar los tres indicadores existentes, todos calculados en SQL. Fixture heredado Frontend/src/lib/demo/consultas.ts agrega el resumen exigido por el tipo; esta pantalla sigue usando exclusivamente la API. StrictMode genera una peticion abortada en desarrollo; E2E verifica respuestas completadas y ausencia de offsets adicionales automaticos. CI remoto y QA pendientes.
+
+
+### 2026-11-13 - Frontend y Backend - E4 registro publico y revision de solicitudes
+- Pedido: responsable, cuarta entrega secuencial. Registro publico con cuatro campos obligatorios y opcionales del contrato, sin DNI ni credenciales, validacion Zod, exito generico y conservacion ante error. Superadmin revisa lista global paginada con filtros, detalle y confirmacion; aprobacion pide DNI de 13 digitos; rechazo exige motivo. Correo fallido muestra aviso de reinicio administrativo sin volver a aprobar. Menu exclusivo de superadmin cuando disponible; apagado muestra estado no disponible y enlace a login.
+- Verificacion: regresion roja/verde de disponibilidad; tipos correctos y Backend 303 aprobadas/8 omisiones en 62,02 s. Lint/build Frontend correctos con advertencias previas. E2E CI 6/6 en 42,8 s: API aislada con PGlite y correo simulado; cuenta creada, permisos y cambio inicial reales, rechazo, duplicados, 429, no superadmin, apagado, datos conservados, teclado y 16 capturas revisadas de formulario/detalle a cuatro anchos y dos temas.
+- Desviacion: endpoint aditivo GET /registro-juntas/disponibilidad devuelve solo disponible:true con modulo activo, 404 apagado; necesario para formulario y menu sin consultar datos personales. Contrato actualizado. E2E anterior de Acerca adapta solo expectativa del enlace registro; las preferencias de movimiento reducido siguen intactas. Sin cambios a configuracion CI/demo ni interruptores de entornos. CI remoto y QA pendientes.
+
+
+### 2026-11-13 - Frontend - E3 matriz de roles y DNI de usuarios
+- Pedido: responsable, tercera entrega secuencial. Matriz agrupada por modulo desde catalogo real, alta/edicion/estado y permisos por API; roles propios/superadmin solo lectura, permisos no poseidos no se otorgan, aviso de reinicio de sesion, preservacion ante 409 y sin doble envio. Cambio de junta descarta el editor. Alta de usuarios pide DNI de 13 digitos; edicion permite correccion sin sustituirlo por el valor enmascarado; E2E usa DNI sinteticos unicos.
+- Verificacion: tipos y Backend 302 aprobadas/8 omisiones previstas en 51,87 s; lint/build Frontend correctos con advertencias previas. CI E2E enfocadas 5/5 en 30,9 s, incluido usuario con solo abonados.ver, error/reintento real de matriz, rechazo de escalada por API, proteccion del rol propio, teclado y cambio de junta. Ocho capturas revisadas a 375/768/1024/1440 px, claro/oscuro, sin desbordamiento.
+- Desviaciones: el API separa datos, permisos y estado del rol; si falla despues de crear se conserva el ID y el formulario para reintentar sin duplicar el rol. Se ajusta selector E2E al encabezado existente Abonados y conexiones; no hay cambio de producto para ese fallo. CI remoto y QA pendientes.
+
+
+### 2026-11-13 - Backend - E2 RBAC dinamico y gestion de roles
+- Pedido: responsable, segunda entrega del plan aprobado. Guardia consulta permisos efectivos en BD; proyeccion de sesion comparte resolver y snapshot limitado a la transaccion de cada peticion. Sin mapa estatico ni interruptor.
+- Roles: crear/editar/estado y PUT de permisos con identidad superadmin/admin_jN, proteccion de roles propios y superadmin, minimo administrativo, prohibicion de otorgar permisos no poseidos, auditoria atomica con diferencias e idempotencia. Altas administrativas de junta tambien usan plantilla DBA. Catalogo real y arranque fallido si vacio o distinto de los 29 codigos.
+- Verificacion: tipos correctos, Backend 302 aprobadas y 8 omisiones previstas en 54,25 s; lint/build Frontend correctos con advertencias anteriores; E2E CI 2/2 en 18,7 s. Ocho regresiones nuevas verdes, incluyendo rollback, sesiones, union y dos PUT concurrentes. PGlite serializa conexiones: no se presenta como prueba de bloqueo real entre conexiones PostgreSQL; ese modo local sigue disponible y no se ejecuto.
+- Desviaciones: pruebas antiguas de prohibicion de alta de roles por admin actualizadas a la autorizacion expresa V54 y conservan negativo de otra junta; comparacion del catalogo independiente del orden SQL. CI remoto/QA y carga externa 018 pendientes.
+
+
+### 2026-11-13 · Backend · E1 referencia DBA, registro con DNI y purga de IP
+- Pedido: responsable, plan secuencial RBAC/registro aprobado y decision adicional del DNI; implementacion local sin servicios externos ni commits.
+- Cambios: fixture completa tablas/columnas desde metadatos introspectados sin regenerar ni modificar la referencia; verificacion exacta 34 tablas, 43 rutinas, 18 triggers. Registro usa sp_crear_roles_junta en la transaccion, exige DNI del administrador al aprobar y conserva 409 seguro/rollback. Alta y correccion administrativa validan DNI; respuestas enmascaradas. Semillas sinteticas unicas. Contrato Frontend actualizado; formulario de usuarios corresponde a E3.
+- Purga: funcion DBA al arrancar y diariamente, sin solapamiento y apagado ordenado, retencion configurable PURGE_IP_DAYS=30; script manual y guia. Catalogo unico de 29 permisos comparado exactamente con el SQL de la solicitud inmutable del DBA.
+- Verificacion: tipos Backend correctos; suite 295 aprobadas y 8 omisiones previstas en 49,06 s; lint/build Frontend correctos con advertencias previas; E2E CI de sesion 1/1 en 13,7 s. Registro/seguridad focal 50 aprobadas, 1 omision antes de ampliar regresiones.
+- Desviaciones: DDL generado conserva 31 tablas y omite usuarios.dni aunque schema.ts contiene 34 y DNI; se reconstruye solo la base desechable desde esos metadatos y el catalogo de indices, sin tocar referencia. Skills de raiz ausentes; se usa Frontend/.agents/skills. Confirmacion del DNI por DBA pendiente ya documentada en su solicitud; no bloquea ejecucion. CI remoto y QA pendientes.
+
+
+### 2026-11-13 · Docs · Cambio de reglas: RBAC dinámico (SPEC §C, V5, V23, V39, T33, V54–V57; RULES §6.3)
+- Qué cambió: los permisos de cada rol pasan a leerse de las tablas `permisos` y `roles_permisos` (catálogo de códigos fijo; asignación editable por el superadmin y, en su junta, por el administrador, sin escalada ni tocar su propio rol de administrador). Nuevas invariantes V54–V57 y T33 pasa de «sin implementación autorizada» a «implementación autorizada; cada entorno se despliega después de que el DBA cargue los permisos (script 018)». Sin interruptor: el servicio se niega a arrancar si el catálogo de permisos está vacío.
+- Por qué / quién lo pidió: decisión y confirmación del responsable del proyecto el 2026-11-13 (RULES §1.2), tras explicar alcance, riesgos y beneficio; el DBA ya aplicó la estructura en development.
+- Archivos: SPEC.md, RULES.md.
+- Verificación: solo documentos; sin código ni pruebas en esta entrada.
+- Bloqueos / solicitudes abiertas: carga de permisos por el DBA (script 018) y plan de implementación en Backend y Frontend pendientes de ejecución.
+
 ### 2026-11-13 · Backend y Frontend · S3 conexiones por abonado
 - Qué cambió: lista de abonados agrega conexiones, entero de conexiones no canceladas, mediante subconsulta en el SELECT existente. El padrón muestra el conteo y conserva Ver conexiones; detalle y escrituras mantienen sus contratos previos.
 - Por qué / quién lo pidió: responsable, S3 del plan secuencial aprobado.

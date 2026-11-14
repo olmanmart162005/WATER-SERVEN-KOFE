@@ -8,6 +8,7 @@ Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-03T11-04-00-solicitud-dba-sprint1.md` | 2026-11-03 | — | rechazada | histórica — el DBA entregó un esquema distinto (31 tablas, ver `Backend/database/reference/`); el SQL adjunto no debe aplicarse al modelo vigente. |
 | `dba/2026-11-12T05-53-35-preguntas-modelo-cobros-finanzas-servicio.md` | 2026-11-12 | media | pendiente | — |
 | `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` | 2026-11-13 | alta | pendiente | — |
+| `dba/2026-11-13T20-00-00-carga-permisos-rbac.md` | 2026-11-13 | alta | pendiente | (fecha y motivo al cambiar de estado; se refleja en `docs/solicitudes/INDICE.md`) |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -23,7 +24,7 @@ Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`
 |---|---|---|---|---|
 | `frontend/2026-11-12T06-20-34-contratos-api-s2-y-rbac.md` | 2026-11-12 | media | pendiente | Backend T9–T12 disponible localmente; consumo en Frontend, CI y QA pendientes. |
 | `frontend/2026-11-12T11-40-00-respuesta-alineacion-contratos-cobros.md` | 2026-11-12 | media | pendiente | — |
-| `frontend/2026-11-12T23-17-36-contrato-registro-de-juntas.md` | 2026-11-12 | media | pendiente | — |
+| `frontend/2026-11-12T23-17-36-contrato-registro-de-juntas.md` | 2026-11-12 | media | atendida | 2026-11-13, E4 integrada localmente; despliegue/correo real/QA pendientes |
 | `frontend/2026-11-13T16-20-00-observaciones-diseno-y-landing.md` | 2026-11-13 | baja | pendiente | — |
 
 ## Para QA
@@ -34,7 +35,7 @@ Sin solicitudes.
 
 ## Resumen por estado
 - rechazada: 1
-- pendiente: 8
+- pendiente: 9
 - atendida: 3
 
 ## Mapa de nombres viejos a nuevos
