@@ -312,7 +312,7 @@ Para usar Chrome instalado, definir `$env:PLAYWRIGHT_CHANNEL="chrome"` en PowerS
 
 [Husky](../.husky/pre-commit) ejecuta `check:commit` antes del commit; un error cancela el commit. Revisa el árbol de trabajo completo, no solo lo seleccionado. E2E se ejecuta en CI y manualmente, no en ese hook.
 
-[GitHub Actions](../.github/workflows/ci.yml) se activa por push, PR y ejecución manual; Node 24, Ubuntu, instalación desde lockfiles. Jobs `Backend`, `Frontend` y `E2E`; E2E espera a los otros dos. Usa datos locales, sin secretos Neon/SMTP. En fallos conserva `playwright-failure` durante 7 días. La siguiente publicación debe verificar los checks remotos del commit final.
+[GitHub Actions](../.github/workflows/ci.yml) se activa por push, PR y ejecución manual; Node 24, Ubuntu, instalación desde lockfiles. Jobs `Backend`, `Frontend`, tres fragmentos `E2E fragmento n/3` (Playwright `--shard`, cada uno con su base y sus puertos en su propio runner, 20 min máximo) y el agregador `E2E`, que pasa solo si los tres fragmentos pasan y conserva el nombre que exige la regla de la rama; los fragmentos esperan a Backend y Frontend. Usa datos locales, sin secretos Neon/SMTP. En fallos conserva `playwright-failure-<n>` durante 7 días. La siguiente publicación debe verificar los checks remotos del commit final.
 
 Playwright usa una carpeta `Backend/.local/security-e2e-<UUID>` nueva por ejecución; workers, API y lector de correos comparten su nombre mediante `WATER7_E2E_DATA_NAME`. Evita heredar catálogos únicos, cuentas o esquemas de una corrida anterior. Las carpetas ignoradas se conservan para diagnóstico; no se cambia la demo manual ni Neon.
 
