@@ -4,6 +4,7 @@ import { BitacoraProvider } from "@/components/bitacora-provider"
 import { CatalogosProvider } from "@/components/catalogos-provider"
 import { AuthProvider, RequireAuth, useAuth } from "@/components/auth-provider"
 import { RolesProvider } from "@/components/roles-provider"
+import { Notificaciones } from "@/components/notificaciones"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import AppLayout from "@/layouts/app-layout"
@@ -45,7 +46,7 @@ function ScopedAppLayout() {
 }
 
 export default function App() {
-  return <ThemeProvider><TooltipProvider><BrowserRouter><AuthProvider>
+  return <ThemeProvider><Notificaciones /><TooltipProvider><BrowserRouter><AuthProvider>
     <Routes>
       <Route element={<RequireAuth />}>
         <Route element={<ScopedAppLayout />}>
@@ -54,7 +55,7 @@ export default function App() {
             <Route path="abonados" element={<AbonadosPage />} />
             <Route path="abonados/conexiones/:codigo" element={<ConexionPage />} />
           </Route>
-          <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="catalogos" element={<CatalogosPage />} /></Route>
+          <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="catalogos" element={<CatalogosPage />} /><Route path="catalogos/calles" element={<CatalogosPage />} /><Route path="catalogos/tipos" element={<CatalogosPage />} /><Route path="catalogos/tarifas" element={<CatalogosPage />} /></Route>
           <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="calendario" element={<CalendarioPage />} /></Route>
           <Route element={<RequireAuth permission="cobros.ver" />}>
             <Route path="cobros/cargos" element={<CobrosCargosPage />} />
@@ -80,7 +81,7 @@ export default function App() {
           <Route path="preferencias" element={<PreferencesPage />} />
           <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>
           <Route element={<RequireAuth permission="bitacora.ver" />}><Route path="bitacora" element={<BitacoraPage />} /></Route>
-          <Route element={<RequireAuth permission="usuarios.ver" />}><Route path="usuarios" element={<UsuariosPage />} /></Route>
+          <Route element={<RequireAuth permission="usuarios.ver" />}><Route path="usuarios" element={<UsuariosPage />} /><Route path="usuarios/invitaciones" element={<UsuariosPage />} /></Route>
         </Route>
         <Route path="juntas" element={<JuntasPage />} />
       </Route>

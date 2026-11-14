@@ -69,6 +69,8 @@ export const centavosATexto = (centavos: number) => {
   return `${centavos < 0 ? "-" : ""}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, "0")}`
 }
 
+import { fechaHora12 } from "@/lib/hora-honduras"
+
 const ZONA_JUNTA = "America/Tegucigalpa"
 const partesLocales = (iso: string) =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: ZONA_JUNTA, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })
@@ -80,11 +82,8 @@ export const instanteALocal = (iso: string) => partesLocales(iso).replace(" ", "
 /** «AAAA-MM-DDTHH:mm» (hora de la junta, UTC−6 todo el año) → instante con zona. */
 export const localAInstante = (local: string) => `${local}:00-06:00`
 
-/** Instante con zona → «dd/mm/aaaa hh:mm» en la hora de la junta. */
-export const fechaHora = (iso: string) => {
-  const [fecha, hora] = partesLocales(iso).split(" ")
-  return `${fechaCorta(fecha)} ${hora}`
-}
+/** Instante con zona → «dd/mm/aaaa h:mm a. m.» (12 horas) en la hora de Honduras. */
+export const fechaHora = (iso: string) => fechaHora12(iso)
 
 /** Situación de una interrupción respecto de un instante `ahora` (milisegundos): finalizada, programada o en curso. */
 export const situacionInterrupcion = (fechaInicio: string, fechaFin: string | null, ahora: number) =>

@@ -8,6 +8,8 @@ Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-03T11-04-00-solicitud-dba-sprint1.md` | 2026-11-03 | — | rechazada | histórica — el DBA entregó un esquema distinto (31 tablas, ver `Backend/database/reference/`); el SQL adjunto no debe aplicarse al modelo vigente. |
 | `dba/2026-11-12T05-53-35-preguntas-modelo-cobros-finanzas-servicio.md` | 2026-11-12 | media | pendiente | — |
 | `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` | 2026-11-13 | alta | pendiente | — |
+| `dba/2026-11-13T12-48-41-almacenamiento-foto-de-perfil.md` | 2026-11-13 | baja | pendiente | — |
+| `dba/2026-11-13T12-55-34-tabla-invitaciones.md` | 2026-11-13 | media | pendiente | — |
 | `dba/2026-11-13T20-00-00-carga-permisos-rbac.md` | 2026-11-13 | alta | pendiente | (fecha y motivo al cambiar de estado; se refleja en `docs/solicitudes/INDICE.md`) |
 
 ## Para Backend
@@ -18,6 +20,7 @@ Actualizado: 2026-11-13. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `backend/2026-11-12T05-53-32-contratos-finanzas.md` | 2026-11-12 | media | pendiente | 2026-11-13 — alcance del Sprint 3 (otros integrantes); plan guardado en espera, sin ejecutar. |
 | `backend/2026-11-12T05-53-33-contratos-tarifa-por-conexion.md` | 2026-11-12 | baja | atendida | 2026-11-13 — implementado localmente por Backend (sin commit; CI y QA pendientes); falta el consumo en Frontend. |
 | `backend/2026-11-12T05-53-34-contratos-servicio.md` | 2026-11-12 | baja | pendiente | 2026-11-13 — alcance del Sprint 3 (otros integrantes); plan guardado en espera, sin ejecutar. |
+| `backend/2026-11-13T12-55-33-invitaciones-de-usuarios.md` | 2026-11-13 | media | pendiente | — |
 
 ## Para Frontend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -34,9 +37,9 @@ Sin solicitudes.
 Sin solicitudes.
 
 ## Resumen por estado
+- pendiente: 11
+- atendida: 4
 - rechazada: 1
-- pendiente: 9
-- atendida: 3
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |

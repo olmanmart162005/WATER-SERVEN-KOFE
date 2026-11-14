@@ -1,12 +1,5 @@
 # Bitácora
 
-### 2026-11-13 · Backend · Registro de juntas siempre activo (sin interruptor de entorno)
-- Qué cambió: se eliminó la variable `REGISTRO_JUNTAS_HABILITADO`. Con seguridad configurada, las seis operaciones del registro (disponibilidad, solicitud pública, lista, detalle, aprobación y rechazo) quedan siempre registradas; sin seguridad no se registran. `buildApp` acepta un correo inyectable para pruebas. SPEC: I.config, I.registro, V16, V45 y T34 ajustados.
-- Por qué / quién lo pidió: decisión explícita del responsable (RULES §1.1): el registro no debe depender de una variable de entorno. La tabla del DBA ya existe en las tres ramas; se conservan el límite de tres solicitudes por hora por IP, la aprobación solo del superadmin y la contraseña temporal solo por correo.
-- Archivos: Backend/src/{app.ts,config/env.ts,modules/registro/registro.routes.ts}, Backend/.env.example, Backend/test/registro-juntas.test.ts, Frontend/e2e/registro-juntas.spec.ts, SPEC.md.
-- Verificación: typecheck correcto; Backend 307 aprobadas/8 omisiones; E2E de registro 5/5 con CI=true. CI remoto y QA pendientes.
-- Bloqueos / solicitudes abiertas: ninguno. En producción el formulario público quedará abierto: vigilar solicitudes falsas (solo se aprueban manualmente).
-
 ### 2026-11-13 - Backend y Frontend - E6 identidad obligatoria de Abonados y cierre de revision
 - Pedido: responsable mediante seccion E6 incorporada al plan vigente, ejecutada despues de E5. DNI de 13 digitos y correo obligatorios al alta; PATCH conserva al omitir y rechaza nulos/vacios. Correo normalizado, conflicto seguro por junta y respuesta DNI enmascarada. El fixture reproduce NOT NULL de la referencia existente sin regenerarla. Formulario, datos sinteticos unicos y E2E de Abonados/Conexiones/Cobros/Tarifa adaptados; demo incluye correo.
 - Verificacion: rojo de alta sin DNI (201 en vez de 400), verde para faltantes/formato/nulos/duplicados/normalizacion/aislamiento/mascara y NOT NULL. Backend 307 aprobadas, 8 omisiones previstas, 50,71 s; tipos/build Backend y lint/build Frontend correctos; tipos estrictos E2E correctos. Campana enfocada 38/39 identifica fallo real de edicion; corregido, enfocados finales 4/4 en 32,3 s. Edicion de telefono/correo sin enviar DNI preserva valor original en BD. Suite completa final ampliada pendiente de registrar.

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { BanIcon } from "lucide-react"
-import { toast } from "sonner"
+import { avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { DemoBadge } from "@/components/demo-badge"
@@ -59,7 +59,7 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
         esDemo: detalle.esDemo,
         real: (base) => api(`${base}/cargos/${cargoId}/anulacion`, { method: "POST", body: jsonBody({ motivo: motivo.trim() }) }),
       })
-      toast.success("Cargo anulado")
+      avisarExito("Cargo anulado")
       setAnulando(false)
       setMotivo("")
     } catch (razon) {
