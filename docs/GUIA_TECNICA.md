@@ -196,6 +196,32 @@ Alcance completado: programación y administración del calendario. Registrar in
 
 Frontend ofrece edición de datos/configuración desde Mis juntas y accesos Catálogos/Bitácora en el menú según permisos. Los formularios esperan la respuesta de guardado, conservan campos ante errores y ocultan datos del contexto anterior al cambiar junta. La bitácora muestra IDs de usuario reales, filtros, páginas de 25 y exportación de la página visible; no inventa nombres ni roles históricos. El logo sigue disponible mediante API, sin editor de imagen en esta pantalla.
 
+### Reclamos, solicitudes y consultas
+
+Módulo `src/modules/reclamos/`, registrado en `registerOperacion`: rutas JSON con `createGuardedRoute`, foto con plugin binario como Servicio. Usa la tabla DBA `reclamos` sin modificar el esquema. **No desplegar en ningún entorno hasta que el DBA aplique el script 019** (permisos `reclamos.*`, V56 y T36). El catálogo queda en 32 códigos, unión de las cargas 018 y 019.
+
+Todas las rutas son relativas a `API_PREFIX`, bajo `/juntas/:juntaId`, con bearer y autorización por junta:
+
+| Método y ruta | Permiso | Respuesta |
+|---|---|---|
+| `GET /reclamos` | `reclamos.ver` | 200 `{items,total,resumen}` |
+| `GET /reclamos/:registroId` | `reclamos.ver` | 200 detalle |
+| `POST /reclamos` | `reclamos.crear` | 201 detalle |
+| `PATCH /reclamos/:registroId` | `reclamos.crear` | 200 detalle |
+| `POST /reclamos/:registroId/respuesta` | `reclamos.responder` | 200 detalle |
+| `GET /reclamos/:registroId/foto` | `reclamos.ver` | 200 binario o 404 sin foto |
+| `PUT /reclamos/:registroId/foto` | `reclamos.crear` | 200 detalle |
+
+Categorías `reclamo|solicitud|consulta`; tipos `fuga|sin_agua|calidad|cobro|derrame|valvula|distribucion|otro`. Alta estricta `{categoria,tipo,descripcion,conexionId?,datosFormulario?}`: descripción recortada 1–500, conexión de la junta o 404, sin conexión se usa la junta de la ruta. `datosFormulario` es objeto plano de hasta 20 claves con valores texto ≤200, número finito o booleano. Estado inicial abierto; actor y fecha fijados por servidor. PATCH parcial no vacío con esos mismos campos, solo en abierto; `conexionId:null` desvincula y `datosFormulario` reemplaza el objeto completo.
+
+Lista con `categoria,tipo,estado,conexionId,q,desde,hasta,limit,offset`. `q` literal (1–100) en descripción, código y nombre de abonado; `%`, `_` y `\` escapados. Fechas civiles inclusivas de Honduras; rango invertido → 400. Páginas de 25 (máximo 100), offset inicial 0. Total con mismos filtros incluso página vacía; orden fecha DESC e ID DESC. Resumen `{abiertos,enProceso,resueltos,rechazados}` global de la junta, independiente de filtros.
+
+Detalle con `{reclamoId,conexionId,conexionCodigo,abonadoNombre,categoria,tipo,descripcion,estado,fecha,respuesta,fechaRespuesta,respondidoPor,usuarioId,tieneFoto,datosFormulario}`: nulos explícitos e instantes ISO con zona. Nunca incluye la foto. Respuesta `{estado,respuesta?}`: abierto → en_proceso/resuelto/rechazado; en_proceso → resuelto/rechazado; repetir o reabrir finales → 409. Resolver/rechazar exige texto 1–500, fija actor y `now()`; en proceso con texto fija actor sin fecha, sin texto deja respuesta/actor/fecha nulos. Bloqueo `FOR UPDATE` antes de validar transición; edición fuera de abierto → 409.
+
+Foto única, binario crudo JPEG/PNG/WebP hasta 2 MiB, MIME y firma comprobados (415/413/400). PUT solo en abierto/en_proceso, finales → 409. GET con `no-store`, `nosniff` y MIME detectado. Descarga autenticada para generar un Blob en Frontend. Cada cambio y su auditoría (`CREAR_RECLAMO`, `EDITAR_RECLAMO`, `RESPONDER_RECLAMO`, `FOTO_RECLAMO`) comparten transacción; detalle solo con nombres de campos, sin descripción/respuesta completas ni imagen.
+
+Contrato y criterios Frontend: [solicitud de integración](solicitudes/frontend/2026-11-15T14-34-05-contrato-reclamos.md). El «tipo» visual actual es categoría; falta el tipo del problema, no existe estado «Cerrado» y solo se admite una foto. Integración de pantalla y QA pendientes. V62 confirmada por el responsable el 15 de noviembre.
+
 ### Errores y desarrollo de rutas
 
 ```json
@@ -232,7 +258,7 @@ Una cuenta pertenece a una junta mediante `usuarios.junta_id`. Los roles pertene
 | Bitácora de junta | Juntas activas | Con bitacora.ver | Con bitacora.ver |
 | Bitácora global | Sí | No | No |
 
-El catálogo único de [policy.ts](../Backend/src/security/policy.ts) contiene los 29 códigos. La guardia obtiene de BD la unión de permisos de roles activos en cada petición; un rol sin asignaciones concede cero. Solo `superadmin` exacto recibe todo el catálogo por su identidad. Las operaciones exclusivas de superadmin añaden esa comprobación en el servidor.
+El catálogo único de [policy.ts](../Backend/src/security/policy.ts) contiene los 32 códigos (scripts DBA 018 + 019). La guardia obtiene de BD la unión de permisos de roles activos en cada petición; un rol sin asignaciones concede cero. Solo `superadmin` exacto recibe todo el catálogo por su identidad. Las operaciones exclusivas de superadmin añaden esa comprobación en el servidor.
 
 Crear o reasignar usuarios no permite conceder un rol con permisos superiores a los del actor ni delegar la identidad administrativa desde un rol delegado. Reiniciar contraseña, cambiar correo o modificar una cuenta superior también se rechaza; se consideran sus roles inactivos para impedir apropiación al reactivar. El administrador o superadmin exacto conserva las operaciones permitidas por su ámbito y capacidades.
 

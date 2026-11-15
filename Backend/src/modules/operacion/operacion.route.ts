@@ -1,3 +1,5 @@
+import { reclamosRoutes } from '../reclamos/reclamos.routes.js';
+import { registerReclamosFotoRoutes } from '../reclamos/foto.routes.js';
 import { pagosRoutes } from './pagos.routes.js';
 import { emisionPreviaRoutes } from './emision-previa.routes.js';
 import { cajaConexionesRoutes } from './caja-conexiones.routes.js';
@@ -86,5 +88,7 @@ export async function registerOperacion(app: FastifyInstance, service: SecurityS
     servicioRoutes(route);
     await registerFotoRoutes(api, service);
     dashboardRoutes(route);
+    reclamosRoutes(route);
+    await registerReclamosFotoRoutes(api, service);
   });
 }
