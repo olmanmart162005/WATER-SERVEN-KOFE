@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { dinero, maskDni, morososQuery, suspensionesQuery } from '../src/modules/cobros/cobros.schema.js';
 
-it('maskDni deja solo los 4 últimos caracteres', () => {
-  expect(maskDni('0801199012345')).toBe('*********2345');
-  expect(maskDni('0801-1990-12345')).toBe('***********2345');
-  expect(maskDni('1234')).toBe('****');
-  expect(maskDni('12')).toBe('**');
+it('maskDni usa la máscara de abonados y usuarios (4 primeros dígitos)', () => {
+  expect(maskDni('0801199012345')).toBe('0801-••••-•••••');
+  expect(maskDni('0801-1990-12345')).toBe('0801-••••-•••••');
+  expect(maskDni('1234')).toBe('••••');
+  expect(maskDni('12')).toBe('••');
 });
 
 it('paginación por defecto y límites', () => {

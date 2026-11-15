@@ -31,12 +31,10 @@ function hoyHonduras(): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Tegucigalpa' }).format(new Date());
 }
 
-function finDeMesAnterior(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const lastDay = new Date(Date.UTC(year, month, 0));
-  return lastDay.toISOString().slice(0, 10);
+/** Último día del mes anterior a `hoy` (fecha civil AAAA-MM-DD de Honduras), sin depender de la zona horaria del servidor. */
+export function finDeMesAnterior(hoy: string = hoyHonduras()): string {
+  const [anio, mes] = hoy.split('-').map(Number);
+  return new Date(Date.UTC(anio!, mes! - 1, 0)).toISOString().slice(0, 10);
 }
 
 export interface FinanzasRepository {
