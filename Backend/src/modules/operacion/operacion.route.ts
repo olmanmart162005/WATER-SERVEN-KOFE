@@ -6,6 +6,8 @@ import { cargosRoutes } from './cargos.routes.js';
 import { conexionesRoutes } from './conexiones.routes.js';
 import { abonadosRoutes } from './abonados.routes.js';
 import { cobrosRoutes } from '../cobros/cobros.routes.js';
+import { servicioRoutes } from '../servicio/servicio.routes.js';
+import { registerFotoRoutes } from '../servicio/foto.routes.js';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors/app-error.js';
@@ -80,5 +82,7 @@ export async function registerOperacion(app: FastifyInstance, service: SecurityS
     cajaConexionesRoutes(route);
     tarifaConexionRoutes(route);
     cobrosRoutes(route);
+    servicioRoutes(route);
+    await registerFotoRoutes(api, service);
   });
 }
