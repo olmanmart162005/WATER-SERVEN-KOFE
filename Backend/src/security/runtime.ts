@@ -7,6 +7,7 @@ import nodemailer from 'nodemailer';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { SecurityRepository } from './repository.js';
+import { correoRecuperacion } from '../modules/correo/plantillas.js';
 import { defaultSecuritySettings, SecurityService, type ResetMailer } from './service.js';
 import type { SecurityRuntime } from './routes.js';
 
@@ -64,8 +65,8 @@ export async function createSecurityRuntime(env: NodeJS.ProcessEnv, allowedOrigi
       const url = new URL('/cambiar-contrasena', frontend);
       url.searchParams.set('token', token);
       try {
-        const result = await transport.sendMail({ from: config.SMTP_FROM, to: email, subject: 'Recuperar acceso a Water 7',
-          text: `Para cambiar tu contraseña, abrí este enlace antes de ${config.AUTH_RESET_SECONDS / 60} minutos:\n${url.href}\nSi no lo solicitaste, ignorá este correo.` });
+        const cuerpo = correoRecuperacion({ enlace: url.href, minutos: config.AUTH_RESET_SECONDS / 60, origen: frontend.origin });
+        const result = await transport.sendMail({ from: config.SMTP_FROM, to: email, subject: 'Recuperar acceso a Water 7', text: cuerpo.text, html: cuerpo.html });
         if (!config.SMTP_HOST) {
           const directory = new URL('../../.local/mail/', import.meta.url);
           await mkdir(directory, { recursive: true });
