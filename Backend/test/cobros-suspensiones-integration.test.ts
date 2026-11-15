@@ -39,7 +39,7 @@ it('morosos: aislamiento, resumen sin filtros, DNI enmascarado y paginación', a
   const r = (await req('GET', '/juntas/1/morosos', a)).json();
   expect(r.total).toBe(2);
   expect(r.items.map((i: { codigo: string }) => i.codigo)).toEqual(['A-1', 'A-2']);
-  expect(r.items[0]).toMatchObject({ dni: '*********2345', deudaTotal: '300.00', deudaOtros: '0.00', mesesAdeudados: 3, umbralMeses: 3, candidataSuspension: true, sector: 'Centro', calle: null });
+  expect(r.items[0]).toMatchObject({ dni: '0801-••••-•••••', deudaTotal: '300.00', deudaOtros: '0.00', mesesAdeudados: 3, umbralMeses: 3, candidataSuspension: true, sector: 'Centro', calle: null });
   expect(r.resumen).toEqual({ conexiones: 2, deudaTotal: '400.00', candidatas: 1 });
   const filtrado = (await req('GET', '/juntas/1/morosos?candidataSuspension=true', a)).json();
   expect(filtrado.total).toBe(1);

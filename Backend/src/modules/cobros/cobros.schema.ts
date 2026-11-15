@@ -14,10 +14,10 @@ export const paginacion = {
   offset: z.coerce.number().int().min(0).default(0),
 };
 
-/** Deja visibles solo los últimos 4 caracteres; 4 o menos se ocultan por completo. */
+/** Misma máscara que abonados y usuarios: deja visibles los 4 primeros dígitos (0801-••••-•••••); 4 o menos se ocultan por completo. */
 export function maskDni(dni: string): string {
-  if (dni.length <= 4) return '*'.repeat(dni.length);
-  return '*'.repeat(dni.length - 4) + dni.slice(-4);
+  if (dni.length <= 4) return '•'.repeat(dni.length);
+  return `${dni.slice(0, 4)}-••••-•••••`;
 }
 
 export const morososQuery = z.strictObject({
