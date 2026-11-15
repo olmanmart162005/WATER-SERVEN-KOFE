@@ -81,7 +81,7 @@ export default function App() {
           <Route path="preferencias" element={<PreferencesPage />} />
           <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>
           <Route element={<RequireAuth permission="bitacora.ver" />}><Route path="bitacora" element={<BitacoraPage />} /></Route>
-          <Route element={<RequireAuth permission="usuarios.ver" />}><Route path="usuarios" element={<UsuariosPage />} /><Route path="usuarios/invitaciones" element={<UsuariosPage />} /></Route>
+          <Route element={<RequireAuth permission="usuarios.ver" />}><Route path="usuarios" element={<UsuariosPage />} /><Route path="usuarios/invitaciones" element={<UsuariosPage />} /><Route path="usuarios/cuentas" element={<UsuariosPage />} /></Route>
         </Route>
         <Route path="juntas" element={<JuntasPage />} />
       </Route>

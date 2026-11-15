@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react"
 import { useLocation } from "react-router"
-import { SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, EllipsisVerticalIcon, SearchIcon, ShieldCheckIcon, UserIcon } from "lucide-react"
+import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, EllipsisVerticalIcon, SearchIcon, ShieldCheckIcon, UserIcon } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useRoles } from "@/components/roles-provider"
 import { UsuarioDrawer, type UserEditMode, type UserRow } from "@/components/usuario-drawer"
@@ -114,6 +114,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
             <SelectTrigger id="rol-miembros" className="w-44 bg-background"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="todos">Todos los roles</SelectItem>{roles.allowedRoles.map((role) => <SelectItem key={role.id} value={String(role.id)}>{role.name}</SelectItem>)}</SelectContent>
           </Select></>}
+        {auth.can("usuarios.crear") && canAssign && <Button disabled={busy || roles.loading} onClick={() => open("create")}><PlusIcon />Nuevo usuario</Button>}
         <ToggleGroup type="single" variant="outline" value={vistaLista} onValueChange={(v) => { if (v) cambiarVista(v as "tarjetas" | "filas") }} aria-label="Tipo de vista" className="ml-auto bg-background">
           <ToggleGroupItem value="tarjetas" aria-label="Vista de tarjetas"><LayoutGridIcon /></ToggleGroupItem>
           <ToggleGroupItem value="filas" aria-label="Vista de filas"><ListIcon /></ToggleGroupItem>

@@ -3,8 +3,8 @@
 - De (área / persona): Frontend
 - Para (área): DBA
 - Urgencia: baja
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (punto 6).
 
 ## Qué se necesita
 

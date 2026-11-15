@@ -1,5 +1,6 @@
 import { registerOperacion } from '../modules/operacion/index.js';
 import { registerSprint1 } from '../modules/juntas/integrated.routes.js';
+import { registerFinanzasRoutes } from '../modules/finanzas/finanzas.routes.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -215,7 +216,8 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
           .refine((body) => Object.keys(body).length > 0, 'Debe indicar al menos un cambio'), response: { 200: user, ...errors } },
     }, async (request) => service.updateJuntaUser(await identity(request), request.params.juntaId, request.params.usuarioId, request.body));
   };
-  await app.register(routes);
-  await registerSprint1(app, service);
-  await registerOperacion(app, service);
+await app.register(routes);
+await registerSprint1(app, service);
+await registerOperacion(app, service);
+await registerFinanzasRoutes(app, service);
 }

@@ -272,7 +272,7 @@ test("S2 historial real ordenado, paginado y con carga, error, reintento y vací
   const historial = page.getByRole("tabpanel", { name: "Historial de estados", exact: true })
   await expect(historial.getByRole("row").nth(1)).toContainText("CONEXION_SUSPENDIDA")
   await expect(historial.getByRole("row").nth(1)).toContainText("Usuario #2")
-  await expect(historial.getByRole("row").nth(1).getByRole("cell").first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)
+  await expect(historial.getByRole("row").nth(1).getByRole("cell").first()).toHaveText(/^\d{2}\/\d{2}\/\d{4}\s+\d{1,2}:\d{2}\s*[ap]\.\s*m\.$/)
   await expect(historial.getByRole("columnheader")).toHaveText(["Fecha", "Acción", "Usuario"])
   const siguiente = page.waitForResponse(response => response.url().includes("/bitacora?") && response.url().includes("offset=8"))
   await historial.getByRole("button", { name: "Siguiente", exact: true }).click()

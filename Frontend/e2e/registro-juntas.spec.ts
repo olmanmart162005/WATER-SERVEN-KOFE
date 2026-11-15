@@ -1,7 +1,6 @@
 ﻿import {test,expect,type Page,type APIRequestContext} from '@playwright/test'
 import {createRequire} from 'node:module'
 import {buildApp} from '../../Backend/src/app'
-import {registerRegistro} from '../../Backend/src/modules/registro/registro.routes'
 import type {ApprovalMail} from '../../Backend/src/modules/registro/registro.service'
 import {hashPassword} from '../../Backend/src/security/crypto'
 import {SecurityRepository} from '../../Backend/src/security/repository'
@@ -21,15 +20,16 @@ test.beforeAll(async()=>{
   db=new PGlite({extensions:{btree_gist}});await initializeDevelopmentFixture(db);hash=await hashPassword(await demoPassword())
   service=await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)),'testing-secret-with-at-least-thirty-two-bytes',{async sendReset(){}})
 })
-test.beforeEach(async({page},testInfo)=>{
+test.beforeEach(async({page})=>{
   await db.exec('TRUNCATE usuarios,juntas,roles RESTART IDENTITY CASCADE');await seedDevelopmentFixture(db,hash);delivered=[];mailFails=false
   const runtime={service,secureCookie:false,sameSite:'lax' as const,allowedOrigins:config.corsOrigins,rateLimitMax:1000}
-  app=await buildApp(config,{security:runtime})
-  if(!testInfo.title.includes('apagado'))await registerRegistro(app,runtime,{...config,registroJuntasHabilitado:true},{async sendApproval(message){if(mailFails)throw new Error('simulado');delivered.push(message)}})
+  app=await buildApp(config,{security:runtime,registroMailer:{async sendApproval(message){if(mailFails)throw new Error('simulado');delivered.push(message)}}})
   apiBase=(await app.listen({host:'127.0.0.1',port:0})).replace('127.0.0.1','localhost')
   await page.route('http://localhost:3101/**',route=>route.continue({url:route.request().url().replace('http://localhost:3101',apiBase)}))
 })
-test.afterEach(async()=>{await app?.close()})
+// close() espera a que terminen las conexiones keep-alive del navegador y de `request`; si alguna queda abierta, la fase de cierre se
+// cuelga hasta agotar el tiempo de la prueba (ocurrió en el CI). Se fuerza el cierre de los sockets restantes.
+test.afterEach(async()=>{if(!app)return;const cierre=app.close();app.server.closeAllConnections();await cierre})
 test.afterAll(async()=>{await db?.close()})
 async function signIn(page:Page,user='demo.root'){
   await page.goto('/login');await page.getByLabel('Usuario o correo').fill(user);await page.getByLabel('Contraseña',{exact:true}).fill(await demoPassword());await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();await page.getByRole('button',{name:'Entrar a Demo Junta A',exact:true}).click()
@@ -63,12 +63,17 @@ test('duplicados genéricos, cuarta petición 429 y no superadmin sin acceso',as
   const token=await access(request,'demo.admin_a');expect((await request.get(`${apiBase}/solicitudes-registro`,{headers:{Authorization:`Bearer ${token}`}})).status()).toBe(403)
   await signIn(page,'demo.admin_a');await expect(page.getByRole('link',{name:'Solicitudes de registro',exact:true})).toHaveCount(0);await page.goto('/solicitudes-registro');await expect(page.getByRole('alert')).toContainText('Solo el superadministrador')
 })
-test('apagado muestra no disponible y enlace a iniciar sesión',async({page})=>{
+test('si el servidor no publica el módulo, se muestra no disponible y enlace a iniciar sesión',async({page})=>{
+  await page.route('**/registro-juntas/disponibilidad',route=>route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:'NOT_FOUND',message:'Ruta no encontrada: GET /registro-juntas/disponibilidad'}})}))
   await page.goto('/registro');await expect(page.getByRole('status')).toHaveText('El registro de nuevas juntas no está disponible por ahora');await expect(page.getByRole('link',{name:'Iniciar sesión',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Enviar solicitud',exact:true})).toHaveCount(0)
 })
-test('registro y revisión con teclado y ocho vistas',async({page,request},testInfo)=>{
+test('registro público con teclado y ocho vistas',async({page},testInfo)=>{
   await page.emulateMedia({reducedMotion:'reduce'});await submit(page);await page.getByLabel('Nombre de la junta *',{exact:true}).focus();await page.keyboard.press('Tab');await expect(page.getByLabel('Dirección',{exact:true})).toBeFocused()
   for(const theme of ['light','dark'])for(const width of [375,768,1024,1440]){await page.setViewportSize({width,height:900});await page.evaluate(t=>document.documentElement.classList.toggle('dark',t==='dark'),theme);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath(`registro-${theme}-${width}.png`),animations:'disabled'})}
+})
+// Segunda mitad de la prueba anterior, separada para que cada recorrido quepa en el tiempo del CI (Argon2 + 8 vistas).
+test('revisión del superadmin con DNI obligatorio y ocho vistas',async({page,request},testInfo)=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
   expect((await request.post(`${apiBase}/registro-juntas`,{data:body()})).status()).toBe(202);await page.setViewportSize({width:1440,height:900});await signIn(page);await page.goto('/solicitudes-registro');await page.getByRole('button',{name:'Ver solicitud #1',exact:true}).click();await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click()
   for(const theme of ['light','dark'])for(const width of [375,768,1024,1440]){await page.setViewportSize({width,height:900});await page.evaluate(t=>document.documentElement.classList.toggle('dark',t==='dark'),theme);await expect(page.getByLabel('DNI del administrador')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath(`revision-${theme}-${width}.png`),animations:'disabled'})}
 })

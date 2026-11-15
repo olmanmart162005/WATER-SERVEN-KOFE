@@ -3,8 +3,8 @@
 - De (área / persona): Backend / Edward
 - Para (área): DBA
 - Urgencia: alta
-- Estado: pendiente
-- Resolución: (fecha y motivo al cambiar de estado; se refleja en `docs/solicitudes/INDICE.md`)
+- Estado: atendida
+- Resolución: 2026-11-13 — el DBA aplicó el script 018 sin cambios en development, qa y production (29 permisos; admin_jN con todos; otros roles sin permisos; superadmin sin filas) e igualó las tres ramas (informe «Carga de permisos (018) e igualación de ramas»).
 
 ## Qué se necesita
 Revisar, ajustar si hace falta y **aplicar el script 018** que carga todos los permisos del sistema en la tabla `permisos` y asigna a cada rol administrador de junta (`admin_j<N>`) todos los permisos en `roles_permisos`. Es la «carga inicial» que pidió el DBA en su informe del 13 de noviembre (pendiente 1 y 8).

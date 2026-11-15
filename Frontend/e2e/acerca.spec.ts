@@ -45,6 +45,8 @@ async function comprobarContraste(page: Page, selector: string) {
 }
 
 test("landing y página pública recorren enlaces, índice y regreso", async ({ page }) => {
+  // Recorrido largo con desplazamientos y la landing completa: en runners lentos del CI superó los 45 s.
+  test.slow()
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/")
   await abrirMenu(page)
@@ -108,8 +110,8 @@ test("el informe conserva nueve secciones de alcance completo y acceso por tecla
   await expect(page.getByLabel("Usuario o correo")).toBeVisible()
   await page.goto("/registro")
   await expect(page).toHaveURL(/\/registro$/)
-  await expect(page.getByText("El registro de nuevas juntas no está disponible por ahora")).toBeVisible()
-  await expect(page.getByRole("link",{name:"Iniciar sesión",exact:true})).toBeVisible()
+  await expect(page.getByRole("heading",{name:"Solicitar registro de junta",exact:true})).toBeVisible()
+  await expect(page.getByRole("button",{name:"Enviar solicitud",exact:true})).toBeVisible()
 })
 
 test("una sesión activa también puede consultar el informe público", async ({ page }) => {

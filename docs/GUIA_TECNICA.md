@@ -238,7 +238,7 @@ Crear o reasignar usuarios no permite conceder un rol con permisos superiores a 
 
 Admin no modifica su propio acceso ni cuentas superadmin y no asigna superadmin. Superadmin no se desactiva a sí mismo ni retira su último rol superadmin por estas rutas, y no puede desactivar la junta de su propia cuenta. Para reactivar juntas se utiliza la ruta específica de estado.
 
-Contraseñas nuevas: 12–128 caracteres; Argon2id, 19 MiB, dos iteraciones y paralelismo 1. Hashes bcrypt existentes se verifican y se actualizan al ingresar correctamente. Alta administrativa exige cambio inicial antes de operar. Registro de juntas implementado con revisión y aprobación de superadmin, DNI al aprobar y contraseña temporal por correo posterior al commit; `REGISTRO_JUNTAS_HABILITADO` continúa apagado por defecto.
+Contraseñas nuevas: 12–128 caracteres; Argon2id, 19 MiB, dos iteraciones y paralelismo 1. Hashes bcrypt existentes se verifican y se actualizan al ingresar correctamente. Alta administrativa exige cambio inicial antes de operar. Registro de juntas implementado con revisión y aprobación de superadmin, DNI al aprobar y contraseña temporal por correo posterior al commit; el módulo está siempre activo cuando hay seguridad configurada, sin variable de entorno (el formulario público se limita a tres solicitudes por hora por IP y solo el superadmin aprueba).
 
 JWT con firma, algoritmo, issuer, audience y vencimiento verificados. Cada operación vuelve a comprobar sesión, estado, versión y permisos. Access token solo en memoria del navegador; refresh HttpOnly, Secure en producción. Rotación transaccional; reutilizar un refresh consumido revoca la sesión. Web Locks serializa renovaciones entre pestañas y BroadcastChannel propaga logout.
 
@@ -312,7 +312,7 @@ Para usar Chrome instalado, definir `$env:PLAYWRIGHT_CHANNEL="chrome"` en PowerS
 
 [Husky](../.husky/pre-commit) ejecuta `check:commit` antes del commit; un error cancela el commit. Revisa el árbol de trabajo completo, no solo lo seleccionado. E2E se ejecuta en CI y manualmente, no en ese hook.
 
-[GitHub Actions](../.github/workflows/ci.yml) se activa por push, PR y ejecución manual; Node 24, Ubuntu, instalación desde lockfiles. Jobs `Backend`, `Frontend` y `E2E`; E2E espera a los otros dos. Usa datos locales, sin secretos Neon/SMTP. En fallos conserva `playwright-failure` durante 7 días. La siguiente publicación debe verificar los checks remotos del commit final.
+[GitHub Actions](../.github/workflows/ci.yml) se activa por push, PR y ejecución manual; Node 24, Ubuntu, instalación desde lockfiles. Jobs `Backend`, `Frontend`, tres fragmentos `E2E fragmento n/3` (Playwright `--shard`, cada uno con su base y sus puertos en su propio runner, 20 min máximo) y el agregador `E2E`, que pasa solo si los tres fragmentos pasan y conserva el nombre que exige la regla de la rama; los fragmentos esperan a Backend y Frontend. Usa datos locales, sin secretos Neon/SMTP. En fallos conserva `playwright-failure-<n>` durante 7 días. La siguiente publicación debe verificar los checks remotos del commit final.
 
 Playwright usa una carpeta `Backend/.local/security-e2e-<UUID>` nueva por ejecución; workers, API y lector de correos comparten su nombre mediante `WATER7_E2E_DATA_NAME`. Evita heredar catálogos únicos, cuentas o esquemas de una corrida anterior. Las carpetas ignoradas se conservan para diagnóstico; no se cambia la demo manual ni Neon.
 

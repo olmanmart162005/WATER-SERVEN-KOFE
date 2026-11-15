@@ -37,7 +37,6 @@ const envSchema = z.object({
   API_PREFIX: z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/, 'Debe estar vacío o ser una ruta sin espacios ni barra final').optional(),
   FRONTEND_DIST: emptyAsUnset(z.string().min(1).optional()),
   TRUST_PROXY: emptyAsUnset(z.enum(['true','false']).optional()),
-  REGISTRO_JUNTAS_HABILITADO: emptyAsUnset(z.enum(['true','false']).optional()),
 });
 
 export type AppConfig = {
@@ -50,7 +49,6 @@ export type AppConfig = {
   apiPrefix?: string;
   frontendDist?: string;
   trustProxy?: boolean;
-  registroJuntasHabilitado?: boolean;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -74,6 +72,5 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     ...(API_PREFIX ? { apiPrefix: API_PREFIX } : {}),
     ...(FRONTEND_DIST ? { frontendDist: FRONTEND_DIST } : {}),
     ...(TRUST_PROXY !== undefined ? { trustProxy: TRUST_PROXY === 'true' } : {}),
-    ...(result.data.REGISTRO_JUNTAS_HABILITADO !== undefined ? { registroJuntasHabilitado: result.data.REGISTRO_JUNTAS_HABILITADO === 'true' } : {}),
   };
 }
