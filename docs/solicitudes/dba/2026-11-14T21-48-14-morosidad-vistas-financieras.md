@@ -3,8 +3,8 @@
 - De (área / persona): Backend (Sprint 3: suspensiones, informes trimestrales, dashboard)
 - Para (área): DBA
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (puntos 1, 2 y 3).
 
 ## Qué se necesita
 
