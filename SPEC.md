@@ -24,13 +24,14 @@ Cerrar Backend sprint 1 & entregar Backend sprint 2: abonados, conexiones, cargo
 - I.protection: `.github/rulesets/main.json` importable; guía activación & cierre sprint; aplicación remota requiere admin & plan compatible.
 - I.sprint1: juntas/configuración/sectores/calles/tipos-tarifa/tarifas, calendario por fecha & bitácora HTTP; servicios/repositorios SQL dentro transacción autenticada.
 - I.calendario: `/juntas/:juntaId/calendario` GET/POST, `/:registroId` PATCH, `/:registroId/estado` PATCH cancelación; `/configuracion` GET/PUT; `/generar` POST; distribución_programada y sp_distribucion_generar existentes; permisos catalogos.ver/editar.
+- I.cobros: Backend/src/modules/cobros/, registrado en registerOperacion vía createGuardedRoute; GET /juntas/:juntaId/morosos (vw_reporte_morosos, {items,total,resumen}, ?sectorId&candidataSuspension&q&limit&offset) y GET /juntas/:juntaId/suspensiones (?conexionId&abiertas&limit&offset), ambas cobros.ver; suspensión/reconexión en I.operacion.conexiones; contrato Frontend 2026-11-12T05-53-30/31.
 - I.docs: README.md inicio/estado; docs/GUIA_TECNICA.md contratos/pruebas/cierre/despliegue; reglas Frontend conservadas, README Frontend actualizado en enlaces/alcance.
 - I.api.prefijo: rutas I.auth, I.admin, I.sprint1, I.calendario, I.operacion e I.registro relativas a API_PREFIX; /health siempre en raíz; OpenAPI bajo prefijo; mensaje 404 «Ruta no encontrada:» intacto.
 - I.despliegue: en despliegue de un servicio, Backend sirve el Frontend compilado (FRONTEND_DIST) con caché y nosniff y fallback HTML limitado a navegación; la aceptación de despliegue es externa.
 - I.operacion: Backend/src/modules/operacion/; createGuardedRoute → withActor → tx.authorize → trabajo/auditoría misma transacción; OpenAPI bearerAuth; errores I.errors.
 - I.operacion.abonados: GET/POST /juntas/:juntaId/abonados; GET/PATCH /:registroId; PATCH /:registroId/estado.
 - I.operacion.conexiones: GET/POST /juntas/:juntaId/conexiones; GET/PATCH /:registroId; POST /:registroId/activar|suspension|reconexion|cancelar. Activar/cancelar → conexiones.estado; suspension/reconexion → cobros.suspender.
-- I.operacion.cargos: GET /juntas/:juntaId/cargos y /cargos/:registroId (cobros.ver, filtros, resumen); POST /juntas/:juntaId/conexiones/:registroId/cargo-pegue|cargos-anticipados & /juntas/:juntaId/mensualidades/generar (cobros.editar); POST /juntas/:juntaId/cargos/:registroId/anulacion (cobros.anular); vista previa de emisión, caja por conexión de solo lectura (cobros.ver); morosos y listado de suspensiones quedan fuera (Sprint 3). Cargos anidados antiguos retirados.
+- I.operacion.cargos: GET /juntas/:juntaId/cargos y /cargos/:registroId (cobros.ver, filtros, resumen); POST /juntas/:juntaId/conexiones/:registroId/cargo-pegue|cargos-anticipados & /juntas/:juntaId/mensualidades/generar (cobros.editar); POST /juntas/:juntaId/cargos/:registroId/anulacion (cobros.anular); vista previa de emisión, caja por conexión de solo lectura (cobros.ver); morosos y listado de suspensiones en I.cobros. Cargos anidados antiguos retirados.
 - I.operacion.pagos: GET/POST /juntas/:juntaId/pagos; GET /juntas/:juntaId/pagos/:registroId; POST /juntas/:juntaId/pagos/:registroId/anulacion|verificacion. Lecturas → cobros.ver; registro → cobros.editar; acciones → cobros.anular/verificar. Sin rutas anidadas ni alias antiguos.
 - I.operacion.tarifa: GET /juntas/:juntaId/conexiones-tarifa y /:registroId (catalogos.ver); PATCH /juntas/:juntaId/conexiones/:registroId/excepcion-tarifa {tipoTarifaId:number|null} (catalogos.editar).
 - I.operacion.permisos: abonados.ver/crear/editar; conexiones.ver/crear/editar/estado; cobros.ver/editar/verificar/anular/suspender; finanzas.ver/editar; servicio.ver/editar. knownPermissions = 10 administración + 16 operación = 26; Finanzas/Servicio sin endpoints.
@@ -101,6 +102,7 @@ V54: editar permisos de un rol → superadmin en cualquier junta o admin_jN solo
 V55: el rol admin_jN de cada junta conserva siempre los permisos mínimos de administración (usuarios, roles y permisos); un cambio que lo deje sin ellos se rechaza.
 V56: arranque con permisos en BD: catálogo permisos vacío o distinto de knownPermissions → fallo claro sin secretos (nunca silenciar a los administradores); permiso desconocido o rol inactivo → denegado; sin respaldo estático de rol → permisos.
 V57: roles nuevos de una junta nacen sin permisos salvo la plantilla de sp_crear_roles_junta; el catálogo de códigos no se altera desde la API.
+V58: listas cobros (morosos, suspensiones) paginadas limit 1–100 & {items,total}; resumen morosos de toda la junta, independiente de filtros; DNI enmascarado en servidor y q coincide con DNI solo exacto; sector ajeno → 404, conexión ajena sin datos de otra junta.
 
 ## §T
 id|status|task|cites
