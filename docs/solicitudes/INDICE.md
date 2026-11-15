@@ -1,17 +1,18 @@
 # Índice de solicitudes de traspaso
 
-Actualizado: 2026-11-14. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+Actualizado: 2026-11-15. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
 
 ## Para DBA
 | Archivo | Fecha | Urgencia | Estado | Resolución |
 |---|---|---|---|---|
 | `dba/2026-11-03T11-04-00-solicitud-dba-sprint1.md` | 2026-11-03 | — | rechazada | histórica — el DBA entregó un esquema distinto (31 tablas, ver `Backend/database/reference/`); el SQL adjunto no debe aplicarse al modelo vigente. |
-| `dba/2026-11-12T05-53-35-preguntas-modelo-cobros-finanzas-servicio.md` | 2026-11-12 | media | pendiente | — |
-| `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` | 2026-11-13 | alta | pendiente | — |
-| `dba/2026-11-13T12-48-41-almacenamiento-foto-de-perfil.md` | 2026-11-13 | baja | pendiente | — |
-| `dba/2026-11-13T12-55-34-tabla-invitaciones.md` | 2026-11-13 | media | pendiente | — |
+| `dba/2026-11-12T05-53-35-preguntas-modelo-cobros-finanzas-servicio.md` | 2026-11-12 | media | atendida | 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (lo pendiente pasa a la sección A; las preguntas 2 a 9 quedaron resueltas en Backend, sección B). |
+| `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` | 2026-11-13 | alta | atendida | 2026-11-13 — aplicada por el DBA en development, qa y production (tabla solicitudes_registro_junta, unicidad del nombre de junta, permisos, roles_permisos, triggers y sp_crear_roles_junta); confirmado en dba/2026-11-15T13-06-45-solicitud-unica-dba.md, sección C. |
+| `dba/2026-11-13T12-48-41-almacenamiento-foto-de-perfil.md` | 2026-11-13 | baja | atendida | 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (punto 6). |
+| `dba/2026-11-13T12-55-34-tabla-invitaciones.md` | 2026-11-13 | media | atendida | 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (punto 5; la pregunta 1 ya la responde el esquema). |
 | `dba/2026-11-13T20-00-00-carga-permisos-rbac.md` | 2026-11-13 | alta | atendida | 2026-11-13 — el DBA aplicó el script 018 sin cambios en development, qa y production (29 permisos; admin_jN con todos; otros roles sin permisos; superadmin sin filas) e igualó las tres ramas (informe «Carga de permisos (018) e igualación de ramas»). |
-| `dba/2026-11-14T21-48-14-morosidad-vistas-financieras.md` | 2026-11-14 | media | pendiente | — |
+| `dba/2026-11-14T21-48-14-morosidad-vistas-financieras.md` | 2026-11-14 | media | atendida | 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (puntos 1, 2 y 3). |
+| `dba/2026-11-15T13-06-45-solicitud-unica-dba.md` | 2026-11-15 | alta | pendiente | — |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -41,11 +42,15 @@ Sin solicitudes.
 
 ## Resumen por estado
 - rechazada: 1
-- pendiente: 13
-- atendida: 5
+- atendida: 10
+- pendiente: 9
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |
 |---|---|
 | `dba/2026-11-12T06-19-42-rbac-permisos-dinamicos.md` | `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` (punto 2) |
 | `dba/2026-11-12T22-57-00-tabla-solicitudes-registro-junta.md` | `dba/2026-11-13T08-45-00-solicitud-consolidada-backend.md` (punto 1) |
+| `dba/2026-11-12T05-53-35-preguntas-modelo-cobros-finanzas-servicio.md` | `dba/2026-11-15T13-06-45-solicitud-unica-dba.md` (sección A; preguntas 2 a 9 en la sección B) |
+| `dba/2026-11-13T12-48-41-almacenamiento-foto-de-perfil.md` | `dba/2026-11-15T13-06-45-solicitud-unica-dba.md` (punto 6) |
+| `dba/2026-11-13T12-55-34-tabla-invitaciones.md` | `dba/2026-11-15T13-06-45-solicitud-unica-dba.md` (punto 5) |
+| `dba/2026-11-14T21-48-14-morosidad-vistas-financieras.md` | `dba/2026-11-15T13-06-45-solicitud-unica-dba.md` (puntos 1, 2 y 3) |

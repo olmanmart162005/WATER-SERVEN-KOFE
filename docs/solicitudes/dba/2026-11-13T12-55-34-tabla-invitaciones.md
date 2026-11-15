@@ -3,8 +3,8 @@
 - De (área / persona): Frontend
 - Para (área): DBA
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (punto 5; la pregunta 1 ya la responde el esquema).
 
 > Acompaña a `backend/2026-11-13T12-55-33-invitaciones-de-usuarios.md`, donde están las reglas del flujo. Aquí solo se pide el esquema. El Frontend no escribe SQL ni aplica nada (RULES §2.3); lo siguiente es una **propuesta** para que el DBA la ajuste a sus convenciones.
 

@@ -3,7 +3,8 @@
 - De (área / persona): Backend / Edward
 - Para (área): DBA
 - Urgencia: alta (1) · media (2)
-- Estado: pendiente
+- Estado: atendida
+- Resolución: 2026-11-13 — aplicada por el DBA en development, qa y production (tabla solicitudes_registro_junta, unicidad del nombre de junta, permisos, roles_permisos, triggers y sp_crear_roles_junta); confirmado en dba/2026-11-15T13-06-45-solicitud-unica-dba.md, sección C.
 
 > Reemplaza y consolida dos solicitudes anteriores de Backend que no se habían aplicado: `2026-11-12T06-19-42-rbac-permisos-dinamicos` y `2026-11-12T22-57-00-tabla-solicitudes-registro-junta`. Nada de lo siguiente se aplicó a Neon ni forma parte del snapshot. Las preguntas que hizo Frontend sobre Cobros, Finanzas y Servicio siguen en su propio archivo (`2026-11-12T05-53-35-preguntas-modelo-cobros-finanzas-servicio.md`) y no se mezclan aquí.
 
