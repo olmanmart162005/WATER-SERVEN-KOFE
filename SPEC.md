@@ -24,6 +24,7 @@ Cerrar Backend sprint 1 & entregar Backend sprint 2: abonados, conexiones, cargo
 - I.protection: `.github/rulesets/main.json` importable; guía activación & cierre sprint; aplicación remota requiere admin & plan compatible.
 - I.sprint1: juntas/configuración/sectores/calles/tipos-tarifa/tarifas, calendario por fecha & bitácora HTTP; servicios/repositorios SQL dentro transacción autenticada.
 - I.calendario: `/juntas/:juntaId/calendario` GET/POST, `/:registroId` PATCH, `/:registroId/estado` PATCH cancelación; `/configuracion` GET/PUT; `/generar` POST; distribución_programada y sp_distribucion_generar existentes; permisos catalogos.ver/editar.
+- I.dashboard: Backend/src/modules/dashboard/, registrado en registerOperacion vía createGuardedRoute; GET /juntas/:juntaId/dashboard?mes=AAAA-MM (cobros.ver) → {mes, indicadores{abonados,conexionesMorosas,debenSuspenderse,deudaMensualidades}, pagosPorDia[{fecha,total}], morosos (10)}; sin contrato previo de Frontend, contrato enviado vía coordinación.
 - I.docs: README.md inicio/estado; docs/GUIA_TECNICA.md contratos/pruebas/cierre/despliegue; reglas Frontend conservadas, README Frontend actualizado en enlaces/alcance.
 - I.api.prefijo: rutas I.auth, I.admin, I.sprint1, I.calendario, I.operacion e I.registro relativas a API_PREFIX; /health siempre en raíz; OpenAPI bajo prefijo; mensaje 404 «Ruta no encontrada:» intacto.
 - I.despliegue: en despliegue de un servicio, Backend sirve el Frontend compilado (FRONTEND_DIST) con caché y nosniff y fallback HTML limitado a navegación; la aceptación de despliegue es externa.
@@ -101,6 +102,7 @@ V54: editar permisos de un rol → superadmin en cualquier junta o admin_jN solo
 V55: el rol admin_jN de cada junta conserva siempre los permisos mínimos de administración (usuarios, roles y permisos); un cambio que lo deje sin ellos se rechaza.
 V56: arranque con permisos en BD: catálogo permisos vacío o distinto de knownPermissions → fallo claro sin secretos (nunca silenciar a los administradores); permiso desconocido o rol inactivo → denegado; sin respaldo estático de rol → permisos.
 V57: roles nuevos de una junta nacen sin permisos salvo la plantilla de sp_crear_roles_junta; el catálogo de códigos no se altera desde la API.
+V61: dashboard de lectura por junta; morosidad desde vw_reporte_morosos solo para conexiones activas o suspendidas con mensualidades vencidas (subconjunto de /morosos); pagos por día del mes solo registrados y no rechazados; mes por defecto el de fn_hoy, mes futuro → 400; tarjetas y morosos a la fecha de hoy; dinero numeric en SQL como texto.
 
 ## §T
 id|status|task|cites
