@@ -287,6 +287,9 @@ export class FinanzasService {
 
   async obtenerConciliacion(juntaId: number, query?: QueryConciliacionInput): Promise<ConciliacionItem[]> {
     const fechaCorte = query?.fechaCorte ?? finDeMesAnterior();
+    if (fechaCorte > hoyHonduras()) {
+      throw new AppError('BAD_REQUEST', 'La fecha de corte no puede ser futura');
+    }
     return this.repo.obtenerConciliacion(juntaId, fechaCorte);
   }
 

@@ -154,7 +154,7 @@ export const querySaldosSchema = z.strictObject({
   hasta: fecha.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).max(1000000).default(0),
-});
+}).refine((q) => !q.desde || !q.hasta || q.hasta >= q.desde, { message: 'hasta no puede ser anterior a desde', path: ['hasta'] });
 
 export const conciliacionItemSchema = z.object({
   cuentaId: id,

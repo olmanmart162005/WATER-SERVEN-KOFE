@@ -651,8 +651,8 @@ export class PostgresFinanzasRepository {
                    to_char(otros_ingresos, 'FM999999999990.00') AS "otrosIngresos",
                    to_char(gastos, 'FM999999999990.00') AS gastos,
                    to_char(saldo_calculado, 'FM999999999990.00') AS "saldoCalculado",
-                   CASE WHEN saldo_registrado IS NOT NULL THEN to_char(saldo_registrado, 'FM999999999990.00') ELSE NULL END AS "saldoRegistrado",
-                   CASE WHEN diferencia IS NOT NULL THEN to_char(diferencia, 'FM999999999990.00') ELSE NULL END AS diferencia
+                   CASE WHEN saldo_registrado IS NOT NULL AND fin < fn_hoy() THEN to_char(saldo_registrado, 'FM999999999990.00') ELSE NULL END AS "saldoRegistrado",
+                   CASE WHEN diferencia IS NOT NULL AND fin < fn_hoy() THEN to_char(diferencia, 'FM999999999990.00') ELSE NULL END AS diferencia
                  FROM public.vw_resumen_trimestral
                  WHERE ${clauses.join(' AND ')}
                  ORDER BY anio DESC, trimestre DESC`;
