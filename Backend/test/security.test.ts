@@ -14,6 +14,7 @@ import { defaultSecuritySettings, SecurityService } from '../src/security/servic
 import { testConfig } from './helpers.js';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import * as generatedSchema from '../src/db/generated-development/schema.js';
+import { referenceInventory } from './reference-inventory.js';
 
 const password = 'Temporal.segura.2026!';
 const nextPassword = 'Nueva.segura.2026!!';
@@ -275,10 +276,15 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
       expect(blocked.json().error.code).toBe('TOO_MANY_REQUESTS');
     } finally { await limited.close(); }
   });
-  it('V10,V25: snapshot DBA verifica 34 tablas, triggers y FK que rechazan cruces',async()=>{
+  it('V10,V25: snapshot DBA reproduce las tablas vigentes, triggers y FK que rechazan cruces',async()=>{
     expect((await inspectSecuritySchema(new EmbeddedPool())).ready).toBe(true);
     const count=await db.query<{n:number}>("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
-    expect(count.rows[0]!.n).toBe(34);
+    const expectedTables = (await referenceInventory()).tables;
+    expect(expectedTables.length).toBeGreaterThan(0);
+    expect(count.rows[0]!.n).toBe(expectedTables.length);
+    expect((await db.query<{ name: string }>("SELECT table_name AS name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name")).rows.map(row => row.name)).toEqual(expectedTables);
+    expect((await db.query("SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='usuarios_fotos'")).rows).toHaveLength(1);
+    expect((await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pagos' AND column_name='clave_idempotencia' AND udt_name='uuid'")).rows).toHaveLength(1);
     await expect(db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(2,2,4)')).rejects.toMatchObject({code:'23503'});
     await expect(db.query('INSERT INTO usuarios_roles(usuario_id,junta_id,rol_id) VALUES(2,1,4)')).rejects.toMatchObject({code:'23503'});
     await expect(db.query("INSERT INTO usuarios(usuario,correo,junta_id,primer_nombre,primer_apellido,contrasena_hash,dni) VALUES(' ADMIN ','new@example.test',1,'Dup','Usuario',$1,'0801199900092')",[hash])).rejects.toMatchObject({code:'23505'});
@@ -352,7 +358,10 @@ describe('seguridad sprint 1: PostgreSQL real embebido + HTTP', () => {
   it('V11,V25: bytea, vistas y exclusión de tarifas se reconstruyen',async()=>{
     expect(generatedSchema.juntas.logo.getSQLType()).toBe('bytea');
     const views=await db.query<{n:number}>("SELECT count(*)::int AS n FROM information_schema.views WHERE table_schema='public'");
-    expect(views.rows[0]!.n).toBe(14);
+    const expectedViews = (await referenceInventory()).views;
+    expect(expectedViews.length).toBeGreaterThan(0);
+    expect(views.rows[0]!.n).toBe(expectedViews.length);
+    expect((await db.query<{ name: string }>("SELECT table_name AS name FROM information_schema.views WHERE table_schema='public' ORDER BY table_name")).rows.map(row => row.name)).toEqual(expectedViews);
     expect((await db.query<{today:string}>('SELECT fn_hoy()::text AS today')).rows[0]!.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const exclusion=await db.query("SELECT 1 FROM pg_constraint WHERE conname='ex_tarifas_sin_traslape' AND contype='x'");
     expect(exclusion.rows).toHaveLength(1);

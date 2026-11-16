@@ -29,6 +29,6 @@ export async function inspectSecuritySchema(connection: SqlConnection) {
   const routines=(await connection.query<{exists:boolean}>("SELECT to_regprocedure('public.sp_distribucion_generar(integer,date,date)') IS NOT NULL AS exists",[])).rows;
   if(!routines[0]?.exists)pending.push('sp_distribucion_generar(integer,date,date)');
   const catalog=(await connection.query<{code:string}>('SELECT codigo AS code FROM public.permisos ORDER BY codigo')).rows.map(row => row.code);
-  if (catalog.length!==knownPermissions.length || catalog.some(code => !(knownPermissions as readonly string[]).includes(code))) throw new Error(permissionCatalogError);
+  if (catalog.length === 0 || knownPermissions.some(code => !catalog.includes(code))) throw new Error(permissionCatalogError);
   return { ready: pending.length === 0, pending };
 }

@@ -1,8 +1,24 @@
 import { is, SQL } from 'drizzle-orm';
-import { getTableConfig, PgDialect, PgTable } from 'drizzle-orm/pg-core';
+import { getTableConfig, getViewConfig, PgDialect, PgTable, PgView } from 'drizzle-orm/pg-core';
 import { readFile } from 'node:fs/promises';
 import * as schema from '../src/db/generated-development/schema.js';
 import type { DevelopmentDatabase } from './development-fixture.js';
+
+/** Drizzle pull conserva el SQL inicial; schema.ts contiene las definiciones vigentes de las vistas. */
+export async function restoreDevelopmentViews(db: DevelopmentDatabase, ddl: string) {
+  const dialect = new PgDialect();
+  const views = Object.values(schema).filter(value => is(value, PgView)).map(view => getViewConfig(view));
+  // El SQL inicial ya está ordenado por dependencias. Las definiciones vienen del esquema vigente.
+  const order = [...ddl.matchAll(/^CREATE VIEW "public"\."([^"]+)"/gm)].map(match => match[1]!);
+  const ordered = [...order, ...views.map(view => view.name).filter(name => !order.includes(name))];
+  for (const name of ordered) {
+    const view = views.find(view => view.name === name);
+    if (!view?.query) throw new Error(`Vista DBA sin definición vigente: ${name}`);
+    const query = dialect.sqlToQuery(view.query);
+    if (query.params.length) throw new Error(`Vista DBA parametrizada: ${name}`);
+    await db.exec(`CREATE VIEW public."${name.replaceAll('"', '""')}" AS ${query.sql}`);
+  }
+}
 
 /** Completa exclusivamente la base desechable desde la referencia introspectada, sin reescribirla. */
 export async function restoreDevelopmentMetadata(db: DevelopmentDatabase, ddl: string) {

@@ -51,6 +51,7 @@ it('OpenAPI publica todas las rutas de operación protegidas con bearerAuth', as
     ['/juntas/{juntaId}/conexiones-tarifa', 'get'],
     ['/juntas/{juntaId}/conexiones-tarifa/{registroId}', 'get'],
     ['/juntas/{juntaId}/conexiones/{registroId}/excepcion-tarifa', 'patch'],
+    ['/juntas/{juntaId}/conexiones/{registroId}/talonario', 'get'],
     ['/juntas/{juntaId}/usuarios/{usuarioId}', 'get'], ['/juntas/{juntaId}/usuarios/{usuarioId}/reset-password', 'post'], ['/roles/{rolId}/estado', 'patch'],
   ];
   for (const [path, method] of expected) {
@@ -60,7 +61,7 @@ it('OpenAPI publica todas las rutas de operación protegidas con bearerAuth', as
   const operational = Object.entries(spec.paths as Record<string, Record<string, unknown>>)
     .filter(([path]) => /^\/juntas\/\{juntaId\}\/(abonados|conexiones|conexiones-tarifa|cargos|mensualidades|pagos|cobros)(\/|$)/.test(path))
     .flatMap(([path, methods]) => Object.keys(methods).map((method) => `${method} ${path}`)).sort();
-  expect(operational).toEqual(expected.slice(0, 30).map(([path, method]) => `${method} ${path}`).sort());
+  expect(operational).toEqual(expected.slice(0, 31).map(([path, method]) => `${method} ${path}`).sort());
   for (const collection of ['abonados', 'conexiones', 'pagos']) {
     const response = spec.paths[`/juntas/{juntaId}/${collection}`].get.responses['200'].content['application/json'].schema;
     expect(response.required.sort()).toEqual(['items', 'total']);

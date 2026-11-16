@@ -34,6 +34,8 @@ Actualizado: 2026-11-15. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `frontend/2026-11-13T16-20-00-observaciones-diseno-y-landing.md` | 2026-11-13 | baja | pendiente | — |
 | `frontend/2026-11-14T21-48-15-contrato-dashboard-y-aviso-servicio.md` | 2026-11-14 | media | pendiente | — |
 | `frontend/2026-11-15T14-34-05-contrato-reclamos.md` | 2026-11-15 | media | pendiente | — |
+| `frontend/2026-11-15T21-16-49-idempotencia-cobros.md` | 2026-11-15 | alta | pendiente | — |
+| `frontend/2026-11-15T21-16-49-talonario-virtual.md` | 2026-11-15 | media | pendiente | — |
 
 ## Para QA
 Sin solicitudes.
@@ -45,7 +47,7 @@ Sin solicitudes.
 - rechazada: 1
 - atendida: 10
 - en curso: 1
-- pendiente: 9
+- pendiente: 11
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |

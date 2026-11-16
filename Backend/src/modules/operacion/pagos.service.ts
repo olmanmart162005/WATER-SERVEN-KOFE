@@ -13,10 +13,28 @@ export class PagosService {
     if (!pago) throw new AppError('NOT_FOUND', 'El pago no existe en esta junta');
     return { ...pago, detalle: await this.repository.lineas(pagoId) };
   }
-  async registrar(juntaId: number, conexionId: number, usuarioId: number, data: RegistrarPago) {
+  async registrar(juntaId: number, conexionId: number, usuarioId: number, data: RegistrarPago, key?: string) {
     if (!await this.repository.conexionExiste(juntaId, conexionId)) throw new AppError('NOT_FOUND', 'La conexión no existe en esta junta');
-    const id = await dbCall(() => this.repository.registrar(conexionId, usuarioId, data));
-    return this.get(juntaId, id);
+    if (key) {
+      if (!await this.repository.claimIdempotency(juntaId, key)) throw new AppError('CONFLICT', 'Hay un cobro en curso con esta clave; vuelva a intentar');
+      const previous = await this.repository.findIdempotency(juntaId, key, conexionId, data.monto);
+      if (previous) {
+        if (!previous.matches) throw new AppError('CONFLICT', 'La clave de idempotencia ya se usó con otros datos');
+        return { pago: await this.get(juntaId, previous.id), replayed: true };
+      }
+    }
+    const id = await dbCall(async () => {
+      try { return await this.repository.registrar(conexionId, usuarioId, data, key); }
+      catch (error) {
+        if (key && error && typeof error === 'object' && 'code' in error &&
+          ((error.code === '23505' && (!('constraint' in error) || error.constraint == null || error.constraint === 'ux_pagos_junta_clave_idempotencia')) ||
+            (error.code === 'P0001' && 'message' in error && typeof error.message === 'string' && error.message.includes('clave de idempotencia')))) {
+          throw new AppError('CONFLICT', 'Hay un cobro en curso con esta clave; vuelva a intentar');
+        }
+        throw error;
+      }
+    });
+    return { pago: await this.get(juntaId, id), replayed: false };
   }
   async anular(juntaId: number, pagoId: number, usuarioId: number, motivo: string) {
     if (!await this.repository.find(juntaId, pagoId, true)) throw new AppError('NOT_FOUND', 'El pago no existe en esta junta');
