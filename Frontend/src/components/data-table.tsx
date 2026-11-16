@@ -1,5 +1,11 @@
 "use client"
 
+import { useNavigate } from "react-router"
+import { UsersIcon } from "lucide-react"
+import { useAuth } from "@/components/auth-provider"
+import { EstadoVacio } from "@/components/estado-vacio"
+import type { Dashboard } from "@/lib/modulos/contratos"
+import { lempiras } from "@/lib/modulos/formato"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,31 +24,18 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-export type Morosidad = {
-  conexion: string
-  abonado: string
-  calle: string
-  estado: "Activa" | "Suspendida"
-  meses: number
-  deuda: number
-  marca: "Debe suspenderse" | "Ya suspendida" | null
-}
-
-const moneda = new Intl.NumberFormat("es-HN", {
-  style: "currency",
-  currency: "HNL",
-})
-
-export function DataTable({ data }: { data: Morosidad[] }) {
+export function DataTable({ data, puedeSuspender }: { data: Dashboard["morosos"]; puedeSuspender: boolean }) {
+  const navigate = useNavigate()
+  const { juntaId } = useAuth()
   return (
     <div className="px-4 lg:px-6">
       <Card>
         <CardHeader>
           <CardTitle>Reporte de morosidad</CardTitle>
-          <CardDescription>Conexiones con mensualidades pendientes</CardDescription>
+          <CardDescription>Las 10 conexiones con mayor deuda en mensualidades a la fecha de hoy</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
+          {data.length === 0 ? <EstadoVacio icono={UsersIcon} titulo="Sin conexiones morosas" descripcion="No hay conexiones activas o suspendidas con mensualidades vencidas." /> : <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Conexión</TableHead>
@@ -61,30 +54,30 @@ export function DataTable({ data }: { data: Morosidad[] }) {
                     {fila.conexion}
                   </TableCell>
                   <TableCell>{fila.abonado}</TableCell>
-                  <TableCell>{fila.calle}</TableCell>
+                  <TableCell>{fila.calle ?? "—"}</TableCell>
                   <TableCell>
                     <Badge
-                      variant={fila.estado === "Activa" ? "secondary" : "destructive"}
+                      variant={fila.estado === "activa" ? "secondary" : "destructive"}
                     >
-                      {fila.estado}
+                      {fila.estado === "activa" ? "Activa" : "Suspendida"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {fila.meses}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {moneda.format(fila.deuda)}
+                    {lempiras(fila.deuda)}
                   </TableCell>
                   <TableCell>
-                    {fila.marca === "Debe suspenderse" ? (
+                    {fila.marca === "debe_suspenderse" ? (
                       <div className="flex items-center gap-2">
-                        <Badge variant="destructive">{fila.marca}</Badge>
-                        <Button size="sm" variant="outline">
+                        <Badge variant="destructive">Debe suspenderse</Badge>
+                        {puedeSuspender && <Button size="sm" variant="outline" onClick={() => navigate(`/cobros/morosos?junta=${juntaId}`)}>
                           Suspender
-                        </Button>
+                        </Button>}
                       </div>
                     ) : fila.marca ? (
-                      <Badge variant="outline">{fila.marca}</Badge>
+                      <Badge variant="outline">Ya suspendida</Badge>
                     ) : (
                       "—"
                     )}
@@ -92,7 +85,7 @@ export function DataTable({ data }: { data: Morosidad[] }) {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </Table>}
         </CardContent>
       </Card>
     </div>

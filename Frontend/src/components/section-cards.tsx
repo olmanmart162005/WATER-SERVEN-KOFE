@@ -14,40 +14,41 @@ import {
   TriangleAlertIcon,
   UsersIcon,
 } from "lucide-react"
+import type { Dashboard } from "@/lib/modulos/contratos"
+import { lempiras } from "@/lib/modulos/formato"
 
-// Datos de ejemplo tomados del diseño (Lista de Abonados y Reporte de Morosidad)
+export function SectionCards({ indicadores: datos }: { indicadores: Dashboard["indicadores"] }) {
 const indicadores = [
   {
     titulo: "Abonados",
-    valor: "412",
-    detalle: "Registrados en la junta",
+    valor: String(datos.abonados),
+    detalle: "Abonados activos en la junta",
     icono: UsersIcon,
     valorClass: "",
   },
   {
     titulo: "Conexiones morosas",
-    valor: "47",
+    valor: String(datos.conexionesMorosas),
     detalle: "Con mensualidades pendientes",
     icono: TriangleAlertIcon,
     valorClass: "",
   },
   {
     titulo: "Deben suspenderse",
-    valor: "12",
-    detalle: "Superan el límite de meses adeudados",
+    valor: String(datos.debenSuspenderse),
+    detalle: "Alcanzan el límite de meses adeudados",
     icono: PauseCircleIcon,
     valorClass: "text-destructive",
   },
   {
     titulo: "Deuda en mensualidades",
-    valor: "L 38,420.00",
+    valor: lempiras(datos.deudaMensualidades),
     detalle: "Total adeudado por las conexiones morosas",
     icono: BanknoteIcon,
     valorClass: "",
   },
 ]
 
-export function SectionCards() {
   return (
     <div className="grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs lg:px-6 @xl/main:grid-cols-2 @5xl/main:grid-cols-4 dark:*:data-[slot=card]:bg-card">
       {indicadores.map(({ titulo, valor, detalle, icono: Icono, valorClass }, i) => (

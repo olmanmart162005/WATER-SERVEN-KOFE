@@ -1,6 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router"
 
-import { BitacoraProvider } from "@/components/bitacora-provider"
 import { CatalogosProvider } from "@/components/catalogos-provider"
 import { AuthProvider, RequireAuth, useAuth } from "@/components/auth-provider"
 import { RolesProvider } from "@/components/roles-provider"
@@ -32,6 +31,7 @@ import LandingPage from "@/pages/landing"
 import AcercaPage from "@/pages/acerca"
 import LoginPage from "@/pages/login"
 import DashboardPage from "@/pages/dashboard"
+import InvitacionPage from "@/pages/invitacion"
 import MiPerfilPage from "@/pages/mi-perfil"
 import PreferencesPage from "@/pages/preferences"
 import RolesPermisosPage from "@/pages/roles-permisos"
@@ -42,7 +42,7 @@ import SolicitudesRegistroPage from "@/pages/solicitudes-registro"
 
 function ScopedAppLayout() {
   const auth = useAuth()
-  return <RolesProvider><CatalogosProvider key={`${auth.identityKey}:${auth.juntaId}`}><BitacoraProvider><AppLayout /></BitacoraProvider></CatalogosProvider></RolesProvider>
+  return <RolesProvider><CatalogosProvider key={`${auth.identityKey}:${auth.juntaId}`}><AppLayout /></CatalogosProvider></RolesProvider>
 }
 
 export default function App() {
@@ -81,7 +81,8 @@ export default function App() {
           <Route path="preferencias" element={<PreferencesPage />} />
           <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>
           <Route element={<RequireAuth permission="bitacora.ver" />}><Route path="bitacora" element={<BitacoraPage />} /></Route>
-          <Route element={<RequireAuth permission="usuarios.ver" />}><Route path="usuarios" element={<UsuariosPage />} /><Route path="usuarios/invitaciones" element={<UsuariosPage />} /><Route path="usuarios/cuentas" element={<UsuariosPage />} /></Route>
+          <Route element={<RequireAuth permission="usuarios.ver" />}><Route path="usuarios" element={<UsuariosPage />} /><Route path="usuarios/cuentas" element={<UsuariosPage />} /></Route>
+          <Route path="usuarios/invitaciones" element={<UsuariosPage />} />
         </Route>
         <Route path="juntas" element={<JuntasPage />} />
       </Route>
@@ -89,6 +90,7 @@ export default function App() {
       <Route path="acerca" element={<AcercaPage />} />
       <Route path="login" element={<LoginPage />} />
       <Route path="registro" element={<SignupPage />} />
+      <Route path="invitacion/:token" element={<InvitacionPage />} />
       <Route path="olvide-contrasena" element={<ForgotPasswordPage />} />
       <Route path="cambiar-contrasena" element={<ChangePasswordPage />} />
     </Routes>

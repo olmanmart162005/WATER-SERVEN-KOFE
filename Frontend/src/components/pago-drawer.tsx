@@ -7,9 +7,9 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useMutacionOperacion } from "@/hooks/use-abonados-api"
+import { useIntentoCobro } from "@/hooks/use-intento-cobro"
 import { normalizarImporte } from "@/lib/cuenta"
-import { pagoDetalleSchema, metodoPagoSchema, type MetodoPago } from "@/lib/modulos/contratos"
+import { metodoPagoSchema, type MetodoPago } from "@/lib/modulos/contratos"
 import type { ConexionDetalleApi } from "@/lib/modulos/contratos-operacion"
 import { ETIQUETA_METODO } from "@/lib/modulos/etiquetas"
 import { hoyLocal } from "@/lib/operaciones-api"
@@ -24,7 +24,7 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
   open: boolean; onOpenChange: (open: boolean) => void; conexion: ConexionDetalleApi; onRegistrado: (pagoId: number) => void
 }) {
   const auth = useAuth()
-  const mutar = useMutacionOperacion()
+  const intento = useIntentoCobro()
   const [hoy] = React.useState(hoyLocal)
   const [monto, setMonto] = React.useState("")
   const [fecha, setFecha] = React.useState(hoy)
@@ -42,13 +42,15 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
       descripcion={`Conexión ${conexion.codigo}. El servidor aplica el pago a los cargos más antiguos.`}
 
       etiquetaGuardar="Registrar pago"
-      valido={valido}
+      valido={valido || intento.incierto}
       onSubmit={async () => {
-        const pago = await mutar("/pagos", "POST", inputSchema.parse(input), pagoDetalleSchema)
+        const pago = await intento.registrar(inputSchema.parse(input))
         toast.success(`Pago registrado: recibo ${pago.numeroRecibo}`)
         onRegistrado(pago.pagoId)
       }}
     >
+      {intento.incierto && <p role="status">El cobro está pendiente de confirmar. Reintentá para recuperar el mismo recibo.</p>}
+      <fieldset disabled={intento.incierto} className="contents">
       <FieldDescription>Saldo pendiente: {lempiras(conexion.saldoPendiente)}</FieldDescription>
       <Field data-invalid={Boolean(monto && !importe)}>
         <FieldLabel htmlFor="pago-monto">Monto</FieldLabel>
@@ -99,6 +101,7 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
         checked={anticipar}
         onChange={setAnticipar}
       />}
+      </fieldset>
     </FormDrawer>
   )
 }

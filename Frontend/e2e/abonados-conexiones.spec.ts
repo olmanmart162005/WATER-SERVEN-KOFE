@@ -236,11 +236,14 @@ test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", 
   expect((await db.query("SELECT total::text AS total FROM pagos")).rows).toEqual([{ total: "25.50" }])
   await page.getByRole("tab", { name: "Historial de estados", exact: true }).click()
   await expect(page.getByRole("tabpanel", { name: "Historial de estados", exact: true })).toContainText("ACTIVAR_CONEXION")
-  for (const tab of ["Asistencias", "Reclamos", "Talonarios"]) {
-    await page.getByRole("tab", { name: tab, exact: true }).click()
-    await expect(page.getByRole("status").filter({ hasText: /no está disponible/ })).toBeVisible()
-    await expect(page.getByRole("button", { name: /Registrar entrega|Nuevo reclamo/ })).toHaveCount(0)
-  }
+  await expect(page.getByRole("tab", { name: "Asistencias", exact: true })).toHaveCount(0)
+  await page.getByRole("tab", { name: "Reclamos", exact: true }).click()
+  await expect(page.getByText("Sin reclamos", { exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Nuevo reclamo", exact: true })).toBeVisible()
+  await page.getByRole("tab", { name: "Talonarios", exact: true }).click()
+  await expect(page.getByRole("region", { name: "Talonario virtual", exact: true })).toBeVisible()
+  await expect(page.locator('[data-cupon]')).toHaveCount(12)
+  await expect(page.getByRole("button", { name: "Registrar entrega", exact: true })).toHaveCount(0)
 })
 
 test("S2 historial real ordenado, paginado y con carga, error, reintento y vacío", async ({ page, request }) => {
@@ -326,7 +329,7 @@ test("V36 pago de reconexión y reconexión efectiva desde el formulario", async
   await dialog.getByRole("button", { name: "Registrar pago", exact: true }).click()
   const registrado = await pago
   expect(registrado.status()).toBe(201)
-  expect(registrado.request().headers()["idempotency-key"]).toBeUndefined()
+  expect(registrado.request().headers()["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/)
   await expect(page.getByRole("article", { name: "Recibo", exact: true })).toContainText("200.00")
   await dialog.getByRole("button", { name: "Cerrar", exact: true }).click()
   await page.getByRole("button", { name: "Reconectar", exact: true }).click()

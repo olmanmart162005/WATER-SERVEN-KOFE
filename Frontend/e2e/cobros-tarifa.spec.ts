@@ -79,6 +79,89 @@ async function elegirEnCaja(page: Page) {
   await expect(page.getByRole("button", { name: "Pagar total", exact: true })).toBeEnabled()
 }
 
+test("V63 Caja: respuesta perdida tras persistir reutiliza clave y cuerpo, un pago y mismo recibo", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("17.50")
+  await page.getByLabel("Nota interna (opcional)", { exact: true }).fill("Intento original")
+  let original: { pagoId: number; numeroRecibo: string } | undefined
+  const intentos: { clave: string | undefined; cuerpo: string | null }[] = []
+  await page.route("**/juntas/1/pagos", async route => {
+    if (route.request().method() !== "POST") return route.fallback()
+    intentos.push({ clave: route.request().headers()["idempotency-key"], cuerpo: route.request().postData() })
+    if (intentos.length === 1) {
+      const respuesta = await route.fetch({ url: `${apiBase}/juntas/1/pagos` })
+      expect(respuesta.status()).toBe(201)
+      original = await respuesta.json()
+      return route.abort("failed")
+    }
+    return route.fallback()
+  })
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("alert")).toContainText("No se pudo conectar")
+  await expect(page.getByLabel("Monto", { exact: true })).toHaveValue("17.50")
+  await expect(page.getByLabel("Monto", { exact: true })).toBeDisabled()
+  const replay = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const repetida = await replay
+  expect(repetida.status()).toBe(200)
+  expect(repetida.headers()["idempotent-replayed"]).toBe("true")
+  expect(await repetida.json()).toMatchObject(original!)
+  expect(intentos).toHaveLength(2)
+  expect(intentos[0].clave).toMatch(/^[0-9a-f-]{36}$/)
+  expect(intentos[1]).toEqual(intentos[0])
+  await expect(page.getByRole("dialog")).toContainText(original!.numeroRecibo)
+  expect((await db.query("SELECT count(*)::int AS total FROM pagos")).rows).toEqual([{ total: 1 }])
+  await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click()
+  await page.getByLabel("Monto", { exact: true }).fill("10.00")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  expect(intentos[2].clave).not.toBe(intentos[0].clave)
+  expect((await db.query("SELECT count(*)::int AS total FROM pagos")).rows).toEqual([{ total: 2 }])
+})
+
+test("V63 Caja: conflicto de clave conserva formulario y clave sin reemplazo automático", async ({ page, request }) => {
+  await datosReales(request); await entrar(page); await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("17.50")
+  const claves: (string | undefined)[] = []
+  await page.route("**/juntas/1/pagos", route => {
+    if (route.request().method() !== "POST") return route.fallback()
+    claves.push(route.request().headers()["idempotency-key"])
+    return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "La clave de idempotencia ya se usó con otros datos" } }) })
+  })
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+    await expect(page.getByRole("alert")).toContainText("ya se usó con otros datos")
+    await expect(page.getByLabel("Monto", { exact: true })).toHaveValue("17.50")
+  }
+  expect(claves[0]).toMatch(/^[0-9a-f-]{36}$/)
+  expect(claves[1]).toBe(claves[0])
+})
+
+test("V15 Caja: rechazo de negocio 409 permite corregir monto sin perder nota ni clave", async ({ page, request }) => {
+  await datosReales(request); await entrar(page); await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("17.50")
+  await page.getByLabel("Nota interna (opcional)", { exact: true }).fill("Ajustar después del rechazo")
+  const intentos: { clave: string | undefined; cuerpo: { monto: string } }[] = []
+  await page.route("**/juntas/1/pagos", route => {
+    if (route.request().method() !== "POST") return route.fallback()
+    intentos.push({ clave: route.request().headers()["idempotency-key"], cuerpo: route.request().postDataJSON() })
+    if (intentos.length === 1) return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "El pago sobra frente a la deuda actual" } }) })
+    return route.fallback()
+  })
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("alert")).toContainText("deuda actual")
+  await expect(page.getByLabel("Monto", { exact: true })).toBeEnabled()
+  await expect(page.getByLabel("Nota interna (opcional)", { exact: true })).toHaveValue("Ajustar después del rechazo")
+  await page.getByLabel("Monto", { exact: true }).fill("10.00")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("dialog")).toContainText("10.00")
+  expect(intentos.map(i => i.cuerpo.monto)).toEqual(["17.50", "10.00"])
+  expect(intentos[1].clave).toBe(intentos[0].clave)
+  expect((await db.query("SELECT count(*)::int AS total FROM pagos")).rows).toEqual([{ total: 1 }])
+})
+
 test("V29 Cobros informa ruta ausente y permite reintentar sin demostración", async ({ page }) => {
   await entrar(page)
   await page.route("**/juntas/1/cargos?*", route => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "NOT_FOUND", message: "Ruta no encontrada: GET /juntas/1/cargos" } }) }))

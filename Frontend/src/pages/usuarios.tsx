@@ -4,7 +4,7 @@ import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, Chevr
 import { useAuth } from "@/components/auth-provider"
 import { useRoles } from "@/components/roles-provider"
 import { UsuarioDrawer, type UserEditMode, type UserRow } from "@/components/usuario-drawer"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { FotoUsuarioAvatar } from "@/components/foto-perfil"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { avisarError, avisarExito } from "@/lib/avisar"
@@ -19,8 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { api, jsonBody } from "@/lib/api"
 
-// Solo existe en desarrollo (datos de demostración): no entra al bundle de producción.
-const InvitacionesPanel = import.meta.env.DEV ? lazy(() => import("@/components/invitaciones-panel").then((m) => ({ default: m.InvitacionesPanel }))) : null
+const InvitacionesPanel = lazy(() => import("@/components/invitaciones-panel").then((m) => ({ default: m.InvitacionesPanel })))
 
 type EstadoTab = "todos" | "activos" | "inactivos"
 type ClaveOrden = "name" | "username" | "active"
@@ -45,14 +44,12 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const canAssign = Boolean(auth.juntaId && auth.can("usuarios.asignar_roles") && auth.can("roles.ver"))
-  // Invitaciones: datos de demostración solo en desarrollo hasta que Backend publique la API (solicitud 2026-11-13T12-55-33).
-  const puedeInvitar = import.meta.env.DEV && Boolean(auth.juntaId && auth.can("usuarios.crear") && canAssign)
-  const view = vista === "invitaciones" && !puedeInvitar ? "members" : vista
+  const view = vista
   const invitaciones = view === "invitaciones"
   const globalView = root && view === "global"
   const contextKey = `${auth.identityKey}:${auth.juntaId}:${globalView}`
   const offset = paging.key === contextKey ? paging.offset : 0
-  const path = globalView ? `/usuarios?limit=25&offset=${offset}` : auth.juntaId ? `/juntas/${auth.juntaId}/usuarios?limit=25&offset=${offset}` : null
+  const path = invitaciones ? null : globalView ? `/usuarios?limit=25&offset=${offset}` : auth.juntaId ? `/juntas/${auth.juntaId}/usuarios?limit=25&offset=${offset}` : null
   const resource = useApiResource<UserRow[]>(path, auth.identityKey)
   const rows = resource.data ?? []
   const filter = search.toLowerCase()
@@ -93,7 +90,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     </DropdownMenuContent></DropdownMenu> : null
   }
   return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-    {invitaciones && InvitacionesPanel ? <Suspense fallback={<p role="status">Cargando invitaciones…</p>}><InvitacionesPanel roles={assignable} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
+    {invitaciones && InvitacionesPanel ? <Suspense fallback={<p role="status">Cargando invitaciones…</p>}><InvitacionesPanel roles={assignable} estadoRoles={{ loading: auth.can("roles.ver") && roles.loading, error: auth.can("roles.ver") ? roles.error : null, reload: roles.reload }} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
     <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{globalView ? "Todas las cuentas" : "Miembros de la junta"}</h1><p className="text-sm text-muted-foreground">{globalView ? "Cuentas de toda la plataforma." : `Personas con acceso a ${auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"}, con su rol y estado.`}</p></div>
     {/* Banda de filtrado con rayado, igual que en el selector de juntas. */}
     <div role="search" aria-label="Filtrar miembros" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
@@ -130,7 +127,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
           <Badge variant={row.active ? "default" : "secondary"} className="gap-1">{row.active ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{row.active ? "Activa" : "Inactiva"}</Badge>
           {menuFila(row)}
         </div>
-        <div className="flex items-center gap-3"><Avatar className="size-12"><AvatarFallback>{row.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0"><h2 className="truncate text-lg leading-tight font-semibold tracking-tight">{row.name}</h2><p className="truncate text-sm text-muted-foreground">{row.email}</p><p className="truncate font-mono text-xs text-muted-foreground">@{row.username}</p></div></div>
+        <div className="flex items-center gap-3"><FotoUsuarioAvatar usuarioId={row.id} nombre={row.name} className="size-12" /><div className="min-w-0"><h2 className="truncate text-lg leading-tight font-semibold tracking-tight">{row.name}</h2><p className="truncate text-sm text-muted-foreground">{row.email}</p><p className="truncate font-mono text-xs text-muted-foreground">@{row.username}</p></div></div>
         <div className="flex flex-wrap gap-1 border-t pt-3">{rolesDe(row)}</div>
       </CardContent>
     </Card>)}</div> : <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Probá con otra búsqueda o cambiá los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} />) : <div className="overflow-hidden rounded-xl border bg-card">
@@ -141,7 +138,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
       <TableHead>{globalView ? "Perfil" : "Roles"}</TableHead>
       <EncabezadoOrdenable etiqueta="Estado de cuenta" sentido={sentidoDe("active")} onOrdenar={() => alternar("active")} />
       <TableHead>Acciones</TableHead></TableRow></TableHeader><TableBody>
-      {visibles.map((row) => <TableRow key={row.id}><TableCell><div className="flex items-center gap-3"><Avatar><AvatarFallback>{row.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar><div><p className="font-medium">{row.name}</p><p className="text-xs text-muted-foreground">{row.email}</p></div></div></TableCell><TableCell className="font-mono text-sm">{row.username}</TableCell>
+      {visibles.map((row) => <TableRow key={row.id}><TableCell><div className="flex items-center gap-3"><FotoUsuarioAvatar usuarioId={row.id} nombre={row.name} /><div><p className="font-medium">{row.name}</p><p className="text-xs text-muted-foreground">{row.email}</p></div></div></TableCell><TableCell className="font-mono text-sm">{row.username}</TableCell>
         <TableCell><div className="flex flex-wrap gap-1">{rolesDe(row)}</div></TableCell>
         <TableCell><Badge variant={row.active ? "default" : "secondary"} className="gap-1">{row.active ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{row.active ? "Activa" : "Inactiva"}</Badge></TableCell>
         <TableCell>{menuFila(row)}</TableCell>

@@ -3,7 +3,6 @@ import { CircleCheckBigIcon, ClockIcon, HandCoinsIcon, PencilIcon, PlusIcon, Rot
 
 import { useAuth } from "@/components/auth-provider"
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { MantenimientoDrawer } from "@/components/servicio/mantenimiento-drawer"
 import { Badge } from "@/components/ui/badge"
@@ -16,7 +15,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
-import { fuenteMantenimientos } from "@/lib/demo/fuentes"
 import { mantenimientosRespuestaSchema, type Mantenimiento } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_MANTENIMIENTO, ETIQUETA_TIPO_MANTENIMIENTO, VARIANTE_ESTADO_MANTENIMIENTO } from "@/lib/modulos/etiquetas"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
@@ -43,9 +41,8 @@ export default function ServicioMantenimientosPage() {
       sectorId: sector === "todos" ? undefined : sector, desde: desde || undefined, hasta: hasta || undefined, limit: porPagina, offset: pagina * porPagina,
     },
     schema: mantenimientosRespuestaSchema,
-    fuente: fuenteMantenimientos,
   })
-  const opciones = useOpcionesCatalogo(lista.esDemo)
+  const opciones = useOpcionesCatalogo()
   const datos = lista.data
   const puedeEditar = auth.can("servicio.editar")
   const fechasInvertidas = desde !== "" && hasta !== "" && desde > hasta
@@ -59,7 +56,6 @@ export default function ServicioMantenimientosPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-3xl text-muted-foreground">Trabajos preventivos y correctivos sobre la red, con su responsable, estado y costo.</p>
         <div className="flex flex-wrap items-center gap-2">
-          {lista.esDemo && <DemoBadge />}
           {puedeEditar && <Button onClick={() => abrir(null)}><PlusIcon /> Registrar mantenimiento</Button>}
         </div>
       </div>
@@ -147,7 +143,7 @@ export default function ServicioMantenimientosPage() {
         )}
       </EstadoModulo>
 
-      {drawer && <MantenimientoDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} mantenimiento={drawer.item} esDemo={lista.esDemo} />}
+      {drawer && <MantenimientoDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} mantenimiento={drawer.item} />}
     </div>
   )
 }

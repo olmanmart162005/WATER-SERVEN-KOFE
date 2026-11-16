@@ -1,3 +1,4 @@
+<!-- Actualización 2026-11-16: integración API. Códigos/importes de ejemplos requieren preparación local; no existe demostración en memoria ni reinicio por F5. -->
 # Glosario
 
 Términos del dominio y de la interfaz, tal como aparecen en las pantallas.
@@ -78,7 +79,7 @@ Términos del dominio y de la interfaz, tal como aparecen en las pantallas.
 
 | Término | Significado |
 |---|---|
-| **Datos de demostración** | Datos de ejemplo que se muestran, solo en desarrollo, mientras Backend no publica el módulo. No se guardan en el servidor |
+| **Escenario local a preparar** | Datos sintéticos preparados en la API/PGlite para verificar un caso. Se persisten localmente; no se inyectan desde el navegador |
 | **Drawer** | Panel lateral que se abre sobre la pantalla para ver un detalle, crear o editar |
 | **Permiso** | Lo que una cuenta puede hacer (por ejemplo `cobros.ver`, `cobros.editar`). Sin el permiso, la opción **no aparece** |
 | **Superadmin** | Cuenta con acceso a todo, incluida la edición de categorías y mapeo (globales) |

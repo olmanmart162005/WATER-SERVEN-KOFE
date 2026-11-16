@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router"
 import { CheckIcon, DropletIcon, LockIcon, PaletteIcon, UserIcon } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { FotoPerfilControl } from "@/components/foto-perfil"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -24,9 +24,8 @@ export default function MiPerfilPage() {
   const [busy, setBusy] = useState(false)
   const setMessage = (texto: string | null) => { if (texto) avisarExito(texto) }
     const passwordValid = Boolean(password.actual) && isPasswordLengthValid(password.nueva) && password.nueva === password.confirmar
-  const initials = user.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()
   return <div className="mx-auto w-full max-w-4xl space-y-6 px-4 lg:px-6">
-    <div className="flex items-center gap-4"><Avatar className="size-16"><AvatarFallback className="text-lg">{initials}</AvatarFallback></Avatar><div className="min-w-0"><h1 className="truncate text-xl font-semibold">{user.name}</h1><p className="text-sm text-muted-foreground">Administrá tu cuenta y tus preferencias.</p><div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><span>@{user.username}</span><Badge variant="secondary">{user.superadmin ? "Superadministrador" : "Cuenta activa"}</Badge></div></div></div>
+    <div className="flex items-center gap-4"><FotoPerfilControl nombre={user.name} /><div className="min-w-0"><h1 className="truncate text-xl font-semibold">{user.name}</h1><p className="text-sm text-muted-foreground">Administrá tu cuenta y tus preferencias.</p><div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><span>@{user.username}</span><Badge variant="secondary">{user.superadmin ? "Superadministrador" : "Cuenta activa"}</Badge></div></div></div>
     <Tabs defaultValue="perfil" className="gap-6">
       <TabsList className="grid h-10 w-full grid-cols-3">
         <TabsTrigger value="perfil" className="data-[state=active]:bg-foreground data-[state=active]:text-background"><UserIcon aria-hidden="true" />Perfil</TabsTrigger>

@@ -4,7 +4,6 @@ import { ArrowRightIcon, BanknoteIcon, LandmarkIcon, PencilIcon, PlusIcon, Power
 import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
-import { DemoBadge } from "@/components/demo-badge"
 import { Indicador } from "@/components/cobros/bloques"
 import { CuentaDrawer } from "@/components/finanzas/cuenta-drawer"
 import { EstadoModulo } from "@/components/modulo-estado"
@@ -14,10 +13,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { useCuentas } from "@/hooks/use-finanzas"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsFinanzas } from "@/lib/demo/fuentes"
 import type { Cuenta } from "@/lib/modulos/contratos"
 import { ETIQUETA_TIPO_CUENTA } from "@/lib/modulos/etiquetas"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { centavosATexto, lempiras, sumarDinero } from "@/lib/modulos/formato"
 
 const enmascarar = (numero: string | null) => (numero ? `•••• ${numero.slice(-4)}` : "—")
@@ -25,7 +22,7 @@ const enmascarar = (numero: string | null) => (numero ? `•••• ${numero.s
 export default function FinanzasCuentasPage() {
   const auth = useAuth()
   const cuentas = useCuentas()
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [drawer, setDrawer] = React.useState<{ cuenta: Cuenta | null; clave: number } | null>(null)
   const [abierto, setAbierto] = React.useState(false)
   const [ocupada, setOcupada] = React.useState<number | null>(null)
@@ -41,12 +38,9 @@ export default function FinanzasCuentasPage() {
     try {
       const activa = cuenta.estado !== "activo"
       await ejecutar({
-        esDemo: cuentas.esDemo,
         real: (base) => api(`${base}/cuentas-bancarias/${cuenta.cuentaId}/estado`, { method: "PATCH", body: jsonBody({ activa }) }),
-        demo: (estado) => demoOpsFinanzas!.estadoCuenta(estado, cuenta.cuentaId, activa),
       })
-      if (cuentas.esDemo) avisarDemo()
-      else avisarExito(activa ? "Cuenta activada" : "Cuenta desactivada")
+      avisarExito(activa ? "Cuenta activada" : "Cuenta desactivada")
     } catch (razon) {
       avisarError("No se pudo cambiar el estado de la cuenta", razon)
     } finally {
@@ -59,7 +53,6 @@ export default function FinanzasCuentasPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-3xl text-muted-foreground">Cuentas de banco y cajas donde la junta recibe y custodia su dinero. El saldo se calcula desde el libro de movimientos.</p>
         <div className="flex flex-wrap items-center gap-2">
-          {cuentas.esDemo && <DemoBadge />}
           <Button variant="outline" asChild><Link to="/finanzas/saldos"><ScaleIcon /> Conciliar saldos</Link></Button>
           {puedeEditar && <Button onClick={() => abrir(null)}><PlusIcon /> Nueva cuenta</Button>}
         </div>
@@ -113,7 +106,7 @@ export default function FinanzasCuentasPage() {
         )}
       </EstadoModulo>
 
-      {drawer && <CuentaDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} cuenta={drawer.cuenta} esDemo={cuentas.esDemo} />}
+      {drawer && <CuentaDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} cuenta={drawer.cuenta} />}
     </div>
   )
 }

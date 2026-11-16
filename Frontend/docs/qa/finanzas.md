@@ -1,8 +1,9 @@
+<!-- Actualización 2026-11-16: integración API. Códigos/importes de ejemplos requieren preparación local; no existe demostración en memoria ni reinicio por F5. -->
 # Módulo Finanzas
 
 Lleva el dinero de la junta: dónde está (cuentas y cajas), de dónde viene y a dónde va (libro de movimientos), si coincide con la realidad (saldos de corte) y cómo se resume (informes).
 
-> Los importes de este documento corresponden a los datos de demostración entre el **12 y el 27 de noviembre de 2026** (ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha)).
+> Los importes de este documento corresponden a los escenarios locales de prueba entre el **12 y el 27 de noviembre de 2026** (ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha)).
 
 ## Mapa de pantallas
 
@@ -33,7 +34,7 @@ Lleva el dinero de la junta: dónde está (cuentas y cajas), de dónde viene y a
 - Una cuenta inactiva no recibe movimientos nuevos y no suma al saldo total. No se borra nada.
 - El número de cuenta se muestra **enmascarado** (`•••• 5678`).
 
-### Datos de demostración
+### Escenario local a preparar
 Caja general **L 3,960.00** · Cuenta de ahorro **L 21,247.50** · Saldo total **L 25,207.50** · Inactivas 0.
 
 ### Criterios de aceptación
@@ -64,7 +65,7 @@ Caja general **L 3,960.00** · Cuenta de ahorro **L 21,247.50** · Saldo total *
 - Un movimiento anulado se ve **tachado**, con estado «Anulado», y **deja de contar** en el saldo y en los informes.
 - Si «Desde» es posterior a «Hasta» se avisa y no se ocultan datos en silencio.
 
-### Datos de demostración
+### Escenario local a preparar
 **81** movimientos · Ingresos **L 5,130.00** · Egresos **L 6,422.50** · Flujo neto **−L 1,292.50** (en rojo). Filtro «Egresos»: 31. «Anulados»: 1.
 
 ### Criterios de aceptación
@@ -93,7 +94,7 @@ Caja general **L 3,960.00** · Cuenta de ahorro **L 21,247.50** · Saldo total *
 - Diferencia = registrado − calculado. Distinta de cero se marca en rojo con su signo.
 - Los totales del pie suman solo lo registrado.
 
-### Datos de demostración
+### Escenario local a preparar
 **31/10/2026:** ambas cuentas «Conciliado». **30/06/2026:** la cuenta de ahorro muestra **+L 25.00** de diferencia (caso de prueba intencional).
 
 ### Criterios de aceptación
@@ -123,7 +124,7 @@ Caja general **L 3,960.00** · Cuenta de ahorro **L 21,247.50** · Saldo total *
 - El mapeo solo admite categorías de **ingreso activas** y afecta a los pagos que se registren **desde ese momento**.
 - Las cuentas que no son superadmin ven el catálogo y el mapeo **en solo lectura** con una nota.
 
-### Datos de demostración
+### Escenario local a preparar
 9 categorías: **4** de ingreso y **5** de egreso. Mapeo: mensualidad → Mensualidades, reconexión → Reconexiones, pegue → Conexiones nuevas (pegue), multa → Multas.
 
 ### Criterios de aceptación
@@ -150,7 +151,7 @@ Caja general **L 3,960.00** · Cuenta de ahorro **L 21,247.50** · Saldo total *
 - El gráfico tiene una **tabla equivalente** debajo con los mismos datos (alternativa accesible).
 - En el trimestral, un trimestre todavía abierto muestra «Sin cierre»; uno cerrado compara el saldo calculado con el registrado en el corte de fin de trimestre.
 
-### Datos de demostración (2026)
+### Escenario local a preparar (2026)
 Ingresos **L 5,130.00** · Egresos **L 6,422.50** · Neto **−L 1,292.50** · 10 meses en la tabla.
 Trimestral: **T2** con diferencia de **L 25.00** y **T4** «Sin cierre».
 Gastos por categoría: Salarios **L 2,700.00**, Energía eléctrica **L 2,307.50**, Reparaciones y materiales **L 770.00**, Cloro y químicos **L 645.00**.

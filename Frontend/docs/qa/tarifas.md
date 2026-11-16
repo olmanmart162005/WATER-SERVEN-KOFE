@@ -1,8 +1,9 @@
+<!-- Actualización 2026-11-16: integración API. Códigos/importes de ejemplos requieren preparación local; no existe demostración en memoria ni reinicio por F5. -->
 # Módulo Tarifas · Tarifa aplicada por conexión
 
 Muestra **qué tarifa paga cada conexión y por qué**, y permite fijar una **excepción** autorizada para una conexión concreta. Las tarifas en sí (tipos y montos) **no** se editan aquí: se administran en **Administración → Catálogos** (pestañas «Tipos de tarifa» y «Tarifas»), que ya existía.
 
-> Los datos corresponden a la demostración del **12-nov-2026** (ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha)).
+> Los datos describen escenarios locales de prueba del **12-nov-2026** (ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha)).
 
 ## Mapa de pantallas
 
@@ -34,7 +35,7 @@ Muestra **qué tarifa paga cada conexión y por qué**, y permite fijar una **ex
 - La excepción debe ser un tipo de tarifa **activo** de la junta. Si la combinación no tiene tarifa vigente, el sistema la rechaza.
 - Una conexión sin tarifa vigente se marca **«Sin tarifa»** y no se puede emitir (aparece en Emisión masiva).
 
-## Datos de demostración
+## Escenario local a preparar
 
 8 conexiones, **5 facturables**, proyección **L 540.00**:
 

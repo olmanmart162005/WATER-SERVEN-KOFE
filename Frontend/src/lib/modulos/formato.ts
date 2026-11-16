@@ -55,21 +55,31 @@ export const aDinero = (texto: string) => {
   const limpio = texto.trim().replace(/,/g, "")
   if (!/^\d{1,9}(\.\d{1,2})?$/.test(limpio)) return null
   const [enteros, decimales = ""] = limpio.split(".")
-  return `${Number(enteros)}.${decimales.padEnd(2, "0")}`
+  return `${enteros.replace(/^0+(?=\d)/, "")}.${decimales.padEnd(2, "0")}`
 }
 
 /** Importe de dos decimales («110.00») → centavos enteros (11000), sin aritmética de coma flotante. */
-export const aCentavos = (valor: string) => Number(valor.replace(".", ""))
+export const aCentavos = (valor: string) => BigInt(valor.replace(".", ""))
 
 /** Suma de importes en texto, en centavos enteros. */
-export const sumarDinero = (valores: string[]) => valores.reduce((total, v) => total + aCentavos(v), 0)
+export const sumarDinero = (valores: string[]) => valores.reduce((total, v) => total + aCentavos(v), 0n)
 
-export const centavosATexto = (centavos: number) => {
-  const abs = Math.abs(centavos)
-  return `${centavos < 0 ? "-" : ""}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, "0")}`
+export const centavosATexto = (centavos: bigint) => {
+  const abs = centavos < 0n ? -centavos : centavos
+  return `${centavos < 0n ? "-" : ""}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`
 }
 
-import { fechaHora12 } from "@/lib/hora-honduras"
+/** Porcentaje de importes enteros; redondeo exacto y texto para presentación. */
+export const porcentajeDinero = (parte: bigint, total: bigint, decimales = 0) => {
+  if (total <= 0n) return "0"
+  const escala = 10n ** BigInt(decimales)
+  const redondeado = (parte * 100n * escala + total / 2n) / total
+  if (decimales === 0) return String(redondeado)
+  const fraccion = String(redondeado % escala).padStart(decimales, "0").replace(/0+$/, "")
+  return `${redondeado / escala}${fraccion ? `.${fraccion}` : ""}`
+}
+
+import { fechaHora12 } from "../hora-honduras"
 
 const ZONA_JUNTA = "America/Tegucigalpa"
 const partesLocales = (iso: string) =>

@@ -9,24 +9,21 @@ import { Textarea } from "@/components/ui/textarea"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsServicio } from "@/lib/demo/fuentes"
 import type { Mantenimiento } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_MANTENIMIENTO, ETIQUETA_TIPO_MANTENIMIENTO } from "@/lib/modulos/etiquetas"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { aDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 const SIN_SECTOR = "ninguno"
 
 /** Alta o edición de un mantenimiento. Al marcarlo como resuelto sin fecha, se toma la de hoy. */
-export function MantenimientoDrawer({ open, onOpenChange, mantenimiento, esDemo }: {
+export function MantenimientoDrawer({ open, onOpenChange, mantenimiento }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   mantenimiento: Mantenimiento | null
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
-  const opciones = useOpcionesCatalogo(esDemo)
+  const ejecutar = useAccionJunta()
+  const opciones = useOpcionesCatalogo()
   const [hoy] = React.useState(hoyLocal)
   const [titulo, setTitulo] = React.useState(mantenimiento?.titulo ?? "")
   const [tipo, setTipo] = React.useState<Mantenimiento["tipo"]>(mantenimiento?.tipo ?? "correctivo")
@@ -55,15 +52,9 @@ export function MantenimientoDrawer({ open, onOpenChange, mantenimiento, esDemo 
           fechaReporte: reporte, fechaResolucion: fechaResolucion || null, estado, costo: aDinero(costo), responsable: responsable.trim() || null,
         }
         await ejecutar({
-          esDemo,
           real: (base) => api(`${base}/mantenimientos${mantenimiento ? `/${mantenimiento.mantenimientoId}` : ""}`, { method: mantenimiento ? "PATCH" : "POST", body: jsonBody(cuerpo) }),
-          demo: (e) => {
-            const entrada = { ...cuerpo, descripcion: cuerpo.descripcion ?? "", costo: cuerpo.costo ?? "0.00", responsable: cuerpo.responsable ?? "" }
-            return mantenimiento ? demoOpsServicio!.editarMantenimiento(e, mantenimiento.mantenimientoId, entrada) : demoOpsServicio!.crearMantenimiento(e, entrada)
-          },
         })
-        if (esDemo) avisarDemo()
-        else avisarExito(mantenimiento ? "Mantenimiento actualizado" : "Mantenimiento registrado")
+        avisarExito(mantenimiento ? "Mantenimiento actualizado" : "Mantenimiento registrado")
       }}
     >
       <Field>

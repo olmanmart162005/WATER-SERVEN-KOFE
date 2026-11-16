@@ -2,6 +2,7 @@ import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
 
 import { FormDrawer } from "@/components/catalogo-drawers"
+import { EstadoModulo } from "@/components/modulo-estado"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -9,14 +10,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { useCategorias, useCuentas } from "@/hooks/use-finanzas"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsFinanzas } from "@/lib/demo/fuentes"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { aCentavos, aDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 /** Registro de un gasto: solo con categorías de egreso y cuentas activas. Los ingresos nacen de los pagos. */
-export function GastoDrawer({ open, onOpenChange, esDemo }: { open: boolean; onOpenChange: (open: boolean) => void; esDemo: boolean }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+export function GastoDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void;  }) {
+  const ejecutar = useAccionJunta()
   const [hoy] = React.useState(hoyLocal)
   const categorias = useCategorias("egreso", "activo")
   const cuentas = useCuentas("activo")
@@ -27,7 +26,7 @@ export function GastoDrawer({ open, onOpenChange, esDemo }: { open: boolean; onO
   const [descripcion, setDescripcion] = React.useState("")
   const [comprobante, setComprobante] = React.useState("")
   const montoTexto = aDinero(monto)
-  const valido = categoriaId !== "" && cuentaId !== "" && montoTexto !== null && aCentavos(montoTexto) > 0 && fecha !== "" && fecha <= hoy && descripcion.trim() !== ""
+  const valido = categorias.origen === "api" && cuentas.origen === "api" && categoriaId !== "" && cuentaId !== "" && montoTexto !== null && aCentavos(montoTexto) > 0 && fecha !== "" && fecha <= hoy && descripcion.trim() !== ""
   return (
     <FormDrawer
       open={open}
@@ -38,33 +37,34 @@ export function GastoDrawer({ open, onOpenChange, esDemo }: { open: boolean; onO
       valido={valido}
       onSubmit={async () => {
         await ejecutar({
-          esDemo,
           real: (base) => api(`${base}/movimientos`, {
             method: "POST",
             body: jsonBody({ categoriaId: Number(categoriaId), cuentaId: Number(cuentaId), fecha, monto: montoTexto, descripcion: descripcion.trim(), comprobanteRef: comprobante.trim() || undefined }),
           }),
-          demo: (estado) => demoOpsFinanzas!.registrarGasto(estado, {
-            categoriaId: Number(categoriaId), cuentaId: Number(cuentaId), fecha, monto: montoTexto!, descripcion, comprobanteRef: comprobante,
-          }),
         })
-        if (esDemo) avisarDemo()
-        else avisarExito("Gasto registrado")
+        avisarExito("Gasto registrado")
       }}
     >
+      <EstadoModulo origen={categorias.origen} error={categorias.error} nombre="las categorías de gasto" onReintentar={categorias.reload}>
       <Field>
         <FieldLabel htmlFor="categoria-gasto">Categoría</FieldLabel>
         <Select value={categoriaId} onValueChange={setCategoriaId}>
           <SelectTrigger id="categoria-gasto"><SelectValue placeholder="Elegí una categoría" /></SelectTrigger>
           <SelectContent>{categorias.data?.map((c) => <SelectItem key={c.categoriaId} value={String(c.categoriaId)}>{c.nombre}</SelectItem>)}</SelectContent>
         </Select>
+        {categorias.data?.length === 0 && <FieldDescription>No hay categorías de egreso activas.</FieldDescription>}
       </Field>
+      </EstadoModulo>
+      <EstadoModulo origen={cuentas.origen} error={cuentas.error} nombre="las cuentas disponibles" onReintentar={cuentas.reload}>
       <Field>
         <FieldLabel htmlFor="cuenta-gasto">Cuenta de donde sale</FieldLabel>
         <Select value={cuentaId} onValueChange={setCuentaId}>
           <SelectTrigger id="cuenta-gasto"><SelectValue placeholder="Elegí una cuenta" /></SelectTrigger>
           <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}</SelectContent>
         </Select>
+        {cuentas.data?.length === 0 && <FieldDescription>No hay cuentas activas en esta junta.</FieldDescription>}
       </Field>
+      </EstadoModulo>
       <Field>
         <FieldLabel htmlFor="monto-gasto">Monto</FieldLabel>
         <Input id="monto-gasto" inputMode="decimal" placeholder="0.00" value={monto} onChange={(e) => setMonto(e.target.value)} aria-invalid={monto !== "" && montoTexto === null} />
