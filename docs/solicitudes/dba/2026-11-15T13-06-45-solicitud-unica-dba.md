@@ -3,8 +3,8 @@
 - De (área / persona): Backend / Edward (coordinación), recogiendo lo pendiente de Frontend y del Sprint 3 de Backend
 - Para (área): DBA
 - Urgencia: alta (puntos 1, 2 y 8) · media (3 a 7)
-- Estado: pendiente
-- Resolución: —
+- Estado: en curso
+- Resolución: 2026-11-15 — respuesta del DBA: aplicados 1, 2, 6 (Neon Object Storage), 7 y 8 en development y qa, y el 8 también en production (scripts 019, 020 y 021); 3 parcial; 4 (talonarios) fuera de alcance; 5 espera respuestas de Backend. Falta aplicar 020 y 021 en production. Se cierra cuando Backend confirme las pruebas en development y qa.
 
 > Reemplaza y consolida todas las solicitudes al DBA que seguían abiertas: `2026-11-12T05-53-35-preguntas-modelo-cobros-finanzas-servicio.md` (Frontend), `2026-11-13T12-48-41-almacenamiento-foto-de-perfil.md` (Frontend), `2026-11-13T12-55-34-tabla-invitaciones.md` (Frontend) y `2026-11-14T21-48-14-morosidad-vistas-financieras.md` (Backend, Sprint 3). Esos archivos se conservan con su nombre; el detalle técnico de cada punto sigue ahí y aquí se cita. Se revisó contra el esquema vigente de `development` (34 tablas, 43 funciones, 18 triggers) y contra el código integrado en `develop` (PR #28).
 

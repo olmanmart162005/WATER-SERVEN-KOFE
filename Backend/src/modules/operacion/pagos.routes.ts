@@ -14,8 +14,12 @@ export function pagosRoutes(route: GuardedRoute) {
   route({ method: 'GET', url: '/juntas/:juntaId/pagos/:registroId', permission: 'cobros.ver', tag, summary: 'Detalle del pago con los cargos que cubrió',
     response: pagoDetalleResponse, work: ({ juntaId, registroId, tx }) => service(tx).get(juntaId, registroId!) });
   route({ method: 'POST', url: '/juntas/:juntaId/pagos', permission: 'cobros.editar', tag, summary: 'Registrar pago (aplica a los cargos más antiguos primero)',
-    body: registrarPagoSchema, response: pagoDetalleResponse, status: 201,
-    work: ({ juntaId, tx, actor }, body) => service(tx).registrar(juntaId, body.conexionId, actor.id, body) });
+    body: registrarPagoSchema, response: pagoDetalleResponse, status: 201, idempotency: true,
+    work: async ({ juntaId, tx, actor, idempotencyKey, markIdempotentReplay }, body) => {
+      const result = await service(tx).registrar(juntaId, body.conexionId, actor.id, body, idempotencyKey);
+      if (result.replayed) markIdempotentReplay();
+      return result.pago;
+    } });
   route({ method: 'POST', url: '/juntas/:juntaId/pagos/:registroId/anulacion', permission: 'cobros.anular', tag, summary: 'Anular pago y devolver los cargos a su saldo',
     body: anularPagoSchema, response: pagoDetalleResponse,
     work: ({ juntaId, registroId, tx, actor }, body) => service(tx).anular(juntaId, registroId!, actor.id, body.motivo) });

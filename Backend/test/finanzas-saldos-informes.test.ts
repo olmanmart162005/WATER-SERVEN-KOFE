@@ -40,8 +40,12 @@ it('trimestral: trimestre cerrado con diferencia, aislamiento y año sin datos',
   const otra = await crearCuenta(db, { juntaId: 2, saldoInicial: '5.00' });
   await movimiento(db, { cuentaId: otra, categoria: 'Mantenimiento', fecha: '2025-02-01', monto: '1.00' });
   const a = await token();
-  expect((await req('GET', '/juntas/1/informes/resumen-trimestral?anio=2025', a)).json()).toEqual([{ anio: 2025, trimestre: 1, inicio: '2025-01-01', fin: '2025-03-31',
-    saldoInicial: '1000.00', ingresosMensualidades: '300.00', otrosIngresos: '50.00', gastos: '120.00', saldoCalculado: '1230.00', saldoRegistrado: '1200.00', diferencia: '-30.00' }]);
+  const trimestres = (await req('GET', '/juntas/1/informes/resumen-trimestral?anio=2025', a)).json();
+  expect(trimestres).toEqual([
+    ...[4, 3, 2].map(trimestre => ({ anio: 2025, trimestre, inicio: `2025-${String((trimestre-1)*3+1).padStart(2,'0')}-01`,
+      fin: `2025-${String(trimestre*3).padStart(2,'0')}-${trimestre===4?'31':'30'}`, saldoInicial: '1230.00', ingresosMensualidades: '0.00', otrosIngresos: '0.00', gastos: '0.00', saldoCalculado: '1230.00', saldoRegistrado: '1200.00', diferencia: '-30.00' })),
+    { anio: 2025, trimestre: 1, inicio: '2025-01-01', fin: '2025-03-31',
+      saldoInicial: '1000.00', ingresosMensualidades: '300.00', otrosIngresos: '50.00', gastos: '120.00', saldoCalculado: '1230.00', saldoRegistrado: '1200.00', diferencia: '-30.00' }]);
   expect((await req('GET', '/juntas/1/informes/resumen-trimestral?anio=2024', a)).json()).toEqual([]);
 });
 

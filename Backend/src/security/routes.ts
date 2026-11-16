@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { AppError } from '../errors/app-error.js';
 import { errorResponseSchema } from '../errors/error-schema.js';
 import type { SecurityService } from './service.js';
+import { knownPermissions } from './policy.js';
 
 export type SecurityRuntime = {
   service: SecurityService; secureCookie: boolean; sameSite: 'lax' | 'strict' | 'none';
@@ -193,7 +194,7 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
     }, async (request) => service.permissions(await identity(request)));
     api.put('/roles/:rolId/permisos', {
       schema:{tags:['Roles'],summary:'Reemplazar permisos sin escalada; invalida sesiones del rol',security:bearerSecurity,
-        params:z.strictObject({rolId:id}),body:z.strictObject({permisos:z.array(z.string().regex(/^[a-z]+\.[a-z_]+$/)).max(29)}),response:{200:message,...errors}},
+        params:z.strictObject({rolId:id}),body:z.strictObject({permisos:z.array(z.string().regex(/^[a-z]+\.[a-z_]+$/)).max(knownPermissions.length)}),response:{200:message,...errors}},
     },async request => {
       await service.setRolePermissions(await identity(request),request.params.rolId,request.body.permisos);
       return {message:'Permisos actualizados. Los usuarios con este rol deberán iniciar sesión de nuevo'};

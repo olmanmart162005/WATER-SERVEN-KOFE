@@ -12,7 +12,7 @@ Actualizado: 2026-11-15. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-13T12-55-34-tabla-invitaciones.md` | 2026-11-13 | media | atendida | 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (punto 5; la pregunta 1 ya la responde el esquema). |
 | `dba/2026-11-13T20-00-00-carga-permisos-rbac.md` | 2026-11-13 | alta | atendida | 2026-11-13 — el DBA aplicó el script 018 sin cambios en development, qa y production (29 permisos; admin_jN con todos; otros roles sin permisos; superadmin sin filas) e igualó las tres ramas (informe «Carga de permisos (018) e igualación de ramas»). |
 | `dba/2026-11-14T21-48-14-morosidad-vistas-financieras.md` | 2026-11-14 | media | atendida | 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (puntos 1, 2 y 3). |
-| `dba/2026-11-15T13-06-45-solicitud-unica-dba.md` | 2026-11-15 | alta | pendiente | — |
+| `dba/2026-11-15T13-06-45-solicitud-unica-dba.md` | 2026-11-15 | alta | en curso | 2026-11-15 — respuesta del DBA: aplicados 1, 2, 6 (Neon Object Storage), 7 y 8 en development y qa, y el 8 también en production (scripts 019, 020 y 021); 3 parcial; 4 (talonarios) fuera de alcance; 5 espera respuestas de Backend. Falta aplicar 020 y 021 en production. Se cierra cuando Backend confirme las pruebas en development y qa. |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -33,6 +33,9 @@ Actualizado: 2026-11-15. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `frontend/2026-11-12T23-17-36-contrato-registro-de-juntas.md` | 2026-11-12 | media | atendida | 2026-11-13T20:01:00-06:00. Integración implementada y verificada localmente en E4 del plan secuencial; aprobación con DNI obligatorio y consulta pública de disponibilidad. El interruptor de los entornos permanece apagado; correo real, despliegue y aceptación QA pendientes. |
 | `frontend/2026-11-13T16-20-00-observaciones-diseno-y-landing.md` | 2026-11-13 | baja | pendiente | — |
 | `frontend/2026-11-14T21-48-15-contrato-dashboard-y-aviso-servicio.md` | 2026-11-14 | media | pendiente | — |
+| `frontend/2026-11-15T14-34-05-contrato-reclamos.md` | 2026-11-15 | media | pendiente | — |
+| `frontend/2026-11-15T21-16-49-idempotencia-cobros.md` | 2026-11-15 | alta | pendiente | — |
+| `frontend/2026-11-15T21-16-49-talonario-virtual.md` | 2026-11-15 | media | pendiente | — |
 
 ## Para QA
 Sin solicitudes.
@@ -43,7 +46,8 @@ Sin solicitudes.
 ## Resumen por estado
 - rechazada: 1
 - atendida: 10
-- pendiente: 9
+- en curso: 1
+- pendiente: 11
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |

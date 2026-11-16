@@ -34,7 +34,7 @@ export class PostgresConexionesRepository {
       coalesce(sum(c.monto - coalesce(a.pagado,0)) FILTER (WHERE c.estado IN ('pendiente','parcial')),0)::numeric(14,2)::text AS saldo
       FROM public.cargos c
       LEFT JOIN LATERAL (SELECT sum(pd.monto_aplicado) AS pagado FROM public.pago_detalle pd
-        JOIN public.pagos p ON p.pago_id=pd.pago_id AND p.estado='registrado' AND p.junta_id=$1
+        JOIN public.pagos p ON p.pago_id=pd.pago_id AND p.estado='registrado' AND p.estado_verificacion<>'rechazado' AND p.junta_id=$1
         WHERE pd.cargo_id=c.cargo_id) a ON true
       WHERE c.junta_id=$1 AND c.conexion_id=$2 AND c.estado<>'anulado'`, [juntaId, id])).rows[0]!;
     const open = (await this.connection.query<{ suspensionId: number; fechaSuspension: string; motivo: string }>(`SELECT suspension_id AS "suspensionId",fecha_suspension::text AS "fechaSuspension",motivo

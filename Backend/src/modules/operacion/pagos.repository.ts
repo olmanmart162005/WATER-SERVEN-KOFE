@@ -47,9 +47,19 @@ export class PostgresPagosRepository {
     return (await this.connection.query<PagoLinea>(`SELECT c.cargo_id::int AS "cargoId",c.tipo,coalesce(c.descripcion,c.tipo) AS descripcion,c.periodo::text AS periodo,pd.monto_aplicado::text AS "montoAplicado"
       FROM public.pago_detalle pd JOIN public.cargos c ON c.cargo_id=pd.cargo_id WHERE pd.pago_id=$1 ORDER BY c.fecha_vencimiento,c.cargo_id`, [pagoId])).rows;
   }
-  async registrar(conexionId: number, usuarioId: number, d: RegistrarPago) {
-    return (await this.connection.query<{ id: number }>(`SELECT public.fn_registrar_pago($1,$2::numeric,$3,$4,$5,$6::date,$7,$8,$9,$10,$11)::int AS id`,
-      [conexionId, d.monto, d.metodo, usuarioId, d.referenciaComprobante ?? null, d.fecha ?? null, d.cuentaId ?? null, d.anticipar, d.serie, d.numeroRecibo ?? null, d.descripcion ?? null])).rows[0]!.id;
+  async claimIdempotency(juntaId: number, key: string) {
+    // Bloqueo transaccional por junta/UUID: otro actor no puede pasar el lookup mientras se cobra.
+    return (await this.connection.query<{ claimed: boolean }>(`SELECT pg_try_advisory_xact_lock(
+      hashtext('pago_idempotencia_junta_' || $1::text),hashtext(lower($2::uuid::text))) AS claimed`, [juntaId, key])).rows[0]!.claimed;
+  }
+  async findIdempotency(juntaId: number, key: string, conexionId: number, monto: string) {
+    return (await this.connection.query<{ id: number; matches: boolean }>(`SELECT pago_id::int AS id,
+      conexion_id=$3 AND total=round($4::numeric,2) AS matches FROM public.pagos
+      WHERE junta_id=$1 AND clave_idempotencia=$2::uuid`, [juntaId, key, conexionId, monto])).rows[0] ?? null;
+  }
+  async registrar(conexionId: number, usuarioId: number, d: RegistrarPago, key?: string) {
+    return (await this.connection.query<{ id: number }>(`SELECT public.fn_registrar_pago($1,$2::numeric,$3,$4,$5,$6::date,$7,$8,$9,$10,$11,$12::uuid)::int AS id`,
+      [conexionId, d.monto, d.metodo, usuarioId, d.referenciaComprobante ?? null, d.fecha ?? null, d.cuentaId ?? null, d.anticipar, d.serie, d.numeroRecibo ?? null, d.descripcion ?? null, key ?? null])).rows[0]!.id;
   }
   async anular(pagoId: number, usuarioId: number, motivo: string) {
     await this.connection.query('SELECT public.sp_anular_pago($1,$2,$3)', [pagoId, motivo, usuarioId]);
