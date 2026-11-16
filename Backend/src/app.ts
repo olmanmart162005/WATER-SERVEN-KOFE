@@ -9,12 +9,17 @@ import { healthRoutes } from './routes/health.js';
 import { registerSecurity, type SecurityRuntime } from './security/routes.js';
 import { registerRegistro } from './modules/registro/registro.routes.js';
 import type { RegistroMailer } from './modules/registro/registro.service.js';
+import { registerInvitaciones } from './modules/invitaciones/invitaciones.routes.js';
+import type { InvitacionesMailer } from './modules/invitaciones/invitaciones.service.js';
+import { AlmacenamientoFotosS3,type AlmacenamientoFotos } from './modules/foto-perfil/almacenamiento.js';
+import { registerFotoPerfil } from './modules/foto-perfil/foto-perfil.routes.js';
 
 export type { AppConfig } from './config/env.js';
 
-export async function buildApp(config: AppConfig, options: { security?: SecurityRuntime; registroMailer?: RegistroMailer } = {}): Promise<FastifyInstance> {
+export async function buildApp(config: AppConfig, options: { security?: SecurityRuntime; registroMailer?: RegistroMailer; invitacionesMailer?: InvitacionesMailer; almacenamientoFotos?: AlmacenamientoFotos } = {}): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: config.nodeEnv === 'test' ? false : { redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'] },
+    logger: config.nodeEnv === 'test' ? false : { redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+      serializers: { req: req => ({method:req.method,url:String(req.url).replace(/(\/invitaciones\/)[^/?]+/g,'$1[redactado]'),remoteAddress:req.ip}) } },
     bodyLimit: config.bodyLimit,
     trustProxy: config.trustProxy ?? false,
     // Estos errores ocurren antes del ruteo: no pasan por los hooks de CORS ni por setErrorHandler.
@@ -43,6 +48,8 @@ export async function buildApp(config: AppConfig, options: { security?: Security
   }
 
   await registerRegistro(app, options.security, config, options.registroMailer);
+  await registerInvitaciones(app, options.security, config, options.invitacionesMailer);
+  await registerFotoPerfil(app,options.security,config,options.almacenamientoFotos??(config.fotosPerfil?new AlmacenamientoFotosS3(config.fotosPerfil):undefined));
   await registerFrontend(app, config.frontendDist, config.apiPrefix);
   return app;
 }

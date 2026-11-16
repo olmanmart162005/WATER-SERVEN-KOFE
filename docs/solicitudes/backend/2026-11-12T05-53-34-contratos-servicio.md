@@ -3,8 +3,8 @@
 - De (área / persona): Frontend
 - Para (área): Backend
 - Urgencia: baja
-- Estado: pendiente
-- Resolución: 2026-11-13 — alcance del Sprint 3 (otros integrantes); plan guardado en espera, sin ejecutar.
+- Estado: atendida
+- Resolución: 2026-11-16T08:24:44-06:00. Interrupciones y mantenimientos con API real, foto y filtros/acciones. PATCH de interrupción conserva precisión y solo envía cambios; catálogos recuperables y errores preservan campos. Contratos HTTP y E2E locales aprobados. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 > Borrador v1. Convenciones, tipos y permisos: `2026-11-12T05-53-30-convenciones-y-permisos-modulos-figma.md`. Rutas bajo `/juntas/:juntaId`. El Calendario de turnos ya existe y **no** se toca.
 

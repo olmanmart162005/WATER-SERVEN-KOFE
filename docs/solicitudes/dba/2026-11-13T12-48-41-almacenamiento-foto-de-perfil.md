@@ -4,7 +4,7 @@
 - Para (área): DBA
 - Urgencia: baja
 - Estado: atendida
-- Resolución: 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (punto 6).
+- Resolución: 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (punto 6). 2026-11-16: Backend implementado localmente con almacenamiento en memoria y contrato frontend/2026-11-16T01-45-50-contrato-foto-perfil.md; se conserva esta sustitución. Script 021 confirmado en development/qa; production y configuración AWS_* por servicio en Render pendientes de responsables.
 
 ## Qué se necesita
 

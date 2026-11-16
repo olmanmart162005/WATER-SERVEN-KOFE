@@ -108,7 +108,7 @@ CREATE TABLE "interrupciones" (
 CREATE TABLE "reclamos" (
 	"reclamo_id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "reclamos_reclamo_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"conexion_id" integer,
-	"tipo" varchar(10) NOT NULL,
+	"tipo" varchar(500) NOT NULL,
 	"descripcion" varchar(500) NOT NULL,
 	"estado" varchar(12) DEFAULT 'abierto' NOT NULL,
 	"fecha" timestamp with time zone DEFAULT now() NOT NULL,
@@ -124,7 +124,7 @@ CREATE TABLE "reclamos" (
 	CONSTRAINT "ck_reclamos_resuelto_con_respuesta" CHECK (((estado)::text <> 'resuelto'::text) OR (respuesta IS NOT NULL) OR (fecha_respuesta IS NOT NULL)),
 	CONSTRAINT "reclamos_check" CHECK ((fecha_respuesta IS NULL) OR (fecha_respuesta >= fecha)),
 	CONSTRAINT "reclamos_estado_check" CHECK ((estado)::text = ANY ((ARRAY['abierto'::character varying, 'en_proceso'::character varying, 'resuelto'::character varying, 'rechazado'::character varying])::text[])),
-	CONSTRAINT "reclamos_tipo_check" CHECK ((tipo)::text = ANY ((ARRAY['fuga'::character varying, 'sin_agua'::character varying, 'calidad'::character varying, 'cobro'::character varying, 'derrame'::character varying, 'valvula'::character varying, 'distribucion'::character varying, 'otro'::character varying])::text[]))
+	CONSTRAINT "reclamos_tipo_check" CHECK ((tipo)::text = ANY (ARRAY[('fuga'::character varying)::text, ('sin_agua'::character varying)::text, ('calidad'::character varying)::text, ('cobro'::character varying)::text, ('derrame'::character varying)::text, ('valvula'::character varying)::text, ('distribucion'::character varying)::text, ('otro'::character varying)::text]))
 );
 --> statement-breakpoint
 CREATE TABLE "cargos" (

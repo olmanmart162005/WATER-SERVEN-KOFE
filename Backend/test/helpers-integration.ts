@@ -21,14 +21,14 @@ export type Fixture = {
   close: () => Promise<void>;
 };
 
-export async function startFixture(setup?: (app: FastifyInstance, service: SecurityService) => void | Promise<void>): Promise<Fixture> {
+export async function startFixture(setup?: (app: FastifyInstance, service: SecurityService) => void | Promise<void>, extra: Omit<NonNullable<Parameters<typeof buildApp>[1]>, 'security'> = {}): Promise<Fixture> {
   const { db, pool, mode } = await createIntegrationDatabase();
   let app: FastifyInstance | undefined;
   try {
     const hash = await hashPassword(password);
     const service = await SecurityService.create(new SecurityRepository(pool),
       'testing-secret-with-at-least-thirty-two-bytes', { async sendReset() {} });
-    const readyApp = await buildApp(testConfig(), { security: { service, secureCookie: false, sameSite: 'lax',
+    const readyApp = await buildApp(testConfig(), { ...extra, security: { service, secureCookie: false, sameSite: 'lax',
       allowedOrigins: ['http://localhost:5173'], rateLimitMax: 1000 } });
     app = readyApp;
     await setup?.(readyApp, service);

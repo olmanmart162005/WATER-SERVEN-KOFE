@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config/env.js';
 
 describe('loadConfig', () => {
+  it('foto opcional: faltan variables y sigue arrancando; completas usa solo credenciales explícitas',()=>{
+    expect(loadConfig({AWS_ACCESS_KEY_ID:'id-de-prueba'}).fotosPerfil).toBeUndefined();
+    const env={AWS_ENDPOINT_URL_S3:'https://storage.example.test',AWS_ACCESS_KEY_ID:'id-de-prueba',AWS_SECRET_ACCESS_KEY:'secreto-falso',AWS_REGION:'us-east-2'};
+    expect(loadConfig(env).fotosPerfil).toEqual({endpoint:env.AWS_ENDPOINT_URL_S3,accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY,region:'us-east-2',bucket:'fotos-perfil'});
+    expect(loadConfig({...env,FOTOS_PERFIL_BUCKET:'otro-bucket'}).fotosPerfil?.bucket).toBe('otro-bucket');
+    expect(()=>loadConfig({...env,PORT:'mal'})).toThrow('PORT');
+    try{loadConfig({...env,PORT:'mal'});}catch(error){expect(String(error)).not.toContain('secreto-falso');}
+  });
   it('usa los valores por defecto', () => {
     expect(loadConfig({})).toEqual({
       nodeEnv: 'development',

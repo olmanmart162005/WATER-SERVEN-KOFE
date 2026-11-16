@@ -3,7 +3,8 @@
 - De (área / persona): Backend / coordinación.
 - Para (área): Frontend.
 - Urgencia: media.
-- Estado: pendiente.
+- Estado: atendida
+- Resolución: 2026-11-16T08:24:44-06:00. Rutas y envelopes actuales integrados, morosos/suspensiones paginados, estados y permisos API. El contrato V63 posterior reemplaza el apartado histórico D4: UUID por intento y replay verificado sin duplicar pagos. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 ## Qué se necesita
 Consumir los contratos alineados de Fase 1 y verificar su integración. Implementado localmente: 26 permisos conocidos, 23 endpoints operativos, respuestas estrictas y listas `{ items, total }`. Las rutas de esta tabla llevan prefijo `/juntas/:juntaId`; `:id` corresponde a `:registroId` en OpenAPI.

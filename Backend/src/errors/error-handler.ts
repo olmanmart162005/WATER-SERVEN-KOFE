@@ -27,6 +27,13 @@ const statusCodeMap = new Map<number, ErrorCode>([
 ]);
 
 const defaultMessages: Record<Exclude<ErrorCode, 'VALIDATION_ERROR'>, string> = {
+  INVITACION_INVALIDA: 'El enlace de invitación no es válido o ha vencido',
+  INVITACION_EMAIL_EXISTENTE: 'El correo ya pertenece a una cuenta',
+  INVITACION_PENDIENTE_EXISTENTE: 'Ya hay una invitación pendiente',
+  INVITACION_NO_PENDIENTE: 'La invitación ya no está pendiente',
+  USUARIO_EN_USO: 'El nombre de usuario ya está en uso',
+  ALMACENAMIENTO_NO_CONFIGURADO: 'El almacenamiento de fotos no está configurado',
+  ALMACENAMIENTO_NO_DISPONIBLE: 'El almacenamiento no está disponible',
   BAD_REQUEST: 'Petición mal formada',
   UNAUTHORIZED: 'No autenticado',
   FORBIDDEN: 'No tiene permisos para esta acción',
@@ -69,7 +76,7 @@ export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingO
     opts.exposeInternalErrors ? { message: error.message } : undefined;
 
   app.setNotFoundHandler((request, reply) =>
-    sendError(reply, 'NOT_FOUND', `Ruta no encontrada: ${request.method} ${request.url.split('?')[0]}`),
+    sendError(reply, 'NOT_FOUND', `Ruta no encontrada: ${request.method} ${request.url.split('?')[0]!.replace(/(\/invitaciones\/)[^/]+/g,'$1[redactado]')}`),
   );
 
   app.setErrorHandler((error: FastifyError, request, reply) => {

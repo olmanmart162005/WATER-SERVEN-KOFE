@@ -189,7 +189,7 @@ export const interrupciones = pgTable("interrupciones", {
 export const reclamos = pgTable("reclamos", {
 	reclamoId: integer("reclamo_id").primaryKey().generatedAlwaysAsIdentity({ name: "reclamos_reclamo_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	conexionId: integer("conexion_id"),
-	tipo: varchar({ length: 10 }).notNull(),
+	tipo: varchar({ length: 500 }).notNull(),
 	descripcion: varchar({ length: 500 }).notNull(),
 	estado: varchar({ length: 12 }).default('abierto').notNull(),
 	fecha: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
@@ -230,7 +230,7 @@ export const reclamos = pgTable("reclamos", {
 	check("ck_reclamos_resuelto_con_respuesta", sql`((estado)::text <> 'resuelto'::text) OR (respuesta IS NOT NULL) OR (fecha_respuesta IS NOT NULL)`),
 	check("reclamos_check", sql`(fecha_respuesta IS NULL) OR (fecha_respuesta >= fecha)`),
 	check("reclamos_estado_check", sql`(estado)::text = ANY ((ARRAY['abierto'::character varying, 'en_proceso'::character varying, 'resuelto'::character varying, 'rechazado'::character varying])::text[])`),
-	check("reclamos_tipo_check", sql`(tipo)::text = ANY ((ARRAY['fuga'::character varying, 'sin_agua'::character varying, 'calidad'::character varying, 'cobro'::character varying, 'derrame'::character varying, 'valvula'::character varying, 'distribucion'::character varying, 'otro'::character varying])::text[])`),
+	check("reclamos_tipo_check", sql`(tipo)::text = ANY (ARRAY[('fuga'::character varying)::text, ('sin_agua'::character varying)::text, ('calidad'::character varying)::text, ('cobro'::character varying)::text, ('derrame'::character varying)::text, ('valvula'::character varying)::text, ('distribucion'::character varying)::text, ('otro'::character varying)::text])`),
 ]);
 
 export const cargos = pgTable("cargos", {

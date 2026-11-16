@@ -5,6 +5,7 @@ export const operationPermissions = [
   'conexiones.ver', 'conexiones.crear', 'conexiones.editar', 'conexiones.estado',
   'cobros.ver', 'cobros.editar', 'cobros.verificar', 'cobros.anular', 'cobros.suspender',
   'reclamos.ver', 'reclamos.crear', 'reclamos.responder',
+  'invitaciones.ver', 'invitaciones.crear', 'invitaciones.revocar',
   'finanzas.ver', 'finanzas.editar', 'servicio.ver', 'servicio.editar',
 ] as const;
 export const knownPermissions = [...administrationPermissions, ...operationPermissions] as const;

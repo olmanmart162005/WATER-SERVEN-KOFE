@@ -3,7 +3,8 @@
 - De (área / persona): Backend / implementación del plan aprobado por el responsable
 - Para (área): Frontend
 - Urgencia: media
-- Estado: pendiente
+- Estado: atendida
+- Resolución: 2026-11-16T08:24:44-06:00. Pestaña de conexión integrada: categoría/tipo, cuatro estados, permisos independientes, foto binaria y conservación ante 409. B49 corregida por DBA en tres ramas, referencia varchar(500); alta/PATCH distribucion sin truncar verdes. Cierre 17/17 E2E y 19/19 Backend. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 ## Qué se necesita
 

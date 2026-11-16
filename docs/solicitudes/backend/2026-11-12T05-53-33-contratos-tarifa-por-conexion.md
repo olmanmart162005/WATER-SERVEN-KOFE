@@ -4,7 +4,7 @@
 - Para (área): Backend
 - Urgencia: baja
 - Estado: atendida
-- Resolución: 2026-11-13 — implementado localmente por Backend (sin commit; CI y QA pendientes); falta el consumo en Frontend.
+- Resolución: 2026-11-16T08:24:44-06:00. API consumida por tarifa de conexión y catálogos; demostración retirada, permisos y conservación de formulario comprobados junto con Cobros. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 > Borrador v1. Convenciones: `2026-11-12T05-53-30-convenciones-y-permisos-modulos-figma.md`. Rutas bajo `/juntas/:juntaId`. Reutiliza permisos existentes `catalogos.ver` / `catalogos.editar`.
 

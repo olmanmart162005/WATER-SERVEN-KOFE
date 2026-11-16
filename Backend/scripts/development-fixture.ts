@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import type { SqlConnection } from '../src/security/repository.js';
 import { restoreDevelopmentMetadata, restoreDevelopmentViews } from './restore-development-metadata.js';
 import { knownPermissions } from '../src/security/policy.js';
@@ -7,7 +7,10 @@ export interface DevelopmentDatabase extends SqlConnection {
 }
 // Reconstrucción de fixtures locales; el adaptador controla el destino desechable.
 export async function initializeDevelopmentFixture(db: DevelopmentDatabase) {
-  const raw = await readFile(new URL('../src/db/generated-development/0000_tired_richard_fisk.sql', import.meta.url), 'utf8');
+  const referenceDirectory = new URL('../src/db/generated-development/', import.meta.url);
+  const snapshots = (await readdir(referenceDirectory)).filter(name => name.endsWith('.sql'));
+  if (snapshots.length !== 1) throw new Error('La referencia DBA local debe contener un único snapshot SQL');
+  const raw = await readFile(new URL(snapshots[0]!, referenceDirectory), 'utf8');
   const start = raw.indexOf('/*'), end = raw.lastIndexOf('*/');
   if (start < 0 || end <= start) throw new Error('Snapshot DBA local inválido');
   await db.exec('CREATE EXTENSION IF NOT EXISTS btree_gist;');
