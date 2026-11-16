@@ -28,6 +28,14 @@ it('admin crea y configura un rol; PUT idempotente audita solo diferencias', asy
   const audits=await f.db.query<{detalle:unknown}>("SELECT detalle FROM bitacora WHERE accion='ASIGNAR_PERMISOS_ROL'");
   expect(audits.rows).toHaveLength(1);
 });
+it('el cuerpo admite el catálogo completo: superadmin guarda el rol admin con todos los códigos menos uno', async () => {
+  const root=await f.token('demo.root');
+  const admin=(await f.req('GET','/juntas/1/roles',root)).json().find((r:{code:string}) => r.code==='admin_j1');
+  const sin=(admin.permissions as string[]).filter(code => code!=='finanzas.ver');
+  expect(sin.length).toBeGreaterThan(29);
+  expect((await put(root,admin.id,sin)).statusCode).toBe(200);
+  expect((await put(root,admin.id,[...sin,'finanzas.ver'])).statusCode).toBe(200);
+});
 it('rechaza rol propio, superadmin, otra junta, mínimos, códigos inexistentes y escalada', async () => {
   const admin=await f.token(),root=await f.token('demo.root'),other=await f.token('demo.tesorero');
   expect((await put(admin,2,[])).statusCode).toBe(403);

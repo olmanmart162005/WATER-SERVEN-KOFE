@@ -1,5 +1,11 @@
 # Bitácora
 
+### 2026-11-16 · Backend · Límite fijo de 29 permisos al guardar un rol
+- Qué cambió: el cuerpo de `PUT /roles/:rolId/permisos` tenía `max(29)`; con el catálogo de 32 (reclamos) el superadmin no podía guardar el rol `admin_j1` con todos sus permisos menos uno (400). Ahora el límite es el tamaño del catálogo (`knownPermissions.length`). Prueba de regresión en `rbac-dinamico.test.ts`. El E2E de registro compara los permisos contra el catálogo del código en lugar de 29. SPEC §B39.
+- Por qué / quién lo pidió: CI del PR #31 (E2E fragmento 3/3, roles y permisos).
+- Archivos: Backend/src/security/routes.ts, Backend/test/rbac-dinamico.test.ts, Frontend/e2e/registro-juntas.spec.ts, SPEC.md.
+- Verificación: tipos sin errores; `rbac-dinamico` 13 de 13; E2E `roles-permisos` 3 de 3 y `registro-juntas` 6 de 6 en local.
+
 ### 2026-11-16 · Backend · Cierre de B y conteos A sobre referencia regenerada con script 022
 - Fecha y hora: 2026-11-16T00:13:51-06:00. Pedido por el responsable: referencia lista, retomar B y contrastar conteos reales sin modificar archivos DBA. Esta entrada resuelve la pausa de las 00:02; rama `feature/reclamos-backend` conservada.
 - A: nuevo `Backend/test/reference-inventory.ts`, usado en `security.test.ts` y `pglite-template.test.ts`. Compara conteos y nombres exactos con los archivos de referencia, sin cifras antiguas fijas: 37 tablas, 15 vistas, 50 rutinas (48 funciones y 2 procedimientos) y 23 triggers. Los primeros fallos fueron expectativas antiguas 43 rutinas y 14 vistas; corregidas sin debilitar aserciones ni cambiar la referencia. Tabla usuarios_fotos, UUID de pagos, FK e independencia de instancias siguen comprobados.
