@@ -6,7 +6,9 @@ import { useAuth } from "@/components/auth-provider"
 import { useCatalogos } from "@/components/catalogos-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { PagoDrawer } from "@/components/pago-drawer"
+import { ReclamosConexion } from "@/components/reclamos-conexion"
 import { ReciboDrawer } from "@/components/cobros/recibo-drawer"
+import { TalonarioConexion } from "@/components/talonario-conexion"
 import { PiePaginacion } from "@/components/cobros/bloques"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,7 +24,7 @@ import { fechaCorta, fechaHora, lempiras } from "@/lib/modulos/formato"
 
 const PESTANAS = [
   ["datos", "Datos"], ["cuenta", "Estado de cuenta"], ["pagos", "Pagos"], ["historial", "Historial de estados"],
-  ["asistencias", "Asistencias"], ["reclamos", "Reclamos"], ["talonarios", "Talonarios"],
+  ["reclamos", "Reclamos"], ["talonarios", "Talonarios"],
 ] as const
 
 function HistorialConexion({ conexionId }: { conexionId: number }) {
@@ -397,14 +399,8 @@ function ConexionContenido({ codigo }: { codigo: string }) {
             <TabsContent value="historial">
               <HistorialConexion key={conexion.conexionId} conexionId={conexion.conexionId} />
             </TabsContent>
-            {PESTANAS.filter(([value]) => !["datos", "cuenta", "pagos", "historial"].includes(value)).map(([value]) => <TabsContent key={value} value={value}>
-              <EstadoModulo
-                origen="no-disponible"
-                error={null}
-                nombre="Esta sección"
-                onReintentar={detalle.reload}
-              >{null}</EstadoModulo>
-            </TabsContent>)}
+            <TabsContent value="reclamos"><ReclamosConexion conexionId={conexion.conexionId} codigo={conexion.codigo} /></TabsContent>
+            <TabsContent value="talonarios"><TalonarioConexion conexionId={conexion.conexionId} /></TabsContent>
           </Tabs>
           {drawer === "editar" && <ConexionEditarDrawer key={clave} open={abierto} onOpenChange={setAbierto} conexion={conexion} />}
           {drawer && drawer !== "editar" && drawer !== "pago" && <CambiarEstadoDrawer

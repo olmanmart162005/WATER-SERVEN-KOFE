@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
-import { fuenteConexionesCobro } from "@/lib/demo/fuentes"
 import { conexionesCobroSchema, type ConexionCobro } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CONEXION, VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
 import { lempiras } from "@/lib/modulos/formato"
@@ -20,7 +19,7 @@ export function BuscadorConexion({ elegida, onElegir }: {
   const q = useDebounced(texto.trim(), 300)
   const resultados = useModuloJunta({
     permiso: "cobros.ver", sub: "/cobros/conexiones", consulta: { q: q || undefined, limit: 8 },
-    schema: conexionesCobroSchema, fuente: fuenteConexionesCobro,
+    schema: conexionesCobroSchema,
   })
   return (
     <div className="flex flex-col gap-3">

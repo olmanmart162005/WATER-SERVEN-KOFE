@@ -9,20 +9,17 @@ import { Textarea } from "@/components/ui/textarea"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsServicio } from "@/lib/demo/fuentes"
 import type { Interrupcion } from "@/lib/modulos/contratos"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { instanteALocal, localAInstante } from "@/lib/modulos/formato"
 
 /** Alta o edición de una interrupción del servicio por calle. La fecha de fin, si se indica, debe ser posterior a la de inicio. */
-export function InterrupcionDrawer({ open, onOpenChange, interrupcion, esDemo }: {
+export function InterrupcionDrawer({ open, onOpenChange, interrupcion }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   interrupcion: Interrupcion | null
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
-  const opciones = useOpcionesCatalogo(esDemo)
+  const ejecutar = useAccionJunta()
+  const opciones = useOpcionesCatalogo()
   const [calleId, setCalleId] = React.useState(interrupcion ? String(interrupcion.calleId) : "")
   const [motivo, setMotivo] = React.useState(interrupcion?.motivo ?? "")
   const [programada, setProgramada] = React.useState(interrupcion?.programada ?? true)
@@ -30,8 +27,24 @@ export function InterrupcionDrawer({ open, onOpenChange, interrupcion, esDemo }:
   const [fin, setFin] = React.useState(interrupcion?.fechaFin ? instanteALocal(interrupcion.fechaFin) : "")
   const [notificada, setNotificada] = React.useState(interrupcion?.notificada ?? false)
   const [medio, setMedio] = React.useState(interrupcion?.medioNotificacion ?? "")
-  const finInvalido = fin !== "" && inicio !== "" && fin <= inicio
-  const valido = calleId !== "" && motivo.trim() !== "" && inicio !== "" && !finInvalido
+  const inicioEditado = !interrupcion || inicio !== instanteALocal(interrupcion.fechaInicio)
+  const finEditado = !interrupcion || fin !== (interrupcion.fechaFin ? instanteALocal(interrupcion.fechaFin) : "")
+  const datos = {
+    calleId: Number(calleId), motivo: motivo.trim(), programada, fechaInicio: inicioEditado ? localAInstante(inicio) : interrupcion.fechaInicio,
+    fechaFin: finEditado ? (fin ? localAInstante(fin) : null) : interrupcion.fechaFin, notificada, medioNotificacion: notificada ? medio.trim() || null : null,
+  }
+  // El control muestra minutos: no reenviar un instante no editado evita perder sus segundos/microsegundos.
+  const cuerpo = interrupcion ? {
+    ...(datos.calleId !== interrupcion.calleId ? { calleId: datos.calleId } : {}),
+    ...(datos.motivo !== interrupcion.motivo ? { motivo: datos.motivo } : {}),
+    ...(datos.programada !== interrupcion.programada ? { programada: datos.programada } : {}),
+    ...(inicioEditado ? { fechaInicio: datos.fechaInicio } : {}),
+    ...(finEditado ? { fechaFin: datos.fechaFin } : {}),
+    ...(datos.notificada !== interrupcion.notificada ? { notificada: datos.notificada } : {}),
+    ...(datos.medioNotificacion !== interrupcion.medioNotificacion ? { medioNotificacion: datos.medioNotificacion } : {}),
+  } : datos
+  const finInvalido = datos.fechaFin !== null && inicio !== "" && (inicioEditado || finEditado) && Date.parse(datos.fechaFin) <= Date.parse(datos.fechaInicio)
+  const valido = calleId !== "" && motivo.trim() !== "" && inicio !== "" && !finInvalido && Object.keys(cuerpo).length > 0
   return (
     <FormDrawer
       open={open}
@@ -41,19 +54,10 @@ export function InterrupcionDrawer({ open, onOpenChange, interrupcion, esDemo }:
       etiquetaGuardar={interrupcion ? "Guardar cambios" : "Registrar"}
       valido={valido}
       onSubmit={async () => {
-        const cuerpo = {
-          calleId: Number(calleId), motivo: motivo.trim(), programada, fechaInicio: localAInstante(inicio),
-          fechaFin: fin ? localAInstante(fin) : null, notificada, medioNotificacion: notificada ? medio.trim() || null : null,
-        }
         await ejecutar({
-          esDemo,
           real: (base) => api(`${base}/interrupciones${interrupcion ? `/${interrupcion.interrupcionId}` : ""}`, { method: interrupcion ? "PATCH" : "POST", body: jsonBody(cuerpo) }),
-          demo: (estado) => (interrupcion
-            ? demoOpsServicio!.editarInterrupcion(estado, interrupcion.interrupcionId, { ...cuerpo, medioNotificacion: cuerpo.medioNotificacion ?? "" })
-            : demoOpsServicio!.crearInterrupcion(estado, { ...cuerpo, medioNotificacion: cuerpo.medioNotificacion ?? "" })),
         })
-        if (esDemo) avisarDemo()
-        else avisarExito(interrupcion ? "Interrupción actualizada" : "Interrupción registrada")
+        avisarExito(interrupcion ? "Interrupción actualizada" : "Interrupción registrada")
       }}
     >
       <Field>

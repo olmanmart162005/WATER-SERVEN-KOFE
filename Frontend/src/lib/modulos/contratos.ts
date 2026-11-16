@@ -16,6 +16,19 @@ const anulacion = z.object({ por: id, en: instante, motivo: z.string() }).nullab
 
 export const lista = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), total: entero })
 
+/* Dashboard: contrato Frontend 2026-11-14T21-48-15; tarjetas y morosos a hoy. */
+export const dashboardRespuestaSchema = z.object({
+  mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  indicadores: z.object({ abonados: entero, conexionesMorosas: entero, debenSuspenderse: entero, deudaMensualidades: dinero }),
+  pagosPorDia: z.array(z.object({ fecha, total: dinero })),
+  morosos: z.array(z.object({
+    conexionId: id, conexion: z.string(), abonado: z.string(), calle: z.string().nullable(),
+    estado: z.enum(["activa", "suspendida"]), meses: entero, deuda: dinero,
+    marca: z.enum(["debe_suspenderse", "ya_suspendida"]).nullable(),
+  })).max(10),
+})
+export type Dashboard = z.infer<typeof dashboardRespuestaSchema>
+
 const estadoRegistro = z.enum(["activo", "inactivo"])
 export const tipoCargoSchema = z.enum(["mensualidad", "reconexion", "pegue", "multa"])
 export type TipoCargo = z.infer<typeof tipoCargoSchema>

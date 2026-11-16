@@ -7,22 +7,19 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsFinanzas } from "@/lib/demo/fuentes"
 import type { Cuenta } from "@/lib/modulos/contratos"
 import { ETIQUETA_TIPO_CUENTA } from "@/lib/modulos/etiquetas"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { aDinero } from "@/lib/modulos/formato"
 
 type Tipo = Cuenta["tipo"]
 
 /** Alta o edición de una cuenta. Una cuenta que no es caja exige banco y número; el saldo inicial solo se fija al crearla. */
-export function CuentaDrawer({ open, onOpenChange, cuenta, esDemo }: {
+export function CuentaDrawer({ open, onOpenChange, cuenta }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   cuenta: Cuenta | null
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [tipo, setTipo] = React.useState<Tipo>(cuenta?.tipo ?? "corriente")
   const [banco, setBanco] = React.useState(cuenta?.banco ?? "")
   const [numero, setNumero] = React.useState(cuenta?.numeroCuenta ?? "")
@@ -42,19 +39,14 @@ export function CuentaDrawer({ open, onOpenChange, cuenta, esDemo }: {
       onSubmit={async () => {
         const datos = { tipo, banco: esCaja ? "" : banco, numeroCuenta: esCaja ? "" : numero, alias }
         await ejecutar({
-          esDemo,
           real: (base) => api(`${base}/cuentas-bancarias${cuenta ? `/${cuenta.cuentaId}` : ""}`, {
             method: cuenta ? "PATCH" : "POST",
             body: jsonBody(cuenta
               ? { banco: datos.banco || null, numeroCuenta: datos.numeroCuenta || null, alias: alias.trim() || null }
               : { tipo, banco: datos.banco || null, numeroCuenta: datos.numeroCuenta || null, alias: alias.trim() || null, saldoInicial: aDinero(saldo) }),
           }),
-          demo: (estado) => (cuenta
-            ? demoOpsFinanzas!.editarCuenta(estado, cuenta.cuentaId, datos)
-            : demoOpsFinanzas!.crearCuenta(estado, { ...datos, saldoInicial: aDinero(saldo) ?? "0.00" })),
         })
-        if (esDemo) avisarDemo()
-        else avisarExito(cuenta ? "Cuenta actualizada" : "Cuenta creada")
+        avisarExito(cuenta ? "Cuenta actualizada" : "Cuenta creada")
       }}
     >
       <Field>

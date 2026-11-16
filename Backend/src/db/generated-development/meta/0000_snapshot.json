@@ -1117,7 +1117,7 @@
         },
         "tipo": {
           "name": "tipo",
-          "type": "varchar(10)",
+          "type": "varchar(500)",
           "primaryKey": false,
           "notNull": true
         },
@@ -1353,7 +1353,7 @@
         },
         "reclamos_tipo_check": {
           "name": "reclamos_tipo_check",
-          "value": "(tipo)::text = ANY ((ARRAY['fuga'::character varying, 'sin_agua'::character varying, 'calidad'::character varying, 'cobro'::character varying, 'derrame'::character varying, 'valvula'::character varying, 'distribucion'::character varying, 'otro'::character varying])::text[])"
+          "value": "(tipo)::text = ANY (ARRAY[('fuga'::character varying)::text, ('sin_agua'::character varying)::text, ('calidad'::character varying)::text, ('cobro'::character varying)::text, ('derrame'::character varying)::text, ('valvula'::character varying)::text, ('distribucion'::character varying)::text, ('otro'::character varying)::text])"
         }
       },
       "policies": {},

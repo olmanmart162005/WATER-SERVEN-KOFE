@@ -2,7 +2,6 @@ import * as React from "react"
 import { BadgePercentIcon, EyeIcon, HandCoinsIcon, RotateCcwIcon, SnowflakeIcon, UsersIcon } from "lucide-react"
 
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { TarifaConexionDrawer } from "@/components/tarifas/tarifa-conexion-drawer"
 import { Badge } from "@/components/ui/badge"
@@ -14,9 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
-import { fuenteConexionesTarifa } from "@/lib/demo/fuentes"
 import { conexionesTarifaRespuestaSchema } from "@/lib/modulos/contratos"
-import { aCentavos, fechaCorta, lempiras } from "@/lib/modulos/formato"
+import { aCentavos, porcentajeDinero, fechaCorta, lempiras } from "@/lib/modulos/formato"
 
 export default function TarifasConexionesPage() {
   const [busqueda, setBusqueda] = React.useState("")
@@ -39,15 +37,14 @@ export default function TarifasConexionesPage() {
       sectorId: sector === "todos" ? undefined : sector, limit: porPagina, offset: pagina * porPagina,
     },
     schema: conexionesTarifaRespuestaSchema,
-    fuente: fuenteConexionesTarifa,
   })
-  const opciones = useOpcionesCatalogo(conexiones.esDemo)
+  const opciones = useOpcionesCatalogo()
   const datos = conexiones.data
   const filtrosActivos = busqueda !== "" || tarifa !== "todas" || excepcion !== "todas" || perfil !== "todos" || sector !== "todos"
   const alElegir = (poner: (valor: string) => void) => (valor: string) => { poner(valor); setPagina(0) }
   const limpiar = () => { setBusqueda(""); setTarifa("todas"); setExcepcion("todas"); setPerfil("todos"); setSector("todos"); setPagina(0) }
   const abrir = (id: number) => { setSeleccion((s) => ({ id, clave: (s?.clave ?? 0) + 1 })); setAbierto(true) }
-  const proyeccion = datos ? aCentavos(datos.resumen.proyeccionMensual) : 0
+  const proyeccion = datos ? aCentavos(datos.resumen.proyeccionMensual) : 0n
 
   return (
     <div className="flex flex-col gap-4 px-4 lg:px-6">
@@ -55,7 +52,6 @@ export default function TarifasConexionesPage() {
         <p className="max-w-3xl text-muted-foreground">
           Tarifa que se aplica a cada conexión según la edad del abonado, la cisterna y las excepciones autorizadas. Las tarifas en sí se administran en Catálogos.
         </p>
-        {conexiones.esDemo && <DemoBadge />}
       </div>
 
       <EstadoModulo origen={conexiones.origen} error={conexiones.error} nombre="la tarifa por conexión" onReintentar={conexiones.reload}>
@@ -156,7 +152,7 @@ export default function TarifasConexionesPage() {
                   <p className="text-3xl font-semibold tabular-nums">{lempiras(datos.resumen.proyeccionMensual)}</p>
                   <ul className="flex flex-col gap-3" aria-label="Proyección por tarifa">
                     {datos.resumen.porTarifa.map((t) => {
-                      const parte = proyeccion > 0 ? Math.round((aCentavos(t.montoTotal) * 100) / proyeccion) : 0
+                      const parte = proyeccion > 0 ? Number(porcentajeDinero(aCentavos(t.montoTotal), proyeccion)) : 0
                       return (
                         <li key={t.tarifa} className="flex flex-col gap-1.5">
                           <div className="flex items-baseline justify-between gap-2 text-sm">

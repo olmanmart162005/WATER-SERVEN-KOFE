@@ -39,11 +39,11 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  TIPOS_TALONARIO,
+
   enmascararDni,
   enmascararTelefono,
-  type Conexion,
-  type Talonario,
+
+
 } from "@/lib/abonados"
 import { fechaCorta } from "@/lib/modulos/formato"
 
@@ -388,101 +388,6 @@ export function ConexionDrawer({ open, onOpenChange, item = null }: DrawerBase &
     </FormDrawer>
   )
 }
-// ---------- Registrar entrega de talonario ----------
-
-export function TalonarioDrawer({
-  open,
-  onOpenChange,
-  conexiones,
-  conexionInicialId = "",
-  nombreAbonado,
-  onGuardar,
-}: DrawerBase & {
-  conexiones: Conexion[]
-  conexionInicialId?: string
-  nombreAbonado: (conexion: Conexion) => string
-  onGuardar: (talonario: Omit<Talonario, "id">) => void
-}) {
-  const [conexionId, setConexionId] = React.useState(conexionInicialId)
-  const [anio, setAnio] = React.useState(String(new Date().getFullYear()))
-  const [tipo, setTipo] = React.useState<"Entrega" | "Reposición">("Entrega")
-  const [fecha, setFecha] = React.useState(() => new Date().toISOString().slice(0, 10))
-  const [observaciones, setObservaciones] = React.useState("")
-
-  return (
-    <FormDrawer
-
-      open={open}
-
-      onOpenChange={onOpenChange}
-
-      titulo="Registrar entrega"
-
-      descripcion="Registra la entrega o reposición de un talonario."
-
-      etiquetaGuardar="Registrar entrega"
-
-      valido={conexionId !== "" && /^\d{4}$/.test(anio) && fecha !== ""}
-
-      onSubmit={() =>
-        onGuardar({
-          conexionId,
-          anio: Number(anio),
-          entrega: fecha,
-          tipo,
-          observaciones: observaciones.trim(),
-        })
-      }
-
-    >
-      <Field>
-        <FieldLabel htmlFor="tal-conexion">Conexión *</FieldLabel>
-        <Select value={conexionId} onValueChange={setConexionId}>
-          <SelectTrigger id="tal-conexion">
-            <SelectValue placeholder="Selecciona una conexión" />
-          </SelectTrigger>
-          <SelectContent>
-            {conexiones.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.codigo} · {nombreAbonado(c)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="tal-anio">Año *</FieldLabel>
-          <Input id="tal-anio" inputMode="numeric" value={anio} onChange={(e) => setAnio(e.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="tal-tipo">Tipo</FieldLabel>
-          <Select value={tipo} onValueChange={(v) => setTipo(v as "Entrega" | "Reposición")}>
-            <SelectTrigger id="tal-tipo">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TIPOS_TALONARIO.filter((t) => t !== "Pendiente").map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-      <Field>
-        <FieldLabel htmlFor="tal-fecha">Fecha de entrega *</FieldLabel>
-        <Input id="tal-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="tal-obs">Observaciones</FieldLabel>
-        <Textarea id="tal-obs" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
-      </Field>
-    </FormDrawer>
-  )
-}
-
 // ---------- Editar conexión y acciones de estado ----------
 
 export function ConexionEditarDrawer(props: DrawerBase & { conexion: ConexionApi }) {

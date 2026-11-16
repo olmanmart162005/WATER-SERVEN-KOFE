@@ -4,7 +4,6 @@ import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { InterrupcionDrawer } from "@/components/servicio/interrupcion-drawer"
 import { Badge } from "@/components/ui/badge"
@@ -18,9 +17,7 @@ import { useDebounced } from "@/hooks/use-debounced"
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsServicio, fuenteInterrupciones } from "@/lib/demo/fuentes"
 import { interrupcionesRespuestaSchema, type Interrupcion } from "@/lib/modulos/contratos"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { fechaHora, instanteAhora, situacionInterrupcion } from "@/lib/modulos/formato"
 
 export default function ServicioInterrupcionesPage() {
@@ -38,7 +35,7 @@ export default function ServicioInterrupcionesPage() {
   const [abierto, setAbierto] = React.useState(false)
   const [ocupada, setOcupada] = React.useState<number | null>(null)
   const texto = useDebounced(busqueda.trim(), 300)
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
 
   const lista = useModuloJunta({
     permiso: "servicio.ver",
@@ -48,9 +45,8 @@ export default function ServicioInterrupcionesPage() {
       sectorId: sector === "todos" ? undefined : sector, desde: desde || undefined, hasta: hasta || undefined, limit: porPagina, offset: pagina * porPagina,
     },
     schema: interrupcionesRespuestaSchema,
-    fuente: fuenteInterrupciones,
   })
-  const opciones = useOpcionesCatalogo(lista.esDemo)
+  const opciones = useOpcionesCatalogo()
   const datos = lista.data
   const puedeEditar = auth.can("servicio.editar")
   const fechasInvertidas = desde !== "" && hasta !== "" && desde > hasta
@@ -66,14 +62,9 @@ export default function ServicioInterrupcionesPage() {
     try {
       const fin = instanteAhora()
       await ejecutar({
-        esDemo: lista.esDemo,
         real: (base) => api(`${base}/interrupciones/${i.interrupcionId}`, { method: "PATCH", body: jsonBody({ fechaFin: fin }) }),
-        demo: (e) => demoOpsServicio!.editarInterrupcion(e, i.interrupcionId, {
-          calleId: i.calleId, motivo: i.motivo, programada: i.programada, fechaInicio: i.fechaInicio, fechaFin: fin, notificada: i.notificada, medioNotificacion: i.medioNotificacion ?? "",
-        }),
       })
-      if (lista.esDemo) avisarDemo()
-      else avisarExito("Interrupción finalizada")
+      avisarExito("Interrupción finalizada")
     } catch (razon) {
       avisarError("No se pudo finalizar la interrupción", razon)
     } finally {
@@ -86,7 +77,6 @@ export default function ServicioInterrupcionesPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-3xl text-muted-foreground">Cortes del servicio por calle, programados o por fallas, y el aviso que se dio a los abonados.</p>
         <div className="flex flex-wrap items-center gap-2">
-          {lista.esDemo && <DemoBadge />}
           {puedeEditar && <Button onClick={() => abrir(null)}><PlusIcon /> Registrar interrupción</Button>}
         </div>
       </div>
@@ -178,7 +168,7 @@ export default function ServicioInterrupcionesPage() {
         )}
       </EstadoModulo>
 
-      {drawer && <InterrupcionDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} interrupcion={drawer.item} esDemo={lista.esDemo} />}
+      {drawer && <InterrupcionDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} interrupcion={drawer.item} />}
     </div>
   )
 }

@@ -3,7 +3,6 @@ import { CheckCircle2Icon, CircleAlertIcon, PlusIcon, ScaleIcon, WalletIcon } fr
 
 import { useAuth } from "@/components/auth-provider"
 import { Indicador } from "@/components/cobros/bloques"
-import { DemoBadge } from "@/components/demo-badge"
 import { SaldoDrawer } from "@/components/finanzas/saldo-categoria-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
@@ -12,7 +11,6 @@ import { Card } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useModuloJunta } from "@/hooks/use-modulo"
-import { fuenteConciliacion } from "@/lib/demo/fuentes"
 import { conciliacionRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, centavosATexto, fechaCorta, finesDeMesCerrados, lempiras, sumarDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
@@ -25,7 +23,7 @@ export default function FinanzasSaldosPage() {
   const [drawer, setDrawer] = React.useState<{ clave: number; abierto: boolean; cuentaId?: number }>({ clave: 0, abierto: false })
   const conciliacion = useModuloJunta({
     permiso: "finanzas.ver", sub: "/saldos-bancarios/conciliacion", consulta: { fechaCorte: corte },
-    schema: conciliacionRespuestaSchema, fuente: fuenteConciliacion,
+    schema: conciliacionRespuestaSchema,
   })
   const filas = conciliacion.data ?? []
   const registradas = filas.filter((f) => f.saldoRegistrado !== null)
@@ -40,7 +38,6 @@ export default function FinanzasSaldosPage() {
           Compara el saldo real de cada cuenta (extracto del banco o arqueo de caja) con el que calcula el libro de movimientos a una fecha de corte.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {conciliacion.esDemo && <DemoBadge />}
           {puedeEditar && <Button onClick={() => abrir()}><PlusIcon /> Registrar saldo</Button>}
         </div>
       </div>
@@ -57,7 +54,7 @@ export default function FinanzasSaldosPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Indicador titulo="Saldo en libros" valor={lempiras(centavosATexto(sumarDinero(filas.map((f) => f.saldoCalculado))))} detalle={`Calculado al ${fechaCorta(corte)}`} icono={WalletIcon} />
           <Indicador titulo="Saldo real registrado" valor={lempiras(centavosATexto(sumarDinero(registradas.flatMap((f) => (f.saldoRegistrado ? [f.saldoRegistrado] : [])))))} detalle="Suma de los saldos registrados" icono={ScaleIcon} />
-          <Indicador titulo="Diferencia acumulada" valor={lempiras(centavosATexto(diferenciaTotal))} alerta={diferenciaTotal !== 0} detalle="Registrado menos calculado" icono={CircleAlertIcon} />
+          <Indicador titulo="Diferencia acumulada" valor={lempiras(centavosATexto(diferenciaTotal))} alerta={diferenciaTotal !== 0n} detalle="Registrado menos calculado" icono={CircleAlertIcon} />
           <Indicador titulo="Cuentas verificadas" valor={`${registradas.length} de ${filas.length}`} detalle="Con saldo registrado en esta fecha" icono={CheckCircle2Icon} />
         </div>
 
@@ -80,7 +77,7 @@ export default function FinanzasSaldosPage() {
                   <TableCell className="text-right tabular-nums">{lempiras(f.saldoCalculado)}</TableCell>
                   <TableCell>
                     {f.diferencia === null ? <Badge variant="secondary">Sin registrar</Badge>
-                      : aCentavos(f.diferencia) === 0 ? <Badge variant="default"><CheckCircle2Icon /> Conciliado</Badge>
+                      : aCentavos(f.diferencia) === 0n ? <Badge variant="default"><CheckCircle2Icon /> Conciliado</Badge>
                       : <Badge variant="destructive">{aCentavos(f.diferencia) > 0 ? "+" : ""}{lempiras(f.diferencia)}</Badge>}
                   </TableCell>
                   <TableCell className="text-right">
@@ -99,7 +96,7 @@ export default function FinanzasSaldosPage() {
         </Card>
       </EstadoModulo>
 
-      <SaldoDrawer key={drawer.clave} open={drawer.abierto} onOpenChange={(o) => setDrawer((d) => ({ ...d, abierto: o }))} esDemo={conciliacion.esDemo} cuentaInicial={drawer.cuentaId} fechaInicial={corte} />
+      <SaldoDrawer key={drawer.clave} open={drawer.abierto} onOpenChange={(o) => setDrawer((d) => ({ ...d, abierto: o }))}  cuentaInicial={drawer.cuentaId} fechaInicial={corte} />
     </div>
   )
 }

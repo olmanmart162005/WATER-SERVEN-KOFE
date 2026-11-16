@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { adelantarAlta, conexionActiva, seedOperacion, startFixture, type Fixture, type SeedIds } from './helpers-integration.js';
+const { talonarioSchema } = await import(new URL('../../Frontend/src/lib/modulos/contratos-talonario.ts', import.meta.url).href);
 
 let f: Fixture, ids: SeedIds;
 beforeAll(async () => { f = await startFixture(); }, 60000);
@@ -41,7 +42,7 @@ it('V64: contrato anual con pagados, parciales, pendientes, anulados, sin emitir
   const pegue = await cargo(c, 1, 'pegue', '1000.00'), reconexion = await cargo(c, 3, 'reconexion', '200.00'), multa = await cargo(c, 4, 'multa', '25.00');
   await pago(c, pegue, '100.00');
   const before = (await f.db.query('SELECT count(*)::int AS n FROM bitacora')).rows;
-  const r = await f.req('GET', url(c), a), t = r.json();
+  const r = await f.req('GET', url(c), a), t = talonarioSchema.parse(r.json());
   expect(t.conexion).toEqual({ conexionId: c, codigo: 'C-001', abonadoNombre: 'Ana Lopez', direccion: 'Barrio Centro, casa 1', sector: 'Centro', calle: null, estado: 'activa' });
   expect(t.anio).toBe(2026); expect(t.tarifa).toEqual({ nombre: 'General', montoMensual: '150.00' });
   expect(t.meses).toHaveLength(12);

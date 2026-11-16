@@ -4,7 +4,6 @@ import { ArrowDownLeftIcon, ArrowUpRightIcon, EyeIcon, LandmarkIcon, ListChecksI
 
 import { useAuth } from "@/components/auth-provider"
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { GastoDrawer } from "@/components/finanzas/gasto-drawer"
 import { MovimientoDrawer } from "@/components/finanzas/movimiento-drawer"
@@ -18,7 +17,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDebounced } from "@/hooks/use-debounced"
 import { useCategorias, useCuentas } from "@/hooks/use-finanzas"
 import { useModuloJunta } from "@/hooks/use-modulo"
-import { fuenteMovimientos } from "@/lib/demo/fuentes"
 import { movimientosRespuestaSchema } from "@/lib/modulos/contratos"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
 
@@ -50,7 +48,6 @@ export default function FinanzasMovimientosPage() {
       desde: desde || undefined, hasta: hasta || undefined, limit: porPagina, offset: pagina * porPagina,
     },
     schema: movimientosRespuestaSchema,
-    fuente: fuenteMovimientos,
   })
   const datos = movimientos.data
   const fechasInvertidas = desde !== "" && hasta !== "" && desde > hasta
@@ -64,7 +61,6 @@ export default function FinanzasMovimientosPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-3xl text-muted-foreground">Entradas y salidas de dinero de la junta. Los ingresos nacen de los pagos; los gastos se registran aquí.</p>
         <div className="flex flex-wrap items-center gap-2">
-          {movimientos.esDemo && <DemoBadge />}
           {auth.can("finanzas.editar") && <Button onClick={() => setGasto((g) => ({ clave: g.clave + 1, abierto: true }))}><PlusIcon /> Registrar gasto</Button>}
         </div>
       </div>
@@ -157,7 +153,7 @@ export default function FinanzasMovimientosPage() {
       </EstadoModulo>
 
       {seleccion && <MovimientoDrawer key={seleccion.clave} movimientoId={seleccion.id} open={abierto} onOpenChange={setAbierto} />}
-      <GastoDrawer key={gasto.clave} open={gasto.abierto} onOpenChange={(o) => setGasto((g) => ({ ...g, abierto: o }))} esDemo={movimientos.esDemo} />
+      <GastoDrawer key={gasto.clave} open={gasto.abierto} onOpenChange={(o) => setGasto((g) => ({ ...g, abierto: o }))} />
     </div>
   )
 }

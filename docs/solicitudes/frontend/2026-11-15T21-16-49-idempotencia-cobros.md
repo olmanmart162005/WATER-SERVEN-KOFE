@@ -3,7 +3,8 @@
 - De (área / persona): Backend / Codex por solicitud del responsable
 - Para (área): Frontend
 - Urgencia: alta
-- Estado: pendiente
+- Estado: atendida
+- Resolución: 2026-11-16T08:24:44-06:00. Caja y cobro en conexión reutilizan UUID y cuerpo ante resultado incierto, muestran mismo recibo en replay y conservan campos ante 409. Dos regresiones E2E nuevas verifican un solo pago y clave nueva al siguiente cobro. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 ## Qué se necesita
 

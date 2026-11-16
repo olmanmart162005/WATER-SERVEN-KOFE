@@ -11,13 +11,12 @@ import type { ConexionCobro, PreviaMensualidades } from "@/lib/modulos/contratos
 import { lempiras, periodoCorto } from "@/lib/modulos/formato"
 
 /** Confirmación de la emisión masiva: resume lo que se generará antes de escribir. */
-export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen, esDemo }: {
+export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   resumen: PreviaMensualidades
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(null)
+  const ejecutar = useAccionJunta()
   return (
     <FormDrawer
       open={open}
@@ -28,7 +27,6 @@ export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen, esDemo }: 
       valido={resumen.porCrear > 0}
       onSubmit={async () => {
         const resultado = await ejecutar({
-          esDemo,
           real: (base) => api<{ creadas: number }>(`${base}/mensualidades/generar`, { method: "POST", body: jsonBody({ periodo: resumen.periodo }) }),
         })
         avisarExito(`Se generaron ${resultado.creadas} mensualidades`)
@@ -48,12 +46,11 @@ export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen, esDemo }: 
 }
 
 /** Genera de 1 a 24 mensualidades futuras para una conexión activa. */
-export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
+export function AnticiposDrawer({ open, onOpenChange }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(null)
+  const ejecutar = useAccionJunta()
   const [conexion, setConexion] = React.useState<ConexionCobro | null>(null)
   const [meses, setMeses] = React.useState("3")
   const cantidad = Number(meses)
@@ -68,7 +65,6 @@ export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
       valido={Boolean(valido)}
       onSubmit={async () => {
         const resultado = await ejecutar({
-          esDemo,
           real: (base) => api<{ creados: number }>(`${base}/conexiones/${conexion!.conexionId}/cargos-anticipados`, { method: "POST", body: jsonBody({ meses: cantidad }) }),
         })
         avisarExito(`Se generaron ${resultado.creados} mensualidades`)
@@ -84,4 +80,3 @@ export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
     </FormDrawer>
   )
 }
-

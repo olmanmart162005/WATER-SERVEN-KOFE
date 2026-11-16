@@ -33,6 +33,7 @@ export type RouteOptions<B, Q> = {
   method: HTTPMethods; url: string; permission: string; tag: string; summary: string;
   body?: z.ZodType<B>; query?: z.ZodType<Q>; response: z.ZodType; status?: 200 | 201 | 204; audit?: AuditSpec;
   idempotency?: boolean;
+  afterCommit?: (value: unknown) => Promise<unknown>;
   work: (context: RouteContext, body: B, query: Q) => Promise<unknown>;
 };
 export type GuardedRoute = <B = undefined, Q = undefined>(options: RouteOptions<B, Q>) => void;
@@ -74,8 +75,9 @@ export function createGuardedRoute(api: FastifyInstance, service: SecurityServic
           }
           return value;
         });
-        if (options.idempotency && replayed) return reply.header('Idempotent-Replayed', 'true').code(200).send(result);
-        return status === 204 ? reply.code(204).send() : reply.code(status).send(result);
+        const response = options.afterCommit ? await options.afterCommit(result) : result;
+        if (options.idempotency && replayed) return reply.header('Idempotent-Replayed', 'true').code(200).send(response);
+        return status === 204 ? reply.code(204).send() : reply.code(status).send(response);
       },
     });
   };

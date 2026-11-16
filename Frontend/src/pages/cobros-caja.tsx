@@ -6,7 +6,6 @@ import { CampoEstado } from "@/components/catalogo-drawers"
 import { Buscador, PiePaginacion } from "@/components/cobros/bloques"
 import { BuscadorConexion } from "@/components/cobros/buscador-conexion"
 import { ReciboDrawer } from "@/components/cobros/recibo-drawer"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { useAuth } from "@/components/auth-provider"
 import { Badge } from "@/components/ui/badge"
@@ -20,11 +19,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useDebounced } from "@/hooks/use-debounced"
-import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
-import { api, jsonBody } from "@/lib/api"
-import { fuenteCargos, fuentePagos } from "@/lib/demo/fuentes"
+import { useModuloJunta } from "@/hooks/use-modulo"
+import { useIntentoCobro } from "@/hooks/use-intento-cobro"
 import {
-  cargosRespuestaSchema, pagoDetalleSchema, pagosRespuestaSchema, type Cargo, type ConexionCobro, type MetodoPago, type PagoDetalle,
+  cargosRespuestaSchema, pagosRespuestaSchema, type Cargo, type ConexionCobro, type MetodoPago, type PagoDetalle,
 } from "@/lib/modulos/contratos"
 import {
   ETIQUETA_ESTADO_CONEXION, ETIQUETA_METODO, ETIQUETA_TIPO_CARGO, ETIQUETA_VERIFICACION, VARIANTE_ESTADO_CONEXION, VARIANTE_VERIFICACION,
@@ -39,11 +37,11 @@ const descripcionCargo = (c: Cargo) => (c.periodo ? `${ETIQUETA_TIPO_CARGO[c.tip
 
 function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; onRegistrado: (pago: PagoDetalle) => void }) {
   const [hoy] = React.useState(hoyLocal)
-  const ejecutar = useAccionJunta(null)
+  const intento = useIntentoCobro()
   const pendientes = useModuloJunta({
     permiso: "cobros.ver", sub: "/cargos",
     consulta: { conexionId: conexion.conexionId, estado: "pendiente,parcial", limit: 100 },
-    schema: cargosRespuestaSchema, fuente: fuenteCargos,
+    schema: cargosRespuestaSchema,
   })
   const [monto, setMonto] = React.useState("")
   const [metodo, setMetodo] = React.useState<MetodoPago>("efectivo")
@@ -59,13 +57,13 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
   const orden = React.useMemo(() => [...(pendientes.data?.items ?? [])].sort(porAntiguedad), [pendientes.data])
   const saldoTotal = sumarDinero(orden.map((c) => c.saldo))
   const montoTexto = aDinero(monto)
-  const montoCentavos = montoTexto ? aCentavos(montoTexto) : 0
+  const montoCentavos = montoTexto ? aCentavos(montoTexto) : 0n
   const aplicacion = (() => {
-    const lineas: { cargo: Cargo; aplica: number; completo: boolean }[] = []
+    const lineas: { cargo: Cargo; aplica: bigint; completo: boolean }[] = []
     let resto = montoCentavos
     for (const cargo of orden) {
       if (resto <= 0) break
-      const aplica = Math.min(resto, aCentavos(cargo.saldo))
+      const aplica = resto < aCentavos(cargo.saldo) ? resto : aCentavos(cargo.saldo)
       lineas.push({ cargo, aplica, completo: aplica === aCentavos(cargo.saldo) })
       resto -= aplica
     }
@@ -74,24 +72,18 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
   const efectivoRecibido = aDinero(recibido)
   const cambio = metodo === "efectivo" && efectivoRecibido && aCentavos(efectivoRecibido) >= montoCentavos ? aCentavos(efectivoRecibido) - montoCentavos : null
   const necesitaReferencia = metodo !== "efectivo" && !referencia.trim()
-  const valido = pendientes.origen === "api" && !pendientes.actualizando && montoCentavos > 0 && !necesitaReferencia && fecha !== "" && fecha <= hoy && (aplicacion.excedente === 0 || anticipar)
+  const valido = pendientes.origen === "api" && !pendientes.actualizando && montoCentavos > 0 && !necesitaReferencia && fecha !== "" && fecha <= hoy && (aplicacion.excedente === 0n || anticipar)
 
   async function registrar(evento: React.FormEvent) {
     evento.preventDefault()
-    if (!valido || enviando.current) return
+    if ((!valido && !intento.incierto) || enviando.current) return
     enviando.current = true
     setOcupado(true)
     setError(null)
     try {
-      const pago = await ejecutar({
-        esDemo: pendientes.esDemo,
-        real: async (base) => pagoDetalleSchema.parse(await api(`${base}/pagos`, {
-          method: "POST",
-          body: jsonBody({
+      const pago = await intento.registrar({
             conexionId: conexion.conexionId, monto: montoTexto, metodo, fecha, anticipar,
             referenciaComprobante: referencia.trim() || undefined, descripcion: descripcion.trim() || undefined,
-          }),
-        })),
       })
       avisarExito(`Pago registrado: recibo ${pago.numeroRecibo}`)
       setMonto(""); setRecibido(""); setReferencia(""); setDescripcion(""); setAnticipar(false)
@@ -107,7 +99,6 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_24rem]">
       <div className="flex flex-col gap-4">
-        {pendientes.esDemo && <div><DemoBadge /></div>}
         <Card>
           <CardHeader>
             <CardDescription>Conexión {conexion.codigo}</CardDescription>
@@ -166,7 +157,7 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
             <CardDescription>Total a recibir: <span className="text-xl font-semibold text-foreground tabular-nums">{lempiras(montoTexto ?? "0.00")}</span></CardDescription>
           </CardHeader>
           <CardContent>
-            <fieldset disabled={ocupado} className="contents">
+            <fieldset disabled={ocupado || intento.incierto} className="contents">
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="monto-pago">Monto</FieldLabel>
@@ -208,9 +199,10 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
                 {error && <p role="alert" className="text-destructive">{error}</p>}
               </FieldGroup>
             </fieldset>
+            {intento.incierto && <p role="status" className="text-sm text-muted-foreground">El resultado del cobro está pendiente de confirmar. Reintentá con los mismos datos para recuperar el recibo.</p>}
           </CardContent>
           <div className="px-6 pb-6">
-            <Button type="submit" className="w-full" disabled={!valido || ocupado}>
+            <Button type="submit" className="w-full" disabled={(!valido && !intento.incierto) || ocupado}>
               <CheckIcon /> {ocupado ? "Registrando…" : `Registrar pago y emitir recibo (${lempiras(montoTexto ?? "0.00")})`}
             </Button>
           </div>
@@ -233,7 +225,7 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
       q: texto || undefined, metodo: metodo === "todos" ? undefined : metodo, estado: estado === "todos" ? undefined : estado,
       limit: porPagina, offset: pagina * porPagina,
     },
-    schema: pagosRespuestaSchema, fuente: fuentePagos,
+    schema: pagosRespuestaSchema,
   })
   const datos = pagos.data
   return (
@@ -255,7 +247,6 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
             <SelectItem value="anulado">Anulados</SelectItem>
           </SelectContent>
         </Select>
-        {pagos.esDemo && <DemoBadge />}
       </div>
       <EstadoModulo origen={pagos.origen} error={pagos.error} nombre="los recibos" onReintentar={pagos.reload}>
         {datos && (
