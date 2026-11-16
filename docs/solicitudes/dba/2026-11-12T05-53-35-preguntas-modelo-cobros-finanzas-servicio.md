@@ -3,7 +3,8 @@
 - De (área / persona): Frontend
 - Para (área): DBA
 - Urgencia: media
-- Estado: pendiente
+- Estado: atendida
+- Resolución: 2026-11-15 — reemplazada por dba/2026-11-15T13-06-45-solicitud-unica-dba.md (lo pendiente pasa a la sección A; las preguntas 2 a 9 quedaron resueltas en Backend, sección B).
 
 > Frontend no pide DDL todavía: pide **decisiones**. Si alguna implica SQL, el DBA lo prepara y lo aplica (RULES §2.3, §7.5). Las solicitudes a Backend del mismo día dependen de estas respuestas.
 

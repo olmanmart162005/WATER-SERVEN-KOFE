@@ -8,7 +8,7 @@ export class CajaConexionesRepository {
       CASE WHEN ab.dni IS NULL THEN '' ELSE left(ab.dni,4)||repeat('*',greatest(length(ab.dni)-6,0))||right(ab.dni,2) END AS dni,
       co.direccion,co.estado,t.codigo AS tarifa,tf.monto_mensual::text AS "montoMensual",public.fn_meses_adeudados(co.conexion_id) AS "mesesAdeudados",
       (SELECT coalesce(sum(c.monto-coalesce(ap.pagado,0)),0)::numeric(14,2)::text FROM public.cargos c
-        LEFT JOIN LATERAL (SELECT sum(pd.monto_aplicado) AS pagado FROM public.pago_detalle pd JOIN public.pagos p ON p.pago_id=pd.pago_id AND p.estado='registrado' WHERE pd.cargo_id=c.cargo_id) ap ON true
+        LEFT JOIN LATERAL (SELECT sum(pd.monto_aplicado) AS pagado FROM public.pago_detalle pd JOIN public.pagos p ON p.pago_id=pd.pago_id AND p.estado='registrado' AND p.estado_verificacion<>'rechazado' WHERE pd.cargo_id=c.cargo_id) ap ON true
         WHERE c.conexion_id=co.conexion_id AND c.junta_id=$1 AND c.estado<>'anulado') AS "deudaTotal"
       FROM public.conexiones co JOIN public.abonados ab ON ab.abonado_id=co.abonado_id AND ab.junta_id=co.junta_id
       LEFT JOIN public.tipos_tarifa t ON t.tipo_tarifa_id=public.fn_tarifa_conexion(co.conexion_id)

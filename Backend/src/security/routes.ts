@@ -1,5 +1,6 @@
 import { registerOperacion } from '../modules/operacion/index.js';
 import { registerSprint1 } from '../modules/juntas/integrated.routes.js';
+import { registerFinanzasRoutes } from '../modules/finanzas/finanzas.routes.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -8,6 +9,7 @@ import { z } from 'zod';
 import { AppError } from '../errors/app-error.js';
 import { errorResponseSchema } from '../errors/error-schema.js';
 import type { SecurityService } from './service.js';
+import { knownPermissions } from './policy.js';
 
 export type SecurityRuntime = {
   service: SecurityService; secureCookie: boolean; sameSite: 'lax' | 'strict' | 'none';
@@ -192,7 +194,7 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
     }, async (request) => service.permissions(await identity(request)));
     api.put('/roles/:rolId/permisos', {
       schema:{tags:['Roles'],summary:'Reemplazar permisos sin escalada; invalida sesiones del rol',security:bearerSecurity,
-        params:z.strictObject({rolId:id}),body:z.strictObject({permisos:z.array(z.string().regex(/^[a-z]+\.[a-z_]+$/)).max(29)}),response:{200:message,...errors}},
+        params:z.strictObject({rolId:id}),body:z.strictObject({permisos:z.array(z.string().regex(/^[a-z]+\.[a-z_]+$/)).max(knownPermissions.length)}),response:{200:message,...errors}},
     },async request => {
       await service.setRolePermissions(await identity(request),request.params.rolId,request.body.permisos);
       return {message:'Permisos actualizados. Los usuarios con este rol deberán iniciar sesión de nuevo'};
@@ -215,7 +217,8 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
           .refine((body) => Object.keys(body).length > 0, 'Debe indicar al menos un cambio'), response: { 200: user, ...errors } },
     }, async (request) => service.updateJuntaUser(await identity(request), request.params.juntaId, request.params.usuarioId, request.body));
   };
-  await app.register(routes);
-  await registerSprint1(app, service);
-  await registerOperacion(app, service);
+await app.register(routes);
+await registerSprint1(app, service);
+await registerOperacion(app, service);
+await registerFinanzasRoutes(app, service);
 }
