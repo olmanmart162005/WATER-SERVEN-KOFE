@@ -1,5 +1,11 @@
 # Bitácora
 
+### 2026-11-16 · Backend/Frontend · Prueba de dinero independiente de las dependencias de Frontend
+- Qué cambió: las funciones de dinero de `Frontend/src/lib/modulos/formato.ts` pasaron a `dinero.ts` (sin dependencias); `formato.ts` las reexporta y ninguna pantalla cambia. `Backend/test/dinero-frontend.test.ts` importa el archivo nuevo.
+- Por qué / quién lo pidió: el job Backend del CI del PR #33 fallaba (`Cannot find package date-fns`): ese job no instala las dependencias de Frontend y `formato.ts` importa `hora-honduras.ts`.
+- Verificación: build de Frontend, tipos de Backend y la prueba (2 de 2) en local; CI pendiente.
+- Excepción a RULES §2.1 (registrada según §1.1): el responsable del proyecto autorizó de forma explícita que la IA hiciera este commit y su push, por no tener acceso a su equipo. Alcance: solo este commit.
+
 ### 2026-11-16 · Frontend/Backend/QA/Docs · Integración funcional del plan de partes 1–10
 - Fecha y hora: 2026-11-16T08:37:24-06:00. Pedido por el responsable en feature/reclamos-backend; excepción de carril explícita a RULES §5 según §1.1: Backend conecta Frontend y prepara pruebas/documentación. Revisión de ambos coordinadores y aviso al equipo quedan a cargo del responsable; no se envían mensajes externos ni se crean PR.
 - Conectados sin respaldo de navegador: Finanzas, Servicio, Morosos/suspensiones, Dashboard, Reclamos/foto, talonario anual/imprimible, cobro con UUID idempotente, Invitaciones/página pública y foto de perfil en menú/Usuarios. Panel Invitaciones integrado sobre rediseño 507e39e de Joshi; estilos existentes preservados. Nuevos controles con shadcn/reui/tokens; Asistencias/entrega física descartadas. Eliminados lib/demo (11 archivos), DemoBadge, JSON fijo y drawer/tipos muertos. Limpieza final retira proveedor mockup de bitácora sin consumidores, cuatro bibliotecas de semillas legacy y datos iniciales de catálogos; conserva tipos/helpers usados y bitácora API. Dinero de cliente pasa a BigInt (B50).

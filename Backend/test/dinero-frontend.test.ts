@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-const dinero = await import(new URL('../../Frontend/src/lib/modulos/formato.ts', import.meta.url).href);
+const dinero = await import(new URL('../../Frontend/src/lib/modulos/dinero.ts', import.meta.url).href);
 it('dinero Frontend conserva centavos por encima del límite seguro de Number', () => {
   expect(dinero.centavosATexto(dinero.sumarDinero(['90071992547409.92', '0.01']))).toBe('90071992547409.93');
   expect(dinero.centavosATexto(dinero.sumarDinero(['-12.34', '12.33']))).toBe('-0.01');
