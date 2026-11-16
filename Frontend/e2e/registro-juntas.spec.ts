@@ -8,6 +8,7 @@ import {SecurityService} from '../../Backend/src/security/service'
 import {LocalSecurityPool} from '../../Backend/scripts/local-security-db'
 import {initializeDevelopmentFixture,seedDevelopmentFixture} from '../../Backend/scripts/development-fixture'
 import {demoPassword} from './fixtures'
+import {knownPermissions} from '../../Backend/src/security/policy'
 const requireBackend=createRequire(new URL('../../Backend/package.json',import.meta.url))
 const {PGlite}=requireBackend('@electric-sql/pglite') as typeof import('../../Backend/node_modules/@electric-sql/pglite/dist/index.js')
 const {btree_gist}=requireBackend('@electric-sql/pglite/contrib/btree_gist') as typeof import('../../Backend/node_modules/@electric-sql/pglite/dist/contrib/btree_gist.js')
@@ -47,7 +48,7 @@ test('solicitud pública conserva datos ante error y aprobación exige DNI, crea
   const confirm=page.getByRole('button',{name:'Confirmar aprobación',exact:true});await expect(confirm).toBeDisabled();await page.getByLabel('DNI del administrador',{exact:true}).fill('123');await expect(confirm).toBeDisabled();await page.getByLabel('DNI del administrador',{exact:true}).fill('0801199900998');await confirm.click()
   await expect(page.getByRole('status').filter({hasText:'Junta aprobada'})).toBeVisible();expect(delivered).toHaveLength(1)
   const mail=delivered[0]!,login=await request.post(`${apiBase}/auth/login`,{data:{login:mail.usuario,password:mail.passwordTemporal}});expect(login.status()).toBe(200)
-  const session=await login.json();expect(session.user.mustChangePassword).toBe(true);expect(session.user.dni).toBe('0801-••••-•••••');expect(session.juntas[0].permissions).toHaveLength(29)
+  const session=await login.json();expect(session.user.mustChangePassword).toBe(true);expect(session.user.dni).toBe('0801-••••-•••••');expect(session.juntas[0].permissions).toHaveLength(knownPermissions.length)
   const changed=await request.post(`${apiBase}/auth/change-password`,{headers:{Authorization:`Bearer ${session.accessToken}`},data:{currentPassword:mail.passwordTemporal,newPassword:'Nueva.Registro.2026!'}});expect(changed.status()).toBe(200)
   const fresh=await request.post(`${apiBase}/auth/login`,{data:{login:mail.usuario,password:'Nueva.Registro.2026!'}});expect((await fresh.json()).user.mustChangePassword).toBe(false)
 })
