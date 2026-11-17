@@ -1,5 +1,13 @@
 # Bitácora
 
+### 2026-11-17 · Backend · Libro de movimientos devolvía 500 en desarrollo (B56)
+- Qué cambió: `Backend/src/modules/finanzas/finanzas.repository.ts` castea `movimiento_id` y `pago_id` a `integer` en la lista y el detalle de movimientos. SPEC §B: B56 y la segunda B39 se renumeró a B55 (eran dos con el mismo id).
+- Causa: ambas columnas son `bigint`; el driver `pg` las entrega como texto y el serializador de respuesta de Fastify exige número, así que la respuesta no cumplía el esquema y el cliente veía «Ocurrió un error interno» (500 en 147 ms). PGlite las entrega como número, por eso ninguna prueba lo detectó. Solo fallaba con datos reales (junta 1 tiene 3116 movimientos).
+- Por qué / quién lo pidió: el responsable reportó el error en `water-7-dev` (pantalla Finanzas · Libro de movimientos).
+- Verificación: contra Neon dev, en solo lectura, `listarMovimientos` y `findMovimientoById` pasan el serializador real en las juntas 1, 2, 7 y 12; barrido de todas las lecturas de `/juntas/:juntaId/...` con la API real y un servicio de seguridad simulado (transacción READ ONLY): 0 errores 500 en unas 250 llamadas; sin el fix el barrido reproduce el 500. `tsc` limpio y 54 pruebas de finanzas en verde tras `npm ci` en Backend.
+- Límites: no probado en Render; no se agregó prueba de regresión (PGlite no reproduce el texto de `bigint`); escrituras, rutas públicas y fotos fuera del barrido; sin revisión visual de pantallas. Propuesta de invariante nueva (ids `bigint` y `numeric` expuestos como número en respuestas, y pruebas que imiten los tipos de `pg`) pendiente de autorización según RULES §1.2.
+- Ajeno al cambio: `npm ci` en Backend informó 9 vulnerabilidades en herramientas de desarrollo (esbuild vía drizzle-kit; picomatch vía vitest/vite); no se aplicó `npm audit fix --force` (rompe versiones); queda para decidir con el equipo.
+
 ### 2026-11-16 · Backend/Frontend · Prueba de dinero independiente de las dependencias de Frontend
 - Qué cambió: las funciones de dinero de `Frontend/src/lib/modulos/formato.ts` pasaron a `dinero.ts` (sin dependencias); `formato.ts` las reexporta y ninguna pantalla cambia. `Backend/test/dinero-frontend.test.ts` importa el archivo nuevo.
 - Por qué / quién lo pidió: el job Backend del CI del PR #33 fallaba (`Cannot find package date-fns`): ese job no instala las dependencias de Frontend y `formato.ts` importa `hora-honduras.ts`.
