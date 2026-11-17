@@ -318,9 +318,9 @@ export class PostgresFinanzasRepository {
     const offsetPlaceholder = `$${itemsValues.length}`;
 
     const itemsSql = `SELECT
-                        m.movimiento_id AS "movimientoId",
+                        m.movimiento_id::integer AS "movimientoId",
                         to_char(m.fecha, 'YYYY-MM-DD') AS fecha,
-                        m.pago_id AS "pagoId",
+                        m.pago_id::integer AS "pagoId",
                         m.categoria_id AS "categoriaId",
                         cf.nombre AS categoria,
                         cf.tipo AS "tipoMovimiento",
@@ -386,9 +386,9 @@ export class PostgresFinanzasRepository {
 
   async findMovimientoById(juntaId: number, movimientoId: number): Promise<Movimiento | null> {
     const sql = `SELECT
-                   m.movimiento_id AS "movimientoId",
+                   m.movimiento_id::integer AS "movimientoId",
                    to_char(m.fecha, 'YYYY-MM-DD') AS fecha,
-                   m.pago_id AS "pagoId",
+                   m.pago_id::integer AS "pagoId",
                    m.categoria_id AS "categoriaId",
                    cf.nombre AS categoria,
                    cf.tipo AS "tipoMovimiento",
