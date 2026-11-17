@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Tarifa por conexión con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/tarifas-conexiones.tsx` usa el mismo diseño que Usuarios, Roles, Catálogos y Bitácora: encabezado `h1` con descripción, filtros en `BandaFiltros` con etiquetas visibles, tabla en contenedor `rounded-xl border bg-card` con cabecera «Conexiones {total}» y vacío con `EstadoVacio` (con «Limpiar filtros» cuando hay filtros). Se conservan indicadores, resumen tarifario, drawer, `EstadoModulo`, paginación del servidor y la consulta a `GET /juntas/:juntaId/conexiones-tarifa` sin cambios de parámetros.
+- Por qué / quién lo pidió: el responsable pidió unificar el diseño del módulo con Administración, sin endpoints ni elementos nuevos y sin tocar Backend. Sin orden por columnas ni vista de tarjetas: la lista se pagina en el servidor.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. Los selectores E2E de `cobros-tarifa.spec.ts` se conservan; E2E no ejecutado. Sin commit.
+
 ### 2026-11-16 · Backend/Frontend · Prueba de dinero independiente de las dependencias de Frontend
 - Qué cambió: las funciones de dinero de `Frontend/src/lib/modulos/formato.ts` pasaron a `dinero.ts` (sin dependencias); `formato.ts` las reexporta y ninguna pantalla cambia. `Backend/test/dinero-frontend.test.ts` importa el archivo nuevo.
 - Por qué / quién lo pidió: el job Backend del CI del PR #33 fallaba (`Cannot find package date-fns`): ese job no instala las dependencias de Frontend y `formato.ts` importa `hora-honduras.ts`.
