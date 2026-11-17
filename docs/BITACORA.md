@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Cobros › Cargos con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-cargos.tsx` lleva encabezado `h1` «Cargos», filtros en `BandaFiltros` con etiquetas visibles (Tipo, Estado, Período), tabla en contenedor `rounded-xl border bg-card` con cabecera «Cargos {total}» y `EstadoVacio` dentro de la tabla (el E2E «V29 Cobros informa ruta ausente» exige la tabla aun sin cargos). Indicadores, columnas, drawer, paginación, `EstadoModulo` y la consulta a `GET /juntas/:juntaId/cargos` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Cargos. Sin endpoints ni elementos nuevos, sin tocar Backend.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Tarifa por conexión con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/tarifas-conexiones.tsx` usa el mismo diseño que Usuarios, Roles, Catálogos y Bitácora: encabezado `h1` con descripción, filtros en `BandaFiltros` con etiquetas visibles, tabla en contenedor `rounded-xl border bg-card` con cabecera «Conexiones {total}» y vacío con `EstadoVacio` (con «Limpiar filtros» cuando hay filtros). Se conservan indicadores, resumen tarifario, drawer, `EstadoModulo`, paginación del servidor y la consulta a `GET /juntas/:juntaId/conexiones-tarifa` sin cambios de parámetros.
 - Por qué / quién lo pidió: el responsable pidió unificar el diseño del módulo con Administración, sin endpoints ni elementos nuevos y sin tocar Backend. Sin orden por columnas ni vista de tarjetas: la lista se pagina en el servidor.
