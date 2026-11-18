@@ -1,6 +1,6 @@
 # Índice de solicitudes de traspaso
 
-Actualizado: 2026-11-16. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+Actualizado: 2026-11-18. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
 
 ## Para DBA
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -15,6 +15,7 @@ Actualizado: 2026-11-16. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-15T13-06-45-solicitud-unica-dba.md` | 2026-11-15 | alta | en curso | 2026-11-15 — respuesta del DBA: aplicados 1, 2, 6 (Neon Object Storage), 7 y 8 en development y qa, y el 8 también en production (scripts 019, 020 y 021); 3 parcial; 4 (talonarios) fuera de alcance; 5 espera respuestas de Backend. Falta aplicar 020 y 021 en production. Se cierra cuando Backend confirme las pruebas en development y qa. |
 | `dba/2026-11-16T01-28-43-mapeo-unicidad-aceptacion-invitaciones.md` | 2026-11-16 | media | pendiente | — |
 | `dba/2026-11-16T07-05-55-ampliar-tipo-reclamos-distribucion.md` | 2026-11-16 | alta | atendida | 2026-11-16T08:23:00-06:00. El responsable confirma corrección del DBA en las tres ramas y referencia regenerada. La captura local usa varchar(500); alta y PATCH distribucion pasan sin truncar. Cierre local: 19/19 pruebas Backend y 17/17 E2E de reclamos. Sin modificar referencia ni ejecutar DDL por el agente; CI y aceptación QA pendientes. |
+| `dba/2026-11-18T09-10-09-almacenamiento-firma-sello-junta.md` | 2026-11-18 | baja | pendiente | — |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -26,6 +27,8 @@ Actualizado: 2026-11-16. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `backend/2026-11-12T05-53-34-contratos-servicio.md` | 2026-11-12 | baja | atendida | 2026-11-16T08:24:44-06:00. Interrupciones y mantenimientos con API real, foto y filtros/acciones. PATCH de interrupción conserva precisión y solo envía cambios; catálogos recuperables y errores preservan campos. Contratos HTTP y E2E locales aprobados. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes. |
 | `backend/2026-11-13T12-55-33-invitaciones-de-usuarios.md` | 2026-11-13 | media | atendida | 2026-11-16 — API implementada localmente con contrato final en frontend/2026-11-16T01-28-43-contrato-invitaciones.md; cambia permisos, acciones, DNI y correo después del commit por decisión del responsable. Integración Frontend y QA pendientes; 022 requerido antes del código en cada rama. |
 | `backend/2026-11-14T21-48-16-reglas-suspension-en-operacion.md` | 2026-11-14 | media | pendiente | — |
+| `backend/2026-11-18T09-10-09-firma-sello-recibos.md` | 2026-11-18 | baja | pendiente | — |
+| `backend/2026-11-18T09-27-39-cobrador-en-recibos.md` | 2026-11-18 | baja | pendiente | — |
 
 ## Para Frontend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -51,7 +54,7 @@ Sin solicitudes.
 - rechazada: 1
 - atendida: 22
 - en curso: 1
-- pendiente: 3
+- pendiente: 6
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |

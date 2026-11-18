@@ -1,13 +1,19 @@
 import * as React from "react"
-import { BanknoteIcon, BanIcon, ClockAlertIcon, EyeIcon, HandCoinsIcon, RotateCcwIcon } from "lucide-react"
+import { ChevronRightIcon, ReceiptTextIcon, RotateCcwIcon, SearchIcon, SearchXIcon } from "lucide-react"
+import { Link } from "react-router"
 
-import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
+import { FranjaResumen, MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
+import { useAuth } from "@/components/auth-provider"
 import { CargoDrawer } from "@/components/cobros/cargo-drawer"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
@@ -16,7 +22,11 @@ import { ETIQUETA_ESTADO_CARGO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CARGO } fro
 import { fechaCorta, lempiras, periodoCorto, ultimosPeriodos } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
+/** Atajos de estado: el plural no se deriva de la etiqueta singular. */
+const PLURAL_ESTADO_CARGO = { pendiente: "Pendientes", parcial: "Parciales", pagado: "Pagados", anulado: "Anulados" } as const
+
 export default function CobrosCargosPage() {
+  const auth = useAuth()
   const [hoy] = React.useState(hoyLocal)
   const periodos = React.useMemo(() => ultimosPeriodos(hoy, 12), [hoy])
   const [busqueda, setBusqueda] = React.useState("")
@@ -49,104 +59,130 @@ export default function CobrosCargosPage() {
   const abrir = (id: number) => { setSeleccion((s) => ({ id, clave: (s?.clave ?? 0) + 1 })); setAbierto(true) }
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="space-y-1 pt-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Cargos</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">
           Registro y control de los rubros exigibles a los abonados: mensualidades, pegues, reconexiones y multas.
         </p>
       </div>
 
+      {/* Filtros: búsqueda y atajos de estado a la vista; tipo y período en «Más filtros». */}
+      <BandaFiltros etiqueta="Filtros de cargos">
+        <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+          <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput aria-label="Buscar cargo" placeholder="Buscar por conexión, abonado o descripción…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+        </InputGroup>
+        <Tabs value={estado} onValueChange={alElegir(setEstado)}>
+          <TabsList aria-label="Estado del cargo">
+            <TabsTrigger value="todos">Todos</TabsTrigger>
+            {Object.entries(PLURAL_ESTADO_CARGO).map(([valor, etiqueta]) => <TabsTrigger key={valor} value={valor}>{etiqueta}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+        <MasFiltros activos={Number(tipo !== "todos") + Number(periodo !== "todos")} onLimpiar={() => { setTipo("todos"); setPeriodo("todos"); setPagina(0) }}>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="tipo-cargos" className="text-xs text-muted-foreground">Tipo</Label>
+            <Select value={tipo} onValueChange={alElegir(setTipo)}>
+              <SelectTrigger id="tipo-cargos" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos los tipos</SelectItem>
+                {Object.entries(ETIQUETA_TIPO_CARGO).map(([valor, etiqueta]) => <SelectItem key={valor} value={valor}>{etiqueta}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="periodo-cargos" className="text-xs text-muted-foreground">Período</Label>
+            <Select value={periodo} onValueChange={alElegir(setPeriodo)}>
+              <SelectTrigger id="periodo-cargos" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos</SelectItem>
+                {periodos.map((p) => <SelectItem key={p} value={p}>{periodoCorto(p)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </MasFiltros>
+        {filtrosActivos && <Button variant="ghost" onClick={limpiar}><RotateCcwIcon /> Limpiar</Button>}
+      </BandaFiltros>
+
       <EstadoModulo origen={cargos.origen} error={cargos.error} nombre="los cargos" onReintentar={cargos.reload}>
         {datos && (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Indicador titulo="Pendiente de cobro" valor={lempiras(datos.resumen.pendiente)} detalle="Saldo de los cargos vigentes" icono={HandCoinsIcon} />
-              <Indicador titulo="Cobrado" valor={lempiras(datos.resumen.cobrado)} detalle="Aplicado en pagos registrados" icono={BanknoteIcon} />
-              <Indicador
-                titulo="Vencidos en mora" valor={lempiras(datos.resumen.vencidos.monto)} alerta={datos.resumen.vencidos.cantidad > 0}
-                detalle={`${datos.resumen.vencidos.cantidad} cargos con saldo vencido`} icono={ClockAlertIcon}
-             />
-              <Indicador titulo="Anulados" valor={lempiras(datos.resumen.anulados.monto)} detalle={`${datos.resumen.anulados.cantidad} cargos anulados`} icono={BanIcon} />
-            </div>
+            <FranjaResumen
+              etiqueta="Resumen de cargos"
+              cifras={[
+                { titulo: "Pendiente de cobro", valor: lempiras(datos.resumen.pendiente), detalle: "Saldo de los cargos vigentes" },
+                { titulo: "Vencidos en mora", valor: lempiras(datos.resumen.vencidos.monto), alerta: datos.resumen.vencidos.cantidad > 0, detalle: `${datos.resumen.vencidos.cantidad} cargos con saldo vencido` },
+              ]}
+            >
+              <p>Cobrado {lempiras(datos.resumen.cobrado)} · {datos.resumen.anulados.cantidad} cargos anulados ({lempiras(datos.resumen.anulados.monto)})</p>
+            </FranjaResumen>
 
-            <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filtros de cargos">
-              <Buscador
-                etiqueta="Buscar cargo" placeholder="Buscar por conexión, abonado o descripción…" valor={busqueda}
-                onCambio={(v) => { setBusqueda(v); setPagina(0) }}
-             />
-              <Select value={tipo} onValueChange={alElegir(setTipo)}>
-                <SelectTrigger aria-label="Tipo de cargo"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todos">Tipo: todos</SelectItem>
-                  {Object.entries(ETIQUETA_TIPO_CARGO).map(([valor, etiqueta]) => <SelectItem key={valor} value={valor}>{etiqueta}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={estado} onValueChange={alElegir(setEstado)}>
-                <SelectTrigger aria-label="Estado del cargo"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todos">Estado: todos</SelectItem>
-                  {Object.entries(ETIQUETA_ESTADO_CARGO).map(([valor, etiqueta]) => <SelectItem key={valor} value={valor}>{etiqueta}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={periodo} onValueChange={alElegir(setPeriodo)}>
-                <SelectTrigger aria-label="Período"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todos">Período: todos</SelectItem>
-                  {periodos.map((p) => <SelectItem key={p} value={p}>{periodoCorto(p)}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Button variant="outline" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
-            </div>
-
-            <Card className="py-0">
-              <div aria-busy={cargos.actualizando}>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Conexión</TableHead>
-                      <TableHead>Abonado</TableHead>
-                      <TableHead>Tipo</TableHead>
-                      <TableHead>Período</TableHead>
-                      <TableHead className="text-right">Monto</TableHead>
-                      <TableHead className="text-right">Saldo</TableHead>
-                      <TableHead>Vence</TableHead>
-                      <TableHead>Estado</TableHead>
-                      <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {datos.items.length === 0 && (
-                      <TableRow><TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
-                        {filtrosActivos ? "Ningún cargo coincide con los filtros." : "Todavía no hay cargos registrados en esta junta."}
-                      </TableCell></TableRow>
-                    )}
-                    {datos.items.map((c) => {
-                      const vencido = c.estado !== "anulado" && c.saldo !== "0.00" && c.fechaVencimiento < hoy
-                      return (
-                        <TableRow key={c.cargoId} className={c.estado === "anulado" ? "text-muted-foreground" : ""}>
-                          <TableCell className="font-mono text-sm">{c.conexionCodigo}</TableCell>
-                          <TableCell className="font-medium">{c.abonadoNombre}</TableCell>
-                          <TableCell><Badge variant="outline">{ETIQUETA_TIPO_CARGO[c.tipo]}</Badge></TableCell>
-                          <TableCell>{c.periodo ? periodoCorto(c.periodo) : "—"}</TableCell>
-                          <TableCell className="text-right tabular-nums">{lempiras(c.monto)}</TableCell>
-                          <TableCell className="text-right tabular-nums">{lempiras(c.saldo)}</TableCell>
-                          <TableCell className={vencido ? "font-medium text-destructive" : ""}>
-                            {fechaCorta(c.fechaVencimiento)}{vencido && <span className="sr-only"> (vencido)</span>}
-                          </TableCell>
-                          <TableCell><Badge variant={VARIANTE_ESTADO_CARGO[c.estado]}>{ETIQUETA_ESTADO_CARGO[c.estado]}</Badge></TableCell>
-                          <TableCell className="text-right">
-                            <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir(c.cargoId)}>
-                              <EyeIcon /><span className="sr-only">Ver el cargo {c.cargoId} de {c.abonadoNombre}</span>
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
+            <div className="overflow-hidden rounded-xl border bg-card" aria-busy={cargos.actualizando}>
+              <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                Cargos <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{datos.total}</span>
               </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Abonado y conexión</TableHead>
+                    <TableHead className="hidden md:table-cell">Cargo</TableHead>
+                    <TableHead className="hidden text-right md:table-cell">Monto</TableHead>
+                    <TableHead className="text-right">Saldo</TableHead>
+                    <TableHead>Vence</TableHead>
+                    <TableHead>Estado</TableHead>
+                    <TableHead className="w-10"><span className="sr-only">Ver detalle</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin cargos. */}
+                  {datos.items.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={7} className="p-0 whitespace-normal">
+                        {filtrosActivos
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún cargo coincide" descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          : <EstadoVacio icono={ReceiptTextIcon} titulo="Aún no hay cargos" descripcion="Todavía no hay cargos registrados en esta junta. Cuando se emitan, aparecerán aquí." accion={<Button asChild variant="outline"><Link to="/cobros/emision">Ir a Emisión masiva</Link></Button>} />}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {datos.items.map((c) => {
+                    const vencido = c.estado !== "anulado" && c.saldo !== "0.00" && c.fechaVencimiento < hoy
+                    const conSaldo = c.estado !== "anulado" && c.saldo !== "0.00"
+                    return (
+                      <TableRow
+                        key={c.cargoId}
+                        tabIndex={0}
+                        onClick={() => abrir(c.cargoId)}
+                        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrir(c.cargoId) } }}
+                        className={`cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none ${c.estado === "anulado" ? "text-muted-foreground" : ""}`}
+                      >
+                        <TableCell>
+                          <p className="font-medium">{c.abonadoNombre}</p>
+                          <p className="text-xs text-muted-foreground md:hidden">{ETIQUETA_TIPO_CARGO[c.tipo]}{c.periodo ? ` · ${periodoCorto(c.periodo)}` : ""} · {lempiras(c.monto)}</p>
+                          <Link
+                            to={`/abonados/conexiones/${encodeURIComponent(c.conexionCodigo)}?junta=${auth.juntaId}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-mono text-xs text-muted-foreground underline-offset-4 hover:underline"
+                          >{c.conexionCodigo}</Link>
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">{ETIQUETA_TIPO_CARGO[c.tipo]}{c.periodo ? ` · ${periodoCorto(c.periodo)}` : ""}</TableCell>
+                        <TableCell className="hidden text-right tabular-nums md:table-cell">{lempiras(c.monto)}</TableCell>
+                        <TableCell className={`text-right tabular-nums ${conSaldo ? "font-medium" : ""}`}>{lempiras(c.saldo)}</TableCell>
+                        <TableCell className={vencido ? "font-medium text-destructive" : ""}>
+                          {fechaCorta(c.fechaVencimiento)}{vencido && <span className="sr-only"> (vencido)</span>}
+                        </TableCell>
+                        <TableCell><Badge variant={VARIANTE_ESTADO_CARGO[c.estado]}>{ETIQUETA_ESTADO_CARGO[c.estado]}</Badge></TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir(c.cargoId) }}>
+                            <ChevronRightIcon /><span className="sr-only">Ver el cargo {c.cargoId} de {c.abonadoNombre}</span>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
               <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="cargos" onPagina={setPagina} onPorPagina={setPorPagina} />
-            </Card>
+            </div>
           </>
         )}
       </EstadoModulo>

@@ -1,11 +1,12 @@
 import * as React from "react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { ArrowDownLeftIcon, ArrowUpRightIcon, LandmarkIcon, PiggyBankIcon } from "lucide-react"
+import { ArrowDownLeftIcon, ArrowUpRightIcon, ChartColumnIcon, LandmarkIcon, PiggyBankIcon, ReceiptTextIcon, TagsIcon } from "lucide-react"
 
 import { Indicador } from "@/components/cobros/bloques"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -66,17 +67,20 @@ export default function FinanzasInformesPage() {
   }, [recaudacion.data])
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">Consolidado de ingresos, gastos y saldos de la junta por mes, trimestre, categoría y concepto de cobro.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="ejercicio" className="text-sm font-medium">Ejercicio</label>
-          <Select value={anio} onValueChange={setAnio}>
-            <SelectTrigger id="ejercicio" className="w-28"><SelectValue /></SelectTrigger>
-            <SelectContent>{[anioActual, anioActual - 1, anioActual - 2].map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}</SelectContent>
-          </Select>
-        </div>
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="space-y-1 pt-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Informes</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">Consolidado de ingresos, gastos y saldos de la junta por mes, trimestre, categoría y concepto de cobro.</p>
       </div>
+
+      {/* Banda de filtrado con rayado, igual que en Administración. */}
+      <BandaFiltros etiqueta="Ejercicio del informe">
+        <label htmlFor="ejercicio" className="text-xs text-muted-foreground">Ejercicio</label>
+        <Select value={anio} onValueChange={setAnio}>
+          <SelectTrigger id="ejercicio" className="w-28 bg-background"><SelectValue /></SelectTrigger>
+          <SelectContent>{[anioActual, anioActual - 1, anioActual - 2].map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}</SelectContent>
+        </Select>
+      </BandaFiltros>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Indicador titulo={`Ingresos ${anio}`} valor={mensual.data ? dinero(ingresos) : "—"} detalle="Movimientos registrados" icono={ArrowDownLeftIcon} />
@@ -97,9 +101,12 @@ export default function FinanzasInformesPage() {
 
         <TabsContent value="mensual" className="flex flex-col gap-4">
           <EstadoModulo origen={mensual.origen} error={mensual.error} nombre="el resumen mensual" onReintentar={mensual.reload}>
-            <Card>
-              <CardHeader><CardTitle>Ingresos y egresos por mes</CardTitle><CardDescription>Comparativa mensual de flujo de caja del ejercicio {anio}.</CardDescription></CardHeader>
-              <CardContent>
+            <section className="overflow-hidden rounded-xl border bg-card">
+              <div className="border-b px-4 py-3">
+                <h2 className="text-sm font-medium">Ingresos y egresos por mes</h2>
+                <p className="text-xs text-muted-foreground">Comparativa mensual de flujo de caja del ejercicio {anio}.</p>
+              </div>
+              <div className="p-4">
                 {datosGrafico.length === 0 ? <p className="py-8 text-center text-muted-foreground">No hay movimientos en {anio}.</p> : (
                   <ChartContainer config={configuracion} className="h-64 w-full" role="img" aria-label={`Gráfico de ingresos y egresos por mes de ${anio}. Los mismos datos están en la tabla siguiente.`}>
                     <BarChart data={datosGrafico}>
@@ -113,13 +120,23 @@ export default function FinanzasInformesPage() {
                     </BarChart>
                   </ChartContainer>
                 )}
-              </CardContent>
-            </Card>
-            <Card className="py-0">
+              </div>
+            </section>
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="border-b px-4 py-3">
+                <h2 className="text-sm font-medium">Detalle mensual</h2>
+                <p className="text-xs text-muted-foreground">Del mes más reciente al más antiguo, con el total del ejercicio al pie.</p>
+              </div>
               <Table>
                 <TableHeader><TableRow><TableHead>Mes</TableHead><TableHead className="text-right">Ingresos</TableHead><TableHead className="text-right">Egresos</TableHead><TableHead className="text-right">Resultado neto</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {meses.length === 0 && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">Sin movimientos en el ejercicio.</TableCell></TableRow>}
+                  {meses.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={4} className="p-0 whitespace-normal">
+                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elegí otro ejercicio o registrá movimientos en el libro." />
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {[...meses].reverse().map((m) => (
                     <TableRow key={m.mes}>
                       <TableCell className="font-medium">{periodoCorto(m.mes)}</TableCell>
@@ -131,13 +148,17 @@ export default function FinanzasInformesPage() {
                 </TableBody>
                 {meses.length > 0 && <TableFooter><TableRow><TableCell>Total {anio}</TableCell><TableCell className="text-right tabular-nums">{dinero(ingresos)}</TableCell><TableCell className="text-right tabular-nums">{dinero(egresos)}</TableCell><TableCell className="text-right tabular-nums">{dinero(ingresos - egresos)}</TableCell></TableRow></TableFooter>}
               </Table>
-            </Card>
+            </div>
           </EstadoModulo>
         </TabsContent>
 
         <TabsContent value="trimestral">
           <EstadoModulo origen={trimestral.origen} error={trimestral.error} nombre="el resumen trimestral" onReintentar={trimestral.reload}>
-            <Card className="py-0">
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="border-b px-4 py-3">
+                <h2 className="text-sm font-medium">Resumen trimestral {anio}</h2>
+                <p className="text-xs text-muted-foreground">Saldos y flujos de cada trimestre; el saldo registrado sale de los saldos de corte.</p>
+              </div>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -147,7 +168,13 @@ export default function FinanzasInformesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(trimestral.data ?? []).length === 0 && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">Sin movimientos en el ejercicio.</TableCell></TableRow>}
+                  {(trimestral.data ?? []).length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={8} className="p-0 whitespace-normal">
+                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elegí otro ejercicio o registrá movimientos en el libro." />
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {(trimestral.data ?? []).map((t) => (
                     <TableRow key={`${t.anio}-${t.trimestre}`}>
                       <TableCell className="font-medium">T{t.trimestre} {t.anio}<br /><span className="text-xs text-muted-foreground">{fechaCorta(t.inicio)} – {fechaCorta(t.fin)}</span></TableCell>
@@ -162,17 +189,27 @@ export default function FinanzasInformesPage() {
                   ))}
                 </TableBody>
               </Table>
-            </Card>
+            </div>
           </EstadoModulo>
         </TabsContent>
 
         <TabsContent value="gastos">
           <EstadoModulo origen={gastos.origen} error={gastos.error} nombre="los gastos por categoría" onReintentar={gastos.reload}>
-            <Card className="py-0">
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="border-b px-4 py-3">
+                <h2 className="text-sm font-medium">Gastos por categoría {anio}</h2>
+                <p className="text-xs text-muted-foreground">De la categoría con más gasto a la de menos.</p>
+              </div>
               <Table>
                 <TableHeader><TableRow><TableHead>Categoría</TableHead><TableHead className="text-right">Movimientos</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Parte del gasto</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {porCategoria.length === 0 && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">Sin gastos en el ejercicio.</TableCell></TableRow>}
+                  {porCategoria.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={4} className="p-0 whitespace-normal">
+                        <EstadoVacio icono={TagsIcon} titulo="Sin gastos en el ejercicio." descripcion="Los gastos registrados en el libro de movimientos aparecerán aquí." />
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {porCategoria.map((g) => (
                     <TableRow key={g.categoria}>
                       <TableCell className="font-medium">{g.categoria}</TableCell>
@@ -184,24 +221,34 @@ export default function FinanzasInformesPage() {
                 </TableBody>
                 {porCategoria.length > 0 && <TableFooter><TableRow><TableCell>Total</TableCell><TableCell className="text-right tabular-nums">{porCategoria.reduce((a, g) => a + g.movimientos, 0)}</TableCell><TableCell className="text-right tabular-nums">{dinero(totalGastos)}</TableCell><TableCell /></TableRow></TableFooter>}
               </Table>
-            </Card>
+            </div>
           </EstadoModulo>
         </TabsContent>
 
         <TabsContent value="recaudacion">
           <EstadoModulo origen={recaudacion.origen} error={recaudacion.error} nombre="la recaudación por concepto" onReintentar={recaudacion.reload}>
-            <Card className="py-0">
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="border-b px-4 py-3">
+                <h2 className="text-sm font-medium">Recaudación por concepto {anio}</h2>
+                <p className="text-xs text-muted-foreground">Lo cobrado en el ejercicio según el tipo de cargo que cubrió cada pago.</p>
+              </div>
               <Table>
                 <TableHeader><TableRow><TableHead>Concepto</TableHead><TableHead className="text-right">Aplicaciones</TableHead><TableHead className="text-right">Recaudado</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {porConcepto.length === 0 && <TableRow><TableCell colSpan={3} className="py-8 text-center text-muted-foreground">Sin cobros en el ejercicio.</TableCell></TableRow>}
+                  {porConcepto.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={3} className="p-0 whitespace-normal">
+                        <EstadoVacio icono={ReceiptTextIcon} titulo="Sin cobros en el ejercicio." descripcion="Los pagos registrados en Caja aparecerán aquí por concepto." />
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {porConcepto.map(([concepto, f]) => (
                     <TableRow key={concepto}><TableCell className="font-medium">{ETIQUETA_TIPO_CARGO[concepto]}</TableCell><TableCell className="text-right tabular-nums">{f.aplicaciones}</TableCell><TableCell className="text-right tabular-nums">{dinero(f.total)}</TableCell></TableRow>
                   ))}
                 </TableBody>
                 {porConcepto.length > 0 && <TableFooter><TableRow><TableCell>Total</TableCell><TableCell className="text-right tabular-nums">{porConcepto.reduce((a, [, f]) => a + f.aplicaciones, 0)}</TableCell><TableCell className="text-right tabular-nums">{dinero(porConcepto.reduce((a, [, f]) => a + f.total, 0n))}</TableCell></TableRow></TableFooter>}
               </Table>
-            </Card>
+            </div>
           </EstadoModulo>
         </TabsContent>
       </Tabs>

@@ -65,14 +65,17 @@ async function sembrar() {
   }
 }
 
-test("Dashboard: cifras y gráfico reales, traducciones y acceso a suspensión en Morosos", async ({ page }) => {
+test("Dashboard: cifras y gráfico reales, traducciones y acceso a suspensión en Abonados", async ({ page }) => {
   await sembrar()
   await entrar(page)
-  const tarjeta = (nombre: string) => page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-description"]', { hasText: new RegExp(`^${nombre}$`) }) })
-  await expect(tarjeta("Abonados").locator('[data-slot="card-title"]')).toHaveText("3")
-  await expect(tarjeta("Conexiones morosas").locator('[data-slot="card-title"]')).toHaveText("2")
-  await expect(tarjeta("Deben suspenderse").locator('[data-slot="card-title"]')).toHaveText("1")
-  await expect(tarjeta("Deuda en mensualidades").locator('[data-slot="card-title"]')).toContainText("700.00")
+  const cifra = (nombre: string) => page.getByRole("group", { name: nombre, exact: true }).locator("p").nth(1)
+  await expect(page.locator('[data-slot="card"]')).toHaveCount(0)
+  // El Dashboard se abre desde el menú lateral y queda marcado como la pantalla actual.
+  await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page")
+  await expect(cifra("Abonados")).toHaveText("3")
+  await expect(cifra("Conexiones morosas")).toHaveText("2")
+  await expect(cifra("Deben suspenderse")).toHaveText("1")
+  await expect(cifra("Deuda en mensualidades")).toContainText("700.00")
   await expect(page.getByRole("row").filter({ hasText: "DASH-2" })).toContainText("Suspendida")
   await expect(page.getByRole("row").filter({ hasText: "DASH-2" })).toContainText("Ya suspendida")
   await expect(page.getByRole("row").filter({ hasText: "DASH-2" }).getByRole("cell").nth(2)).toHaveText("—")
@@ -94,9 +97,37 @@ test("Dashboard: cifras y gráfico reales, traducciones y acceso a suspensión e
     await expect(grafico.locator(".recharts-tooltip-wrapper")).not.toContainText("999.00")
   }
   await fila.getByRole("button", { name: "Suspender", exact: true }).click()
-  await expect(page).toHaveURL(/\/cobros\/morosos\?junta=1/)
+  await expect(page).toHaveURL(/\/abonados\?mora=suspender&junta=1/)
   await page.getByRole("button", { name: "Suspender la conexión DASH-1", exact: true }).click()
   await expect(page.getByRole("dialog")).toBeVisible()
+})
+
+
+test("Dashboard: pendientes de hoy con su enlace y las cifras llevan a Abonados", async ({ page }) => {
+  await sembrar()
+  await entrar(page)
+  const pendientes = page.getByRole("region", { name: "Pendientes de hoy" })
+  await expect(pendientes).toContainText("1 pago por verificar")
+  await expect(pendientes.getByRole("link", { name: /Verificar pagos/ })).toHaveAttribute("href", /\/cobros\/verificar/)
+  await expect(pendientes).toContainText("1 conexión a suspender por mora")
+  await expect(pendientes.getByRole("link", { name: /Ver en Abonados/ })).toHaveAttribute("href", /\/abonados\?mora=suspender/)
+  await expect(pendientes.getByRole("link", { name: /Emitir mensualidades|Asignar tarifa/ }).first()).toBeVisible()
+  await expect(pendientes).toContainText("No hay reclamos abiertos")
+  await page.getByRole("group", { name: "Conexiones morosas", exact: true }).getByRole("link").click()
+  await expect(page).toHaveURL(/\/abonados\?mora=mora/)
+  await expect(page.getByRole("row").filter({ hasText: "DASH-1" })).toBeVisible()
+})
+
+test("Dashboard: el selector de mes cambia solo los pagos y pide ?mes= al servidor", async ({ page }) => {
+  await sembrar()
+  await entrar(page)
+  await expect(page.getByRole("group", { name: "Abonados", exact: true })).toContainText("3")
+  const consulta = page.waitForResponse(r => /\/dashboard\?/.test(r.url()) && /^\d{4}-\d{2}$/.test(new URL(r.url()).searchParams.get("mes") ?? ""))
+  await page.getByRole("combobox", { name: "Mes de los pagos" }).click()
+  await page.getByRole("option").nth(1).click()
+  expect((await consulta).status()).toBe(200)
+  await expect(page.getByText("Sin pagos registrados", { exact: true })).toBeVisible()
+  await expect(page.getByRole("group", { name: "Abonados", exact: true })).toContainText("3")
 })
 
 test("V14 Dashboard: cambiar junta descarta tarjetas, gráfico y tabla antes de responder", async ({ page }) => {
@@ -114,7 +145,7 @@ test("V14 Dashboard: cambiar junta descarta tarjetas, gráfico y tabla antes de 
     await interceptada
     await expect(page.getByRole("status").filter({ hasText: "Cargando el dashboard" })).toBeVisible()
     await expect(page.getByText("DASH-1", { exact: true })).toHaveCount(0)
-    await expect(page.locator('[data-slot="card-title"]')).toHaveCount(0)
+    await expect(page.getByRole("group", { name: "Abonados", exact: true })).toHaveCount(0)
     await expect(page.locator('[data-slot="chart"]')).toHaveCount(0)
   } finally { liberar() }
   await expect(page.getByText("Sin pagos registrados", { exact: true })).toBeVisible()
@@ -135,14 +166,14 @@ test("Dashboard: fallo recuperable y vacío real sin cifras ficticias", async ({
   await page.route(patron, route => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "Dashboard temporalmente no disponible" } }) }))
   await entrar(page)
   await expect(page.getByRole("alert")).toContainText("Dashboard temporalmente no disponible")
-  await expect(page.locator('[data-slot="card-title"]')).toHaveCount(0)
+  await expect(page.getByRole("group", { name: "Abonados", exact: true })).toHaveCount(0)
   await page.unroute(patron)
   const respuesta = page.waitForResponse(r => /\/juntas\/1\/dashboard/.test(r.url()))
   await page.getByRole("button", { name: "Reintentar", exact: true }).click()
   expect((await respuesta).status()).toBe(200)
   await expect(page.getByText("Sin pagos registrados", { exact: true })).toBeVisible()
   await expect(page.getByText("Sin conexiones morosas", { exact: true })).toBeVisible()
-  await expect(page.locator('[data-slot="card-title"]').first()).toHaveText("0")
+  await expect(page.getByRole("group", { name: "Abonados", exact: true }).locator("p").nth(1)).toHaveText("0")
   await expect(page.getByRole("button", { name: "Suspender", exact: true })).toHaveCount(0)
 })
 

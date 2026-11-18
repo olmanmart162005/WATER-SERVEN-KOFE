@@ -6,6 +6,7 @@ import type { Identity,SecurityTx,User } from '../../security/repository.js';
 import { hashPassword,randomToken } from '../../security/crypto.js';
 import { PostgresJuntasRepository } from '../juntas/juntas.repository.js';
 import { createJuntaSchema } from '../juntas/juntas.schema.js';
+import { correoAprobacionJunta } from '../correo/plantillas.js';
 import nodemailer from 'nodemailer';
 import { z } from 'zod';
 export type ApprovalMail = { correo: string; usuario: string; passwordTemporal: string };
@@ -25,9 +26,8 @@ export function createRegistroMailer(env: NodeJS.ProcessEnv = process.env): Regi
     if (Boolean(config.SMTP_USER)!==Boolean(config.SMTP_PASSWORD) || (env.NODE_ENV==='production' && !config.AUTH_FRONTEND_URL.startsWith('https://'))) throw new Error('Correo de aprobación no configurado');
     const transport=nodemailer.createTransport({ host: config.SMTP_HOST,port: config.SMTP_PORT,secure: config.SMTP_PORT===465,requireTLS: config.SMTP_PORT!==465,
       auth: config.SMTP_USER ? { user: config.SMTP_USER,pass: config.SMTP_PASSWORD } : undefined });
-    try { await transport.sendMail({ from: config.SMTP_FROM,to: message.correo,subject: 'Solicitud de junta aprobada — Water 7',
-      text: `Tu solicitud fue aprobada.\nUsuario: ${message.usuario}\nContraseña temporal: ${message.passwordTemporal}\nAcceso: ${new URL('/login',config.AUTH_FRONTEND_URL).href}\nDebes cambiar la contraseña al entrar.`,
-    }); } finally { transport.close(); }
+    const cuerpo=correoAprobacionJunta({ usuario: message.usuario,passwordTemporal: message.passwordTemporal,accesoUrl: new URL('/login',config.AUTH_FRONTEND_URL).href,origen: config.AUTH_FRONTEND_URL });
+    try { await transport.sendMail({ from: config.SMTP_FROM,to: message.correo,subject: 'Solicitud de junta aprobada — Water 7',text: cuerpo.text,html: cuerpo.html }); } finally { transport.close(); }
   } };
 }
 export class RegistroService {

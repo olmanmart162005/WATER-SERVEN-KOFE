@@ -129,6 +129,8 @@ T33|.|RBAC dinámico: implementación autorizada 2026-11-13 (plan secuencial); e
 T34|.|registro de juntas: tabla DBA aplicada en las tres ramas; correo real verificado en Resend; aceptación QA pendiente|I.registro,V45,V46,V47,V48,V51
 T36|.|módulo de reclamos: desplegar en cada entorno solo después del script 019 del DBA (V56)|I.reclamos,V56,V62
 T37|.|invitaciones: aplicar script 022 por DBA en cada rama antes de desplegar código con los 35 permisos; confirmado en development; comprobar QA/production y aceptación QA, integración Frontend local terminada|I.invitaciones,V56,V65
+T38|.|M-05 (QA): confirmar antes de descartar cambios sin guardar en drawers (FormDrawer y drawers propios); planteado en docs/analisis/frontend/2026-11-18T12-04-49-m03-m05-fechas-y-descarte-en-drawers.md; paso siguiente tras Conexiones; Frontend, sin Backend|V15
+T39|.|M-03 (QA): selector de fecha con límites 1900-01-01 a hoy y error inmediato en Abonados (componente CampoFecha reutilizable); mismo análisis; Frontend, sin Backend; validar el rango en servidor es mejora opcional de otro carril|V15,V24
 
 ## §B
 id|date|cause|fix

@@ -52,7 +52,7 @@ export default function AcercaPage() {
             <section id="resumen" aria-labelledby="resumen-titulo">
               <h2 id="resumen-titulo">Resumen ejecutivo</h2>
               <p>
-                Water Seven es un sistema web de gestión para juntas de agua comunitarias de Honduras. Reúne la administración de juntas, usuarios y permisos, abonados y conexiones, cobros y pagos, distribución del agua, finanzas, servicio, reclamos, solicitudes y talonarios. El tablero y la bitácora permiten consultar la operación de cada junta. Cada junta trabaja con sus propios datos y cada persona accede según su rol.
+                Water Seven es un sistema web de gestión para juntas de agua comunitarias de Honduras. Reúne la administración de juntas, usuarios y permisos, abonados y conexiones, cobros y pagos, distribución del agua, finanzas, reclamos y solicitudes. El tablero y la bitácora permiten consultar la operación de cada junta. Cada junta trabaja con sus propios datos y cada persona accede según su rol.
               </p>
               <p>
                 El sistema nació en Choluteca, como un proyecto de vinculación de la Universidad Católica de Honduras, Campus Dios Espíritu Santo, y se desarrolló con prácticas profesionales de seguridad, pruebas automáticas y documentación abierta.
@@ -73,7 +73,7 @@ export default function AcercaPage() {
             <section id="solucion" aria-labelledby="solucion-titulo">
               <h2 id="solucion-titulo">La solución</h2>
               <p>
-                Water Seven ordena esa operación. Cada abonado tiene su ficha, cada conexión su historial y cada cobro su detalle. El sistema calcula las mensualidades, aplica los pagos según el vencimiento de los cargos y emite el recibo. Permite controlar la mora, organizar la distribución, administrar las finanzas y atender interrupciones, mantenimientos y solicitudes. Los cambios importantes quedan en la bitácora con el nombre de quien los hizo.
+                Water Seven ordena esa operación. Cada abonado tiene su ficha, cada conexión su historial y cada cobro su detalle. El sistema calcula las mensualidades, aplica los pagos según el vencimiento de los cargos y emite el recibo. Permite controlar la mora, organizar la distribución, administrar las finanzas y atender solicitudes. Los cambios importantes quedan en la bitácora con el nombre de quien los hizo.
               </p>
               <figure className="flex flex-col gap-3">
                 <Card>
@@ -100,8 +100,8 @@ export default function AcercaPage() {
               <ul>
                 <li><strong>Directivas y tesoreros de juntas de agua</strong>, que gestionan cobros, cuentas, movimientos, gastos, saldos y conciliación para rendir cuentas.</li>
                 <li><strong>Administradores</strong>, que organizan juntas, perfiles, usuarios, permisos, catálogos, tarifas y configuración.</li>
-                <li><strong>Coordinadores y supervisores</strong>, que consultan el tablero y la bitácora y coordinan distribución, interrupciones y mantenimientos.</li>
-                <li><strong>Abonados y comunidades</strong>, cuyos registros, conexiones, pagos, reclamos y solicitudes se atienden con información organizada y talonarios para el control de recibos.</li>
+                <li><strong>Coordinadores y supervisores</strong>, que consultan el tablero y la bitácora y coordinan la distribución.</li>
+                <li><strong>Abonados y comunidades</strong>, cuyos registros, conexiones, pagos, reclamos y solicitudes se atienden con información organizada.</li>
               </ul>
               <p>
                 Está pensado para la realidad de las juntas de agua de Honduras. La moneda por defecto es el lempira, y cada junta define su día de vencimiento, sus meses de mora y sus costos.
@@ -116,8 +116,7 @@ export default function AcercaPage() {
                 <li><strong>Cobros y pagos.</strong> Cargos, emisión de mensualidades, caja con recibo, verificación de pagos y tarifa aplicada por conexión. Permite controlar la mora y las suspensiones y registrar el cobro de reconexión.</li>
                 <li><strong>Calendario de distribución.</strong> Programación del reparto de agua por sector y fecha.</li>
                 <li><strong>Finanzas.</strong> Gestión de cuentas, movimientos y gastos, consulta de saldos, conciliación, categorías e informes para el control financiero de la junta.</li>
-                <li><strong>Servicio.</strong> Registro y seguimiento de interrupciones y mantenimientos del servicio de agua.</li>
-                <li><strong>Atención y talonarios.</strong> Gestión de reclamos y solicitudes de los abonados y control de talonarios.</li>
+                <li><strong>Atención al abonado.</strong> Gestión de reclamos y solicitudes de los abonados.</li>
                 <li><strong>Tablero de la junta.</strong> Consulta de indicadores y del resumen de la operación para apoyar las decisiones de la directiva.</li>
               </ul>
             </section>
