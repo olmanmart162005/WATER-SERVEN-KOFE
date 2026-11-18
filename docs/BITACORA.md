@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Cobros › Pagos por verificar con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-verificar.tsx` lleva encabezado `h1` «Pagos por verificar»; pestañas de método, búsqueda y fechas Desde/Hasta en `BandaFiltros` con etiquetas en línea; tabla en contenedor `rounded-xl border bg-card` con cabecera «Pagos en espera {total}»; vacío con `EstadoVacio` dentro de la tabla, que distingue «No hay pagos pendientes de verificar.» (sin filtros) de «Ningún pago coincide con los filtros.» (antes el segundo texto nunca se mostraba). Indicadores, consulta a `GET /juntas/:juntaId/pagos/por-verificar`, paginación y drawer de revisión sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Pagos por verificar (segunda aplicación, tras descartar la primera). Sin endpoints ni elementos nuevos, sin tocar Backend. Textos, etiquetas y conteo de filas que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Cobros › Caja con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/cobros-caja.tsx` lleva encabezado `h1` «Caja»; «Cargos pendientes» y «Recibos emitidos» en contenedor `rounded-xl border bg-card` con cabecera y conteo; filtros de recibos en `BandaFiltros` con etiquetas visibles (Método, Estado); vacíos con `EstadoVacio` dentro de la tabla. Formulario de cobro, cálculo de aplicación, idempotencia, buscador de conexión, pestañas, drawer de recibo y consultas (`/cargos`, `/pagos`, `/cobros/conexiones`) sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar solo Caja (segunda aplicación, tras descartar la primera). Sin endpoints ni elementos nuevos, sin tocar Backend. Etiquetas y botones que usan los E2E de `cobros-tarifa.spec.ts` intactos.
