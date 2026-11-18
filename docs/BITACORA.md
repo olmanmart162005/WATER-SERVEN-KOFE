@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Finanzas › Categorías y mapeo con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-categorias.tsx` lleva encabezado `h1` «Categorías y mapeo» con «Nueva categoría» a la derecha; pestañas Todas/Ingresos/Egresos, búsqueda y «Solo activas» en `BandaFiltros`; tabla en contenedor `rounded-xl border bg-card` con cabecera «Categorías {n}» e insignia de estado con ícono como en Administración; vacío con `EstadoVacio` dentro de la tabla; el mapeo pasa de `Card` al mismo contenedor con cabecera y pie de acciones. Indicadores, nota de solo lectura, drawer, activar/desactivar, guardado del mapeo y consultas sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Categorías y mapeo. Sin endpoints ni elementos nuevos, sin tocar Backend. «Nueva categoría» y «Buscar categoría» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Finanzas › Saldos de corte con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/finanzas-saldos.tsx` lleva encabezado `h1` «Saldos de corte» con «Registrar saldo» a la derecha; «Fecha de corte» en `BandaFiltros` (visible aunque la consulta falle); tabla en contenedor `rounded-xl border bg-card` con cabecera «Cuentas al {fecha} {n}» y fila de totales conservada; vacío con `EstadoVacio` dentro de la tabla. Indicadores, drawer de saldo, columnas y consulta a `/saldos-bancarios/conciliacion` sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Saldos de corte. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar saldo» y «Fecha de corte» que usan los E2E intactos.
