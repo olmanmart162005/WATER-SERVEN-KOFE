@@ -3,7 +3,6 @@ import { BanIcon } from "lucide-react"
 import { avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,7 +13,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { fuenteCargoDetalle } from "@/lib/demo/fuentes"
 import { cargoDetalleSchema } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CARGO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CARGO } from "@/lib/modulos/etiquetas"
 import { fechaCorta, lempiras, periodoCorto } from "@/lib/modulos/formato"
@@ -37,9 +35,8 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
   onOpenChange: (open: boolean) => void
 }) {
   const auth = useAuth()
-  const fuente = React.useMemo(() => fuenteCargoDetalle(), [])
-  const detalle = useModuloJunta({ permiso: "cobros.ver", sub: `/cargos/${cargoId}`, schema: esquemaDetalle, fuente })
-  const ejecutar = useAccionJunta(null)
+  const detalle = useModuloJunta({ permiso: "cobros.ver", sub: `/cargos/${cargoId}`, schema: esquemaDetalle })
+  const ejecutar = useAccionJunta()
   const [anulando, setAnulando] = React.useState(false)
   const [motivo, setMotivo] = React.useState("")
   const [ocupado, setOcupado] = React.useState(false)
@@ -56,7 +53,6 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
     setError(null)
     try {
       await ejecutar({
-        esDemo: detalle.esDemo,
         real: (base) => api(`${base}/cargos/${cargoId}/anulacion`, { method: "POST", body: jsonBody({ motivo: motivo.trim() }) }),
       })
       avisarExito("Cargo anulado")
@@ -76,7 +72,6 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
         <DrawerHeader>
           <DrawerTitle>{cargo ? `Cargo #${cargo.cargoId} · ${ETIQUETA_TIPO_CARGO[cargo.tipo]}` : "Detalle del cargo"}</DrawerTitle>
           <DrawerDescription>{cargo ? `${cargo.conexionCodigo} · ${cargo.abonadoNombre}` : "Consulta del cargo y sus pagos aplicados."}</DrawerDescription>
-          {detalle.esDemo && <div><DemoBadge /></div>}
         </DrawerHeader>
         <div className="flex-1 overflow-y-auto px-4 pb-4">
           <EstadoModulo origen={detalle.origen} error={detalle.error} nombre="el cargo" onReintentar={detalle.reload}>

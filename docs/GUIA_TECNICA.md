@@ -1,6 +1,6 @@
 # Water 7 — Guía técnica del proyecto
 
-Documento de consulta de Backend y operación. Reúne API, seguridad, base de datos, configuración, pruebas, cierre del sprint y propuesta de despliegue. El [README](../README.md) contiene la instalación rápida y el estado resumido. Actualización y evidencias locales: 5 de noviembre de 2026.
+Documento de consulta de Backend y operación. Reúne API, seguridad, base de datos, configuración, pruebas, cierre del sprint y propuesta de despliegue. El [README](../README.md) contiene la instalación rápida y el estado resumido. Actualización de integración Frontend y evidencias locales: 16 de noviembre de 2026.
 
 ## Índice
 
@@ -196,6 +196,32 @@ Alcance completado: programación y administración del calendario. Registrar in
 
 Frontend ofrece edición de datos/configuración desde Mis juntas y accesos Catálogos/Bitácora en el menú según permisos. Los formularios esperan la respuesta de guardado, conservan campos ante errores y ocultan datos del contexto anterior al cambiar junta. La bitácora muestra IDs de usuario reales, filtros, páginas de 25 y exportación de la página visible; no inventa nombres ni roles históricos. El logo sigue disponible mediante API, sin editor de imagen en esta pantalla.
 
+### Reclamos, solicitudes y consultas
+
+Módulo `src/modules/reclamos/`, registrado en `registerOperacion`: rutas JSON con `createGuardedRoute`, foto con plugin binario como Servicio. Usa la tabla DBA `reclamos` sin modificar el esquema. **No desplegar en ningún entorno hasta que el DBA aplique el script 019** (permisos `reclamos.*`, V56 y T36). El catálogo queda en 32 códigos, unión de las cargas 018 y 019.
+
+Todas las rutas son relativas a `API_PREFIX`, bajo `/juntas/:juntaId`, con bearer y autorización por junta:
+
+| Método y ruta | Permiso | Respuesta |
+|---|---|---|
+| `GET /reclamos` | `reclamos.ver` | 200 `{items,total,resumen}` |
+| `GET /reclamos/:registroId` | `reclamos.ver` | 200 detalle |
+| `POST /reclamos` | `reclamos.crear` | 201 detalle |
+| `PATCH /reclamos/:registroId` | `reclamos.crear` | 200 detalle |
+| `POST /reclamos/:registroId/respuesta` | `reclamos.responder` | 200 detalle |
+| `GET /reclamos/:registroId/foto` | `reclamos.ver` | 200 binario o 404 sin foto |
+| `PUT /reclamos/:registroId/foto` | `reclamos.crear` | 200 detalle |
+
+Categorías `reclamo|solicitud|consulta`; tipos `fuga|sin_agua|calidad|cobro|derrame|valvula|distribucion|otro`. Alta estricta `{categoria,tipo,descripcion,conexionId?,datosFormulario?}`: descripción recortada 1–500, conexión de la junta o 404, sin conexión se usa la junta de la ruta. `datosFormulario` es objeto plano de hasta 20 claves con valores texto ≤200, número finito o booleano. Estado inicial abierto; actor y fecha fijados por servidor. PATCH parcial no vacío con esos mismos campos, solo en abierto; `conexionId:null` desvincula y `datosFormulario` reemplaza el objeto completo.
+
+Lista con `categoria,tipo,estado,conexionId,q,desde,hasta,limit,offset`. `q` literal (1–100) en descripción, código y nombre de abonado; `%`, `_` y `\` escapados. Fechas civiles inclusivas de Honduras; rango invertido → 400. Páginas de 25 (máximo 100), offset inicial 0. Total con mismos filtros incluso página vacía; orden fecha DESC e ID DESC. Resumen `{abiertos,enProceso,resueltos,rechazados}` global de la junta, independiente de filtros.
+
+Detalle con `{reclamoId,conexionId,conexionCodigo,abonadoNombre,categoria,tipo,descripcion,estado,fecha,respuesta,fechaRespuesta,respondidoPor,usuarioId,tieneFoto,datosFormulario}`: nulos explícitos e instantes ISO con zona. Nunca incluye la foto. Respuesta `{estado,respuesta?}`: abierto → en_proceso/resuelto/rechazado; en_proceso → resuelto/rechazado; repetir o reabrir finales → 409. Resolver/rechazar exige texto 1–500, fija actor y `now()`; en proceso con texto fija actor sin fecha, sin texto deja respuesta/actor/fecha nulos. Bloqueo `FOR UPDATE` antes de validar transición; edición fuera de abierto → 409.
+
+Foto única, binario crudo JPEG/PNG/WebP hasta 2 MiB, MIME y firma comprobados (415/413/400). PUT solo en abierto/en_proceso, finales → 409. GET con `no-store`, `nosniff` y MIME detectado. Descarga autenticada para generar un Blob en Frontend. Cada cambio y su auditoría (`CREAR_RECLAMO`, `EDITAR_RECLAMO`, `RESPONDER_RECLAMO`, `FOTO_RECLAMO`) comparten transacción; detalle solo con nombres de campos, sin descripción/respuesta completas ni imagen.
+
+Contrato y criterios Frontend: [solicitud de integración](solicitudes/frontend/2026-11-15T14-34-05-contrato-reclamos.md). Pestaña de conexión integrada: categoría y tipo separados, cuatro estados, edición abierta, respuesta y una foto binaria. Un alta persistida cuya foto falla conserva su ID y reintenta solo la foto; 409 conserva el formulario y refresca el estado. B49 resuelta con referencia regenerada por DBA (tipo varchar(500)); alta y edición de distribucion verificadas sin truncar. Aceptación QA pendiente. V62 confirmada por el responsable el 15 de noviembre.
+
 ### Errores y desarrollo de rutas
 
 ```json
@@ -232,7 +258,7 @@ Una cuenta pertenece a una junta mediante `usuarios.junta_id`. Los roles pertene
 | Bitácora de junta | Juntas activas | Con bitacora.ver | Con bitacora.ver |
 | Bitácora global | Sí | No | No |
 
-El catálogo único de [policy.ts](../Backend/src/security/policy.ts) contiene los 29 códigos. La guardia obtiene de BD la unión de permisos de roles activos en cada petición; un rol sin asignaciones concede cero. Solo `superadmin` exacto recibe todo el catálogo por su identidad. Las operaciones exclusivas de superadmin añaden esa comprobación en el servidor.
+El catálogo único de [policy.ts](../Backend/src/security/policy.ts) contiene los 32 códigos (scripts DBA 018 + 019). La guardia obtiene de BD la unión de permisos de roles activos en cada petición; un rol sin asignaciones concede cero. Solo `superadmin` exacto recibe todo el catálogo por su identidad. Las operaciones exclusivas de superadmin añaden esa comprobación en el servidor.
 
 Crear o reasignar usuarios no permite conceder un rol con permisos superiores a los del actor ni delegar la identidad administrativa desde un rol delegado. Reiniciar contraseña, cambiar correo o modificar una cuenta superior también se rechaza; se consideran sus roles inactivos para impedir apropiación al reactivar. El administrador o superadmin exacto conserva las operaciones permitidas por su ámbito y capacidades.
 
@@ -254,7 +280,9 @@ Sin SMTP, development escribe correos `.eml` en `Backend/.local/mail/`; la demo 
 
 Referencia introspectada en Neon development el 5 de noviembre: **31 tablas, 291 columnas de tablas y 14 vistas**; 425 columnas contando vistas. El esquema local vigente está en [generated-development](../Backend/src/db/generated-development/schema.ts), con relaciones, SQL y `catalog-constraints.json`. Sustituye la referencia anterior de 28 tablas; obtener el modelo no significa implementar los módulos de sprints futuros que ya existan en la BD.
 
-Actualización entregada por el responsable el 13 de noviembre: **34 tablas, 43 rutinas y 18 triggers**, con permisos, solicitudes y restricciones nuevas de identidad. La referencia se conserva sin regenerarla; el fixture local completa las diferencias del SQL anterior a partir de los metadatos introspectados y reproduce sus NOT NULL.
+Actualización entregada por el responsable el 15 de noviembre: **35 tablas, 14 vistas, 43 funciones y 18 triggers**, con `usuarios_fotos`, permisos, solicitudes, idempotencia de pagos y restricciones de identidad. El fixture local completa tablas/restricciones desde los metadatos introspectados, toma las vistas vigentes de `schema.ts` y las rutinas/triggers de `development-behavior.sql`. El SQL inicial generado por Drizzle conserva definiciones antiguas de vistas y se usa para su orden de dependencias; no reemplaza las definiciones vigentes. No se editan los archivos de la reintrospección para adaptar pruebas.
+
+Actualización del 16 de noviembre, entregada por el responsable: **37 tablas, 15 vistas, 50 rutinas (48 funciones y 2 procedimientos) y 23 triggers**. Incluye tablas de invitaciones del script 022 aplicado por el DBA en development; su API queda fuera de esta tanda. El SQL inicial vuelve a estar disponible como `0000_tired_richard_fisk.sql`: no se requirió cambiar el lector. Las pruebas de reconstrucción comparan conteos y nombres exactos de tablas/vistas con `schema.ts`, y de rutinas/triggers con `development-behavior.sql`, sin fijar cifras antiguas. B se retomó tras el aviso: sus regresiones pasan junto con seguridad, reconstrucción, finanzas y V56 (61 pruebas, 5 archivos). No se compensan diferencias de las vistas del DBA mediante consultas alternativas en Backend.
 
 `db:pull` se limita a development y no aplica migraciones. El normalizador contrasta FK/índices con `pg_constraint`/`pg_index`, corrige `bytea` y ordena vistas por dependencias. [development-behavior.sql](../Backend/database/reference/development-behavior.sql) conserva funciones, procedimientos, triggers y exclusión de tarifas para reconstruir PostgreSQL local. Solo los fixtures ejecutan estos artefactos.
 
@@ -348,6 +376,14 @@ Para Neon usar `VITE_API_URL=http://localhost:3000` y credenciales DBA. Las cuen
 
 ### Recorrido operativo desde la web
 
+Las pantallas operativas consumen exclusivamente la API: se retiraron `lib/demo`, `DemoBadge`, métricas fijas y escrituras en memoria del navegador. El servidor local PGlite sigue siendo una herramienta de prueba persistente, distinta de ese respaldo retirado. Una ruta realmente ausente muestra «no disponible»; otros errores ofrecen reintento sin simular éxito. Dinero conservado como texto y cálculos de centavos con BigInt; Number solo para coordenadas del gráfico.
+
+Dashboard muestra indicadores actuales, pagos del mes y morosos del servidor. Sin `cobros.ver` no consulta. Morosos e historial de suspensiones usan filtros/paginación del servidor y resumen global; el filtro antiguo por meses está deshabilitado porque no está soportado por el contrato. Finanzas distingue saldo desconocido de cero; Servicio conserva precisión de instantes al editar.
+
+En la conexión, Reclamos permite alta/edición abierta, respuesta y foto según permisos; Talonarios muestra doce cupones del año con recibos, estimados y totales API. Imprimir utiliza el navegador, oculta navegación/acciones y evita cortar cupones. Asistencias y entrega física están retiradas. Caja y el cobro de conexión mantienen UUID y cuerpo ante resultado incierto para recuperar el mismo recibo; un 409 definitivo de negocio permite corregir campos, mientras los conflictos de clave conservan el intento.
+
+Usuarios → Invitaciones conserva el panel existente conectado a la API y su catálogo de roles con recuperación. Los enlaces solo viajan por correo: `/invitacion/:token` acepta públicamente, valida DNI y contraseña y lleva a login sin crear sesión automática. Mi perfil permite previsualizar, guardar y quitar foto; menú y usuarios piden URL firmada bajo demanda y renuevan antes del vencimiento. Sin foto/configuración se muestran iniciales, sin bloquear otros módulos. Pruebas locales usan correo de archivo y almacenamiento en memoria; no acreditan correo ni AWS reales.
+
 1. Ingresar con la cuenta DBA o una cuenta demo del rol adecuado. En Mis juntas, superadmin puede crear juntas y activar/desactivar otras; administrador puede editar datos y configuración de su junta activa. Guardar, recargar y comprobar los valores.
 2. Entrar a la junta y abrir Catálogos desde el menú. Crear/editar sector y calle; elegir un sector es obligatorio. Cambiar estado y recargar para comprobar persistencia.
 3. Crear un tipo con tarifa inicial. En Tarifas, seleccionar el tipo, agregar una vigencia posterior y comprobar que la anterior termina el día previo. Una tarifa futura se muestra como programada.
@@ -403,7 +439,7 @@ El usuario asumió completar también los bloques de Astrid y Miguel. La integra
 | 7 | Validar pantallas en el entorno compartido | Conexión local completada y probada; falta recorrido con cuentas/datos autorizados de Neon y aprobación de QA |
 | 8 | Aprobar y preparar despliegues | Dos entornos, secretos/URLs, presupuesto y ensayo de la versión publicada |
 
-**Decisiones de alcance:** calendario de programación incorporado el 5 de noviembre a solicitud del usuario, conforme al alcance del Sprint 1. La ejecución real de turnos queda para operaciones. Registro desde landing pendiente de decidir invitación o creación de cuenta/junta; el alta actual es administrativa. Abonados y pagos pertenecen a otros sprints. Rate limit compartido se prepara antes de varias réplicas, no como condición de una demo de una instancia por entorno.
+**Decisiones de alcance:** calendario de programación incorporado el 5 de noviembre; la ejecución real de turnos queda para operaciones. Registro supervisado de juntas e invitaciones de usuarios integrados localmente, además del alta administrativa. Abonados, conexiones, cobros, finanzas, servicio y reclamos ya consumen la API. Talonarios físicos, asistencias, asambleas, justificaciones, multas por asamblea y portal del abonado están descartados. Rate limit compartido se prepara antes de varias réplicas.
 
 Registrar cada caso con requisito, entorno, rol/cuenta sintética, precondición, pasos, esperado, obtenido, fecha, SHA, responsable y evidencia sin secretos. «Funcional» exige operaciones integradas, persistencia en el esquema vigente, permisos/auditoría comprobados y aceptación QA reproducible; los tests locales no sustituyen esas comprobaciones.
 
@@ -522,7 +558,19 @@ Abonados (E6 del plan actualizado): el alta exige `dni` textual de 13 dígitos y
 
 Pagos por verificar (E5): `GET /juntas/:juntaId/pagos/por-verificar` acepta `q` (recibo, conexión o referencia, máximo 80), `desde`, `hasta`, `metodo`, `limit` hasta 100 y `offset`. Conserva `items,total` y agrega `resumen:{cantidad,total,depositos:{cantidad,total},transferencias:{cantidad,total}}`; todos los totales monetarios son texto con dos decimales, calculados en SQL sobre el conjunto filtrado completo antes de paginar. La pantalla solicita únicamente la página visible; no recorre el conjunto en el cliente.
 
-Antes de desplegar cada entorno, el DBA debe aplicar la carga 018. El arranque comprueba que `permisos` contiene exactamente los 29 códigos del Backend; una tabla vacía o distinta impide iniciar con el mensaje «catálogo de permisos no cargado: aplique el script 018 del DBA». No existe interruptor de RBAC ni respaldo estático por nombre de rol. Cada petición resuelve la unión de permisos de los roles activos en la junta del recurso; el superadmin exacto conserva el catálogo completo.
+### Reintentos de cobros (V63)
+
+`POST /juntas/:juntaId/pagos` acepta la cabecera opcional `Idempotency-Key` UUID; inválida devuelve 400. Crear una clave con `crypto.randomUUID()` por intento y reutilizarla con el mismo cuerpo ante error de red. Dentro de la transacción autorizada, Backend toma un advisory lock no bloqueante por junta/UUID antes de consultar el pago existente. La misma clave, conexión y total redondeado en SQL devuelve el detalle habitual con **200** y `Idempotent-Replayed: true`, sin invocar la función ni duplicar pago, aplicaciones, movimientos, recibo o auditoría. Otro total/conexión devuelve 409 «La clave de idempotencia ya se usó con otros datos». Bloqueo ocupado o rechazo concurrente de función/índice devuelve 409 «Hay un cobro en curso con esta clave; vuelva a intentar»; conservar la clave al reintentar. Una clave nueva se pasa como parámetro 12 de `fn_registrar_pago` y responde 201. Sin cabecera se conserva el comportamiento anterior; recibo explícito duplicado sigue dando 409. CORS permite `Idempotency-Key` y expone `Idempotent-Replayed` al navegador.
+
+Contrato e integración del cliente: [solicitud de idempotencia](solicitudes/frontend/2026-11-15T21-16-49-idempotencia-cobros.md). Solo PGlite local verificado; la contención entre sesiones reales de PostgreSQL requiere aceptación posterior.
+
+### Talonario virtual del personal (V64)
+
+`GET /juntas/:juntaId/conexiones/:registroId/talonario?anio=AAAA`, con `cobros.ver`, devuelve `{conexion,anio,tarifa,meses,otrosCargos,totales}`. Año opcional 2000–2100, por defecto año de `fn_hoy()`. Doce meses de enero a diciembre con cargo, estado, monto, pagado, saldo y recibos de pagos registrados no rechazados ni anulados. Sin cargo: actual/pasado `sin_emitir`; futuro `estimado` con la cuota vigente hoy (null si falta). Los estimados no generan cargos. Otros cargos (pegue/reconexión/multa) por año de emisión; totales sobre emitidos no anulados, excluyendo estimados. Dinero de SQL `numeric` como texto de dos decimales, fechas civiles sin UTC y nulos explícitos. Conexión inexistente/ajena → 404, junta ajena o sin permiso → 403. Sin auditoría de negocio.
+
+Contrato completo y diseño imprimible para reemplazar «Talonarios» y «Asistencias»: [solicitud de talonario virtual](solicitudes/frontend/2026-11-15T21-16-49-talonario-virtual.md). La impresión o guardado PDF corresponde al navegador; no hay PDF ni escritura en esta ruta.
+
+Antes de desplegar cada entorno, el DBA debe aplicar las cargas 018 y 019. El arranque comprueba que `permisos` contiene los 35 códigos de `knownPermissions`; catálogo vacío o con un código requerido faltante impide iniciar con el mensaje «catálogo de permisos no cargado: aplique el script 018 del DBA». Los códigos adicionales de la base no impiden iniciar y se ignoran al autorizar: no otorgan capacidades. No existe interruptor de RBAC ni respaldo estático por nombre de rol. Cada petición resuelve la unión de permisos de los roles activos en la junta del recurso; el superadmin exacto conserva el catálogo conocido completo (V56, confirmada 2026-11-15).
 
 `GET /permisos` y las lecturas de roles publican el catálogo y asignaciones reales. `POST /roles`, `PUT /roles/:rolId` y `PATCH /roles/:rolId/estado` requieren `roles.crear` o `roles.editar`. `PUT /roles/:rolId/permisos` exige `{permisos: string[]}` y `roles.permisos`; reemplaza el conjunto de manera idempotente y audita códigos añadidos y retirados dentro de la transacción. Solo superadmin o el administrador exacto de esa junta gestionan roles. No se modifica superadmin ni ningún rol propio; no se otorgan permisos que el actor no posee. Los administradores conservan `usuarios.ver`, `usuarios.crear`, `usuarios.editar`, `usuarios.asignar_roles`, `roles.ver`, `roles.crear`, `roles.editar` y `roles.permisos`. Los triggers invalidan las sesiones de titulares afectados; deben iniciar sesión nuevamente.
 
@@ -533,3 +581,25 @@ El registro público conserva sus cuatro campos obligatorios y no solicita DNI. 
 La API ejecuta `sp_purgar_ip_solicitudes` al arrancar y cada 24 horas. `PURGE_IP_DAYS` es un entero entre 0 y 36500, con valor inicial 30. Solo se elimina la IP de solicitudes resueltas cuya resolución supera esa antigüedad; pendientes y recientes conservan su IP. No se solapan ejecuciones, los fallos producen un mensaje genérico y el apagado espera la ejecución activa antes de cerrar la base. El temporizador se inicia exclusivamente en `server.ts`, nunca en `buildApp`; no requiere Cron Job.
 
 Ejecución manual por el operador: `npx tsx scripts/purge-solicitudes-ip.ts` desde Backend, con las variables ya exportadas (`DB_TARGET`, su `DATABASE_URL_*` y opcionalmente `PURGE_IP_DAYS`). El script no carga archivos `.env`, imprime solo el número de IP purgadas y no cambia el catálogo. No se ha ejecutado contra ningún entorno compartido durante esta entrega.
+
+### Invitaciones de usuarios
+
+El script 022 debe aplicarse por el DBA en **cada rama antes de desplegar** el código con los 35 permisos (development confirmado; QA/production pendientes). Nuevos permisos: `invitaciones.ver`, `invitaciones.crear`, `invitaciones.revocar`. V56 falla si falta cualquiera de los conocidos y admite extras sin concederles acceso.
+
+Rutas bajo API_PREFIX: GET/POST `/juntas/:juntaId/invitaciones`, POST `/:registroId/reenvio` y `/:registroId/revocacion`; públicas GET `/invitaciones/:token` y POST `/invitaciones/:token/aceptacion`. Contrato, cuerpos y diferencias con Frontend en [solicitud final](solicitudes/frontend/2026-11-16T01-28-43-contrato-invitaciones.md). Se conserva la alta directa previa. A2 (DNI fijado al invitar y cinco intentos) no se implementa: la persona declara DNI al aceptar.
+
+El token aleatorio de 32 bytes se guarda como SHA-256; solo viaja en el correo posterior al commit. La API no lo publica ni lo registra; las URL de invitación quedan redactadas en logs y en 404. Sin SMTP en desarrollo se escribe un archivo privado en `.local/mail/`; en producción requiere correo configurado y AUTH_FRONTEND_URL HTTPS. Fallo de envío devuelve `correoEnviado:false` sin revertir los datos confirmados. Crear y sus roles, reenvío, revocación y aceptación se auditan en su misma transacción, con correo enmascarado.
+
+Públicas con no-store: GET 20/hora/IP, aceptación 10/hora/IP; enlace inválido, vencido, revocado, usado o junta inactiva devuelve el mismo 404. Reenvío máximo cinco, espera mínima 60 segundos. `sp_purgar_invitaciones(90)` se ejecuta al arrancar y diariamente sin solapamiento, con cierre coordinado; no cambia la purga de IP existente. La prueba F que menciona «cuarta petición» se interpreta según el límite explícito D: la undécima aceptación devuelve 429.
+
+### Foto de perfil privada
+
+Rutas bajo API_PREFIX: PUT/GET/DELETE `/auth/me/foto` para la propia cuenta; GET `/usuarios/:usuarioId/foto` para superadmin o `usuarios.ver` en junta común; DELETE de esa ruta solo superadmin. Sin junta común la consulta devuelve 404; la cuenta consultada puede estar desactivada y conservar su foto. Las sesiones con cambio inicial pendiente no acceden a estas rutas.
+
+PUT binario crudo JPEG/PNG/WebP de 1–2097152 bytes, comprobado por firma; devuelve `{url,expiraEn,actualizadaEn}`. GET devuelve `{url,expiraEn}`, firmado por 300 segundos; DELETE 204. No hay fotos ni URL en listados, auditoría o logs. Pedir nueva URL al mostrar/renovar la imagen; respuestas no-store. [Contrato Frontend completo](solicitudes/frontend/2026-11-16T01-45-50-contrato-foto-perfil.md).
+
+Variables explícitas validadas en `config/env.ts`: `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` (región prevista us-east-2) y `FOTOS_PERFIL_BUCKET` opcional (defecto fotos-perfil). No se usa la cadena de credenciales AWS de la máquina. SDK con forcePathStyle, retryMode standard y maxAttempts 3 (incluye espera ante 503 SlowDown). Variables incompletas: la API arranca y las cinco rutas de foto devuelven 503 ALMACENAMIENTO_NO_CONFIGURADO a una petición autenticada/autorizada; almacenamiento fallido devuelve 502 ALMACENAMIENTO_NO_DISPONIBLE, sin detalles privados.
+
+Orden: autorización, upload con clave usuarios/{id}/{uuid}.ext y firma local, transacción de fila usuarios_fotos más auditoría; si falla, compensación del objeto nuevo; después del commit, borrado del anterior. DELETE confirma fila/auditoría antes de borrar objeto. Error de limpieza posterior no revierte una operación confirmada: aviso técnico genérico, posible huérfano. Se respeta el bucket guardado al firmar/borrar la referencia anterior. Ninguna transacción SQL pretende hacer atómico un servicio remoto.
+
+Despliegue: **script 021 en la rama antes del código** (development/qa confirmados por el plan; production pendiente) y **AWS_* en Render por servicio, con credenciales de su rama**; bucket privado. `.env.example` solo documenta nombres vacíos. No se leyó ni modificó `.env`, ni se ejecutó SQL o almacenamiento remoto en esta tarea. Pruebas con adaptador en memoria; el SDK solo se probó firmando localmente con credenciales ficticias. Falta aceptación de almacenamiento y QA reales.

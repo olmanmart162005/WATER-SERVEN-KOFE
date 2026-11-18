@@ -4,7 +4,7 @@
 - Para (área): Backend
 - Urgencia: media
 - Estado: atendida
-- Resolución: 2026-11-13 — implementado localmente por Backend (sin commit; CI y QA pendientes); falta el consumo en Frontend.
+- Resolución: 2026-11-16T08:24:44-06:00. Backend y consumo Frontend integrados para módulos acordados; catálogos de permisos y contratos actuales, sin fallback de navegador. Ver reporte de integración del 16 de noviembre. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 > Documento base. Las solicitudes `contratos-cobros`, `contratos-finanzas`, `contratos-tarifa-por-conexion` y `contratos-servicio` (mismo día) lo referencian. Todo es **borrador v1**: Frontend ajusta o anexa campos al construir cada pantalla y lo deja anotado aquí o en la solicitud correspondiente.
 

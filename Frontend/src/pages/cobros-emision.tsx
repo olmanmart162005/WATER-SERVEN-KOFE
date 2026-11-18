@@ -4,7 +4,6 @@ import { CalendarPlusIcon, CircleAlertIcon, FilesIcon, ReceiptTextIcon, ZapIcon 
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { AnticiposDrawer, ConfirmarEmisionDrawer } from "@/components/cobros/emision-drawers"
 import { useAuth } from "@/components/auth-provider"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
-import { fuentePrevia } from "@/lib/demo/fuentes"
 import { previaRespuestaSchema } from "@/lib/modulos/contratos"
 import { lempiras, periodoCorto, periodosCercanos } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
@@ -39,7 +37,6 @@ export default function CobrosEmisionPage() {
     sub: "/mensualidades/previa",
     consulta: { periodo, q: texto || undefined, validacion: validacion === "todas" ? undefined : validacion, limit: porPagina, offset: pagina * porPagina },
     schema: previaRespuestaSchema,
-    fuente: fuentePrevia,
   })
   const datos = previa.data
   const puedeEmitir = auth.can("cobros.editar")
@@ -51,7 +48,6 @@ export default function CobrosEmisionPage() {
           Genera la mensualidad de un período para todas las conexiones activas. Antes de emitir se muestra qué se generará y qué se omite.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {previa.esDemo && <DemoBadge />}
           {puedeEmitir && (
             <Button variant="outline" onClick={() => setAnticipos((a) => ({ clave: a.clave + 1, abierto: true }))}>
               <CalendarPlusIcon /> Cargos anticipados
@@ -134,12 +130,12 @@ export default function CobrosEmisionPage() {
             </div>
             {!puedeEmitir && <p className="text-sm text-muted-foreground">Tu cuenta puede consultar la emisión, pero no generarla.</p>}
 
-            <ConfirmarEmisionDrawer open={confirmando} onOpenChange={setConfirmando} resumen={datos.resumen} esDemo={previa.esDemo} />
+            <ConfirmarEmisionDrawer open={confirmando} onOpenChange={setConfirmando} resumen={datos.resumen} />
           </>
         )}
       </EstadoModulo>
 
-      <AnticiposDrawer key={anticipos.clave} open={anticipos.abierto} onOpenChange={(abierto) => setAnticipos((a) => ({ ...a, abierto }))} esDemo={previa.esDemo} />
+      <AnticiposDrawer key={anticipos.clave} open={anticipos.abierto} onOpenChange={(abierto) => setAnticipos((a) => ({ ...a, abierto }))} />
     </div>
   )
 }

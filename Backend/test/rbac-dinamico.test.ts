@@ -4,7 +4,7 @@ import { inspectSecuritySchema } from '../src/security/schema-readiness.js';
 let f: Fixture;
 beforeAll(async () => { f=await startFixture(); });
 afterAll(async () => { await f.close(); });
-beforeEach(async () => { await f.reset(); });
+beforeEach(async () => { await f.db.exec("DELETE FROM roles_permisos WHERE permiso_id IN (SELECT permiso_id FROM permisos WHERE codigo='extra.ver'); DELETE FROM permisos WHERE codigo='extra.ver'"); await f.reset(); });
 const put=(token: string,id: number,permisos: string[]) => f.app.inject({method:'PUT',url:`/roles/${id}/permisos`,headers:{authorization:`Bearer ${token}`},payload:{permisos}});
 it('resuelve unión real, sin privilegios por nombre, y revoca acceso inmediatamente', async () => {
   await f.db.exec("INSERT INTO roles(junta_id,codigo,nombre) VALUES(1,'lector','Lector'); INSERT INTO roles_permisos SELECT rol_id,permiso_id FROM roles,permisos WHERE roles.codigo='lector' AND permisos.codigo='usuarios.ver'");
@@ -27,6 +27,14 @@ it('admin crea y configura un rol; PUT idempotente audita solo diferencias', asy
   expect((await f.req('GET','/juntas/1/roles',token)).json().find((r:{id:number}) => r.id===role).permissions).toEqual(['usuarios.ver']);
   const audits=await f.db.query<{detalle:unknown}>("SELECT detalle FROM bitacora WHERE accion='ASIGNAR_PERMISOS_ROL'");
   expect(audits.rows).toHaveLength(1);
+});
+it('el cuerpo admite el catálogo completo: superadmin guarda el rol admin con todos los códigos menos uno', async () => {
+  const root=await f.token('demo.root');
+  const admin=(await f.req('GET','/juntas/1/roles',root)).json().find((r:{code:string}) => r.code==='admin_j1');
+  const sin=(admin.permissions as string[]).filter(code => code!=='finanzas.ver');
+  expect(sin.length).toBeGreaterThan(29);
+  expect((await put(root,admin.id,sin)).statusCode).toBe(200);
+  expect((await put(root,admin.id,[...sin,'finanzas.ver'])).statusCode).toBe(200);
 });
 it('rechaza rol propio, superadmin, otra junta, mínimos, códigos inexistentes y escalada', async () => {
   const admin=await f.token(),root=await f.token('demo.root'),other=await f.token('demo.tesorero');
@@ -88,18 +96,28 @@ it('no escala reiniciando contraseña o cambiando correo de una cuenta superior'
   await f.req('POST','/juntas/1/usuarios',fullDelegate,{dni:'0801199900888',username:'identidad_admin',email:'identidad@example.test',firstName:'Prueba',lastName:'Identidad',password:'Temporal.Escala.2026!',roleIds:[2]},403);
   await f.req('POST','/juntas/1/usuarios/2/reset-password',fullDelegate,{password:'Elegida.Atacante.2026!'},403);
 });
-it('arranque exige catálogo exacto y no acepta tabla vacía', async () => {
+it('V56: arranque admite códigos extra que no otorgan permisos', async () => {
   await f.db.exec("INSERT INTO permisos(codigo) VALUES('extra.ver')");
-  await expect(inspectSecuritySchema(f.db)).rejects.toThrow('catálogo de permisos no cargado');
+  expect((await inspectSecuritySchema(f.db)).ready).toBe(true);
+  await f.db.exec("INSERT INTO roles_permisos SELECT 3,permiso_id FROM permisos WHERE codigo='extra.ver'");
+  const token=await f.token('demo.tesorero');
+  expect((await f.req('GET','/auth/me',token)).json().juntas[0].permissions).toEqual([]);
+  await f.req('GET','/juntas/1/pagos',token,undefined,403);
+});
+it('V56: arranque rechaza catálogo vacío', async () => {
   await f.db.exec('DELETE FROM roles_permisos; DELETE FROM permisos');
   await expect(inspectSecuritySchema(f.db)).rejects.toThrow('catálogo de permisos no cargado: aplique el script 018 del DBA');
+});
+it('V56: arranque rechaza un código faltante incluso con uno extra', async () => {
+  await f.db.exec("DELETE FROM roles_permisos WHERE permiso_id=(SELECT permiso_id FROM permisos WHERE codigo='cobros.ver'); DELETE FROM permisos WHERE codigo='cobros.ver'; INSERT INTO permisos(codigo) VALUES('extra.ver')");
+  await expect(inspectSecuritySchema(f.db)).rejects.toThrow('catálogo de permisos no cargado');
 });
 it('creación administrativa de junta genera plantilla con cinco roles y permisos solo para admin', async () => {
   const root=await f.token('demo.root');
   const junta=(await f.req('POST','/juntas',root,{nombre:'Nueva plantilla'},201)).json().id;
   const roles=await f.db.query<{codigo:string;n:number}>("SELECT r.codigo,count(rp.permiso_id)::int AS n FROM roles r LEFT JOIN roles_permisos rp USING(rol_id) WHERE r.junta_id=$1 GROUP BY r.rol_id ORDER BY r.codigo",[junta]);
   expect(roles.rows).toHaveLength(5);
-  expect(roles.rows.find(r => r.codigo===`admin_j${junta}`)?.n).toBe(29);
+  expect(roles.rows.find(r => r.codigo===`admin_j${junta}`)?.n).toBe(35);
   expect(roles.rows.filter(r => r.codigo!==`admin_j${junta}`).every(r => r.n===0)).toBe(true);
 });
 it('dos PUT concurrentes reemplazan conjuntos completos, nunca mezclan permisos', async () => {

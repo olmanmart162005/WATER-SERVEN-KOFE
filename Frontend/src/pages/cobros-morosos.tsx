@@ -4,7 +4,6 @@ import { ClockAlertIcon, HandCoinsIcon, PauseCircleIcon, PlugZapIcon, RotateCcwI
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { ReconectarDrawer, SuspenderDrawer } from "@/components/cobros/suspension-drawers"
 import { useAuth } from "@/components/auth-provider"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModuloJunta } from "@/hooks/use-modulo"
-import { fuenteMorosos, fuenteSuspensiones } from "@/lib/demo/fuentes"
+import { useDebounced } from "@/hooks/use-debounced"
+import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { morososRespuestaSchema, suspensionesRespuestaSchema, type Moroso } from "@/lib/modulos/contratos"
 import { centavosATexto, fechaCorta, lempiras, periodoCorto, sumarDinero } from "@/lib/modulos/formato"
 
@@ -26,37 +26,32 @@ type Accion = Pedido & { clave: number }
 
 export default function CobrosMorososPage() {
   const auth = useAuth()
-  const morosos = useModuloJunta({
-    permiso: "cobros.ver", sub: "/morosos", consulta: { limit: 500 }, schema: morososRespuestaSchema, fuente: fuenteMorosos,
-  })
-  const suspensiones = useModuloJunta({
-    permiso: "cobros.ver", sub: "/suspensiones", consulta: { limit: 100 }, schema: suspensionesRespuestaSchema, fuente: fuenteSuspensiones,
-  })
   const [busqueda, setBusqueda] = React.useState("")
   const [sector, setSector] = React.useState("todos")
-  const [meses, setMeses] = React.useState("todos")
   const [soloCandidatas, setSoloCandidatas] = React.useState(false)
   const [porPagina, setPorPagina] = React.useState(8)
   const [pagina, setPagina] = React.useState(0)
+  const [paginaSuspensiones, setPaginaSuspensiones] = React.useState(0)
+  const [porPaginaSuspensiones, setPorPaginaSuspensiones] = React.useState(8)
   const [accion, setAccion] = React.useState<Accion | null>(null)
   const [abierta, setAbierta] = React.useState(false)
   const puedeSuspender = auth.can("cobros.suspender")
+  const opciones = useOpcionesCatalogo()
+  const texto = useDebounced(busqueda.trim(), 300)
+  const morosos = useModuloJunta({
+    permiso: "cobros.ver", sub: "/morosos", schema: morososRespuestaSchema,
+    consulta: { q: texto || undefined, sectorId: sector === "todos" ? undefined : sector, candidataSuspension: soloCandidatas || undefined, limit: porPagina, offset: pagina * porPagina },
+  })
+  const suspensiones = useModuloJunta({
+    permiso: "cobros.ver", sub: "/suspensiones", schema: suspensionesRespuestaSchema,
+    consulta: { limit: porPaginaSuspensiones, offset: paginaSuspensiones * porPaginaSuspensiones },
+  })
 
   const items = React.useMemo(() => morosos.data?.items ?? [], [morosos.data])
-  const sectores = React.useMemo(() => [...new Set(items.map((m) => m.sector))].sort(), [items])
-  const filtrados = React.useMemo(() => {
-    const q = busqueda.trim().toLowerCase()
-    return items
-      .filter((m) => !q || `${m.codigo} ${m.nombreCompleto}`.toLowerCase().includes(q))
-      .filter((m) => sector === "todos" || m.sector === sector)
-      .filter((m) => meses === "todos" || m.mesesAdeudados >= Number(meses))
-      .filter((m) => !soloCandidatas || m.candidataSuspension)
-  }, [items, busqueda, sector, meses, soloCandidatas])
-  const visibles = filtrados.slice(pagina * porPagina, (pagina + 1) * porPagina)
-  const filtrosActivos = busqueda !== "" || sector !== "todos" || meses !== "todos" || soloCandidatas
-  const limpiar = () => { setBusqueda(""); setSector("todos"); setMeses("todos"); setSoloCandidatas(false); setPagina(0) }
+  const visibles = items
+  const filtrosActivos = busqueda !== "" || sector !== "todos" || soloCandidatas
+  const limpiar = () => { setBusqueda(""); setSector("todos"); setSoloCandidatas(false); setPagina(0) }
   const abrir = (siguiente: Pedido) => { setAccion((a) => ({ ...siguiente, clave: (a?.clave ?? 0) + 1 })); setAbierta(true) }
-  const esDemo = morosos.esDemo || suspensiones.esDemo
 
   return (
     <div className="flex flex-col gap-4 px-4 lg:px-6">
@@ -64,7 +59,6 @@ export default function CobrosMorososPage() {
         <p className="max-w-3xl text-muted-foreground">
           Control de la mora acumulada y de las suspensiones del servicio según el límite de meses adeudados de la junta.
         </p>
-        {esDemo && <DemoBadge />}
       </div>
 
       <Tabs defaultValue="morosos" className="gap-4">
@@ -83,11 +77,11 @@ export default function CobrosMorososPage() {
                   <Indicador
                     titulo="Candidatas a suspensión" valor={String(morosos.data.resumen.candidatas)} alerta={morosos.data.resumen.candidatas > 0}
                     detalle={`Alcanzan el umbral de ${items[0]?.umbralMeses ?? "—"} meses`} icono={PauseCircleIcon}
-                  />
+                 />
                   <Indicador
-                    titulo="En mensualidades" valor={lempiras(centavosATexto(sumarDinero(items.map((m) => m.deudaMensualidades))))}
-                    detalle={`Otros rubros: ${lempiras(centavosATexto(sumarDinero(items.map((m) => m.deudaOtros))))}`} icono={ClockAlertIcon}
-                  />
+                    titulo="Mensualidades en esta página" valor={lempiras(centavosATexto(sumarDinero(items.map((m) => m.deudaMensualidades))))}
+                    detalle={`Otros rubros en esta página: ${lempiras(centavosATexto(sumarDinero(items.map((m) => m.deudaOtros))))}`} icono={ClockAlertIcon}
+                 />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filtros de morosos">
@@ -96,14 +90,13 @@ export default function CobrosMorososPage() {
                     <SelectTrigger aria-label="Sector"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todos">Todos los sectores</SelectItem>
-                      {sectores.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                      {opciones.sectores.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.nombre}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select value={meses} onValueChange={(v) => { setMeses(v); setPagina(0) }}>
-                    <SelectTrigger aria-label="Meses adeudados"><SelectValue /></SelectTrigger>
+                  <Select value="todos" disabled>
+                    <SelectTrigger aria-label="Meses adeudados" title="El servidor todavía no permite filtrar por meses adeudados"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todos">Cualquier mora</SelectItem>
-                      {["1", "2", "3", "4"].map((n) => <SelectItem key={n} value={n}>{n} o más meses</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <div className="flex items-center gap-2">
@@ -162,7 +155,7 @@ export default function CobrosMorososPage() {
                       </TableBody>
                     </Table>
                   </div>
-                  <PiePaginacion total={filtrados.length} pagina={pagina} porPagina={porPagina} nombre="conexiones" onPagina={setPagina} onPorPagina={setPorPagina} />
+                  <PiePaginacion total={morosos.data.total} pagina={pagina} porPagina={porPagina} nombre="conexiones" onPagina={setPagina} onPorPagina={setPorPagina} />
                 </Card>
               </>
             )}
@@ -200,15 +193,16 @@ export default function CobrosMorososPage() {
                     ))}
                   </TableBody>
                 </Table>
+                <PiePaginacion total={suspensiones.data.total} pagina={paginaSuspensiones} porPagina={porPaginaSuspensiones} nombre="suspensiones" onPagina={setPaginaSuspensiones} onPorPagina={setPorPaginaSuspensiones} />
               </Card>
             )}
           </EstadoModulo>
         </TabsContent>
       </Tabs>
 
-      {accion?.tipo === "suspender" && <SuspenderDrawer key={accion.clave} open={abierta} onOpenChange={setAbierta} moroso={accion.moroso} esDemo={esDemo} />}
+      {accion?.tipo === "suspender" && <SuspenderDrawer key={accion.clave} open={abierta} onOpenChange={setAbierta} moroso={accion.moroso} />}
       {accion?.tipo === "reconectar" && (
-        <ReconectarDrawer key={accion.clave} open={abierta} onOpenChange={setAbierta} esDemo={esDemo} conexion={{ conexionId: accion.conexionId, codigo: accion.codigo, nombre: accion.nombre }} />
+        <ReconectarDrawer key={accion.clave} open={abierta} onOpenChange={setAbierta}  conexion={{ conexionId: accion.conexionId, codigo: accion.codigo, nombre: accion.nombre }} />
       )}
     </div>
   )

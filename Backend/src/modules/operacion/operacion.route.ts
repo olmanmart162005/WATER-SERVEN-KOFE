@@ -1,4 +1,7 @@
+import { reclamosRoutes } from '../reclamos/reclamos.routes.js';
+import { registerReclamosFotoRoutes } from '../reclamos/foto.routes.js';
 import { pagosRoutes } from './pagos.routes.js';
+import { talonarioRoutes } from './talonario.routes.js';
 import { emisionPreviaRoutes } from './emision-previa.routes.js';
 import { cajaConexionesRoutes } from './caja-conexiones.routes.js';
 import { tarifaConexionRoutes } from './tarifa-conexion.routes.js';
@@ -23,11 +26,14 @@ const empty = z.strictObject({});
 const juntaParams = z.strictObject({ juntaId: resourceId });
 const recordParams = z.strictObject({ juntaId: resourceId, registroId: resourceId });
 
-export type RouteContext = { juntaId: number; registroId: number | undefined; tx: SecurityTx; actor: User };
+export type RouteContext = { juntaId: number; registroId: number | undefined; tx: SecurityTx; actor: User;
+  idempotencyKey: string | undefined; markIdempotentReplay: () => void };
 export type AuditSpec = { action: string; table: string; idKey?: string };
 export type RouteOptions<B, Q> = {
   method: HTTPMethods; url: string; permission: string; tag: string; summary: string;
   body?: z.ZodType<B>; query?: z.ZodType<Q>; response: z.ZodType; status?: 200 | 201 | 204; audit?: AuditSpec;
+  idempotency?: boolean;
+  afterCommit?: (value: unknown) => Promise<unknown>;
   work: (context: RouteContext, body: B, query: Q) => Promise<unknown>;
 };
 export type GuardedRoute = <B = undefined, Q = undefined>(options: RouteOptions<B, Q>) => void;
@@ -46,7 +52,8 @@ export function createGuardedRoute(api: FastifyInstance, service: SecurityServic
       method: options.method, url: options.url,
       schema: { tags: [options.tag], summary: options.summary, security: [{ bearerAuth: [] }], params,
         querystring: options.query ?? empty, ...(options.body ? { body: options.body } : {}),
-        response: { [status]: options.response, ...errors } },
+        ...(options.idempotency ? { headers: z.object({ 'idempotency-key': z.uuid().optional() }) } : {}),
+        response: { [status]: options.response, ...(options.idempotency ? { 200: options.response } : {}), ...errors } },
       handler: async (request, reply) => {
         const header = request.headers.authorization;
         if (!header || !/^Bearer [^\s]+$/.test(header)) throw new AppError('UNAUTHORIZED', 'Se requiere un token de acceso');
@@ -54,9 +61,12 @@ export function createGuardedRoute(api: FastifyInstance, service: SecurityServic
         const path = parsed(params, request.params) as { juntaId: number; registroId?: number };
         const body = (options.body ? parsed(options.body, request.body) : request.body === undefined ? undefined : parsed(empty, request.body)) as B;
         const query = (options.query ? parsed(options.query, request.query) : parsed(empty, request.query)) as Q;
+        const idempotencyKey = options.idempotency ? parsed(z.uuid().optional(), request.headers['idempotency-key']) : undefined;
+        let replayed = false;
         const result = await service.withActor(identity, async (tx, actor) => {
           await tx.authorize(actor, path.juntaId, options.permission);
-          const value = await options.work({ juntaId: path.juntaId, registroId: path.registroId, tx, actor }, body, query);
+          const value = await options.work({ juntaId: path.juntaId, registroId: path.registroId, tx, actor,
+            idempotencyKey, markIdempotentReplay: () => { replayed = true; } }, body, query);
           if (options.audit) {
             const record = value as Record<string, unknown> | null | undefined;
             const raw = options.audit.idKey ? Number(record?.[options.audit.idKey]) : (path.registroId ?? Number.NaN);
@@ -65,7 +75,9 @@ export function createGuardedRoute(api: FastifyInstance, service: SecurityServic
           }
           return value;
         });
-        return status === 204 ? reply.code(204).send() : reply.code(status).send(result);
+        const response = options.afterCommit ? await options.afterCommit(result) : result;
+        if (options.idempotency && replayed) return reply.header('Idempotent-Replayed', 'true').code(200).send(response);
+        return status === 204 ? reply.code(204).send() : reply.code(status).send(response);
       },
     });
   };
@@ -79,6 +91,7 @@ export async function registerOperacion(app: FastifyInstance, service: SecurityS
     conexionesRoutes(route);
     cargosRoutes(route);
     pagosRoutes(route);
+    talonarioRoutes(route);
     emisionPreviaRoutes(route);
     cajaConexionesRoutes(route);
     tarifaConexionRoutes(route);
@@ -86,5 +99,7 @@ export async function registerOperacion(app: FastifyInstance, service: SecurityS
     servicioRoutes(route);
     await registerFotoRoutes(api, service);
     dashboardRoutes(route);
+    reclamosRoutes(route);
+    await registerReclamosFotoRoutes(api, service);
   });
 }

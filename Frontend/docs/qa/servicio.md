@@ -1,8 +1,9 @@
+<!-- Actualización 2026-11-16: integración API. Códigos/importes de ejemplos requieren preparación local; no existe demostración en memoria ni reinicio por F5. -->
 # Módulo Servicio · Interrupciones y Mantenimientos
 
 Registra lo que afecta el servicio de agua: **cortes por calle** (Interrupciones) y **trabajos sobre la red** (Mantenimientos).
 
-> Los datos corresponden a la demostración del **12-nov-2026**; las fechas de ejemplo son **relativas a hoy** (ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha)).
+> Los datos describen escenarios locales de prueba del **12-nov-2026**; las fechas de ejemplo son **relativas a hoy** (ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha)).
 
 ## Mapa de pantallas
 
@@ -35,7 +36,7 @@ El **Calendario de turnos** **ya existía** y no se modificó: sigue en el menú
 - Las horas se muestran y se capturan en la **hora de Honduras (UTC−6)**.
 - No se borra nada: la tabla no tiene estado de anulación (pendiente de decisión del DBA).
 
-### Datos de demostración
+### Escenario local a preparar
 4 registros (fechas relativas a hoy): una **programada** futura (Calle El Mirador, sin avisar), una finalizada hace 2 días (Calle Principal, avisada), una **imprevista** finalizada (Calle Los Pinos, sin avisar) y una programada finalizada hace 20 días.
 Indicadores: **En curso 0 · Programadas 1 · Sin avisar 1**.
 
@@ -69,7 +70,7 @@ Indicadores: **En curso 0 · Programadas 1 · Sin avisar 1**.
 - Registrar un mantenimiento **no crea** el gasto: para reflejar el costo en el libro se registra el **gasto en Finanzas** (el mantenimiento puede quedar enlazado a ese gasto y editarlo conserva el enlace).
 - **Versión 1:** todavía no se sube una foto desde la pantalla (se muestra «Con foto» si el registro la tiene).
 
-### Datos de demostración
+### Escenario local a preparar
 5 registros: **1** pendiente, **1** en proceso, **2** resueltos (limpieza del tanque L 450.00 y reparación de fuga L 320.00), **1** cancelado.
 Indicadores: **Pendientes 1 · En proceso 1 · Resueltos 2 · Costo total L 770.00**.
 

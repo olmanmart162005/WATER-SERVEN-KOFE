@@ -37,6 +37,11 @@ const envSchema = z.object({
   API_PREFIX: z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/, 'Debe estar vacío o ser una ruta sin espacios ni barra final').optional(),
   FRONTEND_DIST: emptyAsUnset(z.string().min(1).optional()),
   TRUST_PROXY: emptyAsUnset(z.enum(['true','false']).optional()),
+  AWS_ENDPOINT_URL_S3: emptyAsUnset(z.url().optional()),
+  AWS_ACCESS_KEY_ID: emptyAsUnset(z.string().min(1).optional()),
+  AWS_SECRET_ACCESS_KEY: emptyAsUnset(z.string().min(1).optional()),
+  AWS_REGION: emptyAsUnset(z.string().min(1).optional()),
+  FOTOS_PERFIL_BUCKET: emptyAsUnset(z.string().min(3).max(63).default('fotos-perfil')),
 });
 
 export type AppConfig = {
@@ -49,7 +54,9 @@ export type AppConfig = {
   apiPrefix?: string;
   frontendDist?: string;
   trustProxy?: boolean;
+  fotosPerfil?: FotosPerfilConfig;
 };
+export type FotosPerfilConfig = { endpoint:string;accessKeyId:string;secretAccessKey:string;region:string;bucket:string };
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
   const result = envSchema.safeParse(env);
@@ -72,5 +79,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     ...(API_PREFIX ? { apiPrefix: API_PREFIX } : {}),
     ...(FRONTEND_DIST ? { frontendDist: FRONTEND_DIST } : {}),
     ...(TRUST_PROXY !== undefined ? { trustProxy: TRUST_PROXY === 'true' } : {}),
+    ...(result.data.AWS_ENDPOINT_URL_S3 && result.data.AWS_ACCESS_KEY_ID && result.data.AWS_SECRET_ACCESS_KEY && result.data.AWS_REGION ? {
+      fotosPerfil:{endpoint:result.data.AWS_ENDPOINT_URL_S3,accessKeyId:result.data.AWS_ACCESS_KEY_ID,secretAccessKey:result.data.AWS_SECRET_ACCESS_KEY,
+        region:result.data.AWS_REGION,bucket:result.data.FOTOS_PERFIL_BUCKET},
+    } : {}),
   };
 }

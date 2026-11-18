@@ -4,7 +4,7 @@
 - Para (área): Backend
 - Urgencia: media
 - Estado: atendida
-- Resolución: 2026-11-13 — implementado localmente por Backend salvo `GET /morosos` y `GET /suspensiones`, apartados al Sprint 3 (otro integrante, rama `feature/suspensiones-reconexiones`); sin commit; CI y QA pendientes.
+- Resolución: 2026-11-16T08:24:44-06:00. Cobros completo integrado, incluidos morosos y suspensiones antes diferidos. Filtros/paginación/resumen API, mutaciones y UUID idempotente verificados; filtro visual de meses deshabilitado porque no existe en contrato. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 > Borrador v1. Convenciones, tipos y permisos: `2026-11-12T05-53-30-convenciones-y-permisos-modulos-figma.md`. Todas las rutas cuelgan de `/juntas/:juntaId`.
 

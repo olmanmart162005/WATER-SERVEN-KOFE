@@ -405,6 +405,82 @@
       ]
     },
     {
+      "name": "invitaciones_creada_por_fkey",
+      "table_name": "invitaciones",
+      "target": "usuarios",
+      "definition": "FOREIGN KEY (creada_por) REFERENCES usuarios(usuario_id)",
+      "columns_from": [
+        "creada_por"
+      ],
+      "columns_to": [
+        "usuario_id"
+      ]
+    },
+    {
+      "name": "invitaciones_junta_id_fkey",
+      "table_name": "invitaciones",
+      "target": "juntas",
+      "definition": "FOREIGN KEY (junta_id) REFERENCES juntas(junta_id)",
+      "columns_from": [
+        "junta_id"
+      ],
+      "columns_to": [
+        "junta_id"
+      ]
+    },
+    {
+      "name": "invitaciones_revocada_por_fkey",
+      "table_name": "invitaciones",
+      "target": "usuarios",
+      "definition": "FOREIGN KEY (revocada_por) REFERENCES usuarios(usuario_id)",
+      "columns_from": [
+        "revocada_por"
+      ],
+      "columns_to": [
+        "usuario_id"
+      ]
+    },
+    {
+      "name": "invitaciones_usuario_id_fkey",
+      "table_name": "invitaciones",
+      "target": "usuarios",
+      "definition": "FOREIGN KEY (usuario_id) REFERENCES usuarios(usuario_id)",
+      "columns_from": [
+        "usuario_id"
+      ],
+      "columns_to": [
+        "usuario_id"
+      ]
+    },
+    {
+      "name": "fk_invitaciones_roles_invitacion",
+      "table_name": "invitaciones_roles",
+      "target": "invitaciones",
+      "definition": "FOREIGN KEY (invitacion_id, junta_id) REFERENCES invitaciones(invitacion_id, junta_id) ON DELETE CASCADE",
+      "columns_from": [
+        "invitacion_id",
+        "junta_id"
+      ],
+      "columns_to": [
+        "invitacion_id",
+        "junta_id"
+      ]
+    },
+    {
+      "name": "fk_invitaciones_roles_rol",
+      "table_name": "invitaciones_roles",
+      "target": "roles",
+      "definition": "FOREIGN KEY (rol_id, junta_id) REFERENCES roles(rol_id, junta_id)",
+      "columns_from": [
+        "rol_id",
+        "junta_id"
+      ],
+      "columns_to": [
+        "rol_id",
+        "junta_id"
+      ]
+    },
+    {
       "name": "fk_mantenimiento_sector",
       "table_name": "mantenimientos",
       "target": "sectores",
@@ -872,6 +948,18 @@
       ],
       "columns_to": [
         "junta_id"
+      ]
+    },
+    {
+      "name": "usuarios_fotos_usuario_id_fkey",
+      "table_name": "usuarios_fotos",
+      "target": "usuarios",
+      "definition": "FOREIGN KEY (usuario_id) REFERENCES usuarios(usuario_id) ON DELETE CASCADE",
+      "columns_from": [
+        "usuario_id"
+      ],
+      "columns_to": [
+        "usuario_id"
       ]
     },
     {
@@ -1653,6 +1741,122 @@
       ]
     },
     {
+      "name": "ix_invitaciones_creada_por",
+      "table_name": "invitaciones",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_invitaciones_creada_por ON public.invitaciones USING btree (creada_por)",
+      "predicate": null,
+      "expressions": [
+        "creada_por"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "creada_por",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ix_invitaciones_expira_pendientes",
+      "table_name": "invitaciones",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_invitaciones_expira_pendientes ON public.invitaciones USING btree (expira_en) WHERE ((estado)::text = 'pendiente'::text)",
+      "predicate": "((estado)::text = 'pendiente'::text)",
+      "expressions": [
+        "expira_en"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "timestamptz_ops",
+          "expression": "expira_en",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ix_invitaciones_junta_estado",
+      "table_name": "invitaciones",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_invitaciones_junta_estado ON public.invitaciones USING btree (junta_id, estado)",
+      "predicate": null,
+      "expressions": [
+        "junta_id",
+        "estado"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "junta_id",
+          "isExpression": false
+        },
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "text_ops",
+          "expression": "estado",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ix_invitaciones_roles_rol",
+      "table_name": "invitaciones_roles",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_invitaciones_roles_rol ON public.invitaciones_roles USING btree (rol_id, junta_id)",
+      "predicate": null,
+      "expressions": [
+        "rol_id",
+        "junta_id"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "rol_id",
+          "isExpression": false
+        },
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "junta_id",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ix_invitaciones_usuario_id",
+      "table_name": "invitaciones",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_invitaciones_usuario_id ON public.invitaciones USING btree (usuario_id) WHERE (usuario_id IS NOT NULL)",
+      "predicate": "(usuario_id IS NOT NULL)",
+      "expressions": [
+        "usuario_id"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "usuario_id",
+          "isExpression": false
+        }
+      ]
+    },
+    {
       "name": "ix_mantenimientos_junta",
       "table_name": "mantenimientos",
       "is_unique": false,
@@ -2289,6 +2493,34 @@
       ]
     },
     {
+      "name": "uq_invitaciones_pendiente_junta_correo",
+      "table_name": "invitaciones",
+      "is_unique": true,
+      "method": "btree",
+      "definition": "CREATE UNIQUE INDEX uq_invitaciones_pendiente_junta_correo ON public.invitaciones USING btree (junta_id, correo) WHERE ((estado)::text = 'pendiente'::text)",
+      "predicate": "((estado)::text = 'pendiente'::text)",
+      "expressions": [
+        "junta_id",
+        "correo"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "junta_id",
+          "isExpression": false
+        },
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "text_ops",
+          "expression": "correo",
+          "isExpression": false
+        }
+      ]
+    },
+    {
       "name": "ux_cargo_mensualidad",
       "table_name": "cargos",
       "is_unique": true,
@@ -2416,6 +2648,34 @@
           "nulls": "last",
           "opclass": "int4_ops",
           "expression": "categoria_id",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ux_pagos_junta_clave_idempotencia",
+      "table_name": "pagos",
+      "is_unique": true,
+      "method": "btree",
+      "definition": "CREATE UNIQUE INDEX ux_pagos_junta_clave_idempotencia ON public.pagos USING btree (junta_id, clave_idempotencia) WHERE (clave_idempotencia IS NOT NULL)",
+      "predicate": "(clave_idempotencia IS NOT NULL)",
+      "expressions": [
+        "junta_id",
+        "clave_idempotencia"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "junta_id",
+          "isExpression": false
+        },
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "uuid_ops",
+          "expression": "clave_idempotencia",
           "isExpression": false
         }
       ]

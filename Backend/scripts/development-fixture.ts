@@ -1,18 +1,20 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import type { SqlConnection } from '../src/security/repository.js';
-import { restoreDevelopmentMetadata } from './restore-development-metadata.js';
+import { restoreDevelopmentMetadata, restoreDevelopmentViews } from './restore-development-metadata.js';
 import { knownPermissions } from '../src/security/policy.js';
 export interface DevelopmentDatabase extends SqlConnection {
   exec(text: string): Promise<unknown>;
 }
 // Reconstrucción de fixtures locales; el adaptador controla el destino desechable.
 export async function initializeDevelopmentFixture(db: DevelopmentDatabase) {
-  const raw = await readFile(new URL('../src/db/generated-development/0000_tired_richard_fisk.sql', import.meta.url), 'utf8');
+  const referenceDirectory = new URL('../src/db/generated-development/', import.meta.url);
+  const snapshots = (await readdir(referenceDirectory)).filter(name => name.endsWith('.sql'));
+  if (snapshots.length !== 1) throw new Error('La referencia DBA local debe contener un único snapshot SQL');
+  const raw = await readFile(new URL(snapshots[0]!, referenceDirectory), 'utf8');
   const start = raw.indexOf('/*'), end = raw.lastIndexOf('*/');
   if (start < 0 || end <= start) throw new Error('Snapshot DBA local inválido');
   await db.exec('CREATE EXTENSION IF NOT EXISTS btree_gist;');
   const ddl=raw.slice(start+2,end);
-  const views=[...ddl.matchAll(/^CREATE VIEW [^\n]+/gm)].map(match=>match[0]);
   await db.exec(ddl.replace(/^CREATE VIEW [^\n]+/gm,''));
   await restoreDevelopmentMetadata(db, ddl);
   // Como pg_dump: las rutinas pueden referirse entre sí antes de estar creadas.
@@ -20,7 +22,7 @@ export async function initializeDevelopmentFixture(db: DevelopmentDatabase) {
   try {await db.exec(await readFile(new URL('../database/reference/development-behavior.sql', import.meta.url), 'utf8'));}
   finally {await db.exec('SET check_function_bodies=on;');}
   // Las vistas también dependen de funciones DBA, además de otras vistas.
-  if(views.length)await db.exec(views.join('\n'));
+  await restoreDevelopmentViews(db, ddl);
 }
 export async function seedDevelopmentFixture(db: DevelopmentDatabase, passwordHash: string) {
   for (const code of knownPermissions) await db.query('INSERT INTO permisos(codigo,descripcion) VALUES($1,$1) ON CONFLICT DO NOTHING', [code]);

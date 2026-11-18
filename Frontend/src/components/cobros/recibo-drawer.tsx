@@ -3,7 +3,6 @@ import { BanIcon, CheckIcon, XIcon } from "lucide-react"
 import { avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,7 +12,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { fuentePagoDetalle } from "@/lib/demo/fuentes"
 import { pagoDetalleSchema } from "@/lib/modulos/contratos"
 import { ETIQUETA_METODO, ETIQUETA_VERIFICACION, VARIANTE_VERIFICACION } from "@/lib/modulos/etiquetas"
 import { fechaCorta, lempiras, periodoCorto } from "@/lib/modulos/formato"
@@ -32,9 +30,8 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
   onOpenChange: (open: boolean) => void
 }) {
   const auth = useAuth()
-  const fuente = React.useMemo(() => fuentePagoDetalle(), [])
-  const detalle = useModuloJunta({ permiso: "cobros.ver", sub: `/pagos/${pagoId}`, schema: esquemaPago, fuente })
-  const ejecutar = useAccionJunta(null)
+  const detalle = useModuloJunta({ permiso: "cobros.ver", sub: `/pagos/${pagoId}`, schema: esquemaPago })
+  const ejecutar = useAccionJunta()
   const [modo, setModo] = React.useState<Modo>("ver")
   const [motivo, setMotivo] = React.useState("")
   const [ocupado, setOcupado] = React.useState(false)
@@ -64,14 +61,12 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
     }
   }
   const verificar = (aprobado: boolean) => correr(() => ejecutar({
-    esDemo: detalle.esDemo,
     real: (base) => api(`${base}/pagos/${pagoId}/verificacion`, { method: "POST", body: jsonBody({ aprobado }) }),
   }), aprobado ? "Pago verificado" : "Pago rechazado")
   const anular = (evento: React.FormEvent) => {
     evento.preventDefault()
     if (!motivo.trim()) return
     void correr(() => ejecutar({
-      esDemo: detalle.esDemo,
       real: (base) => api(`${base}/pagos/${pagoId}/anulacion`, { method: "POST", body: jsonBody({ motivo: motivo.trim() }) }),
     }), "Pago anulado")
   }
@@ -82,7 +77,6 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
         <DrawerHeader>
           <DrawerTitle>{pago ? `Recibo ${pago.numeroRecibo}` : "Recibo de pago"}</DrawerTitle>
           <DrawerDescription>{pago ? `${pago.conexionCodigo} · ${pago.abonadoNombre}` : "Consulta del pago y sus rubros."}</DrawerDescription>
-          {detalle.esDemo && <div><DemoBadge /></div>}
         </DrawerHeader>
         <div className="flex-1 overflow-y-auto px-4 pb-4">
           <EstadoModulo origen={detalle.origen} error={detalle.error} nombre="el pago" onReintentar={detalle.reload}>

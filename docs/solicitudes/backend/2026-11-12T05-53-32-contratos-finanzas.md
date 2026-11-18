@@ -3,8 +3,8 @@
 - De (área / persona): Frontend
 - Para (área): Backend
 - Urgencia: media
-- Estado: pendiente
-- Resolución: 2026-11-13 — alcance del Sprint 3 (otros integrantes); plan guardado en espera, sin ejecutar.
+- Estado: atendida
+- Resolución: 2026-11-16T08:24:44-06:00. API y pantallas de cuentas, categorías, movimientos, saldos/conciliación e informes integradas; esquemas Frontend validados desde HTTP, errores sin métricas inventadas y dinero exacto con BigInt. 41/41 E2E conjuntos Finanzas/Servicio/Cobros/Tarifa al cierre de limpieza. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 > Borrador v1. Convenciones, tipos y permisos: `2026-11-12T05-53-30-convenciones-y-permisos-modulos-figma.md`. Rutas bajo `/juntas/:juntaId`.
 

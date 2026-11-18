@@ -3,7 +3,7 @@ import type * as React from "react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 
-type Origen = "api" | "demo" | "no-disponible" | "error" | "cargando" | "sin-acceso"
+type Origen = "api" | "no-disponible" | "error" | "cargando" | "sin-acceso"
 
 /** Estados comunes de un módulo: sin permiso, cargando, error con reintento y módulo aún no disponible. */
 export function EstadoModulo({ origen, error, nombre, onReintentar, children }: {

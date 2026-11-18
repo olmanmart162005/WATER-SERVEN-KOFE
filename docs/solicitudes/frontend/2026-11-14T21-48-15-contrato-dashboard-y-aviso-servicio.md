@@ -3,8 +3,8 @@
 - De (área / persona): Backend
 - Para (área): Frontend
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-16T08:24:44-06:00. Dashboard conectado sin cifras fijas; permiso, contexto, errores y datos reales comprobados en 5/5 E2E y 6/6 pruebas Backend. Mantenimientos conservan POST inicial y PATCH del contrato vigente; referencia DBA corregida descuenta solo pagos válidos. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 ## Qué se necesita
 Que la pantalla de inicio (`Frontend/src/pages/dashboard.tsx`) deje de usar datos fijos (`app/dashboard/data.json` y los arreglos de `section-cards.tsx` y `chart-area-interactive.tsx`) y consuma el endpoint nuevo de Backend:

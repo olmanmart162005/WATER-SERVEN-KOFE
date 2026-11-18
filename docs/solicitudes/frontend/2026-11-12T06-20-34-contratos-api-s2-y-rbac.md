@@ -3,8 +3,8 @@
 - De (área / persona): Backend / Edward
 - Para (área): Frontend
 - Urgencia: media
-- Estado: pendiente
-- Resolución: Backend T9–T12 disponible localmente; consumo en Frontend, CI y QA pendientes.
+- Estado: atendida
+- Resolución: 2026-11-16T08:24:44-06:00. Abonados, conexiones, cargos y pagos consumen API; RBAC dinámico ya integrado. Estados y dinero alineados; regresión local de 21 E2E de Abonados/Conexiones y suite completa al cierre. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 ## Qué se necesita
 1. **Reemplazar los datos en memoria** de `Frontend/src/components/abonados-provider.tsx` (`ABONADOS_INICIALES`, `CONEXIONES_INICIALES`, `CARGOS_INICIALES`, `PAGOS_INICIALES`) por llamadas a la API, con el patrón de `catalogos-provider.tsx` (`useApiResource`).

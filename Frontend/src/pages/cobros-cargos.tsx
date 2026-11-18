@@ -3,7 +3,6 @@ import { BanknoteIcon, BanIcon, ClockAlertIcon, EyeIcon, HandCoinsIcon, RotateCc
 
 import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { CargoDrawer } from "@/components/cobros/cargo-drawer"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,7 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
-import { fuenteCargos } from "@/lib/demo/fuentes"
 import { cargosRespuestaSchema } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CARGO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CARGO } from "@/lib/modulos/etiquetas"
 import { fechaCorta, lempiras, periodoCorto, ultimosPeriodos } from "@/lib/modulos/formato"
@@ -43,7 +41,6 @@ export default function CobrosCargosPage() {
       offset: pagina * porPagina,
     },
     schema: cargosRespuestaSchema,
-    fuente: fuenteCargos,
   })
   const datos = cargos.data
   const filtrosActivos = busqueda !== "" || tipo !== "todos" || estado !== "todos" || periodo !== "todos"
@@ -57,7 +54,6 @@ export default function CobrosCargosPage() {
         <p className="max-w-3xl text-muted-foreground">
           Registro y control de los rubros exigibles a los abonados: mensualidades, pegues, reconexiones y multas.
         </p>
-        {cargos.esDemo && <DemoBadge />}
       </div>
 
       <EstadoModulo origen={cargos.origen} error={cargos.error} nombre="los cargos" onReintentar={cargos.reload}>
@@ -69,7 +65,7 @@ export default function CobrosCargosPage() {
               <Indicador
                 titulo="Vencidos en mora" valor={lempiras(datos.resumen.vencidos.monto)} alerta={datos.resumen.vencidos.cantidad > 0}
                 detalle={`${datos.resumen.vencidos.cantidad} cargos con saldo vencido`} icono={ClockAlertIcon}
-              />
+             />
               <Indicador titulo="Anulados" valor={lempiras(datos.resumen.anulados.monto)} detalle={`${datos.resumen.anulados.cantidad} cargos anulados`} icono={BanIcon} />
             </div>
 
@@ -77,7 +73,7 @@ export default function CobrosCargosPage() {
               <Buscador
                 etiqueta="Buscar cargo" placeholder="Buscar por conexión, abonado o descripción…" valor={busqueda}
                 onCambio={(v) => { setBusqueda(v); setPagina(0) }}
-              />
+             />
               <Select value={tipo} onValueChange={alElegir(setTipo)}>
                 <SelectTrigger aria-label="Tipo de cargo"><SelectValue /></SelectTrigger>
                 <SelectContent>

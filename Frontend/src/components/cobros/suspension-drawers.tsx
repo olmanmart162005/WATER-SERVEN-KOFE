@@ -9,19 +9,16 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOps } from "@/lib/demo/fuentes"
 import { reconexionSchema, type Moroso, type Reconexion } from "@/lib/modulos/contratos"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { lempiras } from "@/lib/modulos/formato"
 
 /** Suspensión del servicio: exige llegar al umbral de meses de la junta, salvo que se fuerce. */
-export function SuspenderDrawer({ open, onOpenChange, moroso, esDemo }: {
+export function SuspenderDrawer({ open, onOpenChange, moroso }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   moroso: Moroso
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [motivo, setMotivo] = React.useState("")
   const [forzar, setForzar] = React.useState(false)
   const candidata = moroso.candidataSuspension
@@ -35,14 +32,11 @@ export function SuspenderDrawer({ open, onOpenChange, moroso, esDemo }: {
       valido={candidata || forzar}
       onSubmit={async () => {
         await ejecutar({
-          esDemo,
           real: (base) => api(`${base}/conexiones/${moroso.conexionId}/suspension`, {
             method: "POST", body: jsonBody({ motivo: motivo.trim() || undefined, forzar }),
           }),
-          demo: (estado) => demoOps!.suspender(estado, moroso.conexionId, motivo.trim() || null, forzar),
         })
-        if (esDemo) avisarDemo()
-        else avisarExito("Conexión suspendida")
+        avisarExito("Conexión suspendida")
       }}
     >
       <dl className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
@@ -68,13 +62,12 @@ export function SuspenderDrawer({ open, onOpenChange, moroso, esDemo }: {
 }
 
 /** Reconexión: crea una sola vez el cargo de reconexión y reconecta solo sin mora ni saldo pendiente de reconexión. */
-export function ReconectarDrawer({ open, onOpenChange, conexion, esDemo }: {
+export function ReconectarDrawer({ open, onOpenChange, conexion }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   conexion: { conexionId: number; codigo: string; nombre: string }
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [resultado, setResultado] = React.useState<Reconexion | null>(null)
   const [ocupado, setOcupado] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -87,16 +80,9 @@ export function ReconectarDrawer({ open, onOpenChange, conexion, esDemo }: {
     setError(null)
     try {
       const respuesta = await ejecutar({
-        esDemo,
         real: async (base) => reconexionSchema.parse(await api(`${base}/conexiones/${conexion.conexionId}/reconexion`, { method: "POST" })),
-        demo: (estado) => demoOps!.reconectar(estado, conexion.conexionId),
       })
       setResultado(respuesta)
-      if (respuesta.reconectada) {
-        if (esDemo) avisarDemo()
-        else avisarExito("Conexión reconectada")
-        onOpenChange(false)
-      }
     } catch (razon) {
       setError((razon as Error).message)
     } finally {

@@ -51,7 +51,7 @@ export function clearSession(broadcast = false) {
 }
 channel?.addEventListener("message", () => clearSession())
 
-async function raw<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function raw<T>(path: string, options: RequestInit = {}, format: "json" | "blob" = "json"): Promise<T> {
   let response: Response
   try {
     const headers = new Headers(options.headers)
@@ -64,6 +64,7 @@ async function raw<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (error instanceof DOMException && error.name === "AbortError") throw error
     throw new ApiError(0, "NETWORK_ERROR", "No se pudo conectar con el servidor. Revisá que la API esté activa.")
   }
+  if (response.ok && format === "blob") return await response.blob() as T
   const body = await response.json().catch(() => null)
   if (!response.ok) throw new ApiError(response.status, body?.error?.code ?? "HTTP_ERROR", body?.error?.message ?? "No se pudo completar la operación")
   return body as T
@@ -91,7 +92,7 @@ export function refreshSession(): Promise<Session> {
   }
   return refreshFlight
 }
-export async function api<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
+export async function api<T>(path: string, options: RequestInit = {}, retry = true, format: "json" | "blob" = "json"): Promise<T> {
   if (!session) throw new ApiError(401, "UNAUTHORIZED", "Iniciá sesión para continuar")
   const revision = generation
   if (Date.now() >= expiresAt - 30_000) await refreshSession()
@@ -99,19 +100,21 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
     if (revision !== generation || !session) throw new ApiError(401, "UNAUTHORIZED", "La sesión cambió")
     const headers = new Headers(options.headers)
     headers.set("Authorization", `Bearer ${session.accessToken}`)
-    const result = await raw<T>(path, { ...options, headers })
+    const result = await raw<T>(path, { ...options, headers }, format)
     if (revision !== generation) throw new ApiError(401, "UNAUTHORIZED", "La sesión cambió")
     return result
   } catch (error) {
     if (revision !== generation) throw error
     if (retry && error instanceof ApiError && error.status === 401) {
       await refreshSession()
-      return api<T>(path, options, false)
+      return api<T>(path, options, false, format)
     }
     if (retry === false && error instanceof ApiError && error.status === 401 && path !== "/auth/change-password") clearSession()
     throw error
   }
 }
+/** Binario autenticado con la misma rotación, cancelación y revisión de sesión que JSON. */
+export const apiBlob = (path: string, options: RequestInit = {}) => api<Blob>(path, options, true, "blob")
 export const publicApi = raw
 export const jsonBody = (value: unknown) => JSON.stringify(value)
 export async function login(loginName: string, password: string) {

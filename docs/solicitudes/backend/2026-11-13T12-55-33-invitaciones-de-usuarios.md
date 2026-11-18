@@ -3,8 +3,8 @@
 - De (área / persona): Frontend
 - Para (área): Backend
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-16 — API implementada localmente con contrato final en frontend/2026-11-16T01-28-43-contrato-invitaciones.md; cambia permisos, acciones, DNI y correo después del commit por decisión del responsable. Integración Frontend y QA pendientes; 022 requerido antes del código en cada rama.
 
 > Va junto con la solicitud al DBA `dba/2026-11-13T12-55-34-tabla-invitaciones.md` (esquema). Backend no puede implementar nada de esto hasta que el DBA entregue la tabla.
 

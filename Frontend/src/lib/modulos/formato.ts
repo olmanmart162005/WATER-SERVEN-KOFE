@@ -1,13 +1,5 @@
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
-/** «110.00» → «L 110.00»; «1234567.5» no llega: el contrato entrega siempre dos decimales. Sin aritmética con Number. */
-export const lempiras = (valor: string) => {
-  const negativo = valor.startsWith("-")
-  const [enteros, decimales = "00"] = valor.replace("-", "").split(".")
-  const miles = enteros.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-  return `${negativo ? "-" : ""}L ${miles}.${decimales.padEnd(2, "0").slice(0, 2)}`
-}
-
 /** «2026-10-01» → «01/10/2026» (fecha civil: no pasa por Date, no hay conversión a UTC). */
 export const fechaCorta = (iso: string) => {
   const [a, m, d] = iso.split("-")
@@ -50,26 +42,9 @@ export const periodosCercanos = (hoy: string) => {
   })
 }
 
-/** Texto decimal de un importe escrito por la persona («1500», «1,500.5», «12.30») o null si no es válido. */
-export const aDinero = (texto: string) => {
-  const limpio = texto.trim().replace(/,/g, "")
-  if (!/^\d{1,9}(\.\d{1,2})?$/.test(limpio)) return null
-  const [enteros, decimales = ""] = limpio.split(".")
-  return `${Number(enteros)}.${decimales.padEnd(2, "0")}`
-}
+export * from "./dinero"
 
-/** Importe de dos decimales («110.00») → centavos enteros (11000), sin aritmética de coma flotante. */
-export const aCentavos = (valor: string) => Number(valor.replace(".", ""))
-
-/** Suma de importes en texto, en centavos enteros. */
-export const sumarDinero = (valores: string[]) => valores.reduce((total, v) => total + aCentavos(v), 0)
-
-export const centavosATexto = (centavos: number) => {
-  const abs = Math.abs(centavos)
-  return `${centavos < 0 ? "-" : ""}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, "0")}`
-}
-
-import { fechaHora12 } from "@/lib/hora-honduras"
+import { fechaHora12 } from "../hora-honduras"
 
 const ZONA_JUNTA = "America/Tegucigalpa"
 const partesLocales = (iso: string) =>

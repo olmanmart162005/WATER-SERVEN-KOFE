@@ -1,6 +1,6 @@
 // Generado desde pg_constraint conservando el orden de cada FK compuesta.
 import { relations } from 'drizzle-orm/relations';
-import { importacionAbonados, tarifas, tiposTarifa, abonados, conexiones, interrupciones, reclamos, cargos, sectores, roles, calles, usuariosRoles, suspensiones, saldosBancarios, juntas, usuarios, pagoDetalle, categoriasFinancieras, mantenimientos, authRecuperaciones, authSesiones, solicitudesRegistroJunta, pagos, movimientos, mapeoCargoCategoria, bitacora, permisos, authRefreshTokens, cuentasBancarias, distribucionProgramada, tiposInfraccion, infracciones, rolesPermisos, contadoresRecibo } from './schema.js';
+import { importacionAbonados, tarifas, tiposTarifa, abonados, conexiones, interrupciones, reclamos, cargos, sectores, roles, calles, usuariosRoles, suspensiones, saldosBancarios, juntas, usuarios, pagoDetalle, categoriasFinancieras, mantenimientos, authRecuperaciones, authSesiones, solicitudesRegistroJunta, movimientos, mapeoCargoCategoria, bitacora, pagos, permisos, authRefreshTokens, usuariosFotos, invitaciones, cuentasBancarias, distribucionProgramada, tiposInfraccion, infracciones, rolesPermisos, invitacionesRoles, contadoresRecibo } from './schema.js';
 
 export const importacionAbonadosRelations = relations(importacionAbonados, ({ one, many }) => ({
   "importacion_abonados_junta_id_fkey": one(juntas, { fields: [importacionAbonados.juntaId], references: [juntas.juntaId], relationName: "importacion_abonados_junta_id_fkey" }),
@@ -71,6 +71,7 @@ export const sectoresRelations = relations(sectores, ({ one, many }) => ({
 
 export const rolesRelations = relations(roles, ({ one, many }) => ({
   "roles_junta_id_fkey": one(juntas, { fields: [roles.juntaId], references: [juntas.juntaId], relationName: "roles_junta_id_fkey" }),
+  "fk_invitaciones_roles_rol_reverse": many(invitacionesRoles, { relationName: "fk_invitaciones_roles_rol" }),
   "roles_permisos_rol_id_fkey_reverse": many(rolesPermisos, { relationName: "roles_permisos_rol_id_fkey" }),
   "fk_usuarios_roles_rol_junta_reverse": many(usuariosRoles, { relationName: "fk_usuarios_roles_rol_junta" }),
 }));
@@ -108,6 +109,7 @@ export const juntasRelations = relations(juntas, ({ one, many }) => ({
   "distribucion_programada_junta_id_fkey_reverse": many(distribucionProgramada, { relationName: "distribucion_programada_junta_id_fkey" }),
   "importacion_abonados_junta_id_fkey_reverse": many(importacionAbonados, { relationName: "importacion_abonados_junta_id_fkey" }),
   "infracciones_junta_id_fkey_reverse": many(infracciones, { relationName: "infracciones_junta_id_fkey" }),
+  "invitaciones_junta_id_fkey_reverse": many(invitaciones, { relationName: "invitaciones_junta_id_fkey" }),
   "mantenimientos_junta_id_fkey_reverse": many(mantenimientos, { relationName: "mantenimientos_junta_id_fkey" }),
   "fk_reclamos_junta_reverse": many(reclamos, { relationName: "fk_reclamos_junta" }),
   "roles_junta_id_fkey_reverse": many(roles, { relationName: "roles_junta_id_fkey" }),
@@ -129,6 +131,9 @@ export const usuariosRelations = relations(usuarios, ({ one, many }) => ({
   "distribucion_programada_inicio_marcado_por_fkey_reverse": many(distribucionProgramada, { relationName: "distribucion_programada_inicio_marcado_por_fkey" }),
   "infracciones_usuario_id_fkey_reverse": many(infracciones, { relationName: "infracciones_usuario_id_fkey" }),
   "interrupciones_usuario_id_fkey_reverse": many(interrupciones, { relationName: "interrupciones_usuario_id_fkey" }),
+  "invitaciones_creada_por_fkey_reverse": many(invitaciones, { relationName: "invitaciones_creada_por_fkey" }),
+  "invitaciones_revocada_por_fkey_reverse": many(invitaciones, { relationName: "invitaciones_revocada_por_fkey" }),
+  "invitaciones_usuario_id_fkey_reverse": many(invitaciones, { relationName: "invitaciones_usuario_id_fkey" }),
   "mantenimientos_usuario_id_fkey_reverse": many(mantenimientos, { relationName: "mantenimientos_usuario_id_fkey" }),
   "movimientos_anulado_por_fkey_reverse": many(movimientos, { relationName: "movimientos_anulado_por_fkey" }),
   "movimientos_usuario_id_fkey_reverse": many(movimientos, { relationName: "movimientos_usuario_id_fkey" }),
@@ -141,6 +146,7 @@ export const usuariosRelations = relations(usuarios, ({ one, many }) => ({
   "solicitudes_registro_junta_resuelto_por_fkey_reverse": many(solicitudesRegistroJunta, { relationName: "solicitudes_registro_junta_resuelto_por_fkey" }),
   "suspensiones_usuario_id_fkey_reverse": many(suspensiones, { relationName: "suspensiones_usuario_id_fkey" }),
   "suspensiones_usuario_reconexion_id_fkey_reverse": many(suspensiones, { relationName: "suspensiones_usuario_reconexion_id_fkey" }),
+  "usuarios_fotos_usuario_id_fkey_reverse": many(usuariosFotos, { relationName: "usuarios_fotos_usuario_id_fkey" }),
   "fk_usuarios_roles_usuario_junta_reverse": many(usuariosRoles, { relationName: "fk_usuarios_roles_usuario_junta" }),
 }));
 
@@ -175,17 +181,6 @@ export const solicitudesRegistroJuntaRelations = relations(solicitudesRegistroJu
   "solicitudes_registro_junta_resuelto_por_fkey": one(usuarios, { fields: [solicitudesRegistroJunta.resueltoPor], references: [usuarios.usuarioId], relationName: "solicitudes_registro_junta_resuelto_por_fkey" }),
 }));
 
-export const pagosRelations = relations(pagos, ({ one, many }) => ({
-  "fk_pagos_conexion_junta": one(conexiones, { fields: [pagos.conexionId, pagos.juntaId], references: [conexiones.conexionId, conexiones.juntaId], relationName: "fk_pagos_conexion_junta" }),
-  "fk_pagos_cuenta_junta": one(cuentasBancarias, { fields: [pagos.cuentaId, pagos.juntaId], references: [cuentasBancarias.cuentaId, cuentasBancarias.juntaId], relationName: "fk_pagos_cuenta_junta" }),
-  "pagos_anulado_por_fkey": one(usuarios, { fields: [pagos.anuladoPor], references: [usuarios.usuarioId], relationName: "pagos_anulado_por_fkey" }),
-  "pagos_conexion_id_fkey": one(conexiones, { fields: [pagos.conexionId], references: [conexiones.conexionId], relationName: "pagos_conexion_id_fkey" }),
-  "pagos_usuario_id_fkey": one(usuarios, { fields: [pagos.usuarioId], references: [usuarios.usuarioId], relationName: "pagos_usuario_id_fkey" }),
-  "pagos_verificado_por_fkey": one(usuarios, { fields: [pagos.verificadoPor], references: [usuarios.usuarioId], relationName: "pagos_verificado_por_fkey" }),
-  "movimientos_pago_id_fkey_reverse": many(movimientos, { relationName: "movimientos_pago_id_fkey" }),
-  "fk_detalle_pago_reverse": many(pagoDetalle, { relationName: "fk_detalle_pago" }),
-}));
-
 export const movimientosRelations = relations(movimientos, ({ one, many }) => ({
   "movimientos_anulado_por_fkey": one(usuarios, { fields: [movimientos.anuladoPor], references: [usuarios.usuarioId], relationName: "movimientos_anulado_por_fkey" }),
   "movimientos_categoria_id_fkey": one(categoriasFinancieras, { fields: [movimientos.categoriaId], references: [categoriasFinancieras.categoriaId], relationName: "movimientos_categoria_id_fkey" }),
@@ -204,12 +199,35 @@ export const bitacoraRelations = relations(bitacora, ({ one, many }) => ({
   "bitacora_usuario_id_fkey": one(usuarios, { fields: [bitacora.usuarioId], references: [usuarios.usuarioId], relationName: "bitacora_usuario_id_fkey" }),
 }));
 
+export const pagosRelations = relations(pagos, ({ one, many }) => ({
+  "fk_pagos_conexion_junta": one(conexiones, { fields: [pagos.conexionId, pagos.juntaId], references: [conexiones.conexionId, conexiones.juntaId], relationName: "fk_pagos_conexion_junta" }),
+  "fk_pagos_cuenta_junta": one(cuentasBancarias, { fields: [pagos.cuentaId, pagos.juntaId], references: [cuentasBancarias.cuentaId, cuentasBancarias.juntaId], relationName: "fk_pagos_cuenta_junta" }),
+  "pagos_anulado_por_fkey": one(usuarios, { fields: [pagos.anuladoPor], references: [usuarios.usuarioId], relationName: "pagos_anulado_por_fkey" }),
+  "pagos_conexion_id_fkey": one(conexiones, { fields: [pagos.conexionId], references: [conexiones.conexionId], relationName: "pagos_conexion_id_fkey" }),
+  "pagos_usuario_id_fkey": one(usuarios, { fields: [pagos.usuarioId], references: [usuarios.usuarioId], relationName: "pagos_usuario_id_fkey" }),
+  "pagos_verificado_por_fkey": one(usuarios, { fields: [pagos.verificadoPor], references: [usuarios.usuarioId], relationName: "pagos_verificado_por_fkey" }),
+  "movimientos_pago_id_fkey_reverse": many(movimientos, { relationName: "movimientos_pago_id_fkey" }),
+  "fk_detalle_pago_reverse": many(pagoDetalle, { relationName: "fk_detalle_pago" }),
+}));
+
 export const permisosRelations = relations(permisos, ({ one, many }) => ({
   "roles_permisos_permiso_id_fkey_reverse": many(rolesPermisos, { relationName: "roles_permisos_permiso_id_fkey" }),
 }));
 
 export const authRefreshTokensRelations = relations(authRefreshTokens, ({ one, many }) => ({
   "auth_refresh_tokens_sesion_id_fkey": one(authSesiones, { fields: [authRefreshTokens.sesionId], references: [authSesiones.sesionId], relationName: "auth_refresh_tokens_sesion_id_fkey" }),
+}));
+
+export const usuariosFotosRelations = relations(usuariosFotos, ({ one, many }) => ({
+  "usuarios_fotos_usuario_id_fkey": one(usuarios, { fields: [usuariosFotos.usuarioId], references: [usuarios.usuarioId], relationName: "usuarios_fotos_usuario_id_fkey" }),
+}));
+
+export const invitacionesRelations = relations(invitaciones, ({ one, many }) => ({
+  "invitaciones_creada_por_fkey": one(usuarios, { fields: [invitaciones.creadaPor], references: [usuarios.usuarioId], relationName: "invitaciones_creada_por_fkey" }),
+  "invitaciones_junta_id_fkey": one(juntas, { fields: [invitaciones.juntaId], references: [juntas.juntaId], relationName: "invitaciones_junta_id_fkey" }),
+  "invitaciones_revocada_por_fkey": one(usuarios, { fields: [invitaciones.revocadaPor], references: [usuarios.usuarioId], relationName: "invitaciones_revocada_por_fkey" }),
+  "invitaciones_usuario_id_fkey": one(usuarios, { fields: [invitaciones.usuarioId], references: [usuarios.usuarioId], relationName: "invitaciones_usuario_id_fkey" }),
+  "fk_invitaciones_roles_invitacion_reverse": many(invitacionesRoles, { relationName: "fk_invitaciones_roles_invitacion" }),
 }));
 
 export const cuentasBancariasRelations = relations(cuentasBancarias, ({ one, many }) => ({
@@ -242,6 +260,11 @@ export const infraccionesRelations = relations(infracciones, ({ one, many }) => 
 export const rolesPermisosRelations = relations(rolesPermisos, ({ one, many }) => ({
   "roles_permisos_permiso_id_fkey": one(permisos, { fields: [rolesPermisos.permisoId], references: [permisos.permisoId], relationName: "roles_permisos_permiso_id_fkey" }),
   "roles_permisos_rol_id_fkey": one(roles, { fields: [rolesPermisos.rolId], references: [roles.rolId], relationName: "roles_permisos_rol_id_fkey" }),
+}));
+
+export const invitacionesRolesRelations = relations(invitacionesRoles, ({ one, many }) => ({
+  "fk_invitaciones_roles_invitacion": one(invitaciones, { fields: [invitacionesRoles.invitacionId, invitacionesRoles.juntaId], references: [invitaciones.invitacionId, invitaciones.juntaId], relationName: "fk_invitaciones_roles_invitacion" }),
+  "fk_invitaciones_roles_rol": one(roles, { fields: [invitacionesRoles.rolId, invitacionesRoles.juntaId], references: [roles.rolId, roles.juntaId], relationName: "fk_invitaciones_roles_rol" }),
 }));
 
 export const contadoresReciboRelations = relations(contadoresRecibo, ({ one, many }) => ({

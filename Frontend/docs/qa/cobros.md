@@ -1,8 +1,9 @@
+<!-- Actualización 2026-11-16: integración API. Códigos/importes de ejemplos requieren preparación local; no existe demostración en memoria ni reinicio por F5. -->
 # Módulo Cobros
 
 Cobra lo que las personas abonadas deben: emite las mensualidades, recibe los pagos en ventanilla, verifica los depósitos y transferencias y da seguimiento a la mora.
 
-> Los importes y códigos de este documento corresponden a los datos de demostración del **12-nov-2026** (ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha)).
+> Los importes y códigos de este documento corresponden a los escenarios locales de prueba del **12-nov-2026** (ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha)).
 
 ## Mapa de pantallas
 
@@ -32,7 +33,7 @@ Cobra lo que las personas abonadas deben: emite las mensualidades, recibe los pa
 - Un cargo con pagos aplicados **no se puede anular**: primero se anula el pago.
 - Un cargo anulado **deja de contar** como deuda (Morosos) y como pendiente.
 
-### Datos de demostración (12-nov-2026)
+### Escenario local a preparar (12-nov-2026)
 Pendiente de cobro **L 1,520.00** · Cobrado **L 5,130.00** · Vencidos **10 cargos / L 1,130.00** · Anulados **0**. Total **62** cargos («Mostrando 1–8 de 62»). Buscar `A0001` → 10 cargos. Las filas con estado «Pendiente» y «Parcial» suman 14 cargos (se comprueban filtrando una a la vez).
 
 ### Criterios de aceptación
@@ -68,7 +69,7 @@ Pendiente de cobro **L 1,520.00** · Cobrado **L 5,130.00** · Vencidos **10 car
 - Solo las conexiones **activas** reciben mensualidad. Una conexión sin tarifa vigente aparece como «Sin tarifa» y no se emite.
 - Si se aplica una **excepción de tarifa** a una conexión, la próxima emisión usa esa tarifa (ver [Tarifa por conexión](tarifas.md)).
 
-### Datos de demostración
+### Escenario local a preparar
 Noviembre 2026: 5 activas · **0 por emitir** · 5 ya emitidas (botón deshabilitado). Diciembre 2026: **5 por emitir**, estimado **L 540.00**.
 
 ### Criterios de aceptación
@@ -111,7 +112,7 @@ Lista de pagos con filtros (búsqueda, método, estado). El ojo abre el recibo; 
 - El doble clic **no duplica** el pago (el botón se bloquea y se envía una clave de idempotencia).
 - Anular un pago devuelve el saldo a sus cargos y **anula los ingresos** que había generado en el libro.
 
-### Datos de demostración
+### Escenario local a preparar
 **A0001** (Rigoberto Mendoza): un cargo pendiente de L 85.00 (nov) → **Pagar total** genera el recibo **SIS-000051**.
 **A0009** (Marta Lizeth Zelaya): debe oct **L 60.00** (parcial), una multa de **L 50.00** y nov **L 110.00**. Pagar **L 100.00** → cubre octubre y **abona L 40.00 a la multa**.
 
@@ -153,7 +154,7 @@ Lista de pagos con filtros (búsqueda, método, estado). El ojo abre el recibo; 
 - El sistema solo guarda **aprobado / rechazado**, **quién** y **cuándo**: no hay campo de motivo del rechazo ni de número de confirmación bancaria.
 - Sugerencia de separación de funciones: quien **registra** un pago no debería ser quien lo **verifica** (permisos `cobros.editar` y `cobros.verificar`).
 
-### Datos de demostración
+### Escenario local a preparar
 2 pagos pendientes, **L 235.00** en total: depósito de **A0071** (L 150.00) y transferencia de **A0052** (L 85.00).
 
 ### Criterios de aceptación
@@ -186,7 +187,7 @@ Lista de pagos con filtros (búsqueda, método, estado). El ojo abre el recibo; 
 - Una conexión **solicitada** con un pegue vencido aparece como morosa con 0 meses.
 - Se suspende **solo** una conexión activa.
 
-### Datos de demostración
+### Escenario local a preparar
 4 conexiones morosas · **L 1,130.00** · 1 candidata.
 **A0063** (Luis Alonzo Reyes): 3 meses, L 330.00, candidata. **A0021** (Dolores Banegas): suspendida, 4 meses, L 340.00. **A0009**: 1 mes, L 60.00 + multa L 50.00 = L 110.00. **A0034**: pegue de L 350.00 (conexión solicitada).
 Indicador «En mensualidades»: L 730.00 · «Otros rubros»: L 400.00.

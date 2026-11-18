@@ -4,7 +4,6 @@ import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { Buscador, Indicador } from "@/components/cobros/bloques"
-import { DemoBadge } from "@/components/demo-badge"
 import { CategoriaDrawer } from "@/components/finanzas/saldo-categoria-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
@@ -18,10 +17,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useCategorias, useMapeo } from "@/hooks/use-finanzas"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsFinanzas } from "@/lib/demo/fuentes"
 import type { Categoria, TipoCargo } from "@/lib/modulos/contratos"
 import { ETIQUETA_TIPO_CARGO } from "@/lib/modulos/etiquetas"
-import { avisarDemo } from "@/lib/modulos/fuente"
 
 type Filtro = "todos" | "ingreso" | "egreso"
 const TIPOS_CARGO = Object.keys(ETIQUETA_TIPO_CARGO) as TipoCargo[]
@@ -31,7 +28,7 @@ export default function FinanzasCategoriasPage() {
   const esSuperadmin = Boolean(auth.session?.user.superadmin)
   const categorias = useCategorias()
   const mapeo = useMapeo()
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [filtro, setFiltro] = React.useState<Filtro>("todos")
   const [busqueda, setBusqueda] = React.useState("")
   const [soloActivas, setSoloActivas] = React.useState(false)
@@ -40,7 +37,6 @@ export default function FinanzasCategoriasPage() {
   const [eleccion, setEleccion] = React.useState<Partial<Record<TipoCargo, string>>>({})
   const [guardando, setGuardando] = React.useState(false)
   const [ocupada, setOcupada] = React.useState<number | null>(null)
-  const esDemo = categorias.esDemo || mapeo.esDemo
 
   const lista = React.useMemo(() => categorias.data ?? [], [categorias.data])
   const filtradas = lista
@@ -59,12 +55,9 @@ export default function FinanzasCategoriasPage() {
     try {
       const activa = c.estado !== "activo"
       await ejecutar({
-        esDemo: categorias.esDemo,
         real: (base) => api(`${base}/categorias-financieras/${c.categoriaId}/estado`, { method: "PATCH", body: jsonBody({ activa }) }),
-        demo: (estado) => demoOpsFinanzas!.estadoCategoria(estado, c.categoriaId, activa),
       })
-      if (categorias.esDemo) avisarDemo()
-      else avisarExito(activa ? "Categoría activada" : "Categoría desactivada")
+      avisarExito(activa ? "Categoría activada" : "Categoría desactivada")
     } catch (razon) {
       avisarError("No se pudo cambiar la categoría", razon)
     } finally {
@@ -79,14 +72,11 @@ export default function FinanzasCategoriasPage() {
       for (const tipo of cambios) {
         const categoriaId = Number(eleccion[tipo])
         await ejecutar({
-          esDemo: mapeo.esDemo,
           real: (base) => api(`${base}/mapeo-cargo-categoria/${tipo}`, { method: "PUT", body: jsonBody({ categoriaId }) }),
-          demo: (estado) => demoOpsFinanzas!.guardarMapeo(estado, tipo, categoriaId),
         })
       }
       setEleccion({})
-      if (mapeo.esDemo) avisarDemo()
-      else avisarExito("Mapeo guardado")
+      avisarExito("Mapeo guardado")
     } catch (razon) {
       avisarError("No se pudo guardar el mapeo", razon)
     } finally {
@@ -101,7 +91,6 @@ export default function FinanzasCategoriasPage() {
           Catálogo de rubros de ingreso y gasto y el destino contable de cada tipo de cargo. Son <strong>globales</strong>: aplican a todas las juntas.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {esDemo && <DemoBadge />}
           {esSuperadmin && <Button onClick={() => abrir(null)}><PlusIcon /> Nueva categoría</Button>}
         </div>
       </div>
@@ -192,7 +181,7 @@ export default function FinanzasCategoriasPage() {
         </Card>
       </EstadoModulo>
 
-      {drawer && <CategoriaDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} categoria={drawer.categoria} esDemo={categorias.esDemo} />}
+      {drawer && <CategoriaDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} categoria={drawer.categoria} />}
     </div>
   )
 }

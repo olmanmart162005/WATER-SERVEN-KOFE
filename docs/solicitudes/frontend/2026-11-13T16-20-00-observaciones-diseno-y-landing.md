@@ -48,3 +48,7 @@ La landing podría contradecir la página «Acerca de» y prometer altas públic
 
 ## Referencias (archivos, V#, T#)
 `Frontend/src/pages/{landing,acerca,cobros-caja,cobros-morosos}.tsx`, `Frontend/src/components/landing/*`, `Frontend/src/components/ui/tabs.tsx`, `Frontend/index.html`, `Frontend/src/lib/demo/*`; V14, V29, T32, T35; RULES §8; reportes de ejecución del 2026-11-13 (Cobros y Tarifa, Abonados y Conexiones, Acerca de).
+
+
+## Actualización parcial — 2026-11-16
+El punto 14 (Dashboard con API) y la retirada de datos ficticios de los módulos cubiertos quedaron implementados y verificados localmente en el plan de integración del 16 de noviembre. La solicitud permanece pendiente por los restantes puntos de diseño/landing, fuera de este encargo funcional. CI remoto y aceptación QA pendientes.

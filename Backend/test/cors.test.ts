@@ -10,6 +10,18 @@ afterEach(async () => {
 });
 
 describe('CORS', () => {
+  it('permite Idempotency-Key en preflight de cobros y expone Idempotent-Replayed', async () => {
+    app = await buildTestApp({ corsOrigins: [FRONTEND] });
+    const preflight = await app.inject({ method: 'OPTIONS', url: '/juntas/1/pagos', headers: {
+      origin: FRONTEND, 'access-control-request-method': 'POST',
+      'access-control-request-headers': 'authorization,content-type,idempotency-key',
+    } });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe(FRONTEND);
+    expect(String(preflight.headers['access-control-allow-headers']).toLowerCase()).toContain('idempotency-key');
+    const response = await app.inject({ method: 'GET', url: '/health', headers: { origin: FRONTEND } });
+    expect(String(response.headers['access-control-expose-headers']).toLowerCase()).toContain('idempotent-replayed');
+  });
   it('permite el origen configurado con credenciales', async () => {
     app = await buildTestApp({ corsOrigins: [FRONTEND] });
     const res = await app.inject({ method: 'GET', url: '/health', headers: { origin: FRONTEND } });

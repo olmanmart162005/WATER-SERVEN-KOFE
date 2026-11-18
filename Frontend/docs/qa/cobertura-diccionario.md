@@ -1,10 +1,13 @@
+<!-- Actualización 2026-11-16: integración API. Códigos/importes de ejemplos requieren preparación local; no existe demostración en memoria ni reinicio por F5. -->
 # Cobertura del diccionario de datos
 
-Qué parte del **Diccionario de datos** (PostgreSQL/Neon, rama development, 6-nov-2026: 31 tablas, 14 vistas, 12 funciones, 15 procedimientos, 13 triggers) cubre hoy la interfaz.
+Mapa del **Diccionario de datos del 6-nov-2026** (31 tablas, 14 vistas, 12 funciones, 15 procedimientos, 13 triggers). Sus conteos y tablas resumen se conservan como antecedente de esa edición; no son el inventario DBA vigente. La referencia local del 16 de noviembre contiene 37 tablas, 15 vistas, 50 rutinas y 23 triggers; las pruebas Backend contrastan nombres y conteos directamente con los archivos regenerados.
+
+Estado actual: Abonados, Conexiones, Cobros, Finanzas, Tarifas, Servicio, Dashboard, Reclamos, Invitaciones y foto de perfil consumen API real; no hay respaldo simulado en el navegador. Talonario virtual incluye impresión; no se implementan entrega física, asistencias, asambleas ni portal del abonado. QA debe preparar sus escenarios por API/PGlite: los importes de los ejemplos históricos no son una semilla automática de la pantalla.
 
 **Leyenda:** ✅ pantalla propia · ⚙️ interna (no necesita pantalla) · ⚠️ pantalla que existe pero **no coincide** con el diccionario · ❌ sin pantalla.
 
-## Resumen
+## Resumen histórico del diccionario del 6 de noviembre
 
 | Elemento | Total | ✅ Con pantalla | ⚙️ Internos | ⚠️ No alineados | ❌ Sin pantalla |
 |---|---|---|---|---|---|
@@ -14,7 +17,7 @@ Qué parte del **Diccionario de datos** (PostgreSQL/Neon, rama development, 6-no
 | Funciones | 12 | 12 *(las usa alguna pantalla o la base)* | — | — | — |
 | Triggers | 13 | se ejercitan a través de las pantallas | — | — | — |
 
-> **Lectura honesta:** los módulos del Figma (**Cobros, Finanzas, Tarifas, Servicio**) están cubiertos en pantallas. Lo que falta no es de esos módulos: es el **alta y mantenimiento de abonados y conexiones** con el modelo del diccionario, y los módulos que **no están en el Figma** (Multas, Atención, Importación).
+> La tabla siguiente mapea las entidades de aquella edición. Abonados y Conexiones ya tienen alta/edición y persistencia API; Reclamos se integra en la conexión. Las funcionalidades fuera del alcance vigente siguen sin pantalla.
 
 ## Tablas (31)
 
@@ -23,8 +26,8 @@ Qué parte del **Diccionario de datos** (PostgreSQL/Neon, rama development, 6-no
 | Núcleo | `juntas` | ✅ | Mis juntas (configuración) — existente, conectado a la API |
 | Núcleo | `sectores` | ✅ | Catálogos — existente |
 | Núcleo | `calles` | ✅ | Catálogos — existente |
-| Núcleo | `abonados` | ⚠️ | Abonados — existente con **datos locales** y otro modelo (un solo campo de nombre, DNI con guiones, tarifa por booleano…) |
-| Núcleo | `conexiones` | ⚠️ | Abonados/Conexión — igual que arriba. Cobros y Tarifas las **leen**; la Tarifa por conexión solo edita la **excepción de tarifa** |
+| Núcleo | `abonados` | ✅ | Abonados — alta/edición API, nombres separados, DNI y tarifa del contrato |
+| Núcleo | `conexiones` | ✅ | Conexión — alta/edición, estados, cargos/pagos, reclamos y talonario virtual por API |
 | Tarifas | `tipos_tarifa` | ✅ | Catálogos — existente |
 | Tarifas | `tarifas` | ✅ | Catálogos — existente |
 | Cobros | `cargos` | ✅ | Cobros → Cargos |
@@ -38,11 +41,11 @@ Qué parte del **Diccionario de datos** (PostgreSQL/Neon, rama development, 6-no
 | Finanzas | `mapeo_cargo_categoria` | ✅ | Finanzas → Categorías y mapeo |
 | Servicio | `distribucion_programada` | ✅ *(parcial)* | Calendario — existente; **sin** marcar inicio/fin reales |
 | Servicio | `interrupciones` | ✅ | Servicio → Interrupciones |
-| Servicio | `mantenimientos` | ✅ *(parcial)* | Servicio → Mantenimientos; **sin** foto |
+| Servicio | `mantenimientos` | ✅ | Servicio → Mantenimientos y foto autenticada |
 | Servicio | `suspensiones` | ✅ | Cobros → Morosos (suspender, reconectar, historial) |
 | Multas | `infracciones` | ❌ | No está en el Figma |
 | Multas | `tipos_infraccion` | ❌ | No está en el Figma |
-| Atención | `reclamos` | ❌ | No está en el Figma. Abonados trae reclamos con **datos locales** y otro modelo |
+| Atención | `reclamos` | ✅ | Conexión → Reclamos; categoría/tipo, respuestas, cuatro estados y una foto |
 | Importación | `importacion_abonados` | ❌ | No está en el Figma |
 | Seguridad | `usuarios` | ✅ | Usuarios — existente |
 | Seguridad | `roles` | ✅ | Roles y permisos — existente |
@@ -101,11 +104,11 @@ Los **13 triggers** no tienen pantalla, pero **cada uno puede devolver un error*
 
 | # | Brecha | Impacto | Estado |
 |---|---|---|---|
-| 1 | **Alta y edición de abonados y conexiones** con el modelo del diccionario (incluye `trg_abonado_tarifa_edad`, `vw_abonados_tercera_edad_sin_fecha` y `sp_actualizar_tercera_edad`) | **Alto**: sin esto no se pueden dar de alta nuevas conexiones que alimenten Cobros | Pendiente de autorización del equipo |
+| 1 | **Alta y edición de abonados y conexiones** | Alto | Integradas y verificadas localmente; aceptación QA pendiente |
 | 2 | Marcar **inicio y fin reales** de un turno (`sp_distribucion_iniciar` / `_finalizar`) | Medio: el Calendario programa pero no registra la ejecución | Fuera del bloque actual (SPEC V16) |
 | 3 | **Restablecer la contraseña de otra persona** (`sp_admin_restaurar_password`) | Medio: operación de soporte frecuente | No localizada; confirmar con Seguridad |
-| 4 | **Cómo se crea el cargo de pegue** y la **multa**: no hay función en el diccionario que los cree (la multa nace de `sp_infraccion_registrar`) | Medio: hoy la demostración solo los trae de ejemplo | Pregunta abierta al DBA |
-| 5 | **Foto** de mantenimientos y reclamos (`bytea`) | Bajo | Falta definir tamaño y tipo con Backend/DBA |
+| 4 | **Cómo se crea el cargo de pegue** y la **multa**: no hay función en el diccionario que los cree (la multa nace de `sp_infraccion_registrar`) | Medio: preparar ejemplos por API; no hay respaldo simulado | Pregunta abierta al DBA |
+| 5 | **Foto** de mantenimientos y reclamos (`bytea`) | Bajo | Integradas: JPEG/PNG/WebP hasta 2 MiB, bytes autenticados; perfil usa almacenamiento privado distinto |
 | 6 | **Cuenta de destino** del pago en Caja (hoy la asigna el servidor) | Bajo | Posible cuando exista el contrato |
-| 7 | Multas, Atención e Importación | — | **No están en el Figma**: no se tocan por ahora |
-| 8 | **Dashboard** con cifras de ejemplo fijas (no salen de estos módulos) | Medio: contradice la regla de no mostrar métricas ficticias | Ver propuesta M-05 en [mejoras de flujo](mejoras-de-flujo.md) |
+| 7 | Multas e Importación | — | Fuera del bloque actual; multas por asamblea descartadas |
+| 8 | **Dashboard** | Medio | API real, sin permiso no consulta; cifras, contexto y errores comprobados localmente |
