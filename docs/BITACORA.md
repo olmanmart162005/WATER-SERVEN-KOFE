@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Cobros › Caja con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-caja.tsx` lleva encabezado `h1` «Caja»; «Cargos pendientes» y «Recibos emitidos» en contenedor `rounded-xl border bg-card` con cabecera y conteo; filtros de recibos en `BandaFiltros` con etiquetas visibles (Método, Estado); vacíos con `EstadoVacio` dentro de la tabla. Formulario de cobro, cálculo de aplicación, idempotencia, buscador de conexión, pestañas, drawer de recibo y consultas (`/cargos`, `/pagos`, `/cobros/conexiones`) sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Caja (segunda aplicación, tras descartar la primera). Sin endpoints ni elementos nuevos, sin tocar Backend. Etiquetas y botones que usan los E2E de `cobros-tarifa.spec.ts` intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Cobros › Emisión masiva con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/cobros-emision.tsx` lleva encabezado `h1` «Emisión masiva», `BandaFiltros` con Período a emitir, búsqueda, Validación y «Cargos anticipados» (el período sigue visible aunque la consulta falle), tabla en contenedor `rounded-xl border bg-card` con cabecera «Padrón de {período} {total}» y `EstadoVacio` dentro de la tabla (el E2E visual exige la tabla). Indicadores, columnas, barra «Generar mensualidades», drawers, paginación, `EstadoModulo` y la consulta a `GET /juntas/:juntaId/mensualidades/previa` sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar solo Emisión masiva. Sin endpoints ni elementos nuevos, sin tocar Backend.

@@ -1,18 +1,21 @@
 import * as React from "react"
-import { CheckIcon, EyeIcon, HandCoinsIcon } from "lucide-react"
+import { CheckIcon, CircleCheckIcon, EyeIcon, HandCoinsIcon, SearchIcon, SearchXIcon } from "lucide-react"
 import { avisarExito } from "@/lib/avisar"
 
 import { CampoEstado } from "@/components/catalogo-drawers"
-import { Buscador, PiePaginacion } from "@/components/cobros/bloques"
+import { PiePaginacion } from "@/components/cobros/bloques"
 import { BuscadorConexion } from "@/components/cobros/buscador-conexion"
 import { ReciboDrawer } from "@/components/cobros/recibo-drawer"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { useAuth } from "@/components/auth-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -116,11 +119,13 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
           </CardContent>
         </Card>
 
-        <Card className="py-0">
-          <CardHeader className="pt-6">
-            <CardTitle>Cargos pendientes</CardTitle>
-            <CardDescription>El pago se aplica en este orden: del cargo más antiguo al más nuevo.</CardDescription>
-          </CardHeader>
+        <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="border-b px-4 py-3">
+            <p className="flex items-center gap-2 text-sm font-medium">
+              Cargos pendientes <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{orden.length}</span>
+            </p>
+            <p className="text-xs text-muted-foreground">El pago se aplica en este orden: del cargo más antiguo al más nuevo.</p>
+          </div>
           <EstadoModulo origen={pendientes.origen} error={pendientes.error} nombre="los cargos pendientes" onReintentar={pendientes.reload}>
             <Table>
               <TableHeader>
@@ -130,7 +135,13 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {orden.length === 0 && <TableRow><TableCell colSpan={4} className="py-6 text-center text-muted-foreground">Esta conexión no tiene cargos pendientes.</TableCell></TableRow>}
+                {orden.length === 0 && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={4} className="p-0 whitespace-normal">
+                      <EstadoVacio icono={CircleCheckIcon} titulo="Sin cargos pendientes" descripcion="Esta conexión no tiene cargos pendientes." />
+                    </TableCell>
+                  </TableRow>
+                )}
                 {orden.map((c) => {
                   const linea = aplicacion.lineas.find((l) => l.cargo.cargoId === c.cargoId)
                   return (
@@ -147,7 +158,7 @@ function FormularioCobro({ conexion, onRegistrado }: { conexion: ConexionCobro; 
               </TableBody>
             </Table>
           </EstadoModulo>
-        </Card>
+        </div>
       </div>
 
       <Card>
@@ -230,38 +241,53 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
   const datos = pagos.data
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filtros de recibos">
-        <Buscador etiqueta="Buscar recibo" placeholder="Recibo, conexión, abonado o referencia…" valor={busqueda} onCambio={(v) => { setBusqueda(v); setPagina(0) }} />
+      {/* Banda de filtrado con rayado, igual que en Administración. */}
+      <BandaFiltros etiqueta="Filtros de recibos">
+        <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+          <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput aria-label="Buscar recibo" placeholder="Recibo, conexión, abonado o referencia…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+        </InputGroup>
+        <label htmlFor="metodo-recibos" className="text-xs text-muted-foreground">Método</label>
         <Select value={metodo} onValueChange={(v) => { setMetodo(v); setPagina(0) }}>
-          <SelectTrigger aria-label="Método de pago"><SelectValue /></SelectTrigger>
+          <SelectTrigger id="metodo-recibos" className="w-40 bg-background"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="todos">Método: todos</SelectItem>
+            <SelectItem value="todos">Todos</SelectItem>
             {METODOS.map((m) => <SelectItem key={m} value={m}>{ETIQUETA_METODO[m]}</SelectItem>)}
           </SelectContent>
         </Select>
+        <label htmlFor="estado-recibos" className="text-xs text-muted-foreground">Estado</label>
         <Select value={estado} onValueChange={(v) => { setEstado(v); setPagina(0) }}>
-          <SelectTrigger aria-label="Estado del pago"><SelectValue /></SelectTrigger>
+          <SelectTrigger id="estado-recibos" className="w-40 bg-background"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="todos">Estado: todos</SelectItem>
+            <SelectItem value="todos">Todos</SelectItem>
             <SelectItem value="registrado">Registrados</SelectItem>
             <SelectItem value="anulado">Anulados</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </BandaFiltros>
       <EstadoModulo origen={pagos.origen} error={pagos.error} nombre="los recibos" onReintentar={pagos.reload}>
         {datos && (
-          <Card className="py-0">
-            <div aria-busy={pagos.actualizando}>
+          <div className="overflow-hidden rounded-xl border bg-card" aria-busy={pagos.actualizando}>
+            <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+              Recibos <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{datos.total}</span>
+            </div>
+            <div>
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Recibo</TableHead><TableHead>Fecha</TableHead><TableHead>Conexión</TableHead><TableHead>Abonado</TableHead>
                     <TableHead>Método</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Estado</TableHead>
-                    <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                    <TableHead className="text-right">Acciones</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {datos.items.length === 0 && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">Ningún recibo coincide con los filtros.</TableCell></TableRow>}
+                  {datos.items.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={8} className="p-0 whitespace-normal">
+                        <EstadoVacio icono={SearchXIcon} titulo="Ningún recibo coincide" descripcion="Probá con otra búsqueda o cambiá los filtros." />
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {datos.items.map((p) => (
                     <TableRow key={p.pagoId} className={p.estado === "anulado" ? "text-muted-foreground" : ""}>
                       <TableCell className="font-mono text-sm">{p.numeroRecibo}</TableCell>
@@ -284,7 +310,7 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
               </Table>
             </div>
             <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="recibos" onPagina={setPagina} onPorPagina={setPorPagina} />
-          </Card>
+          </div>
         )}
       </EstadoModulo>
     </div>
@@ -300,10 +326,13 @@ export default function CobrosCajaPage() {
   const puedeCobrar = auth.can("cobros.editar")
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <p className="max-w-3xl text-muted-foreground">
-        Recepción de pagos en ventanilla: el monto se aplica a los cargos pendientes del más antiguo al más nuevo y se emite el recibo.
-      </p>
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="space-y-1 pt-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Caja</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Recepción de pagos en ventanilla: el monto se aplica a los cargos pendientes del más antiguo al más nuevo y se emite el recibo.
+        </p>
+      </div>
       <Tabs defaultValue="cobrar" className="gap-4">
         <TabsList>
           <TabsTrigger value="cobrar">Cobrar</TabsTrigger>
