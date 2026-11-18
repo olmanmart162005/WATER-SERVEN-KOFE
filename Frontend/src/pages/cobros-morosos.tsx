@@ -1,14 +1,16 @@
 import * as React from "react"
-import { ClockAlertIcon, HandCoinsIcon, PauseCircleIcon, PlugZapIcon, RotateCcwIcon, UsersIcon } from "lucide-react"
+import { ClockAlertIcon, HandCoinsIcon, HistoryIcon, PauseCircleIcon, PlugZapIcon, RotateCcwIcon, SearchIcon, SearchXIcon, SmileIcon, UsersIcon } from "lucide-react"
 
-import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
+import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { ReconectarDrawer, SuspenderDrawer } from "@/components/cobros/suspension-drawers"
 import { useAuth } from "@/components/auth-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -54,9 +56,10 @@ export default function CobrosMorososPage() {
   const abrir = (siguiente: Pedido) => { setAccion((a) => ({ ...siguiente, clave: (a?.clave ?? 0) + 1 })); setAbierta(true) }
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="space-y-1 pt-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Morosos y suspensiones</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">
           Control de la mora acumulada y de las suspensiones del servicio según el límite de meses adeudados de la junta.
         </p>
       </div>
@@ -84,17 +87,23 @@ export default function CobrosMorososPage() {
                  />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filtros de morosos">
-                  <Buscador etiqueta="Buscar moroso" placeholder="Buscar por código o abonado…" valor={busqueda} onCambio={(v) => { setBusqueda(v); setPagina(0) }} />
+                {/* Banda de filtrado con rayado, igual que en Administración. */}
+                <BandaFiltros etiqueta="Filtros de morosos">
+                  <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+                    <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+                    <InputGroupInput aria-label="Buscar moroso" placeholder="Buscar por código o abonado…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+                  </InputGroup>
+                  <label htmlFor="sector-morosos" className="text-xs text-muted-foreground">Sector</label>
                   <Select value={sector} onValueChange={(v) => { setSector(v); setPagina(0) }}>
-                    <SelectTrigger aria-label="Sector"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="sector-morosos" className="w-44 bg-background"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todos">Todos los sectores</SelectItem>
                       {opciones.sectores.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.nombre}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                  <label htmlFor="meses-morosos" className="text-xs text-muted-foreground">Meses adeudados</label>
                   <Select value="todos" disabled>
-                    <SelectTrigger aria-label="Meses adeudados" title="El servidor todavía no permite filtrar por meses adeudados"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="meses-morosos" className="w-40 bg-background" title="El servidor todavía no permite filtrar por meses adeudados"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todos">Cualquier mora</SelectItem>
                     </SelectContent>
@@ -103,25 +112,33 @@ export default function CobrosMorososPage() {
                     <Checkbox id="solo-candidatas" checked={soloCandidatas} onCheckedChange={(v) => { setSoloCandidatas(v === true); setPagina(0) }} />
                     <Label htmlFor="solo-candidatas">Solo candidatas</Label>
                   </div>
-                  <Button variant="outline" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
-                </div>
+                  <Button variant="outline" className="bg-background" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
+                </BandaFiltros>
 
-                <Card className="py-0">
-                  <div aria-busy={morosos.actualizando}>
+                <div className="overflow-hidden rounded-xl border bg-card" aria-busy={morosos.actualizando}>
+                  <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                    Conexiones morosas <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{morosos.data.total}</span>
+                  </div>
+                  <div>
                     <Table>
                       <TableHeader>
                         <TableRow>
                           <TableHead>Conexión</TableHead><TableHead>Abonado</TableHead><TableHead>Ubicación</TableHead><TableHead>Meses</TableHead>
                           <TableHead className="text-right">Mensualidades</TableHead><TableHead className="text-right">Otros</TableHead>
                           <TableHead className="text-right">Deuda total</TableHead><TableHead>Período</TableHead><TableHead>Situación</TableHead>
-                          <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                          <TableHead className="text-right">Acciones</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
+                        {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin morosos. */}
                         {visibles.length === 0 && (
-                          <TableRow><TableCell colSpan={10} className="py-8 text-center text-muted-foreground">
-                            {items.length === 0 ? "No hay conexiones con deuda vencida." : "Ninguna conexión coincide con los filtros."}
-                          </TableCell></TableRow>
+                          <TableRow className="hover:bg-transparent">
+                            <TableCell colSpan={10} className="p-0 whitespace-normal">
+                              {filtrosActivos
+                                ? <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide con los filtros." descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                                : <EstadoVacio icono={SmileIcon} titulo="No hay conexiones con deuda vencida." descripcion="Cuando una conexión acumule mensualidades vencidas aparecerá aquí." />}
+                            </TableCell>
+                          </TableRow>
                         )}
                         {visibles.map((m) => (
                           <TableRow key={m.conexionId}>
@@ -156,7 +173,7 @@ export default function CobrosMorososPage() {
                     </Table>
                   </div>
                   <PiePaginacion total={morosos.data.total} pagina={pagina} porPagina={porPagina} nombre="conexiones" onPagina={setPagina} onPorPagina={setPorPagina} />
-                </Card>
+                </div>
               </>
             )}
           </EstadoModulo>
@@ -165,16 +182,25 @@ export default function CobrosMorososPage() {
         <TabsContent value="suspensiones" className="flex flex-col gap-4">
           <EstadoModulo origen={suspensiones.origen} error={suspensiones.error} nombre="las suspensiones" onReintentar={suspensiones.reload}>
             {suspensiones.data && (
-              <Card className="py-0">
+              <div className="overflow-hidden rounded-xl border bg-card">
+                <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                  Suspensiones <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{suspensiones.data.total}</span>
+                </div>
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Conexión</TableHead><TableHead>Suspendida el</TableHead><TableHead>Motivo</TableHead><TableHead>Meses</TableHead>
-                      <TableHead>Estado</TableHead><TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                      <TableHead>Estado</TableHead><TableHead className="text-right">Acciones</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {suspensiones.data.items.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Todavía no hay suspensiones registradas.</TableCell></TableRow>}
+                    {suspensiones.data.items.length === 0 && (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={6} className="p-0 whitespace-normal">
+                          <EstadoVacio icono={HistoryIcon} titulo="Todavía no hay suspensiones registradas." descripcion="Las suspensiones y reconexiones de la junta quedarán en este historial." />
+                        </TableCell>
+                      </TableRow>
+                    )}
                     {suspensiones.data.items.map((s) => (
                       <TableRow key={s.suspensionId}>
                         <TableCell className="font-mono text-sm">{s.conexionCodigo}</TableCell>
@@ -194,7 +220,7 @@ export default function CobrosMorososPage() {
                   </TableBody>
                 </Table>
                 <PiePaginacion total={suspensiones.data.total} pagina={paginaSuspensiones} porPagina={porPaginaSuspensiones} nombre="suspensiones" onPagina={setPaginaSuspensiones} onPorPagina={setPorPaginaSuspensiones} />
-              </Card>
+              </div>
             )}
           </EstadoModulo>
         </TabsContent>

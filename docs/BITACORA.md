@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Cobros › Morosos con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-morosos.tsx` lleva encabezado `h1` «Morosos y suspensiones»; filtros en `BandaFiltros` con etiquetas visibles (Sector, Meses adeudados —sigue deshabilitado—, Solo candidatas, Limpiar); tablas «Conexiones morosas» y «Suspensiones» en contenedor `rounded-xl border bg-card` con cabecera y total; vacíos con `EstadoVacio` dentro de la tabla, que distingue «No hay conexiones con deuda vencida.» de «Ninguna conexión coincide con los filtros.» (antes el segundo nunca se mostraba). Indicadores, pestañas, acciones Suspender/Reconectar, drawers, paginación y consultas a `/morosos` y `/suspensiones` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Morosos. Sin endpoints ni elementos nuevos, sin tocar Backend. Etiquetas y botones que usan los E2E de `finanzas-servicio-morosos.spec.ts` intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Cobros › Pagos por verificar con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/cobros-verificar.tsx` lleva encabezado `h1` «Pagos por verificar»; pestañas de método, búsqueda y fechas Desde/Hasta en `BandaFiltros` con etiquetas en línea; tabla en contenedor `rounded-xl border bg-card` con cabecera «Pagos en espera {total}»; vacío con `EstadoVacio` dentro de la tabla, que distingue «No hay pagos pendientes de verificar.» (sin filtros) de «Ningún pago coincide con los filtros.» (antes el segundo texto nunca se mostraba). Indicadores, consulta a `GET /juntas/:juntaId/pagos/por-verificar`, paginación y drawer de revisión sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar solo Pagos por verificar (segunda aplicación, tras descartar la primera). Sin endpoints ni elementos nuevos, sin tocar Backend. Textos, etiquetas y conteo de filas que usan los E2E intactos.
