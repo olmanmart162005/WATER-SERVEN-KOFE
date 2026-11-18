@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Finanzas › Libro de movimientos con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-movimientos.tsx` lleva encabezado `h1` «Libro de movimientos» con «Registrar gasto» a la derecha; los filtros (búsqueda, Tipo, Cuenta, Categoría, Estado, Desde, Hasta, Limpiar) pasan a una sola `BandaFiltros` con etiquetas visibles; tabla en contenedor `rounded-xl border bg-card` con cabecera «Movimientos {total}»; vacío con `EstadoVacio` dentro de la tabla (con «Limpiar filtros» si hay filtros). Indicadores, aviso de fechas invertidas, drawers de gasto y movimiento, paginación y consulta a `/movimientos` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Libro de movimientos. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar gasto» y «Buscar movimiento» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Finanzas › Cuentas con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/finanzas-cuentas.tsx` lleva encabezado `h1` «Cuentas y fondos» con «Conciliar saldos» y «Nueva cuenta» a la derecha; las tarjetas de cuenta usan el estilo de la vista de tarjetas de Usuarios/Roles (degradado, ícono grande difuminado de banco o caja, insignia Activa/Inactiva, acciones arriba, saldo y enlace «Movimientos» al pie); vacío con `EstadoVacio` (sin botón propio para no duplicar «Nueva cuenta»). Indicadores, drawer, activar/desactivar y consulta a `/cuentas-bancarias` sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Cuentas. Sin endpoints ni elementos nuevos, sin tocar Backend. Botones y textos que usan los E2E de `finanzas-servicio-morosos.spec.ts` intactos.

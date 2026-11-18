@@ -1,17 +1,18 @@
 import * as React from "react"
 import { useSearchParams } from "react-router"
-import { ArrowDownLeftIcon, ArrowUpRightIcon, EyeIcon, LandmarkIcon, ListChecksIcon, PlusIcon, RotateCcwIcon } from "lucide-react"
+import { ArrowDownLeftIcon, ArrowUpRightIcon, BookOpenIcon, EyeIcon, LandmarkIcon, ListChecksIcon, PlusIcon, RotateCcwIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
-import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
+import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { GastoDrawer } from "@/components/finanzas/gasto-drawer"
 import { MovimientoDrawer } from "@/components/finanzas/movimiento-drawer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
@@ -57,12 +58,13 @@ export default function FinanzasMovimientosPage() {
   const abrir = (id: number) => { setSeleccion((s) => ({ id, clave: (s?.clave ?? 0) + 1 })); setAbierto(true) }
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">Entradas y salidas de dinero de la junta. Los ingresos nacen de los pagos; los gastos se registran aquí.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {auth.can("finanzas.editar") && <Button onClick={() => setGasto((g) => ({ clave: g.clave + 1, abierto: true }))}><PlusIcon /> Registrar gasto</Button>}
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Libro de movimientos</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">Entradas y salidas de dinero de la junta. Los ingresos nacen de los pagos; los gastos se registran aquí.</p>
         </div>
+        {auth.can("finanzas.editar") && <Button onClick={() => setGasto((g) => ({ clave: g.clave + 1, abierto: true }))}><PlusIcon /> Registrar gasto</Button>}
       </div>
 
       <EstadoModulo origen={movimientos.origen} error={movimientos.error} nombre="el libro de movimientos" onReintentar={movimientos.reload}>
@@ -75,79 +77,91 @@ export default function FinanzasMovimientosPage() {
               <Indicador titulo="Movimientos" valor={String(datos.total)} detalle="Incluye los anulados si no filtrás" icono={ListChecksIcon} />
             </div>
 
-            <div className="flex flex-col gap-3" role="search" aria-label="Filtros del libro de movimientos">
-              <div className="flex flex-wrap items-center gap-2">
-                <Buscador etiqueta="Buscar movimiento" placeholder="Buscar por descripción, comprobante o categoría…" valor={busqueda} onCambio={(v) => { setBusqueda(v); setPagina(0) }} />
-                <Select value={tipo} onValueChange={alElegir(setTipo)}>
-                  <SelectTrigger aria-label="Tipo de movimiento"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="todos">Tipo: todos</SelectItem><SelectItem value="ingreso">Ingresos</SelectItem><SelectItem value="egreso">Egresos</SelectItem></SelectContent>
-                </Select>
-                <Select value={cuentaId} onValueChange={alElegir(setCuentaId)}>
-                  <SelectTrigger aria-label="Cuenta"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="todas">Todas las cuentas</SelectItem>
-                    {cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Select value={categoriaId} onValueChange={alElegir(setCategoriaId)}>
-                  <SelectTrigger aria-label="Categoría"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="todas">Todas las categorías</SelectItem>
-                    {categorias.data?.map((c) => <SelectItem key={c.categoriaId} value={String(c.categoriaId)}>{c.nombre}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Select value={estado} onValueChange={alElegir(setEstado)}>
-                  <SelectTrigger aria-label="Estado"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="todos">Estado: todos</SelectItem><SelectItem value="registrado">Registrados</SelectItem><SelectItem value="anulado">Anulados</SelectItem></SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-wrap items-end gap-3">
-                <Field className="w-44"><FieldLabel htmlFor="desde-mov">Desde</FieldLabel><Input id="desde-mov" type="date" value={desde} onChange={(e) => { setDesde(e.target.value); setPagina(0) }} /></Field>
-                <Field className="w-44"><FieldLabel htmlFor="hasta-mov">Hasta</FieldLabel><Input id="hasta-mov" type="date" value={hasta} onChange={(e) => { setHasta(e.target.value); setPagina(0) }} aria-invalid={fechasInvertidas} /></Field>
-                <Button variant="outline" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
-                {fechasInvertidas && <p role="alert" className="text-sm text-destructive">La fecha «desde» no puede ser posterior a «hasta».</p>}
-              </div>
-            </div>
+            {/* Banda de filtrado con rayado, igual que en Administración. */}
+            <BandaFiltros etiqueta="Filtros del libro de movimientos">
+              <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+                <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput aria-label="Buscar movimiento" placeholder="Buscar por descripción, comprobante o categoría…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+              </InputGroup>
+              <label htmlFor="tipo-mov" className="text-xs text-muted-foreground">Tipo</label>
+              <Select value={tipo} onValueChange={alElegir(setTipo)}>
+                <SelectTrigger id="tipo-mov" className="w-36 bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="todos">Todos</SelectItem><SelectItem value="ingreso">Ingresos</SelectItem><SelectItem value="egreso">Egresos</SelectItem></SelectContent>
+              </Select>
+              <label htmlFor="cuenta-mov" className="text-xs text-muted-foreground">Cuenta</label>
+              <Select value={cuentaId} onValueChange={alElegir(setCuentaId)}>
+                <SelectTrigger id="cuenta-mov" className="w-44 bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas las cuentas</SelectItem>
+                  {cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <label htmlFor="categoria-mov" className="text-xs text-muted-foreground">Categoría</label>
+              <Select value={categoriaId} onValueChange={alElegir(setCategoriaId)}>
+                <SelectTrigger id="categoria-mov" className="w-44 bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas las categorías</SelectItem>
+                  {categorias.data?.map((c) => <SelectItem key={c.categoriaId} value={String(c.categoriaId)}>{c.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <label htmlFor="estado-mov" className="text-xs text-muted-foreground">Estado</label>
+              <Select value={estado} onValueChange={alElegir(setEstado)}>
+                <SelectTrigger id="estado-mov" className="w-36 bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="todos">Todos</SelectItem><SelectItem value="registrado">Registrados</SelectItem><SelectItem value="anulado">Anulados</SelectItem></SelectContent>
+              </Select>
+              <label htmlFor="desde-mov" className="text-xs text-muted-foreground">Desde</label>
+              <Input id="desde-mov" type="date" className="w-40 bg-background" value={desde} onChange={(e) => { setDesde(e.target.value); setPagina(0) }} />
+              <label htmlFor="hasta-mov" className="text-xs text-muted-foreground">Hasta</label>
+              <Input id="hasta-mov" type="date" className="w-40 bg-background" value={hasta} onChange={(e) => { setHasta(e.target.value); setPagina(0) }} aria-invalid={fechasInvertidas} />
+              <Button variant="outline" className="bg-background" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
+              {fechasInvertidas && <p role="alert" className="w-full text-sm text-destructive">La fecha «desde» no puede ser posterior a «hasta».</p>}
+            </BandaFiltros>
 
-            <Card className="py-0">
-              <div aria-busy={movimientos.actualizando}>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Fecha</TableHead><TableHead>Categoría</TableHead><TableHead>Descripción</TableHead><TableHead>Cuenta</TableHead>
-                      <TableHead>Comprobante</TableHead><TableHead className="text-right">Monto</TableHead><TableHead>Estado</TableHead>
-                      <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {datos.items.length === 0 && (
-                      <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
-                        {filtrosActivos ? "Ningún movimiento coincide con los filtros." : "Todavía no hay movimientos en el libro."}
-                      </TableCell></TableRow>
-                    )}
-                    {datos.items.map((m) => (
-                      <TableRow key={m.movimientoId} className={m.estado === "anulado" ? "text-muted-foreground line-through" : ""}>
-                        <TableCell className="tabular-nums">{fechaCorta(m.fecha)}</TableCell>
-                        <TableCell><Badge variant={m.tipoMovimiento === "ingreso" ? "default" : "secondary"}>{m.categoria}</Badge></TableCell>
-                        <TableCell className="max-w-72 truncate" title={m.descripcion}>{m.descripcion}</TableCell>
-                        <TableCell>{m.cuentaAlias ?? m.banco ?? "—"}</TableCell>
-                        <TableCell className="font-mono text-sm">{m.comprobanteRef ?? "—"}</TableCell>
-                        <TableCell className={`text-right tabular-nums ${m.tipoMovimiento === "ingreso" ? "text-success" : ""}`}>
-                          {m.tipoMovimiento === "ingreso" ? "+" : "−"} {lempiras(m.monto)}
-                        </TableCell>
-                        <TableCell>{m.estado === "anulado" ? <Badge variant="destructive">Anulado</Badge> : <Badge variant="outline">Registrado</Badge>}</TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir(m.movimientoId)}>
-                            <EyeIcon /><span className="sr-only">Ver el movimiento {m.movimientoId}</span>
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+            <div className="overflow-hidden rounded-xl border bg-card" aria-busy={movimientos.actualizando}>
+              <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                Movimientos <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{datos.total}</span>
               </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Fecha</TableHead><TableHead>Categoría</TableHead><TableHead>Descripción</TableHead><TableHead>Cuenta</TableHead>
+                    <TableHead>Comprobante</TableHead><TableHead className="text-right">Monto</TableHead><TableHead>Estado</TableHead>
+                    <TableHead className="text-right">Acciones</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin movimientos. */}
+                  {datos.items.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={8} className="p-0 whitespace-normal">
+                        {filtrosActivos
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún movimiento coincide con los filtros." descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          : <EstadoVacio icono={BookOpenIcon} titulo="Todavía no hay movimientos en el libro." descripcion="Los pagos registrados en Caja y los gastos aparecerán aquí." />}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {datos.items.map((m) => (
+                    <TableRow key={m.movimientoId} className={m.estado === "anulado" ? "text-muted-foreground line-through" : ""}>
+                      <TableCell className="tabular-nums">{fechaCorta(m.fecha)}</TableCell>
+                      <TableCell><Badge variant={m.tipoMovimiento === "ingreso" ? "default" : "secondary"}>{m.categoria}</Badge></TableCell>
+                      <TableCell className="max-w-72 truncate" title={m.descripcion}>{m.descripcion}</TableCell>
+                      <TableCell>{m.cuentaAlias ?? m.banco ?? "—"}</TableCell>
+                      <TableCell className="font-mono text-sm">{m.comprobanteRef ?? "—"}</TableCell>
+                      <TableCell className={`text-right tabular-nums ${m.tipoMovimiento === "ingreso" ? "text-success" : ""}`}>
+                        {m.tipoMovimiento === "ingreso" ? "+" : "−"} {lempiras(m.monto)}
+                      </TableCell>
+                      <TableCell>{m.estado === "anulado" ? <Badge variant="destructive">Anulado</Badge> : <Badge variant="outline">Registrado</Badge>}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir(m.movimientoId)}>
+                          <EyeIcon /><span className="sr-only">Ver el movimiento {m.movimientoId}</span>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
               <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="movimientos" onPagina={setPagina} onPorPagina={setPorPagina} />
-            </Card>
+            </div>
           </>
         )}
       </EstadoModulo>
