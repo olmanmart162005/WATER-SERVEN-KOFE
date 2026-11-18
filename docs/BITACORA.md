@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Finanzas › Cuentas con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-cuentas.tsx` lleva encabezado `h1` «Cuentas y fondos» con «Conciliar saldos» y «Nueva cuenta» a la derecha; las tarjetas de cuenta usan el estilo de la vista de tarjetas de Usuarios/Roles (degradado, ícono grande difuminado de banco o caja, insignia Activa/Inactiva, acciones arriba, saldo y enlace «Movimientos» al pie); vacío con `EstadoVacio` (sin botón propio para no duplicar «Nueva cuenta»). Indicadores, drawer, activar/desactivar y consulta a `/cuentas-bancarias` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Cuentas. Sin endpoints ni elementos nuevos, sin tocar Backend. Botones y textos que usan los E2E de `finanzas-servicio-morosos.spec.ts` intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Cobros › Morosos con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/cobros-morosos.tsx` lleva encabezado `h1` «Morosos y suspensiones»; filtros en `BandaFiltros` con etiquetas visibles (Sector, Meses adeudados —sigue deshabilitado—, Solo candidatas, Limpiar); tablas «Conexiones morosas» y «Suspensiones» en contenedor `rounded-xl border bg-card` con cabecera y total; vacíos con `EstadoVacio` dentro de la tabla, que distingue «No hay conexiones con deuda vencida.» de «Ninguna conexión coincide con los filtros.» (antes el segundo nunca se mostraba). Indicadores, pestañas, acciones Suspender/Reconectar, drawers, paginación y consultas a `/morosos` y `/suspensiones` sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar solo Morosos. Sin endpoints ni elementos nuevos, sin tocar Backend. Etiquetas y botones que usan los E2E de `finanzas-servicio-morosos.spec.ts` intactos.
