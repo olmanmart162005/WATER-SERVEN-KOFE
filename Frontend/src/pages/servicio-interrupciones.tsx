@@ -1,16 +1,17 @@
 import * as React from "react"
-import { BellOffIcon, CalendarClockIcon, PencilIcon, PlusIcon, RotateCcwIcon, SquareCheckBigIcon, ZapOffIcon } from "lucide-react"
+import { BellOffIcon, CalendarClockIcon, DropletIcon, PencilIcon, PlusIcon, RotateCcwIcon, SearchIcon, SearchXIcon, SquareCheckBigIcon, ZapOffIcon } from "lucide-react"
 import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
-import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
+import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { InterrupcionDrawer } from "@/components/servicio/interrupcion-drawer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
@@ -73,12 +74,13 @@ export default function ServicioInterrupcionesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">Cortes del servicio por calle, programados o por fallas, y el aviso que se dio a los abonados.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {puedeEditar && <Button onClick={() => abrir(null)}><PlusIcon /> Registrar interrupción</Button>}
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Interrupciones</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">Cortes del servicio por calle, programados o por fallas, y el aviso que se dio a los abonados.</p>
         </div>
+        {puedeEditar && <Button onClick={() => abrir(null)}><PlusIcon /> Registrar interrupción</Button>}
       </div>
 
       <EstadoModulo origen={lista.origen} error={lista.error} nombre="las interrupciones" onReintentar={lista.reload}>
@@ -90,48 +92,61 @@ export default function ServicioInterrupcionesPage() {
               <Indicador titulo="Sin avisar" valor={String(datos.resumen.sinNotificar)} alerta={datos.resumen.sinNotificar > 0} detalle="Abiertas sin aviso a los abonados" icono={BellOffIcon} />
             </div>
 
-            <div className="flex flex-col gap-3" role="search" aria-label="Filtros de interrupciones">
-              <div className="flex flex-wrap items-center gap-2">
-                <Buscador etiqueta="Buscar interrupción" placeholder="Buscar por motivo, calle o sector…" valor={busqueda} onCambio={(v) => { setBusqueda(v); setPagina(0) }} />
-                <Select value={estado} onValueChange={alElegir(setEstado)}>
-                  <SelectTrigger aria-label="Estado"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="todas">Estado: todas</SelectItem><SelectItem value="abierta">Abiertas</SelectItem><SelectItem value="cerrada">Finalizadas</SelectItem></SelectContent>
-                </Select>
-                <Select value={tipo} onValueChange={alElegir(setTipo)}>
-                  <SelectTrigger aria-label="Tipo"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="todos">Tipo: todos</SelectItem><SelectItem value="programada">Programadas</SelectItem><SelectItem value="imprevista">Imprevistas</SelectItem></SelectContent>
-                </Select>
-                <Select value={sector} onValueChange={alElegir(setSector)}>
-                  <SelectTrigger aria-label="Sector"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="todos">Todos los sectores</SelectItem>
-                    {opciones.sectores.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.nombre}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-wrap items-end gap-3">
-                <Field className="w-44"><FieldLabel htmlFor="desde-interrupcion">Desde</FieldLabel><Input id="desde-interrupcion" type="date" value={desde} onChange={(e) => { setDesde(e.target.value); setPagina(0) }} /></Field>
-                <Field className="w-44"><FieldLabel htmlFor="hasta-interrupcion">Hasta</FieldLabel><Input id="hasta-interrupcion" type="date" value={hasta} onChange={(e) => { setHasta(e.target.value); setPagina(0) }} aria-invalid={fechasInvertidas} /></Field>
-                <Button variant="outline" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
-                {fechasInvertidas && <p role="alert" className="text-sm text-destructive">La fecha «desde» no puede ser posterior a «hasta».</p>}
-              </div>
-            </div>
+            {/* Banda de filtrado con rayado, igual que en Administración. */}
+            <BandaFiltros etiqueta="Filtros de interrupciones">
+              <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+                <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput aria-label="Buscar interrupción" placeholder="Buscar por motivo, calle o sector…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+              </InputGroup>
+              <label htmlFor="estado-interrupcion" className="text-xs text-muted-foreground">Estado</label>
+              <Select value={estado} onValueChange={alElegir(setEstado)}>
+                <SelectTrigger id="estado-interrupcion" className="w-36 bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="todas">Todas</SelectItem><SelectItem value="abierta">Abiertas</SelectItem><SelectItem value="cerrada">Finalizadas</SelectItem></SelectContent>
+              </Select>
+              <label htmlFor="tipo-interrupcion" className="text-xs text-muted-foreground">Tipo</label>
+              <Select value={tipo} onValueChange={alElegir(setTipo)}>
+                <SelectTrigger id="tipo-interrupcion" className="w-36 bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="todos">Todos</SelectItem><SelectItem value="programada">Programadas</SelectItem><SelectItem value="imprevista">Imprevistas</SelectItem></SelectContent>
+              </Select>
+              <label htmlFor="sector-interrupcion" className="text-xs text-muted-foreground">Sector</label>
+              <Select value={sector} onValueChange={alElegir(setSector)}>
+                <SelectTrigger id="sector-interrupcion" className="w-44 bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos los sectores</SelectItem>
+                  {opciones.sectores.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <label htmlFor="desde-interrupcion" className="text-xs text-muted-foreground">Desde</label>
+              <Input id="desde-interrupcion" type="date" className="w-40 bg-background" value={desde} onChange={(e) => { setDesde(e.target.value); setPagina(0) }} />
+              <label htmlFor="hasta-interrupcion" className="text-xs text-muted-foreground">Hasta</label>
+              <Input id="hasta-interrupcion" type="date" className="w-40 bg-background" value={hasta} onChange={(e) => { setHasta(e.target.value); setPagina(0) }} aria-invalid={fechasInvertidas} />
+              <Button variant="outline" className="bg-background" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
+              {fechasInvertidas && <p role="alert" className="w-full text-sm text-destructive">La fecha «desde» no puede ser posterior a «hasta».</p>}
+            </BandaFiltros>
 
-            <Card className="py-0">
-              <div aria-busy={lista.actualizando}>
+            <div className="overflow-hidden rounded-xl border bg-card" aria-busy={lista.actualizando}>
+              <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                Interrupciones <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{datos.total}</span>
+              </div>
+              <div>
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Inicio</TableHead><TableHead>Fin</TableHead><TableHead>Calle y sector</TableHead><TableHead>Motivo</TableHead>
                       <TableHead>Tipo</TableHead><TableHead>Aviso</TableHead><TableHead>Situación</TableHead>
-                      <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                      <TableHead className="text-right">Acciones</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
+                    {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin interrupciones. */}
                     {datos.items.length === 0 && (
-                      <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
-                        {filtrosActivos ? "Ninguna interrupción coincide con los filtros." : "Todavía no hay interrupciones registradas."}
-                      </TableCell></TableRow>
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={8} className="p-0 whitespace-normal">
+                          {filtrosActivos
+                            ? <EstadoVacio icono={SearchXIcon} titulo="Ninguna interrupción coincide con los filtros." descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                            : <EstadoVacio icono={DropletIcon} titulo="Todavía no hay interrupciones registradas." descripcion="Los cortes del servicio que se registren aparecerán aquí." />}
+                        </TableCell>
+                      </TableRow>
                     )}
                     {datos.items.map((i) => {
                       const s = situacion(i)
@@ -163,7 +178,7 @@ export default function ServicioInterrupcionesPage() {
                 </Table>
               </div>
               <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="interrupciones" onPagina={setPagina} onPorPagina={setPorPagina} />
-            </Card>
+            </div>
           </>
         )}
       </EstadoModulo>

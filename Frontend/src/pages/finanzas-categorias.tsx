@@ -1,15 +1,17 @@
 import * as React from "react"
-import { ArrowDownLeftIcon, ArrowUpRightIcon, PencilIcon, PlusIcon, PowerIcon, SaveIcon, TagsIcon } from "lucide-react"
+import { ArrowDownLeftIcon, ArrowUpRightIcon, CircleCheckIcon, CircleOffIcon, PencilIcon, PlusIcon, PowerIcon, SaveIcon, SearchIcon, SearchXIcon, TagsIcon } from "lucide-react"
 import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
-import { Buscador, Indicador } from "@/components/cobros/bloques"
+import { Indicador } from "@/components/cobros/bloques"
 import { CategoriaDrawer } from "@/components/finanzas/saldo-categoria-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -85,14 +87,15 @@ export default function FinanzasCategoriasPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">
-          Catálogo de rubros de ingreso y gasto y el destino contable de cada tipo de cargo. Son <strong>globales</strong>: aplican a todas las juntas.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          {esSuperadmin && <Button onClick={() => abrir(null)}><PlusIcon /> Nueva categoría</Button>}
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Categorías y mapeo</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            Catálogo de rubros de ingreso y gasto y el destino contable de cada tipo de cargo. Son <strong>globales</strong>: aplican a todas las juntas.
+          </p>
         </div>
+        {esSuperadmin && <Button onClick={() => abrir(null)}><PlusIcon /> Nueva categoría</Button>}
       </div>
       {!esSuperadmin && <p role="note" className="text-sm text-muted-foreground">Solo el superadmin puede crear o cambiar categorías y el mapeo. Tu cuenta puede consultarlos.</p>}
 
@@ -103,36 +106,48 @@ export default function FinanzasCategoriasPage() {
           <Indicador titulo="De egreso" valor={String(lista.length - ingresos.length)} detalle="Destinos de gasto" icono={ArrowUpRightIcon} />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2" role="search" aria-label="Filtros de categorías">
+        {/* Banda de filtrado con rayado, igual que en Administración. */}
+        <BandaFiltros etiqueta="Filtros de categorías">
           <Tabs value={filtro} onValueChange={(v) => setFiltro(v as Filtro)}>
             <TabsList>
               <TabsTrigger value="todos">Todas</TabsTrigger><TabsTrigger value="ingreso">Ingresos</TabsTrigger><TabsTrigger value="egreso">Egresos</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex flex-wrap items-center gap-3">
-            <Buscador etiqueta="Buscar categoría" placeholder="Buscar categoría…" valor={busqueda} onCambio={setBusqueda} />
-            <div className="flex items-center gap-2">
-              <Checkbox id="solo-activas" checked={soloActivas} onCheckedChange={(v) => setSoloActivas(v === true)} />
-              <Label htmlFor="solo-activas">Solo activas</Label>
-            </div>
+          <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+            <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput aria-label="Buscar categoría" placeholder="Buscar categoría…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+          </InputGroup>
+          <div className="flex items-center gap-2">
+            <Checkbox id="solo-activas" className="bg-background" checked={soloActivas} onCheckedChange={(v) => setSoloActivas(v === true)} />
+            <Label htmlFor="solo-activas">Solo activas</Label>
           </div>
-        </div>
+        </BandaFiltros>
 
-        <Card className="py-0">
+        <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+            Categorías <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{filtradas.length}</span>
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Nombre</TableHead><TableHead>Tipo</TableHead><TableHead>Estado</TableHead>
-                <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtradas.length === 0 && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">Ninguna categoría coincide con los filtros.</TableCell></TableRow>}
+              {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin categorías. */}
+              {filtradas.length === 0 && (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={4} className="p-0 whitespace-normal">
+                    <EstadoVacio icono={SearchXIcon} titulo="Ninguna categoría coincide con los filtros." descripcion="Probá con otra búsqueda, otro tipo o quitá «Solo activas»." />
+                  </TableCell>
+                </TableRow>
+              )}
               {filtradas.map((c) => (
                 <TableRow key={c.categoriaId} className={c.estado === "inactivo" ? "text-muted-foreground" : ""}>
                   <TableCell className="font-medium">{c.nombre}</TableCell>
                   <TableCell><Badge variant="outline">{c.tipo === "ingreso" ? "Ingreso" : "Egreso"}</Badge></TableCell>
-                  <TableCell><Badge variant={c.estado === "activo" ? "default" : "secondary"}>{c.estado === "activo" ? "Activa" : "Inactiva"}</Badge></TableCell>
+                  <TableCell><Badge variant={c.estado === "activo" ? "default" : "secondary"} className="gap-1">{c.estado === "activo" ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{c.estado === "activo" ? "Activa" : "Inactiva"}</Badge></TableCell>
                   <TableCell className="text-right">
                     {esSuperadmin && (
                       <div className="flex justify-end gap-1">
@@ -147,19 +162,19 @@ export default function FinanzasCategoriasPage() {
               ))}
             </TableBody>
           </Table>
-        </Card>
+        </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Mapeo de cargos a categorías de ingreso</CardTitle>
-            <CardDescription>Cada pago genera sus ingresos en la categoría que corresponde al tipo de cargo que cubre.</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <section aria-labelledby="titulo-mapeo" className="overflow-hidden rounded-xl border bg-card">
+          <div className="border-b px-4 py-3">
+            <h2 id="titulo-mapeo" className="text-sm font-medium">Mapeo de cargos a categorías de ingreso</h2>
+            <p className="text-xs text-muted-foreground">Cada pago genera sus ingresos en la categoría que corresponde al tipo de cargo que cubre.</p>
+          </div>
+          <div className="px-4 py-2">
             <EstadoModulo origen={mapeo.origen} error={mapeo.error} nombre="el mapeo contable" onReintentar={mapeo.reload}>
               <ul className="flex flex-col divide-y">
                 {TIPOS_CARGO.map((tipo) => (
                   <li key={tipo} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <Label htmlFor={`mapeo-${tipo}`} className="text-base">{ETIQUETA_TIPO_CARGO[tipo]}</Label>
+                    <Label htmlFor={`mapeo-${tipo}`}>{ETIQUETA_TIPO_CARGO[tipo]}</Label>
                     <Select value={eleccion[tipo] ?? actual(tipo)} onValueChange={(v) => setEleccion((e) => ({ ...e, [tipo]: v }))} disabled={!esSuperadmin || guardando}>
                       <SelectTrigger id={`mapeo-${tipo}`} className="w-72"><SelectValue placeholder="Sin categoría" /></SelectTrigger>
                       <SelectContent>{opciones.map((c) => <SelectItem key={c.categoriaId} value={String(c.categoriaId)}>{c.nombre}</SelectItem>)}</SelectContent>
@@ -168,7 +183,7 @@ export default function FinanzasCategoriasPage() {
                 ))}
               </ul>
               {esSuperadmin && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="-mx-4 mt-2 flex flex-wrap items-center justify-between gap-2 border-t px-4 pt-3 pb-1">
                   <p className="text-sm text-muted-foreground">Afecta a los ingresos de los pagos que se registren desde ahora.</p>
                   <div className="flex gap-2">
                     <Button variant="outline" disabled={cambios.length === 0 || guardando} onClick={() => setEleccion({})}>Restablecer</Button>
@@ -177,8 +192,8 @@ export default function FinanzasCategoriasPage() {
                 </div>
               )}
             </EstadoModulo>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </EstadoModulo>
 
       {drawer && <CategoriaDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} categoria={drawer.categoria} />}

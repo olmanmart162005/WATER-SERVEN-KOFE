@@ -8,6 +8,71 @@
 - Límites: no probado en Render; no se agregó prueba de regresión (PGlite no reproduce el texto de `bigint`); escrituras, rutas públicas y fotos fuera del barrido; sin revisión visual de pantallas. Propuesta de invariante nueva (ids `bigint` y `numeric` expuestos como número en respuestas, y pruebas que imiten los tipos de `pg`) pendiente de autorización según RULES §1.2.
 - Ajeno al cambio: `npm ci` en Backend informó 9 vulnerabilidades en herramientas de desarrollo (esbuild vía drizzle-kit; picomatch vía vitest/vite); no se aplicó `npm audit fix --force` (rompe versiones); queda para decidir con el equipo.
 
+### 2026-11-17 · Frontend · Servicio › Mantenimientos con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/servicio-mantenimientos.tsx` lleva encabezado `h1` «Mantenimientos» con «Registrar mantenimiento» a la derecha; los filtros (búsqueda, Estado, Tipo, Sector, Reportado desde, Hasta, Limpiar) pasan de dos filas a una sola `BandaFiltros` con etiquetas visibles; tabla en contenedor `rounded-xl border bg-card` con cabecera «Mantenimientos {total}»; vacío con `EstadoVacio` dentro de la tabla. Indicadores, aviso de fechas invertidas, edición, drawer, paginación y consulta a `/mantenimientos` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Servicio › Mantenimientos. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar mantenimiento» y «Buscar mantenimiento» que usan los E2E intactos; la banda no usa etiquetas «Título» ni «Costo» del drawer.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Servicio › Interrupciones con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/servicio-interrupciones.tsx` lleva encabezado `h1` «Interrupciones» con «Registrar interrupción» a la derecha; los filtros (búsqueda, Estado, Tipo, Sector, Desde, Hasta, Limpiar) pasan de dos filas a una sola `BandaFiltros` con etiquetas visibles; tabla en contenedor `rounded-xl border bg-card` con cabecera «Interrupciones {total}»; vacío con `EstadoVacio` dentro de la tabla. Indicadores, aviso de fechas invertidas, «Finalizar», edición, drawer, paginación y consulta a `/interrupciones` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Servicio › Interrupciones. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar interrupción», «Buscar interrupción» y «Editar la interrupción N» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Finanzas › Informes con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-informes.tsx` lleva encabezado `h1` «Informes»; «Ejercicio» en `BandaFiltros`; gráfico mensual y las cuatro tablas (detalle mensual, resumen trimestral, gastos por categoría, recaudación por concepto) pasan de `Card` al contenedor `rounded-xl border bg-card` con cabecera de título y descripción; vacíos con `EstadoVacio` dentro de la tabla con los mismos textos. Indicadores (siguen siendo `Card`, «—» ante error según B46), pestañas, gráfico, totales al pie y las cinco consultas sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Informes. Sin endpoints ni elementos nuevos, sin tocar Backend. «Ejercicio», «Sin movimientos en el ejercicio.», la pestaña «Resumen trimestral» y el indicador «Egresos {año}» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Finanzas › Categorías y mapeo con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-categorias.tsx` lleva encabezado `h1` «Categorías y mapeo» con «Nueva categoría» a la derecha; pestañas Todas/Ingresos/Egresos, búsqueda y «Solo activas» en `BandaFiltros`; tabla en contenedor `rounded-xl border bg-card` con cabecera «Categorías {n}» e insignia de estado con ícono como en Administración; vacío con `EstadoVacio` dentro de la tabla; el mapeo pasa de `Card` al mismo contenedor con cabecera y pie de acciones. Indicadores, nota de solo lectura, drawer, activar/desactivar, guardado del mapeo y consultas sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Categorías y mapeo. Sin endpoints ni elementos nuevos, sin tocar Backend. «Nueva categoría» y «Buscar categoría» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Finanzas › Saldos de corte con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-saldos.tsx` lleva encabezado `h1` «Saldos de corte» con «Registrar saldo» a la derecha; «Fecha de corte» en `BandaFiltros` (visible aunque la consulta falle); tabla en contenedor `rounded-xl border bg-card` con cabecera «Cuentas al {fecha} {n}» y fila de totales conservada; vacío con `EstadoVacio` dentro de la tabla. Indicadores, drawer de saldo, columnas y consulta a `/saldos-bancarios/conciliacion` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Saldos de corte. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar saldo» y «Fecha de corte» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Finanzas › Libro de movimientos con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-movimientos.tsx` lleva encabezado `h1` «Libro de movimientos» con «Registrar gasto» a la derecha; los filtros (búsqueda, Tipo, Cuenta, Categoría, Estado, Desde, Hasta, Limpiar) pasan a una sola `BandaFiltros` con etiquetas visibles; tabla en contenedor `rounded-xl border bg-card` con cabecera «Movimientos {total}»; vacío con `EstadoVacio` dentro de la tabla (con «Limpiar filtros» si hay filtros). Indicadores, aviso de fechas invertidas, drawers de gasto y movimiento, paginación y consulta a `/movimientos` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Libro de movimientos. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar gasto» y «Buscar movimiento» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Finanzas › Cuentas con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-cuentas.tsx` lleva encabezado `h1` «Cuentas y fondos» con «Conciliar saldos» y «Nueva cuenta» a la derecha; las tarjetas de cuenta usan el estilo de la vista de tarjetas de Usuarios/Roles (degradado, ícono grande difuminado de banco o caja, insignia Activa/Inactiva, acciones arriba, saldo y enlace «Movimientos» al pie); vacío con `EstadoVacio` (sin botón propio para no duplicar «Nueva cuenta»). Indicadores, drawer, activar/desactivar y consulta a `/cuentas-bancarias` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Cuentas. Sin endpoints ni elementos nuevos, sin tocar Backend. Botones y textos que usan los E2E de `finanzas-servicio-morosos.spec.ts` intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Cobros › Morosos con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-morosos.tsx` lleva encabezado `h1` «Morosos y suspensiones»; filtros en `BandaFiltros` con etiquetas visibles (Sector, Meses adeudados —sigue deshabilitado—, Solo candidatas, Limpiar); tablas «Conexiones morosas» y «Suspensiones» en contenedor `rounded-xl border bg-card` con cabecera y total; vacíos con `EstadoVacio` dentro de la tabla, que distingue «No hay conexiones con deuda vencida.» de «Ninguna conexión coincide con los filtros.» (antes el segundo nunca se mostraba). Indicadores, pestañas, acciones Suspender/Reconectar, drawers, paginación y consultas a `/morosos` y `/suspensiones` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Morosos. Sin endpoints ni elementos nuevos, sin tocar Backend. Etiquetas y botones que usan los E2E de `finanzas-servicio-morosos.spec.ts` intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Cobros › Pagos por verificar con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-verificar.tsx` lleva encabezado `h1` «Pagos por verificar»; pestañas de método, búsqueda y fechas Desde/Hasta en `BandaFiltros` con etiquetas en línea; tabla en contenedor `rounded-xl border bg-card` con cabecera «Pagos en espera {total}»; vacío con `EstadoVacio` dentro de la tabla, que distingue «No hay pagos pendientes de verificar.» (sin filtros) de «Ningún pago coincide con los filtros.» (antes el segundo texto nunca se mostraba). Indicadores, consulta a `GET /juntas/:juntaId/pagos/por-verificar`, paginación y drawer de revisión sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Pagos por verificar (segunda aplicación, tras descartar la primera). Sin endpoints ni elementos nuevos, sin tocar Backend. Textos, etiquetas y conteo de filas que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Cobros › Caja con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-caja.tsx` lleva encabezado `h1` «Caja»; «Cargos pendientes» y «Recibos emitidos» en contenedor `rounded-xl border bg-card` con cabecera y conteo; filtros de recibos en `BandaFiltros` con etiquetas visibles (Método, Estado); vacíos con `EstadoVacio` dentro de la tabla. Formulario de cobro, cálculo de aplicación, idempotencia, buscador de conexión, pestañas, drawer de recibo y consultas (`/cargos`, `/pagos`, `/cobros/conexiones`) sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Caja (segunda aplicación, tras descartar la primera). Sin endpoints ni elementos nuevos, sin tocar Backend. Etiquetas y botones que usan los E2E de `cobros-tarifa.spec.ts` intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Cobros › Emisión masiva con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-emision.tsx` lleva encabezado `h1` «Emisión masiva», `BandaFiltros` con Período a emitir, búsqueda, Validación y «Cargos anticipados» (el período sigue visible aunque la consulta falle), tabla en contenedor `rounded-xl border bg-card` con cabecera «Padrón de {período} {total}» y `EstadoVacio` dentro de la tabla (el E2E visual exige la tabla). Indicadores, columnas, barra «Generar mensualidades», drawers, paginación, `EstadoModulo` y la consulta a `GET /juntas/:juntaId/mensualidades/previa` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Emisión masiva. Sin endpoints ni elementos nuevos, sin tocar Backend.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Cobros › Cargos con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/cobros-cargos.tsx` lleva encabezado `h1` «Cargos», filtros en `BandaFiltros` con etiquetas visibles (Tipo, Estado, Período), tabla en contenedor `rounded-xl border bg-card` con cabecera «Cargos {total}» y `EstadoVacio` dentro de la tabla (el E2E «V29 Cobros informa ruta ausente» exige la tabla aun sin cargos). Indicadores, columnas, drawer, paginación, `EstadoModulo` y la consulta a `GET /juntas/:juntaId/cargos` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar solo Cargos. Sin endpoints ni elementos nuevos, sin tocar Backend.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
+### 2026-11-17 · Frontend · Tarifa por conexión con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/tarifas-conexiones.tsx` usa el mismo diseño que Usuarios, Roles, Catálogos y Bitácora: encabezado `h1` con descripción, filtros en `BandaFiltros` con etiquetas visibles, tabla en contenedor `rounded-xl border bg-card` con cabecera «Conexiones {total}» y vacío con `EstadoVacio` (con «Limpiar filtros» cuando hay filtros). Se conservan indicadores, resumen tarifario, drawer, `EstadoModulo`, paginación del servidor y la consulta a `GET /juntas/:juntaId/conexiones-tarifa` sin cambios de parámetros.
+- Por qué / quién lo pidió: el responsable pidió unificar el diseño del módulo con Administración, sin endpoints ni elementos nuevos y sin tocar Backend. Sin orden por columnas ni vista de tarjetas: la lista se pagina en el servidor.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. Los selectores E2E de `cobros-tarifa.spec.ts` se conservan; E2E no ejecutado. Sin commit.
+
 ### 2026-11-16 · Backend/Frontend · Prueba de dinero independiente de las dependencias de Frontend
 - Qué cambió: las funciones de dinero de `Frontend/src/lib/modulos/formato.ts` pasaron a `dinero.ts` (sin dependencias); `formato.ts` las reexporta y ninguna pantalla cambia. `Backend/test/dinero-frontend.test.ts` importa el archivo nuevo.
 - Por qué / quién lo pidió: el job Backend del CI del PR #33 fallaba (`Cannot find package date-fns`): ese job no instala las dependencias de Frontend y `formato.ts` importa `hora-honduras.ts`.

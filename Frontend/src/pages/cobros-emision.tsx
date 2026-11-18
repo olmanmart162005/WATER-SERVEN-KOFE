@@ -1,13 +1,15 @@
 import * as React from "react"
-import { CalendarPlusIcon, CircleAlertIcon, FilesIcon, ReceiptTextIcon, ZapIcon } from "lucide-react"
+import { CalendarPlusIcon, CircleAlertIcon, FilesIcon, ReceiptTextIcon, SearchIcon, SearchXIcon, ZapIcon } from "lucide-react"
 
-import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
+import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { AnticiposDrawer, ConfirmarEmisionDrawer } from "@/components/cobros/emision-drawers"
 import { useAuth } from "@/components/auth-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
@@ -42,27 +44,39 @@ export default function CobrosEmisionPage() {
   const puedeEmitir = auth.can("cobros.editar")
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="space-y-1 pt-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Emisión masiva</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">
           Genera la mensualidad de un período para todas las conexiones activas. Antes de emitir se muestra qué se generará y qué se omite.
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          {puedeEmitir && (
-            <Button variant="outline" onClick={() => setAnticipos((a) => ({ clave: a.clave + 1, abierto: true }))}>
-              <CalendarPlusIcon /> Cargos anticipados
-            </Button>
-          )}
-        </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="periodo-emision" className="text-sm font-medium">Período a emitir</label>
+      {/* Banda de filtrado con rayado, igual que en Administración. El período queda visible aunque la consulta falle. */}
+      <BandaFiltros etiqueta="Filtros del padrón de emisión">
+        <label htmlFor="periodo-emision" className="text-xs text-muted-foreground">Período a emitir</label>
         <Select value={periodo} onValueChange={(v) => { setPeriodo(v); setPagina(0) }}>
-          <SelectTrigger id="periodo-emision" className="w-44"><SelectValue /></SelectTrigger>
+          <SelectTrigger id="periodo-emision" className="w-44 bg-background"><SelectValue /></SelectTrigger>
           <SelectContent>{periodos.map((p) => <SelectItem key={p} value={p}>{periodoCorto(p)}</SelectItem>)}</SelectContent>
         </Select>
-      </div>
+        <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+          <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput aria-label="Buscar en el padrón" placeholder="Buscar por código o abonado…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+        </InputGroup>
+        <label htmlFor="validacion-emision" className="text-xs text-muted-foreground">Validación</label>
+        <Select value={validacion} onValueChange={(v) => { setValidacion(v); setPagina(0) }}>
+          <SelectTrigger id="validacion-emision" className="w-44 bg-background"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todas">Todas</SelectItem>
+            {Object.entries(ETIQUETA_VALIDACION).map(([valor, etiqueta]) => <SelectItem key={valor} value={valor}>{etiqueta}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        {puedeEmitir && (
+          <Button variant="outline" className="ml-auto bg-background" onClick={() => setAnticipos((a) => ({ clave: a.clave + 1, abierto: true }))}>
+            <CalendarPlusIcon /> Cargos anticipados
+          </Button>
+        )}
+      </BandaFiltros>
 
       <EstadoModulo origen={previa.origen} error={previa.error} nombre="la emisión de mensualidades" onReintentar={previa.reload}>
         {datos && (
@@ -74,51 +88,46 @@ export default function CobrosEmisionPage() {
               <Indicador titulo="Sin tarifa" valor={String(datos.resumen.sinTarifa)} alerta={datos.resumen.sinTarifa > 0} detalle="No se pueden emitir hasta tener tarifa" icono={CircleAlertIcon} />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filtros del padrón de emisión">
-              <Buscador etiqueta="Buscar en el padrón" placeholder="Buscar por código o abonado…" valor={busqueda} onCambio={(v) => { setBusqueda(v); setPagina(0) }} />
-              <Select value={validacion} onValueChange={(v) => { setValidacion(v); setPagina(0) }}>
-                <SelectTrigger aria-label="Validación previa"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todas">Validación: todas</SelectItem>
-                  {Object.entries(ETIQUETA_VALIDACION).map(([valor, etiqueta]) => <SelectItem key={valor} value={valor}>{etiqueta}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div className="overflow-hidden rounded-xl border bg-card" aria-busy={previa.actualizando}>
+              <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                Padrón de {periodoCorto(datos.resumen.periodo)} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{datos.total}</span>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Conexión</TableHead>
+                    <TableHead>Abonado</TableHead>
+                    <TableHead>Ubicación</TableHead>
+                    <TableHead>Tarifa</TableHead>
+                    <TableHead className="text-right">Monto a emitir</TableHead>
+                    <TableHead>Validación previa</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin conexiones. */}
+                  {datos.items.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="p-0 whitespace-normal">
+                        <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Probá con otra búsqueda, otra validación u otro período." />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {datos.items.map((f) => (
+                    <TableRow key={f.conexionId}>
+                      <TableCell className="font-mono text-sm">{f.codigo}</TableCell>
+                      <TableCell className="font-medium">{f.abonado}</TableCell>
+                      <TableCell>{f.ubicacion}</TableCell>
+                      <TableCell>{f.tarifa ? <Badge variant="outline">{f.tarifa}</Badge> : "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{f.monto ? lempiras(f.monto) : "—"}</TableCell>
+                      <TableCell><Badge variant={VARIANTE_VALIDACION[f.validacion]}>{ETIQUETA_VALIDACION[f.validacion]}</Badge></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="conexiones" onPagina={setPagina} onPorPagina={setPorPagina} />
             </div>
 
-            <Card className="py-0">
-              <div aria-busy={previa.actualizando}>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Conexión</TableHead>
-                      <TableHead>Abonado</TableHead>
-                      <TableHead>Ubicación</TableHead>
-                      <TableHead>Tarifa</TableHead>
-                      <TableHead className="text-right">Monto a emitir</TableHead>
-                      <TableHead>Validación previa</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {datos.items.length === 0 && (
-                      <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Ninguna conexión coincide con los filtros.</TableCell></TableRow>
-                    )}
-                    {datos.items.map((f) => (
-                      <TableRow key={f.conexionId}>
-                        <TableCell className="font-mono text-sm">{f.codigo}</TableCell>
-                        <TableCell className="font-medium">{f.abonado}</TableCell>
-                        <TableCell>{f.ubicacion}</TableCell>
-                        <TableCell>{f.tarifa ? <Badge variant="outline">{f.tarifa}</Badge> : "—"}</TableCell>
-                        <TableCell className="text-right tabular-nums">{f.monto ? lempiras(f.monto) : "—"}</TableCell>
-                        <TableCell><Badge variant={VARIANTE_VALIDACION[f.validacion]}>{ETIQUETA_VALIDACION[f.validacion]}</Badge></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="conexiones" onPagina={setPagina} onPorPagina={setPorPagina} />
-            </Card>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
               <p className="text-sm text-muted-foreground">
                 {datos.resumen.porCrear > 0
                   ? `Se generarán ${datos.resumen.porCrear} mensualidades de ${periodoCorto(datos.resumen.periodo)} por ${lempiras(datos.resumen.montoEstimado)}.`
