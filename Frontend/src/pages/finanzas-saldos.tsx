@@ -1,13 +1,14 @@
 import * as React from "react"
-import { CheckCircle2Icon, CircleAlertIcon, PlusIcon, ScaleIcon, WalletIcon } from "lucide-react"
+import { CheckCircle2Icon, CircleAlertIcon, LandmarkIcon, PlusIcon, ScaleIcon, WalletIcon } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { Indicador } from "@/components/cobros/bloques"
 import { SaldoDrawer } from "@/components/finanzas/saldo-categoria-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useModuloJunta } from "@/hooks/use-modulo"
@@ -32,23 +33,25 @@ export default function FinanzasSaldosPage() {
   const abrir = (cuentaId?: number) => setDrawer((d) => ({ clave: d.clave + 1, abierto: true, cuentaId }))
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">
-          Compara el saldo real de cada cuenta (extracto del banco o arqueo de caja) con el que calcula el libro de movimientos a una fecha de corte.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          {puedeEditar && <Button onClick={() => abrir()}><PlusIcon /> Registrar saldo</Button>}
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Saldos de corte</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            Compara el saldo real de cada cuenta (extracto del banco o arqueo de caja) con el que calcula el libro de movimientos a una fecha de corte.
+          </p>
         </div>
+        {puedeEditar && <Button onClick={() => abrir()}><PlusIcon /> Registrar saldo</Button>}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="fecha-corte" className="text-sm font-medium">Fecha de corte</label>
+      {/* Banda de filtrado con rayado, igual que en Administración. La fecha queda visible aunque la consulta falle. */}
+      <BandaFiltros etiqueta="Fecha de la conciliación">
+        <label htmlFor="fecha-corte" className="text-xs text-muted-foreground">Fecha de corte</label>
         <Select value={corte} onValueChange={setCorte}>
-          <SelectTrigger id="fecha-corte" className="w-52"><SelectValue /></SelectTrigger>
+          <SelectTrigger id="fecha-corte" className="w-52 bg-background"><SelectValue /></SelectTrigger>
           <SelectContent>{cortes.map((c) => <SelectItem key={c} value={c}>{fechaCorta(c)}</SelectItem>)}</SelectContent>
         </Select>
-      </div>
+      </BandaFiltros>
 
       <EstadoModulo origen={conciliacion.origen} error={conciliacion.error} nombre="la conciliación de saldos" onReintentar={conciliacion.reload}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -58,17 +61,27 @@ export default function FinanzasSaldosPage() {
           <Indicador titulo="Cuentas verificadas" valor={`${registradas.length} de ${filas.length}`} detalle="Con saldo registrado en esta fecha" icono={CheckCircle2Icon} />
         </div>
 
-        <Card className="py-0">
+        <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+            Cuentas al {fechaCorta(corte)} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{filas.length}</span>
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Cuenta</TableHead><TableHead>Fecha de corte</TableHead><TableHead className="text-right">Saldo registrado</TableHead>
                 <TableHead className="text-right">Saldo en libros</TableHead><TableHead>Diferencia</TableHead>
-                <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filas.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No hay cuentas activas para conciliar.</TableCell></TableRow>}
+              {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin cuentas. */}
+              {filas.length === 0 && (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={6} className="p-0 whitespace-normal">
+                    <EstadoVacio icono={LandmarkIcon} titulo="No hay cuentas activas para conciliar." descripcion="Las cajas y cuentas bancarias activas de Finanzas › Cuentas aparecerán aquí." />
+                  </TableCell>
+                </TableRow>
+              )}
               {filas.map((f) => (
                 <TableRow key={f.cuentaId}>
                   <TableCell className="font-medium">{f.alias ?? `Cuenta ${f.cuentaId}`}</TableCell>
@@ -93,7 +106,7 @@ export default function FinanzasSaldosPage() {
               <span className="tabular-nums">Diferencia: {lempiras(centavosATexto(diferenciaTotal))}</span>
             </div>
           )}
-        </Card>
+        </div>
       </EstadoModulo>
 
       <SaldoDrawer key={drawer.clave} open={drawer.abierto} onOpenChange={(o) => setDrawer((d) => ({ ...d, abierto: o }))}  cuentaInicial={drawer.cuentaId} fechaInicial={corte} />

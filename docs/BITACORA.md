@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Finanzas › Saldos de corte con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-saldos.tsx` lleva encabezado `h1` «Saldos de corte» con «Registrar saldo» a la derecha; «Fecha de corte» en `BandaFiltros` (visible aunque la consulta falle); tabla en contenedor `rounded-xl border bg-card` con cabecera «Cuentas al {fecha} {n}» y fila de totales conservada; vacío con `EstadoVacio` dentro de la tabla. Indicadores, drawer de saldo, columnas y consulta a `/saldos-bancarios/conciliacion` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Saldos de corte. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar saldo» y «Fecha de corte» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Finanzas › Libro de movimientos con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/finanzas-movimientos.tsx` lleva encabezado `h1` «Libro de movimientos» con «Registrar gasto» a la derecha; los filtros (búsqueda, Tipo, Cuenta, Categoría, Estado, Desde, Hasta, Limpiar) pasan a una sola `BandaFiltros` con etiquetas visibles; tabla en contenedor `rounded-xl border bg-card` con cabecera «Movimientos {total}»; vacío con `EstadoVacio` dentro de la tabla (con «Limpiar filtros» si hay filtros). Indicadores, aviso de fechas invertidas, drawers de gasto y movimiento, paginación y consulta a `/movimientos` sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Libro de movimientos. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar gasto» y «Buscar movimiento» que usan los E2E intactos.
