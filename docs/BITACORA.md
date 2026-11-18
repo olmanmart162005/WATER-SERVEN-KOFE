@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Servicio › Interrupciones con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/servicio-interrupciones.tsx` lleva encabezado `h1` «Interrupciones» con «Registrar interrupción» a la derecha; los filtros (búsqueda, Estado, Tipo, Sector, Desde, Hasta, Limpiar) pasan de dos filas a una sola `BandaFiltros` con etiquetas visibles; tabla en contenedor `rounded-xl border bg-card` con cabecera «Interrupciones {total}»; vacío con `EstadoVacio` dentro de la tabla. Indicadores, aviso de fechas invertidas, «Finalizar», edición, drawer, paginación y consulta a `/interrupciones` sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Servicio › Interrupciones. Sin endpoints ni elementos nuevos, sin tocar Backend. «Registrar interrupción», «Buscar interrupción» y «Editar la interrupción N» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Finanzas › Informes con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/finanzas-informes.tsx` lleva encabezado `h1` «Informes»; «Ejercicio» en `BandaFiltros`; gráfico mensual y las cuatro tablas (detalle mensual, resumen trimestral, gastos por categoría, recaudación por concepto) pasan de `Card` al contenedor `rounded-xl border bg-card` con cabecera de título y descripción; vacíos con `EstadoVacio` dentro de la tabla con los mismos textos. Indicadores (siguen siendo `Card`, «—» ante error según B46), pestañas, gráfico, totales al pie y las cinco consultas sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Informes. Sin endpoints ni elementos nuevos, sin tocar Backend. «Ejercicio», «Sin movimientos en el ejercicio.», la pestaña «Resumen trimestral» y el indicador «Egresos {año}» que usan los E2E intactos.
