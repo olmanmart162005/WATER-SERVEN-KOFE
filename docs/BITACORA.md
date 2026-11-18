@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-17 · Frontend · Finanzas › Informes con el diseño de Administración
+- Qué cambió: `Frontend/src/pages/finanzas-informes.tsx` lleva encabezado `h1` «Informes»; «Ejercicio» en `BandaFiltros`; gráfico mensual y las cuatro tablas (detalle mensual, resumen trimestral, gastos por categoría, recaudación por concepto) pasan de `Card` al contenedor `rounded-xl border bg-card` con cabecera de título y descripción; vacíos con `EstadoVacio` dentro de la tabla con los mismos textos. Indicadores (siguen siendo `Card`, «—» ante error según B46), pestañas, gráfico, totales al pie y las cinco consultas sin cambios.
+- Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Informes. Sin endpoints ni elementos nuevos, sin tocar Backend. «Ejercicio», «Sin movimientos en el ejercicio.», la pestaña «Resumen trimestral» y el indicador «Egresos {año}» que usan los E2E intactos.
+- Verificación: `tsc -b` y `oxlint` del archivo, exit 0. E2E no ejecutado. Sin commit.
+
 ### 2026-11-17 · Frontend · Finanzas › Categorías y mapeo con el diseño de Administración
 - Qué cambió: `Frontend/src/pages/finanzas-categorias.tsx` lleva encabezado `h1` «Categorías y mapeo» con «Nueva categoría» a la derecha; pestañas Todas/Ingresos/Egresos, búsqueda y «Solo activas» en `BandaFiltros`; tabla en contenedor `rounded-xl border bg-card` con cabecera «Categorías {n}» e insignia de estado con ícono como en Administración; vacío con `EstadoVacio` dentro de la tabla; el mapeo pasa de `Card` al mismo contenedor con cabecera y pie de acciones. Indicadores, nota de solo lectura, drawer, activar/desactivar, guardado del mapeo y consultas sin cambios.
 - Por qué / quién lo pidió: el responsable pidió rediseñar Finanzas › Categorías y mapeo. Sin endpoints ni elementos nuevos, sin tocar Backend. «Nueva categoría» y «Buscar categoría» que usan los E2E intactos.
