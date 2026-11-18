@@ -53,9 +53,9 @@ async function entrar(page: Page, user = "demo.admin_a") {
 
 const hoy = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Tegucigalpa" }).format(new Date())
 
-test("V29 Finanzas, Servicio y Morosos no sustituyen rutas ausentes por demostración", async ({ page }) => {
+test("V29 Finanzas y Suspensiones no sustituyen rutas ausentes por demostración", async ({ page }) => {
   await entrar(page)
-  for (const [path, endpoint] of [["finanzas/cuentas", "cuentas-bancarias"], ["servicio/interrupciones", "interrupciones"], ["servicio/mantenimientos", "mantenimientos"], ["cobros/morosos", "morosos"]]) {
+  for (const [path, endpoint] of [["finanzas/cuentas", "cuentas-bancarias"], ["suspensiones", "suspensiones"]]) {
     const patron = `**/juntas/1/${endpoint}*`
     await page.route(patron, route => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "NOT_FOUND", message: `Ruta no encontrada: GET /juntas/1/${endpoint}` } }) }))
     await page.goto(`/${path}?junta=1`)
@@ -160,44 +160,14 @@ test("Finanzas categorías: superadmin crea, conserva conflicto y filtra el cat�
   await expect(page.getByRole("row").filter({ hasText: "Categoría persistida" })).toHaveCount(0)
 })
 
-test("Servicio interrupciones: escritura real, conflicto conserva motivo y filtros", async ({ page }) => {
-  const sector = await crear("/sectores", { nombre: "Sector E2E" })
-  await crear("/calles", { nombre: "Calle E2E", sectorId: sector.sectorId })
-  await entrar(page)
-  await page.goto("/servicio/interrupciones?junta=1")
-  await page.getByRole("button", { name: "Registrar interrupción", exact: true }).first().click()
-  await elegir(page, "Calle afectada", "Calle E2E · Sector E2E")
-  await page.getByLabel("Motivo", { exact: true }).fill("Corte persistido E2E")
-  await errorConserva(page, "interrupciones", "Registrar", "Motivo", "Corte persistido E2E")
-  await expect(page.getByRole("row").filter({ hasText: "Corte persistido E2E" })).toBeVisible()
-  await page.getByLabel("Buscar interrupción", { exact: true }).fill("inexistente")
-  await expect(page.getByRole("row").filter({ hasText: "Corte persistido E2E" })).toHaveCount(0)
-  await page.getByLabel("Buscar interrupción", { exact: true }).fill("persistido")
-  await expect(page.getByRole("row").filter({ hasText: "Corte persistido E2E" })).toBeVisible()
-})
-
-test("Servicio mantenimientos: escritura real, conflicto conserva título y filtros", async ({ page }) => {
-  await entrar(page)
-  await page.goto("/servicio/mantenimientos?junta=1")
-  await page.getByRole("button", { name: "Registrar mantenimiento", exact: true }).first().click()
-  await page.getByLabel("Título", { exact: true }).fill("Trabajo persistido E2E")
-  await page.getByLabel("Costo", { exact: true }).fill("32.15")
-  await errorConserva(page, "mantenimientos", "Registrar", "Título", "Trabajo persistido E2E")
-  await expect(page.getByRole("row").filter({ hasText: "Trabajo persistido E2E" })).toContainText("32.15")
-  await page.getByLabel("Buscar mantenimiento", { exact: true }).fill("inexistente")
-  await expect(page.getByRole("row").filter({ hasText: "Trabajo persistido E2E" })).toHaveCount(0)
-  await page.getByLabel("Buscar mantenimiento", { exact: true }).fill("persistido")
-  await expect(page.getByRole("row").filter({ hasText: "Trabajo persistido E2E" })).toBeVisible()
-})
-
-test("Morosos: consulta válida, filtros globales y suspensión real con formulario recuperable", async ({ page }) => {
+test("Mora en Abonados: consulta válida, filtros y suspensión real con formulario recuperable", async ({ page }) => {
   await seedConexion(db, { juntaId: 1, codigo: "MORA-1", mesesVencidos: 3 })
   await seedConexion(db, { juntaId: 1, codigo: "MORA-2", mesesVencidos: 1 })
   await entrar(page)
-  await page.goto("/cobros/morosos?junta=1")
+  await page.goto("/abonados?mora=mora&junta=1")
   await expect(page.getByRole("row").filter({ hasText: "MORA-1" })).toBeVisible()
   const filtrada = page.waitForResponse(r => r.url().includes("/morosos?") && new URL(r.url()).searchParams.get("candidataSuspension") === "true")
-  await page.getByLabel("Solo candidatas", { exact: true }).check()
+  await page.getByRole("tab", { name: "A suspender", exact: true }).click()
   expect((await filtrada).status()).toBe(200)
   await expect(page.getByRole("row").filter({ hasText: "MORA-2" })).toHaveCount(0)
   await page.getByRole("row").filter({ hasText: "MORA-1" }).getByRole("button", { name: "Suspender la conexión MORA-1", exact: true }).click()
@@ -210,15 +180,16 @@ test("Morosos: consulta válida, filtros globales y suspensión real con formula
   await page.unroute(patron)
   await page.getByRole("dialog").getByRole("button", { name: "Suspender el servicio", exact: true }).click()
   await expect(page.getByRole("dialog")).toBeHidden()
-  await page.getByRole("tab", { name: "Suspensiones", exact: true }).click()
+  await page.goto("/suspensiones?junta=1")
   await expect(page.getByRole("row").filter({ hasText: "MORA-1" })).toContainText("Suspensión E2E")
+  await expect(page.getByRole("button", { name: "Reconectar la conexión MORA-1", exact: true })).toBeVisible()
 })
 
-test("V4 permisos negativos de Finanzas, Servicio y Morosos no solicitan datos", async ({ page }) => {
+test("V4 permisos negativos de Finanzas y Suspensiones no solicitan datos", async ({ page }) => {
   await entrar(page, "demo.tesorero")
   const peticiones: string[] = []
-  page.on("request", r => { if (/\/juntas\/1\/(cuentas-bancarias|movimientos|saldos-bancarios|categorias-financieras|informes|interrupciones|mantenimientos|morosos|suspensiones)/.test(r.url())) peticiones.push(r.url()) })
-  for (const path of ["finanzas/cuentas", "finanzas/movimientos", "finanzas/saldos", "finanzas/categorias", "finanzas/informes", "servicio/interrupciones", "servicio/mantenimientos", "cobros/morosos"]) {
+  page.on("request", r => { if (/\/juntas\/1\/(cuentas-bancarias|movimientos|saldos-bancarios|categorias-financieras|informes|morosos|suspensiones)/.test(r.url())) peticiones.push(r.url()) })
+  for (const path of ["finanzas/cuentas", "finanzas/movimientos", "finanzas/saldos", "finanzas/categorias", "finanzas/informes", "suspensiones"]) {
     await page.goto(`/${path}?junta=1`)
     await expect(page.getByRole("alert").first()).toContainText("No tenés permisos")
     await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
@@ -255,22 +226,16 @@ for (const [path, endpoint, dato, boton] of [
   ["finanzas/cuentas", "cuentas-bancarias", "Caja contexto", "Nueva cuenta"],
   ["finanzas/movimientos", "movimientos", "Gasto contexto", "Registrar gasto"],
   ["finanzas/saldos", "saldos-bancarios", "Caja contexto", "Registrar saldo"],
-  ["servicio/interrupciones", "interrupciones", "Corte contexto", "Registrar interrupción"],
-  ["servicio/mantenimientos", "mantenimientos", "Trabajo contexto", "Registrar mantenimiento"],
-  ["cobros/morosos", "morosos", "MORA-1", "Suspender la conexión MORA-1"],
+  ["abonados?mora=mora", "morosos", "MORA-1", "Suspender la conexión MORA-1"],
 ]) {
   test(`V14 ${path}: cambio de junta descarta lista antes de responder`, async ({ page }) => {
     const cuenta = await crear("/cuentas-bancarias", { tipo: "caja", alias: "Caja contexto", saldoInicial: "100.00" })
-    const sector = await crear("/sectores", { nombre: "Sector contexto" })
-    const calle = await crear("/calles", { nombre: "Calle contexto", sectorId: sector.sectorId })
     const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
     const categoria = (await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Categoría contexto", tipo: "egreso" } })).json()
     await crear("/movimientos", { cuentaId: cuenta.cuentaId, categoriaId: categoria.categoriaId, monto: "10.00", descripcion: "Gasto contexto" })
-    await crear("/interrupciones", { calleId: calle.calleId, motivo: "Corte contexto", fechaInicio: `${hoy()}T06:00:00-06:00` })
-    await crear("/mantenimientos", { titulo: "Trabajo contexto", tipo: "preventivo" })
     await seedConexion(db, { juntaId: 1, codigo: "MORA-1", mesesVencidos: 3 })
     await entrar(page, "demo.root")
-    await page.goto(`/${path}?junta=1`)
+    await page.goto(path.includes("?") ? `/${path}&junta=1` : `/${path}?junta=1`)
     await expect(page.getByText(dato, { exact: true }).first()).toBeVisible()
     await page.getByRole("button", { name: boton, exact: true }).first().click()
     await expect(page.getByRole("dialog")).toBeVisible()
@@ -292,37 +257,19 @@ for (const [path, endpoint, dato, boton] of [
   })
 }
 
-test("Morosos: filtros alcanzan registros posteriores a cien sin barrer páginas", async ({ page }) => {
+test("Mora en Abonados: la búsqueda alcanza registros posteriores a cien sin barrer páginas", async ({ page }) => {
   for (let i = 0; i < 101; i++) await seedConexion(db, { juntaId: 1, codigo: `M-${String(i).padStart(3, "0")}`, mesesVencidos: 1 })
   await entrar(page)
   const consultas: URL[] = []
   page.on("request", r => { if (r.url().includes("/juntas/1/morosos?")) consultas.push(new URL(r.url())) })
-  await page.goto("/cobros/morosos?junta=1")
-  await expect(page.getByRole("status").filter({ hasText: "Mostrando 1–8 de 101 conexiones" })).toBeVisible()
+  await page.goto("/abonados?mora=mora&junta=1")
+  await expect(page.getByRole("status").filter({ hasText: "Mostrando 1–8 de 101 conexiones en mora" })).toBeVisible()
   const peticion = page.waitForResponse(r => r.url().includes("/morosos?") && new URL(r.url()).searchParams.get("q") === "M-100")
-  await page.getByLabel("Buscar moroso", { exact: true }).fill("M-100")
+  await page.getByLabel("Buscar abonado", { exact: true }).fill("M-100")
   expect((await peticion).status()).toBe(200)
   await expect(page.getByRole("row").filter({ hasText: "M-100" })).toBeVisible()
-  expect(consultas.every(q => q.searchParams.get("offset") === "0" && q.searchParams.get("limit") === "8")).toBe(true)
-  await expect(page.getByRole("combobox", { name: "Meses adeudados", exact: true })).toBeDisabled()
-})
-
-test("V15/V60 una interrupción cerrada permite corregir motivo sin perder los segundos originales", async ({ page }) => {
-  const sector = await crear("/sectores", { nombre: "Sector segundos" })
-  const calle = await crear("/calles", { nombre: "Calle segundos", sectorId: sector.sectorId })
-  const original = await crear("/interrupciones", { calleId: calle.calleId, motivo: "Corte con segundos", fechaInicio: "2026-01-10T08:15:37.123456-06:00", fechaFin: "2026-01-10T08:15:41.654321-06:00" })
-  await entrar(page)
-  await page.goto("/servicio/interrupciones?junta=1")
-  await page.getByRole("button", { name: `Editar la interrupción ${original.interrupcionId}`, exact: true }).click()
-  await page.getByRole("dialog").getByLabel("Motivo", { exact: true }).fill("Motivo corregido")
-  const respuesta = page.waitForResponse(r => r.url().endsWith(`/interrupciones/${original.interrupcionId}`) && r.request().method() === "PATCH")
-  await page.getByRole("dialog").getByRole("button", { name: "Guardar cambios", exact: true }).click()
-  const guardada = await respuesta
-  expect(guardada.status()).toBe(200)
-  expect(guardada.request().postDataJSON()).toEqual({ motivo: "Motivo corregido" })
-  expect(await guardada.json()).toMatchObject({ motivo: "Motivo corregido", fechaInicio: original.fechaInicio, fechaFin: original.fechaFin })
-  await expect(page.getByRole("dialog")).toBeHidden()
-  await expect(page.getByRole("row").filter({ hasText: "Motivo corregido" })).toBeVisible()
+  // La franja de resumen usa su propia consulta (limit=1); las de la lista siempre piden la primera página de 8.
+  expect(consultas.filter(q => q.searchParams.get("limit") !== "1").every(q => q.searchParams.get("offset") === "0" && q.searchParams.get("limit") === "8")).toBe(true)
 })
 
 for (const [modulo, endpoint, campo, valor] of [

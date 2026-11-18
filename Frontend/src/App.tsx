@@ -10,18 +10,19 @@ import AppLayout from "@/layouts/app-layout"
 import CobrosCajaPage from "@/pages/cobros-caja"
 import CobrosCargosPage from "@/pages/cobros-cargos"
 import CobrosEmisionPage from "@/pages/cobros-emision"
-import CobrosMorososPage from "@/pages/cobros-morosos"
 import CobrosVerificarPage from "@/pages/cobros-verificar"
 import FinanzasCategoriasPage from "@/pages/finanzas-categorias"
 import FinanzasCuentasPage from "@/pages/finanzas-cuentas"
 import FinanzasInformesPage from "@/pages/finanzas-informes"
 import FinanzasMovimientosPage from "@/pages/finanzas-movimientos"
 import FinanzasSaldosPage from "@/pages/finanzas-saldos"
-import ServicioInterrupcionesPage from "@/pages/servicio-interrupciones"
-import ServicioMantenimientosPage from "@/pages/servicio-mantenimientos"
 import TarifasConexionesPage from "@/pages/tarifas-conexiones"
 import ConexionPage from "@/pages/conexion"
 import AbonadosPage from "@/pages/abonados"
+import ConexionesPage from "@/pages/conexiones"
+import ConfiguracionPage from "@/pages/configuracion"
+import ReclamosPage from "@/pages/reclamos"
+import SuspensionesPage from "@/pages/suspensiones"
 import CatalogosPage from "@/pages/catalogos"
 import CalendarioPage from "@/pages/calendario"
 import ChangePasswordPage from "@/pages/change-password"
@@ -55,6 +56,18 @@ export default function App() {
             <Route path="abonados" element={<AbonadosPage />} />
             <Route path="abonados/conexiones/:codigo" element={<ConexionPage />} />
           </Route>
+          <Route element={<RequireAuth permission="conexiones.ver" />}>
+            <Route path="conexiones" element={<ConexionesPage />} />
+          </Route>
+          <Route element={<RequireAuth permission="juntas.ver" />}>
+            <Route path="configuracion" element={<ConfiguracionPage />} />
+          </Route>
+          <Route element={<RequireAuth permission="reclamos.ver" />}>
+            <Route path="reclamos" element={<ReclamosPage />} />
+          </Route>
+          <Route element={<RequireAuth permission="cobros.ver" />}>
+            <Route path="suspensiones" element={<SuspensionesPage />} />
+          </Route>
           <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="catalogos" element={<CatalogosPage />} /><Route path="catalogos/calles" element={<CatalogosPage />} /><Route path="catalogos/tipos" element={<CatalogosPage />} /><Route path="catalogos/tarifas" element={<CatalogosPage />} /></Route>
           <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="calendario" element={<CalendarioPage />} /></Route>
           <Route element={<RequireAuth permission="cobros.ver" />}>
@@ -62,13 +75,8 @@ export default function App() {
             <Route path="cobros/emision" element={<CobrosEmisionPage />} />
             <Route path="cobros/caja" element={<CobrosCajaPage />} />
             <Route path="cobros/verificar" element={<CobrosVerificarPage />} />
-            <Route path="cobros/morosos" element={<CobrosMorososPage />} />
           </Route>
           <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="tarifas/conexiones" element={<TarifasConexionesPage />} /></Route>
-          <Route element={<RequireAuth permission="servicio.ver" />}>
-            <Route path="servicio/interrupciones" element={<ServicioInterrupcionesPage />} />
-            <Route path="servicio/mantenimientos" element={<ServicioMantenimientosPage />} />
-          </Route>
           <Route element={<RequireAuth permission="finanzas.ver" />}>
             <Route path="finanzas/cuentas" element={<FinanzasCuentasPage />} />
             <Route path="finanzas/movimientos" element={<FinanzasMovimientosPage />} />

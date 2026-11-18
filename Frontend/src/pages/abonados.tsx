@@ -1,155 +1,76 @@
 import * as React from "react"
-import { EyeIcon, LockIcon, PencilIcon, PlusIcon, SearchIcon } from "lucide-react"
+import { ChevronRightIcon, LockIcon, PauseCircleIcon, PencilIcon, PlugZapIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
-import { AbonadoDetalleDrawer, AbonadoDrawer, ConexionDrawer } from "@/components/abonado-drawers"
-import { useCatalogos } from "@/components/catalogos-provider"
+import { AbonadoDetalleDrawer, AbonadoDrawer } from "@/components/abonado-drawers"
 import { useAuth } from "@/components/auth-provider"
 import { FormDrawer } from "@/components/catalogo-drawers"
+import { ReconectarDrawer, SuspenderDrawer } from "@/components/cobros/suspension-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
-import { PiePaginacion } from "@/components/cobros/bloques"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { FranjaResumen, MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useDebounced } from "@/hooks/use-debounced"
+import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { sinContenidoSchema, useMutacionOperacion, useOperacion } from "@/hooks/use-abonados-api"
-import { enmascararDni, enmascararTelefono, iniciales } from "@/lib/abonados"
-import { abonadoSchema, abonadosListaSchema, conexionesListaSchema, conexionDetalleSchema, ESTADO_CONEXION, type AbonadoApi, type AbonadoInput, type AbonadoUpdate, type ConexionApi } from "@/lib/modulos/contratos-operacion"
-import { fechaCorta, lempiras } from "@/lib/modulos/formato"
-import { VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
-import { conexionTarifaDetalleSchema } from "@/lib/modulos/contratos"
+import { enmascararDni, enmascararTelefono } from "@/lib/abonados"
+import { abonadoSchema, abonadosListaSchema, type AbonadoApi, type AbonadoInput, type AbonadoUpdate } from "@/lib/modulos/contratos-operacion"
+import { morososRespuestaSchema, type Moroso } from "@/lib/modulos/contratos"
+import { lempiras } from "@/lib/modulos/formato"
 
-function FilaConexion({ conexion }: { conexion: ConexionApi }) {
+/** Atajos de mora. «En mora» y «A suspender» consultan el reporte de morosos (la lista de abonados no trae deuda). */
+const MORA = { todos: "Todos", mora: "En mora", suspender: "A suspender" } as const
+type Mora = keyof typeof MORA
+type Accion = { tipo: "editar" | "ver" | "estado"; item: AbonadoApi | null; id: number; clave: number }
+type Pedido =
+  | { tipo: "suspender"; moroso: Moroso }
+  | { tipo: "reconectar"; conexionId: number; codigo: string; nombre: string }
+
+export default function AbonadosPage() {
   const auth = useAuth()
-  const catalogos = useCatalogos()
-  const abonado = useOperacion("abonados.ver", `/abonados/${conexion.abonadoId}`, abonadoSchema)
-  const detalle = useOperacion("conexiones.ver", `/conexiones/${conexion.conexionId}`, conexionDetalleSchema)
-  const tarifa = useOperacion("catalogos.ver", `/conexiones-tarifa/${conexion.conexionId}`, conexionTarifaDetalleSchema)
-  return <TableRow>
-    <TableCell>
-      <Button variant="link" className="h-auto p-0 font-semibold" asChild>
-        <Link to={`/abonados/conexiones/${encodeURIComponent(conexion.codigo)}?junta=${auth.juntaId}`}>{conexion.codigo}</Link>
-      </Button>
-    </TableCell>
-    <TableCell>{abonado.data?.nombreCompleto ?? abonado.error ?? `Abonado #${conexion.abonadoId}`}</TableCell>
-    <TableCell>{catalogos.calles.find(c => Number(c.id) === conexion.calleId)?.nombre ?? "—"}</TableCell>
-    <TableCell>{catalogos.sectores.find(s => Number(s.id) === conexion.sectorId)?.nombre ?? `Sector #${conexion.sectorId}`}</TableCell>
-    <TableCell>{tarifa.data?.tipoTarifaNombre ?? tarifa.error ?? "—"}</TableCell>
-    <TableCell>
-      <Badge variant={VARIANTE_ESTADO_CONEXION[conexion.estado]}>{ESTADO_CONEXION[conexion.estado]}</Badge>
-    </TableCell>
-    <TableCell className="text-right tabular-nums">{detalle.data ? lempiras(detalle.data.saldoPendiente) : detalle.error ?? "—"}</TableCell>
-  </TableRow>
-}
-
-function ListaConexiones() {
-  const catalogos = useCatalogos()
+  const [params] = useSearchParams()
+  const opciones = useOpcionesCatalogo()
+  const puedeVerMora = auth.can("cobros.ver")
   const [busqueda, setBusqueda] = React.useState("")
   const [estado, setEstado] = React.useState("todos")
+  // Enlaces como «Ver abonados a suspender» (Suspensiones, tablero) llegan con ?mora=suspender.
+  const moraInicial = params.get("mora")
+  const [mora, setMora] = React.useState<Mora>(() => (puedeVerMora && (moraInicial === "mora" || moraInicial === "suspender") ? moraInicial : "todos"))
   const [sector, setSector] = React.useState("todos")
   const [pagina, setPagina] = React.useState(0)
   const [porPagina, setPorPagina] = React.useState(8)
   const search = useDebounced(busqueda.trim(), 300)
-  const lista = useOperacion("conexiones.ver", "/conexiones", conexionesListaSchema, {
-    search: search || undefined, estado: estado === "todos" ? undefined : estado,
-    sectorId: sector === "todos" ? undefined : Number(sector), limit: porPagina, offset: pagina * porPagina,
-  })
-  return <div className="flex flex-col gap-4">
-    <div className="flex flex-wrap items-center gap-2">
-      <InputGroup className="min-w-48 flex-1 sm:max-w-xs">
-        <InputGroupAddon>
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
-          aria-label="Buscar conexión"
-          placeholder="Código o dirección..."
-          value={busqueda}
-          onChange={e => { setBusqueda(e.target.value); setPagina(0) }}
-        />
-      </InputGroup>
-      <Select value={estado} onValueChange={value => { setEstado(value); setPagina(0) }}>
-        <SelectTrigger aria-label="Estado de la conexión">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectItem value="todos">Estado: todos</SelectItem>{Object.entries(ESTADO_CONEXION).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectGroup>
-        </SelectContent>
-      </Select>
-      <Select value={sector} onValueChange={value => { setSector(value); setPagina(0) }}>
-        <SelectTrigger aria-label="Sector de la conexión">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectItem value="todos">Todos los sectores</SelectItem>{catalogos.sectores.map(s => <SelectItem key={s.id} value={s.id}>{s.nombre}</SelectItem>)}</SelectGroup>
-        </SelectContent>
-      </Select>
-    </div>
-    <EstadoModulo origen={lista.origen} error={lista.error} nombre="las conexiones" onReintentar={lista.reload}>
-      {lista.data && <Card className="py-0">
-        <CardContent className="p-0">
-          <div aria-busy={lista.actualizando}>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Código</TableHead>
-                  <TableHead>Abonado</TableHead>
-                  <TableHead>Calle</TableHead>
-                  <TableHead>Sector</TableHead>
-                  <TableHead>Tarifa</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Saldo</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>{lista.data.items.length === 0 && <TableRow>
-                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">Ninguna conexión coincide con los filtros.</TableCell>
-              </TableRow>}{lista.data.items.map(c => <FilaConexion key={c.conexionId} conexion={c} />)}</TableBody>
-            </Table>
-          </div>
-          <PiePaginacion
-            total={lista.data.total}
-            pagina={pagina}
-            porPagina={porPagina}
-            nombre="conexiones"
-            onPagina={setPagina}
-            onPorPagina={setPorPagina}
-          />
-        </CardContent>
-      </Card>}
-    </EstadoModulo>
-  </div>
-}
+  const enMora = puedeVerMora && mora !== "todos"
 
-export default function AbonadosPage() {
-  const auth = useAuth()
-  const [params, setParams] = useSearchParams()
-  const pestana = ["conexiones", "talonarios"].includes(params.get("tab") ?? "") ? params.get("tab")! : "abonados"
-  const [busqueda, setBusqueda] = React.useState("")
-  const [estado, setEstado] = React.useState("todos")
-  const [pagina, setPagina] = React.useState(0)
-  const [porPagina, setPorPagina] = React.useState(8)
-  const search = useDebounced(busqueda.trim(), 300)
-  const lista = useOperacion("abonados.ver", pestana === "abonados" ? "/abonados" : null, abonadosListaSchema, {
+  const lista = useOperacion("abonados.ver", enMora ? null : "/abonados", abonadosListaSchema, {
     search: search || undefined, estado: estado === "todos" ? undefined : estado, limit: porPagina, offset: pagina * porPagina,
   })
+  const morosos = useOperacion("cobros.ver", enMora ? "/morosos" : null, morososRespuestaSchema, {
+    q: search || undefined, sectorId: sector === "todos" ? undefined : sector, candidataSuspension: mora === "suspender" || undefined,
+    limit: porPagina, offset: pagina * porPagina,
+  })
+  // Resumen de toda la junta (independiente de los filtros): alimenta la franja de mora.
+  const resumen = useOperacion("cobros.ver", "/morosos", morososRespuestaSchema, { limit: 1 }).data?.resumen
+
   const mutar = useMutacionOperacion()
   const verId = Number(params.get("ver"))
-  const [drawer, setDrawer] = React.useState<{ tipo: "editar" | "ver" | "estado" | "conexion"; item: AbonadoApi | null; id: number; clave: number } | null>(
+  const [accion, setAccion] = React.useState<Accion | null>(
     () => Number.isInteger(verId) && verId > 0 ? { tipo: "ver", item: null, id: verId, clave: 0 } : null,
   )
-  const [abierto, setAbierto] = React.useState(Boolean(drawer))
-  const abrir = (tipo: "editar" | "ver" | "estado" | "conexion", item: AbonadoApi | null = null) => {
-    setDrawer(d => ({ tipo, item, id: item?.abonadoId ?? 0, clave: (d?.clave ?? 0) + 1 }))
+  const [abierto, setAbierto] = React.useState(Boolean(accion))
+  const abrir = (tipo: Accion["tipo"], item: AbonadoApi | null = null, id = item?.abonadoId ?? 0) => {
+    setAccion((a) => ({ tipo, item, id, clave: (a?.clave ?? 0) + 1 }))
     setAbierto(true)
   }
   async function guardar(input: AbonadoInput | AbonadoUpdate) {
-    const item = drawer?.item
+    const item = accion?.item
     if (item) {
       const cambios = Object.fromEntries(Object.entries(input).filter(([key, value]) => value !== undefined && value !== item[key as keyof AbonadoApi]))
       if (Object.keys(cambios).length === 0) return
@@ -157,156 +78,244 @@ export default function AbonadosPage() {
     } else await mutar("/abonados", "POST", input, abonadoSchema)
     toast.success(item ? "Abonado actualizado" : "Abonado registrado")
   }
-  function cambiarPestana(tab: string) {
-    setParams(prev => { const next = new URLSearchParams(prev); next.set("tab", tab); next.delete("ver"); return next }, { replace: true })
+
+  const puedeSuspender = auth.can("cobros.suspender")
+  const [pedido, setPedido] = React.useState<(Pedido & { clave: number }) | null>(null)
+  const [pedidoAbierto, setPedidoAbierto] = React.useState(false)
+  const pedir = (siguiente: Pedido) => { setPedido((p) => ({ ...siguiente, clave: (p?.clave ?? 0) + 1 })); setPedidoAbierto(true) }
+
+  const filtrosActivos = busqueda !== "" || estado !== "todos" || mora !== "todos" || sector !== "todos"
+  const secundarios = enMora ? Number(sector !== "todos") : Number(estado !== "todos")
+  const limpiar = () => { setBusqueda(""); setEstado("todos"); setMora("todos"); setSector("todos"); setPagina(0) }
+  const alAbrirPorTeclado = (evento: React.KeyboardEvent, abrirFila: () => void) => {
+    if (evento.target === evento.currentTarget && (evento.key === "Enter" || evento.key === " ")) { evento.preventDefault(); abrirFila() }
   }
+
   return (
-    <div className="px-4 lg:px-6">
-      <Tabs value={pestana} onValueChange={cambiarPestana} className="gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList>
-            <TabsTrigger value="abonados">Abonados</TabsTrigger>
-            <TabsTrigger value="conexiones">Conexiones</TabsTrigger>
-            <TabsTrigger value="talonarios">Talonarios</TabsTrigger>
-          </TabsList>
-          {pestana === "abonados" && auth.can("abonados.crear") && <Button onClick={() => abrir("editar")}>
-            <PlusIcon /> Nuevo abonado</Button>}
-          {pestana === "conexiones" && auth.can("conexiones.crear") && <Button onClick={() => abrir("conexion")}>
-            <PlusIcon /> Nueva conexión</Button>}
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Abonados</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            Personas registradas en la junta, con su estado y sus conexiones. Para ver quiénes deben, usá el filtro «En mora».
+          </p>
         </div>
-        <TabsContent value="abonados" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <InputGroup className="min-w-48 flex-1 sm:max-w-sm">
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                aria-label="Buscar abonado"
-                placeholder="Buscar por nombre o DNI..."
-                value={busqueda}
-                onChange={e => { setBusqueda(e.target.value); setPagina(0) }}
-              />
-            </InputGroup>
-            <Select value={estado} onValueChange={value => { setEstado(value); setPagina(0) }}>
-              <SelectTrigger aria-label="Estado del abonado">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="todos">Estado: todos</SelectItem>
+        {auth.can("abonados.crear") && <Button onClick={() => abrir("editar")}><PlusIcon /> Nuevo abonado</Button>}
+      </div>
+
+      {/* Búsqueda y atajos de mora a la vista; el resto en «Más filtros». */}
+      <BandaFiltros etiqueta="Filtros de abonados">
+        <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+          <InputGroupAddon><SearchIcon /></InputGroupAddon>
+          <InputGroupInput aria-label="Buscar abonado" placeholder="Buscar por nombre o DNI…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+        </InputGroup>
+        {puedeVerMora && (
+          <Tabs value={mora} onValueChange={(v) => { setMora(v as Mora); setPagina(0) }}>
+            <TabsList aria-label="Mora">
+              {Object.entries(MORA).map(([valor, etiqueta]) => <TabsTrigger key={valor} value={valor}>{etiqueta}</TabsTrigger>)}
+            </TabsList>
+          </Tabs>
+        )}
+        <MasFiltros activos={secundarios} onLimpiar={() => { setEstado("todos"); setSector("todos"); setPagina(0) }}>
+          {enMora ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="sector-abonados" className="text-xs text-muted-foreground">Sector</Label>
+              <Select value={sector} onValueChange={(v) => { setSector(v); setPagina(0) }}>
+                <SelectTrigger id="sector-abonados" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos los sectores</SelectItem>
+                  {opciones.sectores.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="estado-abonados" className="text-xs text-muted-foreground">Estado del abonado</Label>
+              <Select value={estado} onValueChange={(v) => { setEstado(v); setPagina(0) }}>
+                <SelectTrigger id="estado-abonados" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
                   <SelectItem value="activo">Activos</SelectItem>
                   <SelectItem value="inactivo">Inactivos</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            {lista.data && <span className="ml-auto text-sm text-muted-foreground">{lista.data.total} abonados</span>}
-          </div>
-          <EstadoModulo origen={lista.origen} error={lista.error} nombre="los abonados" onReintentar={lista.reload}>
-            {lista.data && <Card className="py-0">
-              <CardContent className="p-0">
-                <div aria-busy={lista.actualizando}>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Abonado</TableHead>
-                        <TableHead>
-                          <span className="flex items-center gap-1">DNI <LockIcon className="size-3" />
-                          </span>
-                        </TableHead>
-                        <TableHead>Teléfono</TableHead>
-                        <TableHead>Conexiones</TableHead>
-                        <TableHead>Estado</TableHead>
-                        <TableHead className="text-right">Acciones</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {lista.data.items.length === 0 && <TableRow>
-                        <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Ningún abonado coincide con los filtros.</TableCell>
-                      </TableRow>}
-                      {lista.data.items.map(a => <TableRow key={a.abonadoId}>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <Avatar>
-                              <AvatarFallback>{iniciales(a.nombreCompleto)}</AvatarFallback>
-                            </Avatar>
-                            <div className="flex flex-col">
-                              <span className="font-medium">{a.nombreCompleto}</span>
-                              <span className="text-xs text-muted-foreground">{a.terceraEdad ? "Tercera edad" : `Ficha creada ${fechaCorta(a.fechaRegistro.slice(0, 10))}`}</span>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>{enmascararDni(a.dni ?? "")}</TableCell>
-                        <TableCell>{enmascararTelefono(a.telefono ?? "")}</TableCell>
-                        <TableCell>
-                          <span className="tabular-nums" aria-label={`Conexiones no canceladas ${a.conexiones}`}>{a.conexiones}</span>
-                          <Button variant="link" onClick={() => abrir("ver", a)}>Ver conexiones</Button>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={a.estado === "activo" ? "default" : "secondary"}>{a.estado === "activo" ? "Activo" : "Inactivo"}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir("ver", a)}>
-                              <EyeIcon />
-                              <span className="sr-only">Ver {a.nombreCompleto}</span>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </MasFiltros>
+        {filtrosActivos && <Button variant="ghost" onClick={limpiar}>Limpiar</Button>}
+      </BandaFiltros>
+
+      {puedeVerMora && resumen && (
+        <FranjaResumen
+          etiqueta="Resumen de mora"
+          cifras={[
+            { titulo: "Conexiones en mora", valor: String(resumen.conexiones), detalle: `Deuda ${lempiras(resumen.deudaTotal)}` },
+            { titulo: "A suspender", valor: String(resumen.candidatas), alerta: resumen.candidatas > 0, detalle: "Superan el límite de meses" },
+          ]}
+        >
+          {!enMora && lista.data && <p>{lista.data.total} abonados en total</p>}
+        </FranjaResumen>
+      )}
+
+      {enMora ? (
+        <EstadoModulo origen={morosos.origen} error={morosos.error} nombre="el reporte de mora" onReintentar={morosos.reload}>
+          {morosos.data && (
+            <div className="overflow-hidden rounded-xl border bg-card" aria-busy={morosos.actualizando}>
+              <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                {mora === "suspender" ? "Abonados a suspender" : "Abonados en mora"} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{morosos.data.total}</span>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Abonado</TableHead>
+                    <TableHead>Conexión</TableHead>
+                    <TableHead className="text-right">Meses</TableHead>
+                    <TableHead className="text-right">Deuda</TableHead>
+                    <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {morosos.data.items.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={5} className="p-0 whitespace-normal">
+                        <EstadoVacio icono={SearchXIcon} titulo="Ningún abonado en mora" descripcion={filtrosActivos ? "Probá con otra búsqueda o quitá los filtros." : "Todas las conexiones están al día."} accion={filtrosActivos ? <Button variant="outline" onClick={limpiar}>Limpiar filtros</Button> : undefined} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {morosos.data.items.map((m) => (
+                    <TableRow
+                      key={m.conexionId} tabIndex={0} onClick={() => abrir("ver", null, m.abonadoId)} onKeyDown={(e) => alAbrirPorTeclado(e, () => abrir("ver", null, m.abonadoId))}
+                      className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none"
+                    >
+                      <TableCell>
+                        <p className="font-medium">{m.nombreCompleto}</p>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground"><LockIcon className="size-3" aria-hidden="true" />{m.dni}</p>
+                      </TableCell>
+                      <TableCell>
+                        <Link
+                          to={`/abonados/conexiones/${encodeURIComponent(m.codigo)}?junta=${auth.juntaId}`} onClick={(e) => e.stopPropagation()}
+                          className="font-mono text-sm underline-offset-4 hover:underline"
+                        >{m.codigo}</Link>
+                        {m.estadoConexion === "suspendida" && <Badge variant="outline" className="ml-2">Suspendida</Badge>}
+                        <p className="text-xs text-muted-foreground">{m.sector}{m.calle ? ` · ${m.calle}` : ""}</p>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {m.mesesAdeudados}
+                        {m.candidataSuspension && <Badge variant="destructive" className="ml-2">Suspender</Badge>}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">{lempiras(m.deudaTotal)}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-1">
+                          {puedeSuspender && m.estadoConexion === "activa" && (
+                            <Button variant={m.candidataSuspension ? "destructive" : "outline"} size="sm" onClick={(e) => { e.stopPropagation(); pedir({ tipo: "suspender", moroso: m }) }}>
+                              <PauseCircleIcon /> Suspender<span className="sr-only"> la conexión {m.codigo}</span>
                             </Button>
-                            {auth.can("abonados.editar") && <>
-                              <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir("editar", a)}>
-                                <PencilIcon />
-                                <span className="sr-only">Editar {a.nombreCompleto}</span>
+                          )}
+                          {puedeSuspender && m.estadoConexion === "suspendida" && (
+                            <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); pedir({ tipo: "reconectar", conexionId: m.conexionId, codigo: m.codigo, nombre: m.nombreCompleto }) }}>
+                              <PlugZapIcon /> Reconectar<span className="sr-only"> la conexión {m.codigo}</span>
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir("ver", null, m.abonadoId) }}>
+                            <ChevronRightIcon /><span className="sr-only">Ver a {m.nombreCompleto}</span>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <PiePaginacion total={morosos.data.total} pagina={pagina} porPagina={porPagina} nombre="conexiones en mora" onPagina={setPagina} onPorPagina={setPorPagina} />
+            </div>
+          )}
+        </EstadoModulo>
+      ) : (
+        <EstadoModulo origen={lista.origen} error={lista.error} nombre="los abonados" onReintentar={lista.reload}>
+          {lista.data && (
+            <div className="overflow-hidden rounded-xl border bg-card" aria-busy={lista.actualizando}>
+              <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                Abonados <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{lista.data.total}</span>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Abonado</TableHead>
+                    <TableHead className="hidden md:table-cell">Teléfono</TableHead>
+                    <TableHead className="hidden sm:table-cell">Conexiones</TableHead>
+                    <TableHead>Estado</TableHead>
+                    <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {lista.data.items.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={5} className="p-0 whitespace-normal">
+                        {filtrosActivos
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún abonado coincide" descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          : <EstadoVacio icono={UsersIcon} titulo="Aún no hay abonados" descripcion="Registrá el primer abonado de la junta para empezar." />}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {lista.data.items.map((a) => (
+                    <TableRow
+                      key={a.abonadoId} tabIndex={0} onClick={() => abrir("ver", a)} onKeyDown={(e) => alAbrirPorTeclado(e, () => abrir("ver", a))}
+                      className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none"
+                    >
+                      <TableCell>
+                        <p className="font-medium">{a.nombreCompleto}</p>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <LockIcon className="size-3" aria-hidden="true" />{enmascararDni(a.dni ?? "")}{a.terceraEdad && " · Tercera edad"}
+                        </p>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{enmascararTelefono(a.telefono ?? "")}</TableCell>
+                      <TableCell className="hidden sm:table-cell"><span className="tabular-nums" aria-label={`Conexiones no canceladas ${a.conexiones}`}>{a.conexiones}</span></TableCell>
+                      <TableCell><Badge variant={a.estado === "activo" ? "default" : "secondary"}>{a.estado === "activo" ? "Activo" : "Inactivo"}</Badge></TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-0.5">
+                          {auth.can("abonados.editar") && (
+                            <>
+                              <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir("editar", a) }}>
+                                <PencilIcon /><span className="sr-only">Editar {a.nombreCompleto}</span>
                               </Button>
-                              <Button variant="outline" size="sm" onClick={() => abrir("estado", a)}>{a.estado === "activo" ? "Desactivar" : "Activar"} {a.nombreCompleto}</Button></>}
-                          </div>
-                        </TableCell>
-                      </TableRow>)}
-                    </TableBody>
-                  </Table>
-                </div>
-                <PiePaginacion
-                  total={lista.data.total}
-                  pagina={pagina}
-                  porPagina={porPagina}
-                  nombre="abonados"
-                  onPagina={setPagina}
-                  onPorPagina={setPorPagina}
-                />
-              </CardContent>
-            </Card>}
-          </EstadoModulo>
-        </TabsContent>
-        <TabsContent value="conexiones">
-          <ListaConexiones />
-        </TabsContent>
-        <TabsContent value="talonarios">
-          <EstadoModulo origen="no-disponible" error={null} nombre="Esta sección" onReintentar={() => { }}>{null}</EstadoModulo>
-        </TabsContent>
-      </Tabs>
-      {drawer?.tipo === "editar" && <AbonadoDrawer
-        key={drawer.clave}
-        open={abierto}
-        onOpenChange={setAbierto}
-        item={drawer.item}
-        onGuardar={guardar}
-      />}
-      {drawer?.tipo === "ver" && <AbonadoDetalleDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} abonadoId={drawer.id} />}
-      {drawer?.tipo === "conexion" && <ConexionDrawer key={drawer.clave} open={abierto} onOpenChange={setAbierto} />}
-      {drawer?.tipo === "estado" && drawer.item && <FormDrawer
-        key={drawer.clave}
-        open={abierto}
-        onOpenChange={setAbierto}
+                              <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir("estado", a) }}>
+                                <PowerIcon /><span className="sr-only">{a.estado === "activo" ? "Desactivar" : "Activar"} {a.nombreCompleto}</span>
+                              </Button>
+                            </>
+                          )}
+                          <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir("ver", a) }}>
+                            <ChevronRightIcon /><span className="sr-only">Ver {a.nombreCompleto}</span>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <PiePaginacion total={lista.data.total} pagina={pagina} porPagina={porPagina} nombre="abonados" onPagina={setPagina} onPorPagina={setPorPagina} />
+            </div>
+          )}
+        </EstadoModulo>
+      )}
 
-        titulo={`${drawer.item.estado === "activo" ? "Desactivar" : "Activar"} abonado`}
-        descripcion={drawer.item.nombreCompleto}
-
-        etiquetaGuardar="Confirmar estado"
-        valido={auth.can("abonados.editar")}
-        onSubmit={async () => {
-          await mutar(`/abonados/${drawer.item!.abonadoId}/estado`, "PATCH", { activo: drawer.item!.estado !== "activo" }, sinContenidoSchema)
-          toast.success("Estado del abonado actualizado")
-        }}
-      >
-        <p>El cambio se guardará para este abonado.</p>
-      </FormDrawer>}
+      {pedido?.tipo === "suspender" && <SuspenderDrawer key={pedido.clave} open={pedidoAbierto} onOpenChange={setPedidoAbierto} moroso={pedido.moroso} />}
+      {pedido?.tipo === "reconectar" && (
+        <ReconectarDrawer key={pedido.clave} open={pedidoAbierto} onOpenChange={setPedidoAbierto} conexion={{ conexionId: pedido.conexionId, codigo: pedido.codigo, nombre: pedido.nombre }} />
+      )}
+      {accion?.tipo === "editar" && <AbonadoDrawer key={accion.clave} open={abierto} onOpenChange={setAbierto} item={accion.item} onGuardar={guardar} />}
+      {accion?.tipo === "ver" && <AbonadoDetalleDrawer key={accion.clave} open={abierto} onOpenChange={setAbierto} abonadoId={accion.id} />}
+      {accion?.tipo === "estado" && accion.item && (
+        <FormDrawer
+          key={accion.clave} open={abierto} onOpenChange={setAbierto}
+          titulo={`${accion.item.estado === "activo" ? "Desactivar" : "Activar"} abonado`} descripcion={accion.item.nombreCompleto}
+          etiquetaGuardar="Confirmar estado" valido={auth.can("abonados.editar")}
+          onSubmit={async () => {
+            await mutar(`/abonados/${accion.item!.abonadoId}/estado`, "PATCH", { activo: accion.item!.estado !== "activo" }, sinContenidoSchema)
+            toast.success("Estado del abonado actualizado")
+          }}
+        >
+          <p>El cambio se guardará para este abonado.</p>
+        </FormDrawer>
+      )}
     </div>
   )
 }

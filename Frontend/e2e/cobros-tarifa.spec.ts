@@ -72,11 +72,13 @@ async function datosReales(request: APIRequestContext) {
   return { conexionId: conexion.conexionId as number, excepcionId: excepcion.tipoTarifaId as number }
 }
 
+/** Elige la conexión en Caja: se abre el drawer de cobro y el monto viene con el saldo total. */
 async function elegirEnCaja(page: Page) {
   await page.goto("/cobros/caja?junta=1")
   await page.getByRole("textbox", { name: "Buscar conexión o abonado", exact: true }).fill("C-REAL")
   await page.getByRole("list", { name: "Resultados de la búsqueda", exact: true }).getByRole("button", { name: /Real Abonado/ }).click()
-  await expect(page.getByRole("button", { name: "Pagar total", exact: true })).toBeEnabled()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(page.getByLabel("Monto", { exact: true })).not.toHaveValue("")
 }
 
 test("V63 Caja: respuesta perdida tras persistir reutiliza clave y cuerpo, un pago y mismo recibo", async ({ page, request }) => {
@@ -114,6 +116,7 @@ test("V63 Caja: respuesta perdida tras persistir reutiliza clave y cuerpo, un pa
   await expect(page.getByRole("dialog")).toContainText(original!.numeroRecibo)
   expect((await db.query("SELECT count(*)::int AS total FROM pagos")).rows).toEqual([{ total: 1 }])
   await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click()
+  await page.getByRole("list", { name: "Resultados de la búsqueda", exact: true }).getByRole("button", { name: /Real Abonado/ }).click()
   await page.getByLabel("Monto", { exact: true }).fill("10.00")
   await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
   await expect(page.getByRole("dialog")).toBeVisible()
@@ -320,6 +323,9 @@ test("V14 cambiar junta descarta la conexión, el formulario y los drawers", asy
   await entrar(page, "demo.root")
   await elegirEnCaja(page)
   await page.getByLabel("Monto", { exact: true }).fill("12.35")
+  // El drawer es modal: para cambiar de junta se cierra primero, y no debe quedar nada del cobro.
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
   let liberar!: () => void
   const pendiente = new Promise<void>(resolve => { liberar = resolve })
   await page.route("**/juntas/2/cobros/conexiones?*", async route => { await pendiente; await route.fallback() })
@@ -353,9 +359,13 @@ for (const width of [375, 768, 1024, 1440]) {
       await entrar(page)
       const dimensiones = []
       for (const path of ["cobros/cargos", "cobros/caja", "cobros/emision", "cobros/verificar", "tarifas/conexiones"]) {
-        if (path === "cobros/caja") await elegirEnCaja(page)
-        else await page.goto(`/${path}?junta=1`)
-        await expect(page.getByRole("table")).toBeVisible()
+        if (path === "cobros/caja") {
+          await elegirEnCaja(page)
+          await expect(page.getByRole("dialog")).toBeVisible()
+        } else {
+          await page.goto(`/${path}?junta=1`)
+          await expect(page.getByRole("table")).toBeVisible()
+        }
         await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
         if (mode === "dark") await expect(page.locator("html")).toHaveClass(/dark/)
         else await expect(page.locator("html")).not.toHaveClass(/dark/)

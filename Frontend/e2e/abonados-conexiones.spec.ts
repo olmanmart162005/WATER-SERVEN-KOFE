@@ -147,7 +147,7 @@ test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ p
 test("V36/V38 conexión real, activación, suspensión forzada, reconexión pendiente y cancelación", async ({ page, request }) => {
   const abonado = await crear(request, "/abonados", { primerNombre: "Diego", primerApellido: "Real", tipoTarifaId: tipoId })
   await entrar(page)
-  await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+  await page.goto("/conexiones?junta=1")
   await page.getByRole("button", { name: "Nueva conexión", exact: true }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("combobox", { name: "Abonado *", exact: true }).click()
@@ -240,10 +240,7 @@ test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", 
   await page.getByRole("tab", { name: "Reclamos", exact: true }).click()
   await expect(page.getByText("Sin reclamos", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Nuevo reclamo", exact: true })).toBeVisible()
-  await page.getByRole("tab", { name: "Talonarios", exact: true }).click()
-  await expect(page.getByRole("region", { name: "Talonario virtual", exact: true })).toBeVisible()
-  await expect(page.locator('[data-cupon]')).toHaveCount(12)
-  await expect(page.getByRole("button", { name: "Registrar entrega", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("tab", { name: "Talonarios", exact: true })).toHaveCount(0)
 })
 
 test("S2 historial real ordenado, paginado y con carga, error, reintento y vacío", async ({ page, request }) => {
@@ -380,7 +377,7 @@ test("V14 cambio de junta oculta abonados mientras llega la siguiente respuesta"
     await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)
     liberar()
-    await expect(page.getByText("Ningún abonado coincide con los filtros.", { exact: true })).toBeVisible()
+    await expect(page.getByText("Aún no hay abonados", { exact: true })).toBeVisible()
   } finally { liberar() }
 })
 
@@ -428,7 +425,7 @@ test("V20 teclado recorre el formulario y las pestañas", async ({ page, request
   await page.keyboard.press("ArrowRight")
   await expect(page.getByRole("tab", { name: "Estado de cuenta", exact: true })).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press("End")
-  await expect(page.getByRole("tab", { name: "Talonarios", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expect(page.getByRole("tab", { name: "Reclamos", exact: true })).toHaveAttribute("aria-selected", "true")
 })
 
 test("V29 el padrón muestra la tarifa aplicada por el servidor según el perfil", async ({ page, request }) => {
@@ -437,7 +434,7 @@ test("V29 el padrón muestra la tarifa aplicada por el servidor según el perfil
   const abonado = await crear(request, "/abonados", { primerNombre: "Perfil", primerApellido: "Real", tipoTarifaId: tipoId })
   await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "PERFIL01", direccion: "Dirección real", tieneCisterna: true })
   await entrar(page)
-  await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+  await page.goto("/conexiones?junta=1")
   await expect(page.getByRole("row").filter({ hasText: "PERFIL01" })).toContainText("Cisterna real")
 })
 
@@ -468,7 +465,7 @@ for (const width of [375, 768, 1024, 1440]) {
       await page.getByRole("dialog").getByRole("combobox", { name: /Tipo de tarifa/ }).scrollIntoViewIfNeeded()
       await captura("formulario-abonado-final")
       await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click()
-      await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+      await page.goto("/conexiones?junta=1")
       await expect(page.getByRole("row").filter({ hasText: "VISUAL01" })).toContainText("75.00")
       await expect(page.getByRole("row").filter({ hasText: "VISUAL01" })).toContainText("Tercera real")
       await captura("conexiones")

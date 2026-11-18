@@ -1,7 +1,7 @@
 import * as React from "react"
-import { CalendarPlusIcon, CircleAlertIcon, FilesIcon, ReceiptTextIcon, SearchIcon, SearchXIcon, ZapIcon } from "lucide-react"
+import { CalendarPlusIcon, SearchIcon, SearchXIcon, ZapIcon } from "lucide-react"
 
-import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
+import { FranjaResumen, MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
 import { AnticiposDrawer, ConfirmarEmisionDrawer } from "@/components/cobros/emision-drawers"
 import { useAuth } from "@/components/auth-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
@@ -9,6 +9,7 @@ import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -45,14 +46,26 @@ export default function CobrosEmisionPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-      <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Emisión masiva</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          Genera la mensualidad de un período para todas las conexiones activas. Antes de emitir se muestra qué se generará y qué se omite.
-        </p>
+      <div className="flex flex-col gap-3 pt-1 md:flex-row md:items-start md:justify-between">
+        <div className="max-w-2xl space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Emisión masiva</h1>
+          <p className="text-sm text-muted-foreground">
+            Genera la mensualidad de un período para todas las conexiones activas. Antes de emitir se muestra qué se generará y qué se omite.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {puedeEmitir && (
+            <Button variant="outline" onClick={() => setAnticipos((a) => ({ clave: a.clave + 1, abierto: true }))}>
+              <CalendarPlusIcon /> Cargos anticipados
+            </Button>
+          )}
+          <Button disabled={!puedeEmitir || !datos || datos.resumen.porCrear === 0} onClick={() => setConfirmando(true)}>
+            <ZapIcon /> Generar mensualidades ({datos?.resumen.porCrear ?? 0})
+          </Button>
+        </div>
       </div>
 
-      {/* Banda de filtrado con rayado, igual que en Administración. El período queda visible aunque la consulta falle. */}
+      {/* Filtros: período y búsqueda a la vista; el resto en «Más filtros». El período queda visible aunque la consulta falle. */}
       <BandaFiltros etiqueta="Filtros del padrón de emisión">
         <label htmlFor="periodo-emision" className="text-xs text-muted-foreground">Período a emitir</label>
         <Select value={periodo} onValueChange={(v) => { setPeriodo(v); setPagina(0) }}>
@@ -63,30 +76,33 @@ export default function CobrosEmisionPage() {
           <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput aria-label="Buscar en el padrón" placeholder="Buscar por código o abonado…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
-        <label htmlFor="validacion-emision" className="text-xs text-muted-foreground">Validación</label>
-        <Select value={validacion} onValueChange={(v) => { setValidacion(v); setPagina(0) }}>
-          <SelectTrigger id="validacion-emision" className="w-44 bg-background"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todas">Todas</SelectItem>
-            {Object.entries(ETIQUETA_VALIDACION).map(([valor, etiqueta]) => <SelectItem key={valor} value={valor}>{etiqueta}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        {puedeEmitir && (
-          <Button variant="outline" className="ml-auto bg-background" onClick={() => setAnticipos((a) => ({ clave: a.clave + 1, abierto: true }))}>
-            <CalendarPlusIcon /> Cargos anticipados
-          </Button>
-        )}
+        <MasFiltros activos={validacion === "todas" ? 0 : 1} onLimpiar={() => { setValidacion("todas"); setPagina(0) }}>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="validacion-emision" className="text-xs text-muted-foreground">Validación</Label>
+            <Select value={validacion} onValueChange={(v) => { setValidacion(v); setPagina(0) }}>
+              <SelectTrigger id="validacion-emision" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todas">Todas</SelectItem>
+                {Object.entries(ETIQUETA_VALIDACION).map(([valor, etiqueta]) => <SelectItem key={valor} value={valor}>{etiqueta}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </MasFiltros>
       </BandaFiltros>
 
       <EstadoModulo origen={previa.origen} error={previa.error} nombre="la emisión de mensualidades" onReintentar={previa.reload}>
         {datos && (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Indicador titulo="Conexiones activas" valor={String(datos.resumen.conexionesActivas)} detalle="Reciben mensualidad" icono={FilesIcon} />
-              <Indicador titulo="Por emitir" valor={String(datos.resumen.porCrear)} detalle={`Estimado ${lempiras(datos.resumen.montoEstimado)}`} icono={ReceiptTextIcon} />
-              <Indicador titulo="Ya emitidas" valor={String(datos.resumen.yaExistentes)} detalle="Se omiten: no se duplican" icono={ZapIcon} />
-              <Indicador titulo="Sin tarifa" valor={String(datos.resumen.sinTarifa)} alerta={datos.resumen.sinTarifa > 0} detalle="No se pueden emitir hasta tener tarifa" icono={CircleAlertIcon} />
-            </div>
+            <FranjaResumen
+              etiqueta="Resumen de la emisión"
+              cifras={[
+                { titulo: "Por emitir", valor: String(datos.resumen.porCrear), detalle: `Estimado ${lempiras(datos.resumen.montoEstimado)}` },
+                { titulo: "Sin tarifa", valor: String(datos.resumen.sinTarifa), alerta: datos.resumen.sinTarifa > 0, detalle: "No se emiten hasta tener tarifa" },
+              ]}
+            >
+              {datos.resumen.porCrear === 0 && <p>No hay mensualidades pendientes de emitir para {periodoCorto(datos.resumen.periodo)}.</p>}
+              <p className="text-xs">{datos.resumen.conexionesActivas} conexiones activas · {datos.resumen.yaExistentes} ya emitidas (se omiten, no se duplican)</p>
+            </FranjaResumen>
 
             <div className="overflow-hidden rounded-xl border bg-card" aria-busy={previa.actualizando}>
               <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
@@ -95,10 +111,8 @@ export default function CobrosEmisionPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Conexión</TableHead>
-                    <TableHead>Abonado</TableHead>
-                    <TableHead>Ubicación</TableHead>
-                    <TableHead>Tarifa</TableHead>
+                    <TableHead>Conexión y abonado</TableHead>
+                    <TableHead className="hidden md:table-cell">Tarifa</TableHead>
                     <TableHead className="text-right">Monto a emitir</TableHead>
                     <TableHead>Validación previa</TableHead>
                   </TableRow>
@@ -107,17 +121,18 @@ export default function CobrosEmisionPage() {
                   {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin conexiones. */}
                   {datos.items.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={6} className="p-0 whitespace-normal">
+                      <TableCell colSpan={4} className="p-0 whitespace-normal">
                         <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Probá con otra búsqueda, otra validación u otro período." />
                       </TableCell>
                     </TableRow>
                   )}
                   {datos.items.map((f) => (
                     <TableRow key={f.conexionId}>
-                      <TableCell className="font-mono text-sm">{f.codigo}</TableCell>
-                      <TableCell className="font-medium">{f.abonado}</TableCell>
-                      <TableCell>{f.ubicacion}</TableCell>
-                      <TableCell>{f.tarifa ? <Badge variant="outline">{f.tarifa}</Badge> : "—"}</TableCell>
+                      <TableCell>
+                        <p className="font-medium"><span className="mr-2 font-mono text-sm font-normal text-muted-foreground">{f.codigo}</span>{f.abonado}</p>
+                        <p className="text-xs text-muted-foreground">{f.ubicacion}</p>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{f.tarifa ? <Badge variant="outline">{f.tarifa}</Badge> : "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{f.monto ? lempiras(f.monto) : "—"}</TableCell>
                       <TableCell><Badge variant={VARIANTE_VALIDACION[f.validacion]}>{ETIQUETA_VALIDACION[f.validacion]}</Badge></TableCell>
                     </TableRow>
@@ -127,16 +142,6 @@ export default function CobrosEmisionPage() {
               <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="conexiones" onPagina={setPagina} onPorPagina={setPorPagina} />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-              <p className="text-sm text-muted-foreground">
-                {datos.resumen.porCrear > 0
-                  ? `Se generarán ${datos.resumen.porCrear} mensualidades de ${periodoCorto(datos.resumen.periodo)} por ${lempiras(datos.resumen.montoEstimado)}.`
-                  : `No hay mensualidades pendientes de emitir para ${periodoCorto(datos.resumen.periodo)}.`}
-              </p>
-              <Button disabled={!puedeEmitir || datos.resumen.porCrear === 0} onClick={() => setConfirmando(true)}>
-                <ZapIcon /> Generar mensualidades ({datos.resumen.porCrear})
-              </Button>
-            </div>
             {!puedeEmitir && <p className="text-sm text-muted-foreground">Tu cuenta puede consultar la emisión, pero no generarla.</p>}
 
             <ConfirmarEmisionDrawer open={confirmando} onOpenChange={setConfirmando} resumen={datos.resumen} />

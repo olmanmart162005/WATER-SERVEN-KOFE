@@ -8,7 +8,6 @@ import { EstadoModulo } from "@/components/modulo-estado"
 import { PagoDrawer } from "@/components/pago-drawer"
 import { ReclamosConexion } from "@/components/reclamos-conexion"
 import { ReciboDrawer } from "@/components/cobros/recibo-drawer"
-import { TalonarioConexion } from "@/components/talonario-conexion"
 import { PiePaginacion } from "@/components/cobros/bloques"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,7 +23,7 @@ import { fechaCorta, fechaHora, lempiras } from "@/lib/modulos/formato"
 
 const PESTANAS = [
   ["datos", "Datos"], ["cuenta", "Estado de cuenta"], ["pagos", "Pagos"], ["historial", "Historial de estados"],
-  ["reclamos", "Reclamos"], ["talonarios", "Talonarios"],
+  ["reclamos", "Reclamos"],
 ] as const
 
 function HistorialConexion({ conexionId }: { conexionId: number }) {
@@ -222,7 +221,7 @@ function ConexionContenido({ codigo }: { codigo: string }) {
   }
   function abrir(value: AccionConexion | "editar" | "pago") { setResultado(null); setDrawer(value); setAbierto(true); setClave(k => k + 1) }
   function verRecibo(id: number) { setReciboId(id); setReciboAbierto(true); setClave(k => k + 1) }
-  const back = `/abonados?tab=conexiones&junta=${auth.juntaId}`
+  const back = `/conexiones?junta=${auth.juntaId}`
   return (
     <div className="flex flex-col gap-6 px-4 lg:px-6">
       <EstadoModulo
@@ -306,7 +305,7 @@ function ConexionContenido({ codigo }: { codigo: string }) {
                         <dt className="text-sm text-muted-foreground">Abonado</dt>
                         <dd className="font-medium">
                           <Button variant="link" className="h-auto p-0" asChild>
-                            <Link to={`/abonados?tab=abonados&ver=${conexion.abonadoId}&junta=${auth.juntaId}`}>{abonado.data?.nombreCompleto ?? `Abonado #${conexion.abonadoId}`}</Link>
+                            <Link to={`/abonados?ver=${conexion.abonadoId}&junta=${auth.juntaId}`}>{abonado.data?.nombreCompleto ?? `Abonado #${conexion.abonadoId}`}</Link>
                           </Button>
                         </dd>
                       </div>
@@ -400,7 +399,6 @@ function ConexionContenido({ codigo }: { codigo: string }) {
               <HistorialConexion key={conexion.conexionId} conexionId={conexion.conexionId} />
             </TabsContent>
             <TabsContent value="reclamos"><ReclamosConexion conexionId={conexion.conexionId} codigo={conexion.codigo} /></TabsContent>
-            <TabsContent value="talonarios"><TalonarioConexion conexionId={conexion.conexionId} /></TabsContent>
           </Tabs>
           {drawer === "editar" && <ConexionEditarDrawer key={clave} open={abierto} onOpenChange={setAbierto} conexion={conexion} />}
           {drawer && drawer !== "editar" && drawer !== "pago" && <CambiarEstadoDrawer

@@ -17,7 +17,7 @@ const TARJETAS = [
   },
   {
     titulo: "Qué ofrece",
-    texto: "Administración de juntas, usuarios, roles, permisos, perfiles y bitácora. Catálogos y configuración, abonados y conexiones, cobros, pagos y mora, distribución del agua, finanzas, interrupciones y mantenimientos, reclamos, solicitudes, talonarios y tablero de la junta.",
+    texto: "Administración de juntas, usuarios, roles, permisos, perfiles y bitácora. Catálogos y configuración, abonados y conexiones, cobros, pagos y mora, distribución del agua, finanzas, reclamos, solicitudes y tablero de la junta.",
   },
 ]
 
