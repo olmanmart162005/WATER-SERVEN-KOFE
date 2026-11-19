@@ -209,6 +209,7 @@ test("V14 Reclamos: cambio de junta descarta lista y formulario con respuesta si
   await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
   await page.getByLabel("Descripción", { exact: true }).fill("Borrador privado A")
   await page.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
   let liberar!: () => void
   const pendiente = new Promise<void>(resolve => { liberar = resolve })
   let retenida!: () => void

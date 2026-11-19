@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { hoyLocal } from "@/lib/operaciones-api"
@@ -69,9 +70,13 @@ export function FormDrawer({
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const submitting = React.useRef(false)
+  // Cerrar sin guardar (clic fuera, Esc, X o «Cancelar») pregunta si hay cambios; tras guardar se cierra directo.
+  const descarte = useConfirmarDescarte(onOpenChange)
   return (
-    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current) onOpenChange(value) }} direction="right">
+    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current) descarte.onOpenChange(value) }} direction="right">
+      {descarte.dialogo}
       <DrawerContent
+        {...descarte.propsContenido}
         className={`data-[vaul-drawer-direction=right]:w-full ${
           ancho === "3xl"
             ? "data-[vaul-drawer-direction=right]:sm:max-w-3xl"
@@ -100,7 +105,7 @@ export function FormDrawer({
             <FieldGroup>{error && <p role="alert" className="text-destructive">{error}</p>}<fieldset disabled={busy} className="flex flex-col gap-6">{children}</fieldset></FieldGroup>
           </div>
           <DrawerFooter className="flex-row justify-between border-t">
-            <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => descarte.onOpenChange(false)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={!valido || busy}>

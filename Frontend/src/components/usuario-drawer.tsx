@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -35,5 +36,6 @@ function UserForm({ row, mode, roles, onSave, onCancel }: { row: UserRow | null;
   </FieldGroup></div><DrawerFooter className="flex-row justify-between border-t"><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button><Button type="submit" disabled={!valid || busy}>{busy ? "Guardando…" : mode === "create" ? "Registrar usuario" : "Guardar cambios"}</Button></DrawerFooter></form>
 }
 export function UsuarioDrawer({ open, onOpenChange, usuario, mode, roles, onGuardar }: { open: boolean; onOpenChange: (open: boolean) => void; usuario: UserRow | null; mode: UserEditMode; roles: ApiRole[]; onGuardar: (value: UserFormValues) => Promise<void> }) {
-  return <Drawer open={open} onOpenChange={onOpenChange} direction="right"><DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md"><DrawerHeader><DrawerTitle>{mode === "create" ? "Nuevo usuario" : mode === "roles" ? "Asignar roles" : "Editar cuenta"}</DrawerTitle><DrawerDescription>{mode === "account" ? "Actualiza los datos de la cuenta." : "Administra el acceso dentro de la junta seleccionada."}</DrawerDescription></DrawerHeader><UserForm row={usuario} mode={mode} roles={roles} onSave={async (value) => { await onGuardar(value); onOpenChange(false) }} onCancel={() => onOpenChange(false)} /></DrawerContent></Drawer>
+  const descarte = useConfirmarDescarte(onOpenChange)
+  return <Drawer open={open} onOpenChange={descarte.onOpenChange} direction="right">{descarte.dialogo}<DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md"><DrawerHeader><DrawerTitle>{mode === "create" ? "Nuevo usuario" : mode === "roles" ? "Asignar roles" : "Editar cuenta"}</DrawerTitle><DrawerDescription>{mode === "account" ? "Actualiza los datos de la cuenta." : "Administra el acceso dentro de la junta seleccionada."}</DrawerDescription></DrawerHeader><UserForm row={usuario} mode={mode} roles={roles} onSave={async (value) => { await onGuardar(value); onOpenChange(false) }} onCancel={() => descarte.onOpenChange(false)} /></DrawerContent></Drawer>
 }

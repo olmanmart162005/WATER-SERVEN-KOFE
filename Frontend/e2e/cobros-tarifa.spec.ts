@@ -327,6 +327,7 @@ test("V14 cambiar junta descarta la conexión, el formulario y los drawers", asy
   await page.getByLabel("Monto", { exact: true }).fill("12.35")
   // El drawer es modal: para cambiar de junta se cierra primero, y no debe quedar nada del cobro.
   await page.keyboard.press("Escape")
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   let liberar!: () => void
   const pendiente = new Promise<void>(resolve => { liberar = resolve })

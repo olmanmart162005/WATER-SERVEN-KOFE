@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import {
@@ -133,11 +134,14 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
   }
 
   // No se cierra con un cobro en curso ni con un resultado incierto: se perdería la clave que evita duplicar el pago.
-  const alCambiar = (valor: boolean) => { if (!valor && (enviando.current || (intento.incierto && !pago))) return; onOpenChange(valor) }
+  // Con cambios sin guardar pregunta antes de descartar; con el recibo ya emitido (pago) se cierra directo.
+  const descarte = useConfirmarDescarte(onOpenChange)
+  const alCambiar = (valor: boolean) => { if (!valor && (enviando.current || (intento.incierto && !pago))) return; if (pago) onOpenChange(valor); else descarte.onOpenChange(valor) }
 
   return (
     <Drawer open={open} onOpenChange={alCambiar} direction="right">
-      <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-xl">
+      {descarte.dialogo}
+      <DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-xl">
         {pago ? (
           <>
             <DrawerHeader className="border-b">
@@ -291,7 +295,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                 <span className="text-2xl font-semibold tabular-nums">{lempiras(montoTexto ?? "0.00")}</span>
               </p>
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-                <Button type="button" variant="outline" disabled={bloqueado} onClick={() => onOpenChange(false)}>Cancelar</Button>
+                <Button type="button" variant="outline" disabled={bloqueado} onClick={() => alCambiar(false)}>Cancelar</Button>
                 <Button type="submit" form="cobro-form" disabled={(!valido && !intento.incierto) || ocupado}>
                   {ocupado ? "Registrando…" : <><ReceiptTextIcon /> Registrar pago y emitir recibo ({lempiras(montoTexto ?? "0.00")})</>}
                 </Button>

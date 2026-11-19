@@ -141,6 +141,7 @@ test("M-08: una tarifa programada se corrige y se cancela con motivo; el 409 del
   await expect(dialog.getByLabel("Monto mensual")).toHaveValue("120.00")
   await page.unroute("**/juntas/1/tarifas/*")
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
   await expect(dialog).toBeHidden()
 
   // Cancelar la programada: el motivo es obligatorio y la fila queda como «Cancelada», sin acciones.

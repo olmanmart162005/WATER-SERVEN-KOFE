@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CargandoLineas, DetalleInvitacionCargando, ListaInvitacionesCargando } from "@/components/estados-carga"
 import { useEffect, useRef, useState } from "react"
 import { format } from "date-fns"
@@ -154,6 +155,7 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
 
   const [seleccionId, setSeleccionId] = useState<number | null>(null)
   const [abierto, setAbierto] = useState(false)
+  const descarte = useConfirmarDescarte(setAbierto)
   const [movil, setMovil] = useState<"lista" | "detalle">("lista")
   const setAviso = (titulo: string | null, detalle?: string) => { if (titulo) avisar.info(titulo, detalle) }
 
@@ -215,8 +217,8 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
         <div className="min-h-0 flex-1 max-lg:pt-9">{recurso.origen === "cargando" ? <DetalleInvitacionCargando /> : detalle}</div>
       </section>
     </div>
-    {abierto && <Drawer open onOpenChange={value => { if (!busy) setAbierto(value) }} direction="right"><DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md"><DrawerHeader><DrawerTitle>Invitar usuario</DrawerTitle><DrawerDescription>La persona elegirá su propia contraseña al aceptar. Nadie más la conoce.</DrawerDescription></DrawerHeader>
-      <InvitacionForm onOcupado={setBusy} roles={roles} estadoRoles={estadoRoles} onCancel={() => setAbierto(false)} onEnviar={async (email, roleIds, dias, mensaje) => {
+    {abierto && <Drawer open onOpenChange={value => { if (!busy) descarte.onOpenChange(value) }} direction="right">{descarte.dialogo}<DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md"><DrawerHeader><DrawerTitle>Invitar usuario</DrawerTitle><DrawerDescription>La persona elegirá su propia contraseña al aceptar. Nadie más la conoce.</DrawerDescription></DrawerHeader>
+      <InvitacionForm onOcupado={setBusy} roles={roles} estadoRoles={estadoRoles} onCancel={() => descarte.onOpenChange(false)} onEnviar={async (email, roleIds, dias, mensaje) => {
         const envio = invitacionEnvioSchema.parse(await api(`/juntas/${auth.juntaId}/invitaciones`, { method: "POST", body: jsonBody({ email, roleIds, diasVigencia: dias, ...(mensaje ? { mensaje } : {}) }) }))
         if (!vivo.current) return
         setEstadoF("todas"); setSoloPendientes(false); setPagina(0); setSeleccionId(envio.invitacionId); setMovil("detalle"); recurso.reload()

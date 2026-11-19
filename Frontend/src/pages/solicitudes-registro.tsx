@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CargandoFormulario, FilasCargando } from "@/components/estados-carga"
 ﻿import {useState} from 'react'
 import {useAuth} from '@/components/auth-provider'
@@ -18,7 +19,8 @@ function SolicitudDetalle({id,onClose,onSaved}:{id:number;onClose:()=>void;onSav
   const [mode,setMode]=useState<'aprobacion'|'rechazo'|null>(null),[dni,setDni]=useState(''),[motivo,setMotivo]=useState('')
   const [busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null)
   const row=resource.data
-  return <Drawer open onOpenChange={open=>{if(!open&&!busy)onClose()}} direction="right"><DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg"><DrawerHeader><DrawerTitle>Solicitud de registro #{id}</DrawerTitle><DrawerDescription>Revisión exclusiva del superadministrador.</DrawerDescription></DrawerHeader>
+  const descarte=useConfirmarDescarte(open=>{if(!open)onClose()})
+  return <Drawer open onOpenChange={open=>{if(!busy)descarte.onOpenChange(open)}} direction="right">{descarte.dialogo}<DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg"><DrawerHeader><DrawerTitle>Solicitud de registro #{id}</DrawerTitle><DrawerDescription>Revisión exclusiva del superadministrador.</DrawerDescription></DrawerHeader>
     <div className="flex-1 overflow-y-auto px-4 pb-4"><FieldGroup>
       {resource.loading&&<CargandoFormulario nombre="solicitud" campos={3} />}
       {resource.error&&<><p role="alert">{resource.error}</p><Button onClick={resource.reload}>Reintentar</Button></>}

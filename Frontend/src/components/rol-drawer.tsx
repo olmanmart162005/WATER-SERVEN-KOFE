@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 ﻿import { useState } from "react"
 import { useAuth } from "@/components/auth-provider"
 import { useRoles } from "@/components/roles-provider"
@@ -55,5 +56,6 @@ function RoleForm({ role, juntaId, onSaved, onCancel }: { role: ApiRole | null; 
   </FieldGroup></div><DrawerFooter className="flex-row justify-between border-t"><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button><Button type="submit" disabled={busy||protectedRole||unavailable||(!canEdit&&!canAssign)||!name.trim()}>{busy?"Guardando…":"Guardar rol"}</Button></DrawerFooter></form>
 }
 export function RolDrawer({open,onOpenChange,rol,juntaId,onSaved}:{open:boolean;onOpenChange:(open:boolean)=>void;rol:ApiRole|null;juntaId:number;onSaved:()=>void}){
- return <Drawer open={open} onOpenChange={onOpenChange} direction="right"><DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg"><DrawerHeader><DrawerTitle>{rol?"Editar rol":"Nuevo rol"}</DrawerTitle><DrawerDescription>Roles y permisos de la junta seleccionada.</DrawerDescription></DrawerHeader><RoleForm key={rol?.id??"new"} role={rol} juntaId={juntaId} onSaved={()=>{onSaved();onOpenChange(false)}} onCancel={()=>onOpenChange(false)} /></DrawerContent></Drawer>
+ const descarte=useConfirmarDescarte(onOpenChange)
+ return <Drawer open={open} onOpenChange={descarte.onOpenChange} direction="right">{descarte.dialogo}<DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg"><DrawerHeader><DrawerTitle>{rol?"Editar rol":"Nuevo rol"}</DrawerTitle><DrawerDescription>Roles y permisos de la junta seleccionada.</DrawerDescription></DrawerHeader><RoleForm key={rol?.id??"new"} role={rol} juntaId={juntaId} onSaved={()=>{onSaved();onOpenChange(false)}} onCancel={()=>descarte.onOpenChange(false)} /></DrawerContent></Drawer>
 }

@@ -104,6 +104,46 @@ test("V24/V29 alta con nombres separados y error que conserva el formulario", as
   await expect(page.getByRole("row").filter({ hasText: "Ana Maria Lopez Perez" })).toBeVisible()
 })
 
+test("M-05 formularios en drawer: confirma antes de descartar cambios sin guardar", async ({ page }) => {
+  await entrar(page)
+  const dialog = page.getByRole("dialog")
+  const confirmacion = page.getByRole("alertdialog")
+  // Sin cambios, cerrar no pregunta (Cancelar y Esc).
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  await dialog.getByLabel("Primer nombre *", { exact: true }).focus()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  await expect(confirmacion).toHaveCount(0)
+  // Con cambios: Esc, clic fuera y Cancelar preguntan; «Seguir editando» conserva lo escrito.
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  const nombre = dialog.getByLabel("Primer nombre *", { exact: true })
+  await nombre.fill("Cambio sin guardar")
+  await page.keyboard.press("Escape")
+  await expect(confirmacion).toContainText("¿Descartar los cambios?")
+  await confirmacion.getByRole("button", { name: "Seguir editando", exact: true }).click()
+  await expect(confirmacion).toHaveCount(0)
+  await expect(nombre).toHaveValue("Cambio sin guardar")
+  await page.mouse.click(30, 300)
+  await expect(confirmacion).toContainText("¿Descartar los cambios?")
+  await confirmacion.getByRole("button", { name: "Seguir editando", exact: true }).click()
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(confirmacion).toContainText("Tienes cambios sin guardar")
+  // «Descartar cambios» cierra y el formulario siguiente parte vacío.
+  await confirmacion.getByRole("button", { name: "Descartar cambios", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  await expect(dialog.getByLabel("Primer nombre *", { exact: true })).toHaveValue("")
+  // Escribir y volver al valor original no cuenta como cambio.
+  await dialog.getByLabel("Primer nombre *", { exact: true }).fill("x")
+  await dialog.getByLabel("Primer nombre *", { exact: true }).fill("")
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(confirmacion).toHaveCount(0)
+})
+
 test("M-03 fecha de nacimiento: selector visual, límites 1900 a hoy y aviso inmediato", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()

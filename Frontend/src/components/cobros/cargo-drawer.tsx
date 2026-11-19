@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import * as React from "react"
 import { BanIcon } from "lucide-react"
 import { avisarExito } from "@/lib/avisar"
@@ -66,9 +67,12 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
     }
   }
 
+  // Cerrar con un motivo escrito y sin enviar pregunta antes de descartarlo.
+  const descarte = useConfirmarDescarte(onOpenChange)
   return (
-    <Drawer open={open} onOpenChange={(valor) => { if (!enviando.current) onOpenChange(valor) }} direction="right">
-      <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg">
+    <Drawer open={open} onOpenChange={(valor) => { if (!enviando.current) descarte.onOpenChange(valor) }} direction="right">
+      {descarte.dialogo}
+      <DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg">
         <DrawerHeader>
           <DrawerTitle>{cargo ? `Cargo #${cargo.cargoId} · ${ETIQUETA_TIPO_CARGO[cargo.tipo]}` : "Detalle del cargo"}</DrawerTitle>
           <DrawerDescription>{cargo ? `${cargo.conexionCodigo} · ${cargo.abonadoNombre}` : "Consulta del cargo y sus pagos aplicados."}</DrawerDescription>
