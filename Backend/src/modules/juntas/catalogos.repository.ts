@@ -6,7 +6,7 @@ import type { CatalogosRepository,SectorRecord,CalleRecord,TipoTarifaRecord,Tari
 const sectorFields=`sector_id AS "sectorId",junta_id AS "juntaId",nombre,estado='activo' AS activo`;
 const calleFields=`c.calle_id AS "calleId",s.junta_id AS "juntaId",c.sector_id AS "sectorId",c.nombre,c.estado='activo' AS activa,s.nombre AS "sectorNombre"`;
 const tipoFields=`tipo_tarifa_id AS "tipoTarifaId",junta_id AS "juntaId",codigo,nombre,descripcion,estado='activo' AS activo,requiere_tercera_edad AS "requiereTerceraEdad",requiere_cisterna AS "requiereCisterna"`;
-const tarifaFields=`t.tarifa_id AS "tarifaId",tt.junta_id AS "juntaId",t.tipo_tarifa_id AS "tipoTarifaId",t.monto_mensual::text AS "montoMensual",t.vigente_desde::text AS "vigenteDesde",t.vigente_hasta::text AS "vigenteHasta",tt.nombre AS "tipoTarifaNombre"`;
+const tarifaFields=`t.tarifa_id AS "tarifaId",tt.junta_id AS "juntaId",t.tipo_tarifa_id AS "tipoTarifaId",t.monto_mensual::text AS "montoMensual",t.vigente_desde::text AS "vigenteDesde",t.vigente_hasta::text AS "vigenteHasta",tt.nombre AS "tipoTarifaNombre",t.estado,to_char(t.cancelada_en AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "canceladaEn",t.motivo_cancelacion AS "motivoCancelacion"`;
 export class PostgresCatalogosRepository implements CatalogosRepository {
  constructor(private readonly pool:SqlConnection) {}
  private async patch(table:string,idColumn:string,id:number,junta:number,data:object,mapping:Record<string,string>,scope:string) {

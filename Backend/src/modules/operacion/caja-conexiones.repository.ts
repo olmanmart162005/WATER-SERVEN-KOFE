@@ -14,7 +14,7 @@ export class CajaConexionesRepository {
         WHERE c.conexion_id=co.conexion_id AND c.junta_id=$1 AND c.estado<>'anulado') AS "deudaTotal"
       FROM public.conexiones co JOIN public.abonados ab ON ab.abonado_id=co.abonado_id AND ab.junta_id=co.junta_id
       LEFT JOIN public.tipos_tarifa t ON t.tipo_tarifa_id=public.fn_tarifa_conexion(co.conexion_id)
-      LEFT JOIN public.tarifas tf ON tf.tipo_tarifa_id=t.tipo_tarifa_id AND public.fn_hoy()>=tf.vigente_desde AND (tf.vigente_hasta IS NULL OR public.fn_hoy()<=tf.vigente_hasta)
+      LEFT JOIN public.tarifas tf ON tf.tipo_tarifa_id=t.tipo_tarifa_id AND tf.estado='activa' AND public.fn_hoy()>=tf.vigente_desde AND (tf.vigente_hasta IS NULL OR public.fn_hoy()<=tf.vigente_hasta)
       WHERE co.junta_id=$1 AND ($2::text IS NULL OR ab.dni=$2
         OR position(lower($2) in lower(co.codigo))>0
         OR position(lower($2) in lower(concat_ws(' ',ab.primer_nombre,ab.segundo_nombre,ab.primer_apellido,ab.segundo_apellido)))>0)

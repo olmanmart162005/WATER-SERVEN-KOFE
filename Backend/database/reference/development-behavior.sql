@@ -98,7 +98,8 @@ BEGIN
   IF v_co.fecha_alta IS NOT NULL AND v_per < fn_primer_dia_mes(v_co.fecha_alta) THEN RETURN NULL; END IF;
 
   SELECT * INTO v_t FROM tarifas
-  WHERE tipo_tarifa_id = fn_tarifa_conexion(p_conexion) AND v_per >= vigente_desde AND (vigente_hasta IS NULL OR v_per <= vigente_hasta);
+  WHERE tipo_tarifa_id = fn_tarifa_conexion(p_conexion) AND v_per >= vigente_desde AND (vigente_hasta IS NULL OR v_per <= vigente_hasta)
+    AND estado = 'activa';
   IF NOT FOUND THEN RETURN NULL; END IF;
 
   SELECT dia_vencimiento_mes INTO v_dia FROM juntas WHERE junta_id = v_co.junta_id;
@@ -411,6 +412,24 @@ AS $function$
                   fn_tipo_tarifa_para(co.junta_id, COALESCE(fn_abonado_es_tercera_edad(co.abonado_id), false), co.tiene_cisterna))
   FROM conexiones co
   WHERE co.conexion_id = p_conexion
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_tarifas_cancelacion_guarda()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF OLD.estado = 'cancelada' AND NEW.estado = 'activa' THEN
+    RAISE EXCEPTION 'Una tarifa cancelada no se puede reactivar; cree una nueva.' USING ERRCODE = 'TF001';
+  END IF;
+  IF OLD.estado = 'activa' AND NEW.estado = 'cancelada' THEN
+    IF EXISTS (SELECT 1 FROM cargos WHERE tarifa_id = OLD.tarifa_id AND estado <> 'anulado') THEN
+      RAISE EXCEPTION 'La tarifa ya tiene cargos emitidos; anule esos cargos antes de cancelarla.' USING ERRCODE = 'TF002';
+    END IF;
+  END IF;
+  RETURN NEW;
+END
 $function$
 ;
 
@@ -1036,7 +1055,8 @@ CREATE TRIGGER trg_roles_permisos_auth_del AFTER DELETE ON roles_permisos REFERE
 CREATE TRIGGER trg_roles_permisos_auth_ins AFTER INSERT ON roles_permisos REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION fn_roles_permisos_auth_version();
 CREATE TRIGGER trg_roles_permisos_auth_upd AFTER UPDATE ON roles_permisos REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION fn_roles_permisos_auth_version();
 CREATE TRIGGER trg_roles_permisos_proteger_superadmin BEFORE INSERT OR DELETE OR UPDATE ON roles_permisos FOR EACH ROW EXECUTE FUNCTION fn_roles_permisos_proteger_superadmin();
+CREATE TRIGGER trg_tarifas_cancelacion_guarda BEFORE UPDATE OF estado ON tarifas FOR EACH ROW EXECUTE FUNCTION fn_tarifas_cancelacion_guarda();
 CREATE TRIGGER trg_usuarios_auth_version BEFORE UPDATE ON usuarios FOR EACH ROW EXECUTE FUNCTION fn_usuarios_auth_version();
 CREATE TRIGGER trg_usuarios_roles_auth_version AFTER INSERT OR DELETE OR UPDATE ON usuarios_roles FOR EACH ROW EXECUTE FUNCTION fn_usuarios_roles_auth_version();
 CREATE TRIGGER trg_usuarios_roles_set_junta BEFORE INSERT ON usuarios_roles FOR EACH ROW EXECUTE FUNCTION fn_usuarios_roles_set_junta();
-ALTER TABLE public.tarifas ADD CONSTRAINT ex_tarifas_sin_traslape EXCLUDE USING gist (tipo_tarifa_id WITH =, daterange(vigente_desde, vigente_hasta, '[]'::text) WITH &&);
+ALTER TABLE public.tarifas ADD CONSTRAINT ex_tarifas_sin_traslape EXCLUDE USING gist (tipo_tarifa_id WITH =, daterange(vigente_desde, vigente_hasta, '[]'::text) WITH &&) WHERE (estado::text = 'activa'::text);

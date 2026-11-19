@@ -11,11 +11,12 @@ import { PostgresConfiguracionRepository } from './configuracion.repository.js';
 import { CatalogosService } from './catalogos.service.js';
 import { PostgresCatalogosRepository } from './catalogos.repository.js';
 import {DistribucionService} from './distribucion.service.js';
+import { cancelarTarifa, validarCorreccionTarifa } from './tarifa-correccion.js';
 import {PostgresDistribucionRepository} from './distribucion.repository.js';
 import {configurarDistribucionSchema,consultarDistribucionSchema,crearDistribucionSchema,editarDistribucionSchema,cancelarDistribucionSchema,generarDistribucionSchema,configuracionDistribucionResponse,distribucionResponse} from './distribucion.schema.js';
 import { createJuntaSchema,updateJuntaSchema,estadoJuntaSchema,resourceId } from './juntas.schema.js';
 import { configuracionJuntaSchema,updateConfiguracionJuntaSchema,moneySchema } from './configuracion.schema.js';
-import { sectorSchema,updateSectorSchema,calleSchema,updateCalleSchema,tipoTarifaSchema,updateTipoTarifaSchema,tarifaSchema,updateTarifaSchema,estadoCatalogoSchema } from './catalogos.schema.js';
+import { sectorSchema,updateSectorSchema,calleSchema,updateCalleSchema,tipoTarifaSchema,updateTipoTarifaSchema,tarifaSchema,updateTarifaSchema,estadoCatalogoSchema,cancelarTarifaSchema } from './catalogos.schema.js';
 
 const params = z.strictObject({juntaId:resourceId,registroId:resourceId.optional()});
 const filter = z.strictObject({sectorId:resourceId.optional(),tipoTarifaId:resourceId.optional()});
@@ -25,7 +26,7 @@ const juntaResponse=z.object({id:z.number(),nombre:z.string(),direccion:nullable
 const sectorResponse=z.object({sectorId:z.number(),juntaId:z.number(),nombre:z.string(),activo:z.boolean()});
 const calleResponse=z.object({calleId:z.number(),juntaId:z.number(),sectorId:z.number(),nombre:z.string(),activa:z.boolean(),sectorNombre:z.string()});
 const tipoResponse=z.object({tipoTarifaId:z.number(),juntaId:z.number(),codigo:z.string(),nombre:z.string(),descripcion:nullableText,activo:z.boolean(),requiereTerceraEdad:z.boolean(),requiereCisterna:z.boolean()});
-const tarifaResponse=z.object({tarifaId:z.number(),juntaId:z.number(),tipoTarifaId:z.number(),montoMensual:z.number(),vigenteDesde:z.string(),vigenteHasta:nullableText,tipoTarifaNombre:z.string()});
+const tarifaResponse=z.object({tarifaId:z.number(),juntaId:z.number(),tipoTarifaId:z.number(),montoMensual:z.number(),vigenteDesde:z.string(),vigenteHasta:nullableText,tipoTarifaNombre:z.string(),estado:z.enum(['activa','cancelada']),canceladaEn:z.iso.datetime({offset:true}).nullable(),motivoCancelacion:nullableText});
 const nuevoTipoSchema=tipoTarifaSchema.extend({tarifaInicial:z.strictObject({montoMensual:moneySchema.refine(v=>Number(v)>0,'El monto debe ser positivo'),vigenteDesde:z.iso.date()}).optional()});
 const configResponse=z.object({mesesSuspension:z.number(),diaVencimientoMes:z.number(),moneda:z.literal('HNL'),costoReconexion:z.string(),costoPegue:z.string()});
 const errors={400:errorResponseSchema,401:errorResponseSchema,403:errorResponseSchema,404:errorResponseSchema,409:errorResponseSchema,429:errorResponseSchema,500:errorResponseSchema};
@@ -108,7 +109,7 @@ export async function registerSprint1(app:FastifyInstance,service:SecurityServic
   route({method:'POST',url:'/juntas/:juntaId/tarifas',permission:'catalogos.editar',summary:'Crear tarifa con vigencia',body:tarifaSchema,response:tarifaResponse,status:201,table:'tarifas',action:'CREAR_TARIFA',work:async(s,p,b,_q,tx,actor)=>{
    if(b.reemplazarVigente){
     if(b.vigenteHasta)throw new AppError('BAD_REQUEST','El reemplazo debe quedar sin fecha final');
-    const previous=(await tx.rows<{id:number;desde:string}>(`SELECT t.tarifa_id AS id,t.vigente_desde::text AS desde FROM public.tarifas t JOIN public.tipos_tarifa tt USING(tipo_tarifa_id) WHERE tt.junta_id=$1 AND t.tipo_tarifa_id=$2 AND t.vigente_hasta IS NULL FOR UPDATE OF t`,[p.juntaId,b.tipoTarifaId]))[0];
+    const previous=(await tx.rows<{id:number;desde:string}>(`SELECT t.tarifa_id AS id,t.vigente_desde::text AS desde FROM public.tarifas t JOIN public.tipos_tarifa tt USING(tipo_tarifa_id) WHERE tt.junta_id=$1 AND t.tipo_tarifa_id=$2 AND t.vigente_hasta IS NULL AND t.estado='activa' FOR UPDATE OF t`,[p.juntaId,b.tipoTarifaId]))[0];
     if(previous){
      if(b.vigenteDesde<=previous.desde)throw new AppError('CONFLICT','La nueva vigencia debe comenzar despues de la tarifa abierta');
      await tx.rows('UPDATE public.tarifas SET vigente_hasta=$2::date-1 WHERE tarifa_id=$1',[previous.id,b.vigenteDesde]);
@@ -117,7 +118,8 @@ export async function registerSprint1(app:FastifyInstance,service:SecurityServic
    }
    return s.catalogos.crearTarifa(p.juntaId!,b);
   }});
-  route({method:'PATCH',url:'/juntas/:juntaId/tarifas/:registroId',permission:'catalogos.editar',summary:'Editar tarifa con vigencia',body:updateTarifaSchema,response:tarifaResponse,table:'tarifas',action:'EDITAR_TARIFA',work:(s,p,b)=>s.catalogos.actualizarTarifa(p.juntaId!,p.registroId!,b)});
+  route({method:'PATCH',url:'/juntas/:juntaId/tarifas/:registroId',permission:'catalogos.editar',summary:'Editar tarifa con vigencia',body:updateTarifaSchema,response:tarifaResponse,table:'tarifas',action:'EDITAR_TARIFA',work:async(s,p,b,_q,tx)=>{await validarCorreccionTarifa(tx,p.juntaId!,p.registroId!,b);return s.catalogos.actualizarTarifa(p.juntaId!,p.registroId!,b);}});
+  route({method:'PATCH',url:'/juntas/:juntaId/tarifas/:registroId/estado',permission:'catalogos.editar',summary:'Cancelar tarifa cargada por error (sin cargos emitidos)',body:cancelarTarifaSchema,response:tarifaResponse,table:'tarifas',action:'CANCELAR_TARIFA',work:async(s,p,b,_q,tx,actor)=>{await cancelarTarifa(tx,p.juntaId!,p.registroId!,actor.id,b.motivo);return s.catalogos.getTarifa(p.juntaId!,p.registroId!);}});
   route({method:'GET',url:'/juntas/:juntaId/calendario/configuracion',permission:'catalogos.ver',summary:'Consultar ciclo de distribución',response:configuracionDistribucionResponse,work:(s,p)=>s.distribucion.configuracion(p.juntaId!)});
   route({method:'PUT',url:'/juntas/:juntaId/calendario/configuracion',permission:'catalogos.editar',summary:'Configurar ciclo de distribución',body:configurarDistribucionSchema,response:configuracionDistribucionResponse,table:'juntas',action:'CONFIGURAR_DISTRIBUCION',work:(s,p,b)=>s.distribucion.configurar(p.juntaId!,b)});
   route({method:'GET',url:'/juntas/:juntaId/calendario',permission:'catalogos.ver',summary:'Consultar turnos por fecha',query:consultarDistribucionSchema,response:z.array(distribucionResponse),work:(s,p,_b,q)=>s.distribucion.listar(p.juntaId!,q)});

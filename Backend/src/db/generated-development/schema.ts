@@ -1,4 +1,4 @@
-import { pgTable, customType, index, foreignKey, unique, check, integer, varchar, smallint, text, boolean, timestamp, numeric, date, uniqueIndex, jsonb, bigint, time, uuid, inet, primaryKey, pgView } from "drizzle-orm/pg-core"
+import { pgTable, customType, index, foreignKey, unique, check, integer, varchar, smallint, text, boolean, timestamp, uniqueIndex, numeric, date, jsonb, bigint, time, uuid, inet, char, primaryKey, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -35,22 +35,6 @@ export const importacionAbonados = pgTable("importacion_abonados", {
 	check("importacion_abonados_estado_check", sql`(estado)::text = ANY ((ARRAY['pendiente'::character varying, 'validada'::character varying, 'rechazada'::character varying, 'importada'::character varying])::text[])`),
 ]);
 
-export const tarifas = pgTable("tarifas", {
-	tarifaId: integer("tarifa_id").primaryKey().generatedAlwaysAsIdentity({ name: "tarifas_tarifa_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	tipoTarifaId: integer("tipo_tarifa_id").notNull(),
-	montoMensual: numeric("monto_mensual", { precision: 12, scale:  2 }).notNull(),
-	vigenteDesde: date("vigente_desde").notNull(),
-	vigenteHasta: date("vigente_hasta"),
-}, (table) => [
-	foreignKey({
-			columns: [table.tipoTarifaId],
-			foreignColumns: [tiposTarifa.tipoTarifaId],
-			name: "tarifas_tipo_tarifa_id_fkey"
-		}),
-	check("ck_tarifas_vigencia", sql`(vigente_hasta IS NULL) OR (vigente_hasta >= vigente_desde)`),
-	check("tarifas_monto_mensual_check", sql`monto_mensual > (0)::numeric`),
-]);
-
 export const tiposTarifa = pgTable("tipos_tarifa", {
 	tipoTarifaId: integer("tipo_tarifa_id").primaryKey().generatedAlwaysAsIdentity({ name: "tipos_tarifa_tipo_tarifa_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	juntaId: integer("junta_id").notNull(),
@@ -71,6 +55,33 @@ export const tiposTarifa = pgTable("tipos_tarifa", {
 	unique("uq_tipos_tarifa_junta_nombre").on(table.juntaId, table.nombre),
 	unique("uq_tipos_tarifa_id_junta").on(table.juntaId, table.tipoTarifaId),
 	check("tipos_tarifa_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
+]);
+
+export const tarifas = pgTable("tarifas", {
+	tarifaId: integer("tarifa_id").primaryKey().generatedAlwaysAsIdentity({ name: "tarifas_tarifa_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	tipoTarifaId: integer("tipo_tarifa_id").notNull(),
+	montoMensual: numeric("monto_mensual", { precision: 12, scale:  2 }).notNull(),
+	vigenteDesde: date("vigente_desde").notNull(),
+	vigenteHasta: date("vigente_hasta"),
+	estado: varchar({ length: 10 }).default('activa').notNull(),
+	canceladaPor: integer("cancelada_por"),
+	canceladaEn: timestamp("cancelada_en", { withTimezone: true, mode: 'string' }),
+	motivoCancelacion: varchar("motivo_cancelacion", { length: 200 }),
+}, (table) => [
+	foreignKey({
+			columns: [table.canceladaPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "tarifas_cancelada_por_fkey"
+		}),
+	foreignKey({
+			columns: [table.tipoTarifaId],
+			foreignColumns: [tiposTarifa.tipoTarifaId],
+			name: "tarifas_tipo_tarifa_id_fkey"
+		}),
+	check("ck_tarifas_cancelacion", sql`(((estado)::text = 'activa'::text) AND (cancelada_por IS NULL) AND (cancelada_en IS NULL) AND (motivo_cancelacion IS NULL)) OR (((estado)::text = 'cancelada'::text) AND (cancelada_por IS NOT NULL) AND (cancelada_en IS NOT NULL) AND (motivo_cancelacion IS NOT NULL) AND (btrim((motivo_cancelacion)::text) <> ''::text))`),
+	check("ck_tarifas_estado", sql`(estado)::text = ANY ((ARRAY['activa'::character varying, 'cancelada'::character varying])::text[])`),
+	check("ck_tarifas_vigencia", sql`(vigente_hasta IS NULL) OR (vigente_hasta >= vigente_desde)`),
+	check("tarifas_monto_mensual_check", sql`monto_mensual > (0)::numeric`),
 ]);
 
 export const abonados = pgTable("abonados", {
@@ -923,6 +934,37 @@ export const invitaciones = pgTable("invitaciones", {
 	check("ck_invitaciones_token_hash_formato", sql`(token_hash)::text ~ '^[0-9a-f]{64}$'::text`),
 ]);
 
+export const juntasSellos = pgTable("juntas_sellos", {
+	juntaId: integer("junta_id").primaryKey().notNull(),
+	bucket: varchar({ length: 63 }).default('sellos-juntas').notNull(),
+	clave: varchar({ length: 255 }).notNull(),
+	tipo: varchar({ length: 20 }).default('image/png').notNull(),
+	tamanoBytes: integer("tamano_bytes").notNull(),
+	ancho: smallint().notNull(),
+	alto: smallint().notNull(),
+	sha256: char({ length: 64 }).notNull(),
+	usuarioId: integer("usuario_id").notNull(),
+	actualizadaEn: timestamp("actualizada_en", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("ix_juntas_sellos_usuario").using("btree", sql.raw("usuario_id")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "juntas_sellos_junta_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.usuarioId],
+			foreignColumns: [usuarios.usuarioId],
+			name: "juntas_sellos_usuario_id_fkey"
+		}),
+	unique("ux_juntas_sellos_objeto").on(table.bucket, table.clave),
+	check("ck_juntas_sellos_clave", sql`btrim((clave)::text) <> ''::text`),
+	check("ck_juntas_sellos_lado", sql`((ancho >= 1) AND (ancho <= 2000)) AND ((alto >= 1) AND (alto <= 2000))`),
+	check("ck_juntas_sellos_sha256", sql`sha256 ~ '^[0-9a-f]{64}$'::text`),
+	check("ck_juntas_sellos_tamano", sql`(tamano_bytes >= 1) AND (tamano_bytes <= 1048576)`),
+	check("ck_juntas_sellos_tipo", sql`(tipo)::text = 'image/png'::text`),
+]);
+
 export const cuentasBancarias = pgTable("cuentas_bancarias", {
 	cuentaId: integer("cuenta_id").primaryKey().generatedAlwaysAsIdentity({ name: "cuentas_bancarias_cuenta_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	juntaId: integer("junta_id").notNull(),
@@ -1179,13 +1221,6 @@ export const vwPagosSinVerificar = pgView("vw_pagos_sin_verificar", {	juntaId: i
 	diasPendiente: integer("dias_pendiente"),
 }).as(sql`SELECT p.junta_id, p.pago_id, p.numero_recibo, p.fecha_pago, p.metodo, p.referencia_comprobante, p.total, co.codigo AS conexion, fn_hoy() - p.fecha_pago AS dias_pendiente FROM pagos p JOIN conexiones co ON co.conexion_id = p.conexion_id WHERE p.estado::text = 'registrado'::text AND p.estado_verificacion::text = 'pendiente'::text`);
 
-export const vwAbonadosTerceraEdadSinFecha = pgView("vw_abonados_tercera_edad_sin_fecha", {	juntaId: integer("junta_id"),
-	abonadoId: integer("abonado_id"),
-	dni: varchar({ length: 15 }),
-	abonado: text(),
-	tarifa: varchar({ length: 30 }),
-}).as(sql`SELECT a.junta_id, a.abonado_id, a.dni, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS abonado, t.codigo AS tarifa FROM abonados a JOIN tipos_tarifa t ON t.tipo_tarifa_id = a.tipo_tarifa_id WHERE a.fecha_nacimiento IS NULL AND t.requiere_tercera_edad`);
-
 export const vwConexionesTarifa = pgView("vw_conexiones_tarifa", {	juntaId: integer("junta_id"),
 	conexionId: integer("conexion_id"),
 	codigo: varchar({ length: 10 }),
@@ -1199,7 +1234,14 @@ export const vwConexionesTarifa = pgView("vw_conexiones_tarifa", {	juntaId: inte
 	tipoTarifaId: integer("tipo_tarifa_id"),
 	tarifa: varchar({ length: 30 }),
 	montoVigente: numeric("monto_vigente", { precision: 12, scale:  2 }),
-}).as(sql`SELECT co.junta_id, co.conexion_id, co.codigo, co.abonado_id, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS abonado, a.fecha_nacimiento, CASE WHEN a.fecha_nacimiento IS NOT NULL THEN fn_edad(a.fecha_nacimiento) ELSE NULL::integer END AS edad, COALESCE(fn_abonado_es_tercera_edad(a.abonado_id), false) AS es_tercera_edad, co.tiene_cisterna, co.tipo_tarifa_id IS NOT NULL AS tiene_excepcion, t.tipo_tarifa_id, t.codigo AS tarifa, tf.monto_mensual AS monto_vigente FROM conexiones co JOIN abonados a ON a.abonado_id = co.abonado_id LEFT JOIN tipos_tarifa t ON t.tipo_tarifa_id = fn_tarifa_conexion(co.conexion_id) LEFT JOIN tarifas tf ON tf.tipo_tarifa_id = t.tipo_tarifa_id AND fn_hoy() >= tf.vigente_desde AND (tf.vigente_hasta IS NULL OR fn_hoy() <= tf.vigente_hasta)`);
+}).as(sql`SELECT co.junta_id, co.conexion_id, co.codigo, co.abonado_id, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS abonado, a.fecha_nacimiento, CASE WHEN a.fecha_nacimiento IS NOT NULL THEN fn_edad(a.fecha_nacimiento) ELSE NULL::integer END AS edad, COALESCE(fn_abonado_es_tercera_edad(a.abonado_id), false) AS es_tercera_edad, co.tiene_cisterna, co.tipo_tarifa_id IS NOT NULL AS tiene_excepcion, t.tipo_tarifa_id, t.codigo AS tarifa, tf.monto_mensual AS monto_vigente FROM conexiones co JOIN abonados a ON a.abonado_id = co.abonado_id LEFT JOIN tipos_tarifa t ON t.tipo_tarifa_id = fn_tarifa_conexion(co.conexion_id) LEFT JOIN tarifas tf ON tf.tipo_tarifa_id = t.tipo_tarifa_id AND tf.estado::text = 'activa'::text AND fn_hoy() >= tf.vigente_desde AND (tf.vigente_hasta IS NULL OR fn_hoy() <= tf.vigente_hasta)`);
+
+export const vwAbonadosTerceraEdadSinFecha = pgView("vw_abonados_tercera_edad_sin_fecha", {	juntaId: integer("junta_id"),
+	abonadoId: integer("abonado_id"),
+	dni: varchar({ length: 15 }),
+	abonado: text(),
+	tarifa: varchar({ length: 30 }),
+}).as(sql`SELECT a.junta_id, a.abonado_id, a.dni, concat_ws(' '::text, a.primer_nombre, a.segundo_nombre, a.primer_apellido, a.segundo_apellido) AS abonado, t.codigo AS tarifa FROM abonados a JOIN tipos_tarifa t ON t.tipo_tarifa_id = a.tipo_tarifa_id WHERE a.fecha_nacimiento IS NULL AND t.requiere_tercera_edad`);
 
 export const vwInvitaciones = pgView("vw_invitaciones", {	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	invitacionId: bigint("invitacion_id", { mode: "number" }),
