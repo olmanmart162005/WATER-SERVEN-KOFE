@@ -1,5 +1,12 @@
 # Bitácora
 
+### 2026-11-19 · Backend · Quién registró el cobro en el pago (`registradoPor`, solicitud de Frontend S1)
+- Qué cambió: las respuestas de pagos (alta, detalle, lista y repetición idempotente) agregan `registradoPor {primerNombre, primerApellido, rol|null} | null`. Sale de una subconsulta en `Backend/src/modules/operacion/pagos.repository.ts`: nombre y apellido de `pagos.usuario_id` y sus roles **activos** en la junta del pago, unidos con « · » (el superadmin figura como «Superadministrador»). Sin segundo nombre, usuario, DNI ni correo; se entrega con `cobros.ver`. `pagos.schema.ts` lo declara en `pagoResponse`. SPEC `I.operacion.pago.output` actualizado. Contrato para Frontend: `docs/solicitudes/frontend/2026-11-19T03-45-00-contrato-registrado-por-en-recibos.md`; la solicitud `backend/2026-11-18T09-27-39-cobrador-en-recibos.md` pasa a atendida (índice regenerado).
+- Por qué / quién lo pidió: el responsable, para que el recibo muestre al firmante (nombre, rol y junta) a cualquier cuenta con `cobros.ver`, incluido el PNG que se descarga.
+- Decisión: rol **vigente**, no el del día del cobro (sin DBA por ahora). Guardar el rol de ese día exige columnas en `pagos`; queda diferido.
+- Verificación: `Backend/test/pagos-registrado-por.test.ts` (4 pruebas: los tres campos exactos en alta, detalle y lista sin DNI, correo ni hash; lectura con solo `cobros.ver` sin `usuarios.ver`; superadmin como «Superadministrador» y pago de otra junta con 404; rol inactivo en `null` y pago anulado que conserva el dato); contrato `fase1-contratos.test.ts` actualizado con la clave nueva; suite completa con `--maxWorkers=2` y tipos de texto de `pg`: 531 aprobadas y 8 omitidas; `npm run typecheck` limpio.
+- Límites: sin CI (facturación de GitHub) ni QA. Frontend retira `use-firmante-recibo.ts` al integrarlo.
+
 ### 2026-11-19 · Docs · SPEC V67: las pruebas emulan los tipos de `pg`
 - Qué cambió: `SPEC.md` §V agrega **V67** (pruebas de integración con base embebida emulan `bigint` y `numeric` como texto, como `pg`; lecturas con ids `bigint` o dinero `numeric` se verifican así) y la fila B56 de §B pasa de «propuesta pendiente» a V67 autorizada.
 - Por qué / quién lo pidió: el responsable (coordinador de Backend) aceptó la propuesta derivada de B56, con la explicación de RULES §1.2 (qué cambia, para qué y riesgos). Sin V67, el siguiente defecto de este tipo volvería a aparecer solo en Neon.

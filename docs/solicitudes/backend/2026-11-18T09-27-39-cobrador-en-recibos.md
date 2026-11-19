@@ -3,8 +3,8 @@
 - De (área / persona): Frontend (pedido por el responsable del proyecto)
 - Para (área): Backend (con una pregunta al DBA, abajo)
 - Urgencia: baja
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-19 — implementada localmente: `registradoPor {primerNombre, primerApellido, rol|null}` en alta, detalle y lista de pagos, con el rol vigente activo en la junta del pago (decisión del responsable: rol vigente por ahora, sin DBA). La instantánea del rol al cobrar queda diferida (columnas en `pagos`, solicitud al DBA para después). Contrato publicado en `frontend/2026-11-19T03-45-00-contrato-registrado-por-en-recibos.md`.
 
 ## Qué se necesita
 
