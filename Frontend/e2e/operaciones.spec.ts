@@ -66,6 +66,28 @@ test("V29: sector/calle persisten y un error conserva el formulario para reinten
   await expect(page.getByRole("row").filter({ hasText: calle })).toContainText("Inactiva")
 })
 
+test("M-09: un nombre de sector repetido se señala en el campo, con el foco y sin aviso general", async ({ page, request }) => {
+  const nombre = unique()
+  await sector(request, await token(request), 1, nombre)
+  await signIn(page)
+  await catalogos(page)
+  await page.getByRole("button", { name: "Nuevo sector", exact: true }).first().click()
+  const dialog = page.getByRole("dialog")
+  const campo = dialog.getByLabel("Nombre del sector")
+  await campo.fill(nombre)
+  await dialog.getByRole("button", { name: "Crear sector", exact: true }).click()
+  await expect(dialog.getByRole("alert")).toHaveCount(1)
+  await expect(dialog.getByRole("alert")).toHaveText("Ya existe un sector con ese nombre en la junta")
+  await expect(campo).toBeFocused()
+  await expect(campo).toHaveAttribute("aria-invalid", "true")
+  await expect(campo).toHaveValue(nombre)
+  await campo.fill(`${nombre} B`)
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  await dialog.getByRole("button", { name: "Crear sector", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("row").filter({ hasText: `${nombre} B` })).toBeVisible()
+})
+
 test("V29/V30/V31: tipo y tarifa inicial se guardan y una nueva tarifa cierra la anterior", async ({ page }) => {
   const nombre = unique()
   const year = new Date().getFullYear()

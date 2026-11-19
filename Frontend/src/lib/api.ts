@@ -13,10 +13,13 @@ export type Member = Omit<Account, "superadmin"> & { roleIds: number[] }
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
-  constructor(status: number, code: string, message: string) {
+  /** `error.details` de la respuesta (p. ej. `{ campo }` en un 409 por dato duplicado). */
+  readonly details?: unknown
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message)
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 const base = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "")
@@ -66,7 +69,7 @@ async function raw<T>(path: string, options: RequestInit = {}, format: "json" | 
   }
   if (response.ok && format === "blob") return await response.blob() as T
   const body = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(response.status, body?.error?.code ?? "HTTP_ERROR", body?.error?.message ?? "No se pudo completar la operación")
+  if (!response.ok) throw new ApiError(response.status, body?.error?.code ?? "HTTP_ERROR", body?.error?.message ?? "No se pudo completar la operación", body?.error?.details)
   return body as T
 }
 export function refreshSession(): Promise<Session> {

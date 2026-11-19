@@ -1,3 +1,4 @@
+import { ErrorCampo, ErrorServidor, useErrorServidor } from "@/components/error-campo"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
@@ -72,6 +73,7 @@ export function FormDrawer({
   const submitting = React.useRef(false)
   // Cerrar sin guardar (clic fuera, Esc, X o «Cancelar») pregunta si hay cambios; tras guardar se cierra directo.
   const descarte = useConfirmarDescarte(onOpenChange)
+  const servidor = useErrorServidor()
   return (
     <Drawer open={open} onOpenChange={(value) => { if (!submitting.current) descarte.onOpenChange(value) }} direction="right">
       {descarte.dialogo}
@@ -90,19 +92,21 @@ export function FormDrawer({
         <form
           className="flex min-h-0 flex-1 flex-col"
           aria-busy={busy}
+          {...servidor.propsFormulario}
           onSubmit={async (e) => {
             e.preventDefault()
             if (!valido || submitting.current) return
             submitting.current = true
             setBusy(true)
             setError(null)
+            servidor.limpiar()
             try { await onSubmit(); onOpenChange(false) }
-            catch (reason) { setError((reason as Error).message) }
+            catch (reason) { if (!servidor.tratar(reason)) setError((reason as Error).message) }
             finally { submitting.current = false; setBusy(false) }
           }}
         >
           <div className="flex-1 overflow-y-auto px-4 pb-4">
-            <FieldGroup>{error && <p role="alert" className="text-destructive">{error}</p>}<fieldset disabled={busy} className="flex flex-col gap-6">{children}</fieldset></FieldGroup>
+            <FieldGroup>{error && <p role="alert" className="text-destructive">{error}</p>}<fieldset disabled={busy} className="flex flex-col gap-6"><ErrorServidor valor={servidor.valor}>{children}</ErrorServidor></fieldset></FieldGroup>
           </div>
           <DrawerFooter className="flex-row justify-between border-t">
             <Button type="button" variant="outline" disabled={busy} onClick={() => descarte.onOpenChange(false)}>
@@ -183,6 +187,7 @@ export function SectorDrawer({
       <Field>
         <FieldLabel htmlFor="sector-nombre">Nombre del sector *</FieldLabel>
         <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <ErrorCampo campo="nombre" />
       </Field>
       <CampoEstado id="sector-activo" etiqueta="Sector activo" checked={activo} onChange={setActivo} />
     </FormDrawer>
@@ -224,6 +229,7 @@ export function CalleDrawer({
       <Field>
         <FieldLabel htmlFor="calle-nombre">Nombre de la calle *</FieldLabel>
         <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <ErrorCampo campo="nombre" />
       </Field>
       <Field>
         <FieldLabel htmlFor="calle-sector">Sector *</FieldLabel>
@@ -301,6 +307,7 @@ export function TipoDrawer({
       <Field>
         <FieldLabel htmlFor="tipo-nombre">Nombre *</FieldLabel>
         <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <ErrorCampo campo="nombre" />
       </Field>
       <Field>
         <FieldLabel htmlFor="tipo-descripcion">Descripción</FieldLabel>

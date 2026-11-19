@@ -1,3 +1,4 @@
+import { ErrorCampo } from "@/components/error-campo"
 import { CampoFecha } from "@/components/campo-fecha"
 import { hoyLocal } from "@/lib/operaciones-api"
 import { EstadoCuentaAbonado } from "@/components/abonados/estado-cuenta"
@@ -135,6 +136,7 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
             aria-invalid={Boolean(form[campo] && errores.has(campo))}
           />}
           {form[campo] && errores.has(campo) && <FieldDescription>{errores.get(campo)}</FieldDescription>}
+          {campo === "dni" && <ErrorCampo campo="dni" />}
         </Field>
       ))}
       {item&&<FieldDescription>DNI actual: {item.dni}. Deja DNI vacío para conservarlo o escribe 13 dígitos para corregirlo.</FieldDescription>}
@@ -300,6 +302,7 @@ export function ConexionDrawer({ open, onOpenChange, item = null }: DrawerBase &
           required
           onChange={e => set("codigo", e.target.value)}
         />
+        <ErrorCampo campo="codigo" />
       </Field>
       <Field>
         <FieldLabel htmlFor="cx-direccion">Dirección *</FieldLabel>

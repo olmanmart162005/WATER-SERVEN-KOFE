@@ -1,3 +1,4 @@
+import { ErrorCampo } from "@/components/error-campo"
 import { CargandoFormulario } from "@/components/estados-carga"
 import * as React from "react"
 import { FormDrawer } from "@/components/catalogo-drawers"
@@ -15,7 +16,7 @@ function DatosJunta({initial,...props}:Props&{initial:ApiJunta|null}){
  const fields=[{key:"nombre",label:"Nombre de la junta",max:150},{key:"direccion",label:"Dirección",max:250},{key:"personeriaJuridica",label:"Personería jurídica",max:100},{key:"telefono",label:"Teléfono",max:20},{key:"correo",label:"Correo",max:120}] as const
  return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} titulo={initial?"Editar junta":"Nueva junta"} descripcion={initial?"Actualiza los datos generales de la junta.":"Crea la junta y configura sus parámetros y usuarios después."} etiquetaGuardar={initial?"Guardar cambios":"Crear junta"} valido={form.nombre.trim().length>0} onSubmit={async()=>{
   await api(initial?`/juntas/${initial.id}`:"/juntas",{method:initial?"PATCH":"POST",body:jsonBody({...form,nombre:form.nombre.trim(),correo:form.correo.trim()||null})});props.onSaved()
- }}>{fields.map(f=><Field key={f.key}><FieldLabel htmlFor={`junta-${f.key}`}>{f.label}{f.key==="nombre"?" *":""}</FieldLabel><Input id={`junta-${f.key}`} type={f.key==="correo"?"email":"text"} maxLength={f.max} value={form[f.key]} onChange={e=>setForm({...form,[f.key]:e.target.value})}/></Field>)}</FormDrawer>
+ }}>{fields.map(f=><Field key={f.key}><FieldLabel htmlFor={`junta-${f.key}`}>{f.label}{f.key==="nombre"?" *":""}</FieldLabel><Input id={`junta-${f.key}`} type={f.key==="correo"?"email":"text"} maxLength={f.max} value={form[f.key]} onChange={e=>setForm({...form,[f.key]:e.target.value})}/>{f.key==="nombre"&&<ErrorCampo campo="nombre"/>}</Field>)}</FormDrawer>
 }
 function ConfiguracionJunta({initial,...props}:Props&{initial:ApiConfiguracion}){
  const [form,setForm]=React.useState({...initial,mesesSuspension:String(initial.mesesSuspension),diaVencimientoMes:String(initial.diaVencimientoMes)})

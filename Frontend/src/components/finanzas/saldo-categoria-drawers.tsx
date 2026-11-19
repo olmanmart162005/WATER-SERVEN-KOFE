@@ -1,3 +1,4 @@
+import { ErrorCampo } from "@/components/error-campo"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
@@ -57,6 +58,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
       <Field>
         <FieldLabel htmlFor="fecha-saldo">Fecha de corte</FieldLabel>
         <CampoFecha id="fecha-saldo" required max={hoy} value={fecha} onChange={setFecha} />
+        <ErrorCampo campo="fechaCorte" />
         <FieldDescription>No puede ser futura. Si ya hay un saldo para esa cuenta y fecha, se rechaza.</FieldDescription>
       </Field>
       <Field>
@@ -97,6 +99,7 @@ export function CategoriaDrawer({ open, onOpenChange, categoria }: {
       <Field>
         <FieldLabel htmlFor="nombre-categoria">Nombre</FieldLabel>
         <Input id="nombre-categoria" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-required="true" />
+        <ErrorCampo campo="nombre" />
       </Field>
       <Field>
         <FieldLabel htmlFor="tipo-categoria">Tipo</FieldLabel>

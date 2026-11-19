@@ -160,6 +160,42 @@ test("V15/V21: crea cuenta, conserva errores de red y exige cambiar contraseña 
   await expect(page.getByRole("button", { name: "Nuevo usuario", exact: true })).toHaveCount(0)
 })
 
+test("M-09: un dato duplicado se señala junto a su campo, con el foco y sin mensaje general", async ({ page, request }) => {
+  const existente = await createAccount(request)
+  await signIn(page)
+  await enterA(page)
+  await page.getByRole("button", { name: "Nuevo usuario", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  const nuevo = unique()
+  await dialog.getByLabel("Primer nombre", { exact: true }).fill("Persona")
+  await dialog.getByLabel("Primer apellido", { exact: true }).fill("Duplicada")
+  await dialog.getByLabel("DNI", { exact: true }).fill(String(8300000000000n + BigInt(Date.now() % 100000000000)))
+  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(nuevo)
+  await dialog.getByLabel("Correo", { exact: true }).fill(existente.email)
+  await dialog.getByRole("checkbox", { name: "Tesorero demo", exact: true }).check()
+  await dialog.getByLabel("Contraseña temporal", { exact: true }).fill(temporary)
+  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
+  // Correo repetido: el aviso está en el campo Correo, que recibe el foco y queda marcado; no hay otro aviso general.
+  const correo = dialog.getByLabel("Correo", { exact: true })
+  await expect(dialog.getByRole("alert")).toHaveCount(1)
+  await expect(dialog.getByRole("alert")).toHaveText("El correo ya pertenece a una cuenta")
+  await expect(correo).toBeFocused()
+  await expect(correo).toHaveAttribute("aria-invalid", "true")
+  await expect(dialog.getByLabel("Nombre de usuario", { exact: true })).toHaveValue(nuevo)
+  // Al corregirlo, el aviso se quita.
+  await correo.fill(`${nuevo}@example.test`)
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  await expect(correo).not.toHaveAttribute("aria-invalid", "true")
+  // Nombre de usuario repetido: ahora el aviso va en ese campo.
+  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(existente.username)
+  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
+  await expect(dialog.getByRole("alert")).toHaveText("El nombre de usuario ya está en uso")
+  await expect(dialog.getByLabel("Nombre de usuario", { exact: true })).toBeFocused()
+  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(nuevo)
+  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
+  await expect(dialog).toBeHidden()
+})
+
 test("V15: recupera una cuenta desde el correo local y el formulario real", async ({ page, request }) => {
   const account = await createAccount(request)
   await page.goto("/olvide-contrasena")
