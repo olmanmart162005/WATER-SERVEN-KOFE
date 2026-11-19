@@ -97,7 +97,7 @@ function PanelReclamos({ conexion }: { conexion?: { id: number; codigo: string }
 
   return (
     <div className="flex flex-col gap-4">
-      {error && <p role="alert" className="text-destructive">{error} Intentá abrir el reclamo de nuevo.</p>}
+      {error && <p role="alert" className="text-destructive">{error} Intenta abrir el reclamo de nuevo.</p>}
 
       {/* Búsqueda y atajos de estado a la vista; categoría, tipo y fechas en «Más filtros». */}
       <BandaFiltros etiqueta="Filtros de reclamos">
@@ -159,7 +159,7 @@ function PanelReclamos({ conexion }: { conexion?: { id: number; codigo: string }
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={global ? 5 : 4} className="p-0 whitespace-normal">
                         {filtrosActivos
-                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún reclamo coincide" descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún reclamo coincide" descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
                           : <EstadoVacio icono={MessageSquareIcon} titulo="Sin reclamos" descripcion={global ? "Todavía no hay reclamos, solicitudes ni consultas registradas en esta junta." : "Esta conexión no tiene reclamos registrados."} />}
                       </TableCell>
                     </TableRow>

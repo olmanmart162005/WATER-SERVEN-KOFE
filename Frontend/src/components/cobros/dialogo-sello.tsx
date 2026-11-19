@@ -50,7 +50,7 @@ export function DialogoSello({ open, onOpenChange }: { open: boolean; onOpenChan
     try {
       setImagen(await prepararSello(elegido))
     } catch (razon) {
-      setError(razon instanceof ErrorSello ? razon.message : "No se pudo leer la imagen. Probá con otro PNG.")
+      setError(razon instanceof ErrorSello ? razon.message : "No se pudo leer la imagen. Prueba con otro PNG.")
     } finally {
       setValidando(false)
     }
@@ -95,7 +95,7 @@ export function DialogoSello({ open, onOpenChange }: { open: boolean; onOpenChan
           className={`flex w-full flex-col items-center gap-1.5 rounded-lg border border-dashed px-4 py-6 text-center transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 ${arrastrando ? "border-primary bg-primary/5" : ""}`}
         >
           <ImageUpIcon className="size-6 text-muted-foreground" aria-hidden="true" />
-          <span className="text-sm font-medium">{archivo ? "Elegir otra imagen" : "Elegí un archivo PNG o arrastralo acá"}</span>
+          <span className="text-sm font-medium">{archivo ? "Elegir otra imagen" : "Elige un archivo PNG o arrástralo aquí"}</span>
           <span className="text-xs text-muted-foreground">PNG sin fondo · hasta {peso(MAX_BYTES_SELLO)}</span>
         </button>
 

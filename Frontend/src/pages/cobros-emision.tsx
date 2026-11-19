@@ -122,7 +122,7 @@ export default function CobrosEmisionPage() {
                   {datos.items.length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={4} className="p-0 whitespace-normal">
-                        <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Probá con otra búsqueda, otra validación u otro período." />
+                        <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Prueba con otra búsqueda, otra validación u otro período." />
                       </TableCell>
                     </TableRow>
                   )}

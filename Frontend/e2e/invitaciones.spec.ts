@@ -115,7 +115,7 @@ test("Invitaciones sin permiso: aviso y cero consultas de usuarios o invitacione
   const llamadas: string[] = []
   page.on("request", r => { if (/\/juntas\/1\/(usuarios|invitaciones)(?:[/?]|$)/.test(r.url())) llamadas.push(r.url()) })
   await entrar(page, "demo.tesorero")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos")
   expect(llamadas).toEqual([])
 })
 

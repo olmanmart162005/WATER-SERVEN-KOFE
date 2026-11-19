@@ -19,7 +19,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
     catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
   }}><FieldGroup>
-    <div className="text-center"><h1 className="text-2xl font-bold">¿Olvidaste tu contraseña?</h1><p className="text-sm text-muted-foreground">Ingresá tu correo para recuperar el acceso.</p></div>
+    <div className="text-center"><h1 className="text-2xl font-bold">¿Olvidaste tu contraseña?</h1><p className="text-sm text-muted-foreground">Ingresa tu correo para recuperar el acceso.</p></div>
     <Field><FieldLabel htmlFor="email">Correo electrónico</FieldLabel><Input id="email" type="email" required maxLength={120} autoComplete="email" disabled={busy} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
     {message && <FieldDescription role="status">{message}</FieldDescription>}
     {error && <FieldDescription role="alert" className="text-destructive">{error}</FieldDescription>}

@@ -14,7 +14,7 @@ npm run setup
 npm --prefix Backend run dev:security-demo
 ```
 
-Creá `Frontend/.env.local` a partir de `.env.example` si todavía no existe. La demo usa:
+Crea `Frontend/.env.local` a partir de `.env.example` si todavía no existe. La demo usa:
 
 ```dotenv
 VITE_API_URL=http://localhost:3001
@@ -26,7 +26,7 @@ En otra terminal, desde la raíz:
 npm --prefix Frontend run dev -- --host localhost --port 5174 --strictPort
 ```
 
-Abrí http://localhost:5174/login. Los archivos `.env.local` y las credenciales generadas están excluidos de Git.
+Abre http://localhost:5174/login. Los archivos `.env.local` y las credenciales generadas están excluidos de Git.
 
 ## Scripts
 

@@ -128,7 +128,7 @@ function VerificarPage() {
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={8} className="p-0 whitespace-normal">
                     {filtrosActivos
-                      ? <EstadoVacio icono={SearchXIcon} titulo="Ningún pago coincide con los filtros." descripcion="Probá con otra búsqueda, otro método o cambiá las fechas." />
+                      ? <EstadoVacio icono={SearchXIcon} titulo="Ningún pago coincide con los filtros." descripcion="Prueba con otra búsqueda, otro método o cambia las fechas." />
                       : <EstadoVacio icono={ClipboardCheckIcon} titulo="No hay pagos pendientes de verificar." descripcion="Los depósitos y transferencias que se registren en Caja aparecerán aquí." />}
                   </TableCell>
                 </TableRow>

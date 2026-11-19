@@ -95,7 +95,7 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
                   <TableRow className="hover:bg-transparent">
                     <TableCell colSpan={6} className="p-0 whitespace-normal">
                       {filtrosActivos
-                        ? <EstadoVacio icono={SearchXIcon} titulo="Ningún recibo coincide" descripcion="Probá con otra búsqueda o cambiá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                        ? <EstadoVacio icono={SearchXIcon} titulo="Ningún recibo coincide" descripcion="Prueba con otra búsqueda o cambia los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
                         : <EstadoVacio icono={HandCoinsIcon} titulo="Aún no hay recibos" descripcion="Los pagos que se registren en la pestaña «Cobrar» aparecerán aquí." />}
                     </TableCell>
                   </TableRow>
@@ -171,7 +171,7 @@ export default function CobrosCajaPage() {
               <section aria-label="Elegir la conexión" className="flex flex-col gap-3">
                 <div>
                   <h2 className="text-sm font-medium">¿A quién se le cobra?</h2>
-                  <p className="text-xs text-muted-foreground">Buscá por código de conexión, nombre o DNI del abonado y elegila para registrar el pago.</p>
+                  <p className="text-xs text-muted-foreground">Busca por código de conexión, nombre o DNI del abonado y elígela para registrar el pago.</p>
                 </div>
                 <BuscadorConexion key={reinicios} elegida={cobro?.conexion ?? null} onElegir={elegir} enfocar={reinicios > 0} />
               </section>

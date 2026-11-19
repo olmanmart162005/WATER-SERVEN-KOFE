@@ -14,7 +14,7 @@ export function EstadoModulo({ origen, error, nombre, onReintentar, children }: 
   children: React.ReactNode
 }) {
   if (origen === "sin-acceso") {
-    return <p role="alert" className="text-muted-foreground">No tenés permisos para ver {nombre} en la junta seleccionada.</p>
+    return <p role="alert" className="text-muted-foreground">No tienes permisos para ver {nombre} en la junta seleccionada.</p>
   }
   if (origen === "cargando") {
     return (

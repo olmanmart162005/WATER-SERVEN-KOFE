@@ -49,7 +49,7 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
         onRegistrado(pago.pagoId)
       }}
     >
-      {intento.incierto && <p role="status">El cobro está pendiente de confirmar. Reintentá para recuperar el mismo recibo.</p>}
+      {intento.incierto && <p role="status">El cobro está pendiente de confirmar. Reintenta para recuperar el mismo recibo.</p>}
       <fieldset disabled={intento.incierto} className="contents">
       <FieldDescription>Saldo pendiente: {lempiras(conexion.saldoPendiente)}</FieldDescription>
       <Field data-invalid={Boolean(monto && !importe)}>
@@ -67,7 +67,7 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
             aria-invalid={Boolean(monto && !importe)}
           />
         </InputGroup>
-        {monto && !importe && <FieldDescription>Escribí un importe positivo con hasta dos decimales.</FieldDescription>}
+        {monto && !importe && <FieldDescription>Escribe un importe positivo con hasta dos decimales.</FieldDescription>}
       </Field>
       <Field>
         <FieldLabel htmlFor="pago-fecha">Fecha del pago</FieldLabel>

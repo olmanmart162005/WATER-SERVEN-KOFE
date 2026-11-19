@@ -74,7 +74,7 @@ export default function FinanzasMovimientosPage() {
               <Indicador titulo="Ingresos" valor={lempiras(datos.resumen.ingresos)} detalle="Movimientos registrados del filtro" icono={ArrowDownLeftIcon} />
               <Indicador titulo="Egresos" valor={lempiras(datos.resumen.egresos)} detalle="Movimientos registrados del filtro" icono={ArrowUpRightIcon} />
               <Indicador titulo="Flujo neto" valor={lempiras(datos.resumen.neto)} alerta={datos.resumen.neto.startsWith("-")} detalle="Ingresos menos egresos" icono={LandmarkIcon} />
-              <Indicador titulo="Movimientos" valor={String(datos.total)} detalle="Incluye los anulados si no filtrás" icono={ListChecksIcon} />
+              <Indicador titulo="Movimientos" valor={String(datos.total)} detalle="Incluye los anulados si no filtras" icono={ListChecksIcon} />
             </div>
 
             {/* Banda de filtrado con rayado, igual que en Administración. */}
@@ -135,7 +135,7 @@ export default function FinanzasMovimientosPage() {
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={8} className="p-0 whitespace-normal">
                         {filtrosActivos
-                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún movimiento coincide con los filtros." descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún movimiento coincide con los filtros." descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
                           : <EstadoVacio icono={BookOpenIcon} titulo="Todavía no hay movimientos en el libro." descripcion="Los pagos registrados en Caja y los gastos aparecerán aquí." />}
                       </TableCell>
                     </TableRow>

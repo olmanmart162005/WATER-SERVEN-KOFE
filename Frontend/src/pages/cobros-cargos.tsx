@@ -139,7 +139,7 @@ export default function CobrosCargosPage() {
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={7} className="p-0 whitespace-normal">
                         {filtrosActivos
-                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún cargo coincide" descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún cargo coincide" descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
                           : <EstadoVacio icono={ReceiptTextIcon} titulo="Aún no hay cargos" descripcion="Todavía no hay cargos registrados en esta junta. Cuando se emitan, aparecerán aquí." accion={<Button asChild variant="outline"><Link to="/cobros/emision">Ir a Emisión masiva</Link></Button>} />}
                       </TableCell>
                     </TableRow>

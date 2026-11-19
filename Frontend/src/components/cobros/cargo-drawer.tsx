@@ -118,7 +118,7 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
                     <Field>
                       <FieldLabel htmlFor="motivo-anulacion">Motivo de la anulación</FieldLabel>
                       <Textarea id="motivo-anulacion" value={motivo} maxLength={200} required disabled={ocupado} onChange={(e) => setMotivo(e.target.value)} />
-                      <FieldDescription>Queda registrado en la bitácora. Un cargo con pagos aplicados no se puede anular: anulá primero el pago.</FieldDescription>
+                      <FieldDescription>Queda registrado en la bitácora. Un cargo con pagos aplicados no se puede anular: anula primero el pago.</FieldDescription>
                     </Field>
                     {error && <p role="alert" className="text-destructive">{error}</p>}
                   </form>

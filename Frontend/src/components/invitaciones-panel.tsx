@@ -1,3 +1,4 @@
+import { CargandoLineas } from "@/components/estados-carga"
 import { useEffect, useRef, useState } from "react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
@@ -56,7 +57,7 @@ function InvitacionForm({ roles, estadoRoles, onEnviar, onCancel, onOcupado }: {
   return <form className="flex min-h-0 flex-1 flex-col" onSubmit={async (e) => { e.preventDefault(); if (!valid || busy || enviando.current) return; enviando.current = true; setBusy(true); onOcupado(true); setError(null); try { await onEnviar(email.trim().toLowerCase(), roleIds, Number(dias), mensaje.trim()) } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo enviar la invitación.") } finally { enviando.current = false; setBusy(false); onOcupado(false) } }}>
     <div className="flex-1 overflow-y-auto px-4 pb-4"><FieldGroup><fieldset disabled={busy} className="contents">
       <Field><FieldLabel htmlFor="inv-correo">Correo de la persona</FieldLabel><Input id="inv-correo" type="email" required maxLength={120} autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} /><FieldDescription>Recibirá un enlace para crear su cuenta y elegir su propia contraseña.</FieldDescription></Field>
-      <Field><FieldLabel>Roles en esta junta</FieldLabel>{estadoRoles.loading ? <p role="status">Cargando roles…</p> : estadoRoles.error ? <div><p role="alert" className="text-destructive">{estadoRoles.error}</p><Button type="button" variant="outline" onClick={estadoRoles.reload}>Reintentar roles</Button></div> : roles.length ? roles.map((role) => <label key={role.id} className="flex items-center gap-3 rounded-md border p-3"><Checkbox checked={roleIds.includes(role.id)} onCheckedChange={(c) => setRoleIds((prev) => c ? [...prev, role.id] : prev.filter((id) => id !== role.id))} /><span className="text-sm font-medium">{role.name}</span></label>) : <p className="text-sm text-muted-foreground">No hay roles activos para asignar.</p>}</Field>
+      <Field><FieldLabel>Roles en esta junta</FieldLabel>{estadoRoles.loading ? <CargandoLineas nombre="roles" /> : estadoRoles.error ? <div><p role="alert" className="text-destructive">{estadoRoles.error}</p><Button type="button" variant="outline" onClick={estadoRoles.reload}>Reintentar roles</Button></div> : roles.length ? roles.map((role) => <label key={role.id} className="flex items-center gap-3 rounded-md border p-3"><Checkbox checked={roleIds.includes(role.id)} onCheckedChange={(c) => setRoleIds((prev) => c ? [...prev, role.id] : prev.filter((id) => id !== role.id))} /><span className="text-sm font-medium">{role.name}</span></label>) : <p className="text-sm text-muted-foreground">No hay roles activos para asignar.</p>}</Field>
       <Field><FieldLabel htmlFor="inv-dias">Vigencia del enlace</FieldLabel><Select value={dias} onValueChange={setDias}><SelectTrigger id="inv-dias" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{["3", "7", "14", "30"].map((d) => <SelectItem key={d} value={d}>{d} días</SelectItem>)}</SelectContent></Select></Field>
       <Field><FieldLabel htmlFor="inv-mensaje">Mensaje (opcional)</FieldLabel><Textarea id="inv-mensaje" maxLength={300} value={mensaje} onChange={(e) => setMensaje(e.target.value)} /><FieldDescription>{mensaje.length}/300</FieldDescription></Field>
     </fieldset>{error && <p role="alert" className="text-destructive">{error}</p>}</FieldGroup></div>
@@ -82,16 +83,16 @@ function ItemLista({ inv, seleccionada, onClick, colorDe }: { inv: Invitacion; s
 function Detalle({ inv, junta, nombreRol, colorDe, onReenviar, onRevocar, onCopiar, ocupado, puedeCrear, puedeRevocar }: {
   ocupado: boolean; puedeCrear: boolean; puedeRevocar: boolean; inv: Invitacion | null; junta: string; nombreRol: (id: number) => string; colorDe: (id: number) => string; onReenviar: (i: Invitacion) => void; onRevocar: (i: Invitacion) => void; onCopiar: () => void
 }) {
-  if (!inv) return <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-center text-muted-foreground"><p className="text-sm font-medium text-foreground">Ninguna invitación seleccionada</p><p className="text-xs">Elegí una invitación de la lista para ver su detalle.</p></div>
+  if (!inv) return <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-center text-muted-foreground"><p className="text-sm font-medium text-foreground">Ninguna invitación seleccionada</p><p className="text-xs">Elige una invitación de la lista para ver su detalle.</p></div>
   const Icono = ICONO[inv.estado]
   const abierta = inv.estado === "pendiente"
   const roles = inv.roleIds.map(nombreRol)
-  const cuerpo = `Hola,\n\n${inv.invitadaPor} te invitó a unirte a ${junta} en Water Seven${roles.length ? ` con ${roles.length > 1 ? "los roles" : "el rol"} ${roles.join(", ")}` : ""}.${inv.mensaje ? `\n\n«${inv.mensaje}»` : ""}\n\nAceptá la invitación antes del ${fechaLarga(inv.expiraEn)}. Vas a elegir tu propio nombre de usuario y tu contraseña; nadie más la conoce.`
+  const cuerpo = `Hola,\n\n${inv.invitadaPor} te invitó a unirte a ${junta} en Water Seven${roles.length ? ` con ${roles.length > 1 ? "los roles" : "el rol"} ${roles.join(", ")}` : ""}.${inv.mensaje ? `\n\n«${inv.mensaje}»` : ""}\n\nAcepta la invitación antes del ${fechaLarga(inv.expiraEn)}. Vas a elegir tu propio nombre de usuario y tu contraseña; nadie más la conoce.`
   const eventos = [
     { titulo: "Invitación enviada", fecha: inv.creadaEn, texto: `Enviada por ${inv.invitadaPor} a ${inv.email}.` },
     ...(inv.envios > 1 ? [{ titulo: `Reenviada (${inv.envios - 1} ${inv.envios - 1 === 1 ? "vez" : "veces"})`, fecha: inv.ultimoEnvioEn ?? inv.creadaEn, texto: "Cada reenvío genera un enlace nuevo e invalida el anterior." }] : []),
     ...(inv.estado === "aceptada" ? [{ titulo: "Invitación aceptada", fecha: inv.aceptadaEn ?? inv.creadaEn, texto: "La persona creó su cuenta y eligió su contraseña." }] : []),
-    ...(inv.estado === "vencida" ? [{ titulo: "Invitación vencida", fecha: inv.expiraEn, texto: "El enlace dejó de funcionar. Creá una nueva invitación." }] : []),
+    ...(inv.estado === "vencida" ? [{ titulo: "Invitación vencida", fecha: inv.expiraEn, texto: "El enlace dejó de funcionar. Crea una nueva invitación." }] : []),
     ...(inv.estado === "revocada" ? [{ titulo: "Invitación revocada", fecha: inv.revocadaEn ?? inv.creadaEn, texto: "El enlace fue inutilizado antes de ser aceptado." }] : []),
   ]
   const accion = (etiqueta: string, icono: React.ReactNode, onClick: () => void, deshabilitado: boolean, destructiva = false) =>
@@ -182,7 +183,7 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
   }
   const reenviar = (i: Invitacion) => { void cambiar(i, "reenvio") }
   const revocar = (i: Invitacion) => { void cambiar(i, "revocacion") }
-  const detalle = <Detalle ocupado={busy} puedeCrear={auth.can("invitaciones.crear")} puedeRevocar={auth.can("invitaciones.revocar")} inv={seleccionada} junta={junta} nombreRol={nombreRol} colorDe={colorDe} onReenviar={reenviar} onRevocar={revocar} onCopiar={() => setAviso("Enlace no disponible", "El enlace personal solo se envía por correo. Reenviá la invitación para generar uno nuevo.")} />
+  const detalle = <Detalle ocupado={busy} puedeCrear={auth.can("invitaciones.crear")} puedeRevocar={auth.can("invitaciones.revocar")} inv={seleccionada} junta={junta} nombreRol={nombreRol} colorDe={colorDe} onReenviar={reenviar} onRevocar={revocar} onCopiar={() => setAviso("Enlace no disponible", "El enlace personal solo se envía por correo. Reenvía la invitación para generar uno nuevo.")} />
   const lista = <>
     <div className="flex items-center gap-2 border-b bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] px-3 py-3 [&_button]:bg-background [&_[data-slot=input-group]]:bg-background">
       <InputGroup className="relative flex-1"><InputGroupAddon><SearchIcon className="size-4" /><span className="sr-only">Buscar</span></InputGroupAddon><InputGroupInput type="search" aria-label="Buscar invitaciones por correo" placeholder="Buscar por correo" maxLength={120} value={search} onChange={(e) => { setSearch(e.target.value); setPagina(0) }} /></InputGroup>
@@ -196,7 +197,7 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
         <DropdownMenuContent align="end"><DropdownMenuItem disabled>Orden predeterminado</DropdownMenuItem><DropdownMenuItem disabled>Más recientes primero</DropdownMenuItem><DropdownMenuItem disabled>Más antiguas primero</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
     </div>
     {visibles.length ? <div className="min-h-0 flex-1 overflow-y-auto"><div className="flex flex-col p-3 pt-0">{visibles.map((i) => <ItemLista key={i.id} inv={i} seleccionada={seleccionada?.id === i.id} colorDe={colorDe} onClick={() => { setSeleccionId(i.id); setMovil("detalle") }} />)}</div></div>
-      : <EstadoVacio className="flex-1" icono={InboxIcon} titulo="Sin invitaciones" descripcion="No hay invitaciones en esta vista. Probá con otro filtro o invitá a una persona." accion={<Button disabled={!auth.can("invitaciones.crear")} onClick={() => setAbierto(true)}><MailPlusIcon />Invitar usuario</Button>} />}
+      : <EstadoVacio className="flex-1" icono={InboxIcon} titulo="Sin invitaciones" descripcion="No hay invitaciones en esta vista. Prueba con otro filtro o invita a una persona." accion={<Button disabled={!auth.can("invitaciones.crear")} onClick={() => setAbierto(true)}><MailPlusIcon />Invitar usuario</Button>} />}
   </>
   const encabezadoLista = <div className="flex items-center gap-3 p-3 pb-0">
     <h2 className="text-xl font-bold">{titulo}</h2>
@@ -219,7 +220,7 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
         const envio = invitacionEnvioSchema.parse(await api(`/juntas/${auth.juntaId}/invitaciones`, { method: "POST", body: jsonBody({ email, roleIds, diasVigencia: dias, ...(mensaje ? { mensaje } : {}) }) }))
         if (!vivo.current) return
         setEstadoF("todas"); setSoloPendientes(false); setPagina(0); setSeleccionId(envio.invitacionId); setMovil("detalle"); recurso.reload()
-        setAviso(envio.correoEnviado ? "Invitación enviada" : "Invitación guardada; correo pendiente", envio.correoEnviado ? `Para ${email}.` : "La invitación quedó guardada. Reenviá después de la espera mínima."); setAbierto(false)
+        setAviso(envio.correoEnviado ? "Invitación enviada" : "Invitación guardada; correo pendiente", envio.correoEnviado ? `Para ${email}.` : "La invitación quedó guardada. Reenvía después de la espera mínima."); setAbierto(false)
       }} /></DrawerContent></Drawer>}
   </div>
 }

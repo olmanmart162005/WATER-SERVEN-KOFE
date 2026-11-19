@@ -387,10 +387,10 @@ test("V4 rol sin permiso recibe 403 y no puede abrir el padrón", async ({ page,
   const denegado = await request.get(`${apiBase}/juntas/1/abonados`, { headers: { Authorization: `Bearer ${token}` } })
   expect(denegado.status()).toBe(403)
   await entrar(page, "demo.tesorero")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos")
   await expect(page.getByRole("button", { name: "Nuevo abonado", exact: true })).toHaveCount(0)
   await page.goto("/abonados/conexiones/NO-EXISTE?junta=1")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos")
 })
 
 test("V40 desactivar abonado con conexión muestra el conflicto del servidor", async ({ page, request }) => {

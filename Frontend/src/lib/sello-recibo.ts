@@ -39,12 +39,12 @@ export function quitarSello(juntaId: number) {
  */
 export async function prepararSello(archivo: File): Promise<string> {
   if (archivo.type !== "image/png") throw new ErrorSello("El archivo debe ser una imagen PNG.")
-  if (archivo.size > MAX_BYTES_SELLO) throw new ErrorSello("La imagen pesa más de 1 MB. Usá una más liviana.")
+  if (archivo.size > MAX_BYTES_SELLO) throw new ErrorSello("La imagen pesa más de 1 MB. Usa una más liviana.")
   const cabecera = new Uint8Array(await archivo.slice(0, 8).arrayBuffer())
   if (cabecera.length < 8 || FIRMA_PNG.some((byte, i) => cabecera[i] !== byte)) throw new ErrorSello("El archivo no es un PNG válido.")
 
   let mapa: ImageBitmap
-  try { mapa = await createImageBitmap(archivo) } catch { throw new ErrorSello("No se pudo leer la imagen. Probá con otro PNG.") }
+  try { mapa = await createImageBitmap(archivo) } catch { throw new ErrorSello("No se pudo leer la imagen. Prueba con otro PNG.") }
   const escala = Math.min(1, MAX_LADO / Math.max(mapa.width, mapa.height))
   const ancho = Math.max(1, Math.round(mapa.width * escala))
   const alto = Math.max(1, Math.round(mapa.height * escala))
@@ -66,7 +66,7 @@ export async function prepararSello(archivo: File): Promise<string> {
   const total = ancho * alto
   const alfaEn = (x: number, y: number) => data[(y * ancho + x) * 4 + 3]!
   const esquinasLibres = [alfaEn(0, 0), alfaEn(ancho - 1, 0), alfaEn(0, alto - 1), alfaEn(ancho - 1, alto - 1)].every((a) => a < 10)
-  if (!esquinasLibres || transparentes / total < 0.1) throw new ErrorSello("La imagen tiene fondo. Cargá un PNG sin fondo (transparente).")
+  if (!esquinasLibres || transparentes / total < 0.1) throw new ErrorSello("La imagen tiene fondo. Carga un PNG sin fondo (transparente).")
   if (visibles / total < 0.002) throw new ErrorSello("La imagen está vacía: no se ve ninguna firma ni sello.")
   return lienzo.toDataURL("image/png")
 }

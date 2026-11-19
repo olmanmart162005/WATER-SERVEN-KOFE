@@ -3,8 +3,8 @@
 - De (área / persona): Backend
 - Para (área): Frontend
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-19: Frontend adaptó M-06 (rol sin código), M-08 (corregir y cancelar tarifas con motivo y 409 visible) y M-15 («Sin excepción» muestra la tarifa que volverá a aplicar). La nota sobre el talonario no se atiende: los talonarios se retiraron por decisión del responsable.
 
 ## Qué se necesita
 Backend ya implementó estos cambios de contrato; llegan a `develop` con el PR de `feature/reclamos-backend` (integra los PR #36 a #40). Todos son aditivos: nada se quita. Los campos nuevos ya están en el OpenAPI.

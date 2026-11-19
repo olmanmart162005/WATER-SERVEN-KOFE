@@ -88,7 +88,7 @@ export function useAccionJunta() {
   return useCallback(async <R,>(opciones: {
     real: (base: string) => Promise<R>
   }): Promise<R> => {
-    if (!auth.juntaId) throw new Error("Seleccioná una junta")
+    if (!auth.juntaId) throw new Error("Selecciona una junta")
     const resultado = await opciones.real(`/juntas/${auth.juntaId}`)
     invalidarModulos()
     return resultado

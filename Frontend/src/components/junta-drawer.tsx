@@ -1,3 +1,4 @@
+import { CargandoFormulario } from "@/components/estados-carga"
 import * as React from "react"
 import { FormDrawer } from "@/components/catalogo-drawers"
 import { Field, FieldLabel } from "@/components/ui/field"
@@ -12,7 +13,7 @@ type Props={open:boolean;onOpenChange:(open:boolean)=>void;juntaId:number|null;m
 function DatosJunta({initial,...props}:Props&{initial:ApiJunta|null}){
  const [form,setForm]=React.useState({nombre:initial?.nombre??"",direccion:initial?.direccion??"",personeriaJuridica:initial?.personeriaJuridica??"",telefono:initial?.telefono??"",correo:initial?.correo??""})
  const fields=[{key:"nombre",label:"Nombre de la junta",max:150},{key:"direccion",label:"Dirección",max:250},{key:"personeriaJuridica",label:"Personería jurídica",max:100},{key:"telefono",label:"Teléfono",max:20},{key:"correo",label:"Correo",max:120}] as const
- return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} titulo={initial?"Editar junta":"Nueva junta"} descripcion={initial?"Actualizá los datos generales de la junta.":"Crea la junta y configurá sus parámetros y usuarios después."} etiquetaGuardar={initial?"Guardar cambios":"Crear junta"} valido={form.nombre.trim().length>0} onSubmit={async()=>{
+ return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} titulo={initial?"Editar junta":"Nueva junta"} descripcion={initial?"Actualiza los datos generales de la junta.":"Crea la junta y configura sus parámetros y usuarios después."} etiquetaGuardar={initial?"Guardar cambios":"Crear junta"} valido={form.nombre.trim().length>0} onSubmit={async()=>{
   await api(initial?`/juntas/${initial.id}`:"/juntas",{method:initial?"PATCH":"POST",body:jsonBody({...form,nombre:form.nombre.trim(),correo:form.correo.trim()||null})});props.onSaved()
  }}>{fields.map(f=><Field key={f.key}><FieldLabel htmlFor={`junta-${f.key}`}>{f.label}{f.key==="nombre"?" *":""}</FieldLabel><Input id={`junta-${f.key}`} type={f.key==="correo"?"email":"text"} maxLength={f.max} value={form[f.key]} onChange={e=>setForm({...form,[f.key]:e.target.value})}/></Field>)}</FormDrawer>
 }
@@ -31,6 +32,6 @@ export function JuntaDrawer(props:Props){
  const auth=useAuth()
  const path=props.juntaId?`/juntas/${props.juntaId}`:null
  const data=useApiResource<ApiJunta|ApiConfiguracion>(path?`${path}${props.modo==="configuracion"?"/configuracion":""}`:null,auth.identityKey)
- if(path && (data.loading || data.error || !data.data))return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} titulo={props.modo==="configuracion"?"Configurar junta":"Editar junta"} descripcion="Datos de la junta seleccionada." etiquetaGuardar="Guardar" valido={false} onSubmit={()=>{}}>{data.error?<><p role="alert" className="text-destructive">{data.error}</p><Button type="button" variant="outline" onClick={data.reload}>Reintentar</Button></>:<p role="status">Cargando junta…</p>}</FormDrawer>
+ if(path && (data.loading || data.error || !data.data))return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} titulo={props.modo==="configuracion"?"Configurar junta":"Editar junta"} descripcion="Datos de la junta seleccionada." etiquetaGuardar="Guardar" valido={false} onSubmit={()=>{}}>{data.error?<><p role="alert" className="text-destructive">{data.error}</p><Button type="button" variant="outline" onClick={data.reload}>Reintentar</Button></>:<CargandoFormulario nombre="junta" campos={4} />}</FormDrawer>
  return props.modo==="configuracion"?<ConfiguracionJunta {...props} initial={data.data as ApiConfiguracion}/>:<DatosJunta {...props} initial={data.data as ApiJunta|null}/>
 }

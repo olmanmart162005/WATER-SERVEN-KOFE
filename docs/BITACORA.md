@@ -1,5 +1,41 @@
 # Bitácora
 
+### 2026-11-19 · Frontend · Skeleton de carga en todas las pantallas que mostraban solo un texto «Cargando…»
+- Qué cambió: nuevo `components/estados-carga.tsx` (solo `Skeleton` de shadcn): `CargandoTabla`, `FilasCargando`, `CargandoLista`, `CargandoFormulario`, `CargandoLineas`, `CargandoPagina` y `CargandoImagen`. Todos anuncian «Cargando …» a los lectores de pantalla (`role="status"`, `aria-busy`) y toman la forma de lo que va a aparecer. Pantallas actualizadas: Bitácora, Catálogos, Configuración de la junta, Juntas, Roles y permisos, Usuarios (miembros e invitaciones), Solicitudes de registro (lista y drawer), guardia de rutas («Comprobando sesión…» y «Cargando junta…»), formulario de invitaciones (roles), drawer de junta, foto de reclamo y calendario (indicador junto al título). Los módulos que ya usaban `EstadoModulo` (Abonados, Conexiones, Cobros, Finanzas, Dashboard, Reclamos, Suspensiones, Tarifa por conexión) ya tenían skeleton y no cambian.
+- Por qué / quién lo pidió: el responsable (todas las páginas sin skeleton deben tenerlo). Solo Frontend; sin dependencias nuevas ni cambios de Backend.
+- Verificación: `tsc -b` sin errores; 55 pruebas aprobadas con Chrome (roles, seguridad, configuración, invitaciones, operaciones/catálogos/bitácora, calendario, registro de juntas y reclamos); los textos «Cargando …» que usan los E2E se conservan para lectores de pantalla, así que no hubo que ajustar ninguna prueba. Sin commit.
+- Límites: no se revisó visualmente cada skeleton en móvil y escritorio; pendiente una pasada de QA. Pantallas sin carga de datos (inicio, acerca, inicio de sesión, recuperación) no aplican.
+
+### 2026-11-19 · Frontend · M-15: «Sin excepción» muestra la tarifa que volverá a aplicarse
+- Qué cambió: en «Tarifa por conexión» (drawer de la conexión), la opción «Sin excepción» dice qué tarifa se aplicará al elegirla («Sin excepción: General real, L 150.00») y, si la conexión tiene una excepción, un aviso explica a qué tarifa volverá antes de guardar. Si ningún tipo activo corresponde al perfil, lo dice. Archivos: `components/tarifas/tarifa-conexion-drawer.tsx` y `lib/modulos/contratos.ts` (`tarifaSinExcepcion`, opcional para tolerar Backends sin el campo).
+- Backend sin cambios: ya devuelve `tarifaSinExcepcion` en el detalle y en la respuesta de `PATCH …/excepcion-tarifa`.
+- Por qué / quién lo pidió: el responsable (QA M-15).
+- Solicitud: `docs/solicitudes/frontend/2026-11-19T03-10-00-contratos-qa-roles-tarifas.md` pasa a «atendida» (M-06, M-08 y M-15 adaptados); `INDICE.md` actualizado. La nota sobre re-enlazar el talonario no se atiende: se retiraron por decisión del responsable.
+- E2E (carril QA, §1.1): `cobros-tarifa.spec.ts` ajusta el nombre de la opción y comprueba el aviso.
+- Verificación: `tsc -b` sin errores; 21 de 21 pruebas de `cobros-tarifa.spec.ts` con Chrome, incluida la revisión visual en cuatro anchos y dos temas. Sin commit.
+
+### 2026-11-19 · Frontend · M-08: corregir y cancelar tarifas en el historial de precios
+- Qué cambió: en Catálogos › Tarifas, cada fila activa del historial tiene «Corregir» (monto, inicio y fin de vigencia; solo se envía lo que cambió) y «Cancelar» (modal con motivo obligatorio de hasta 200 caracteres y aviso de que es definitivo). Las canceladas se muestran con la insignia «Cancelada» y su motivo, sin acciones, y nunca cuentan como tarifa vigente. Si el servidor rechaza con 409 (tarifa con cargos emitidos), el mensaje aparece en el formulario o el modal y se conserva lo escrito. Archivos: `catalogos-provider.tsx`, `catalogo-drawers.tsx` (`TarifaDrawer` con modo corrección), `cancelar-tarifa-dialog.tsx` (nuevo), `pages/catalogos.tsx`, `lib/catalogos.ts`, `lib/operaciones-api.ts`.
+- Backend sin cambios: ya implementado (`PATCH /juntas/:juntaId/tarifas/:registroId` con la regla de cargos y `PATCH .../estado` con `{cancelada:true,motivo}`; las respuestas traen `estado`, `canceladaEn` y `motivoCancelacion`), según `docs/solicitudes/frontend/2026-11-19T03-10-00-contratos-qa-roles-tarifas.md`. La API no informa si una tarifa tiene cargos, así que las acciones se ofrecen en toda tarifa activa y el servidor decide.
+- Por qué / quién lo pidió: el responsable (QA M-08).
+- E2E (carril QA, §1.1): prueba nueva en `operaciones.spec.ts`: corregir una programada, 409 simulado con formulario conservado, cancelar con motivo, fila «Cancelada» sin acciones y persistencia tras recargar.
+- Verificación: `tsc -b` sin errores; 2 de 2 pruebas de tarifas aprobadas con Chrome contra el Backend real embebido. Sin commit.
+- Pendiente: la solicitud de Backend sigue «pendiente» porque también cubre M-15 (`tarifaSinExcepcion` en Tarifa por conexión), aún sin adaptar en Frontend.
+
+### 2026-11-19 · Frontend · Lenguaje neutro en toda la interfaz
+- Qué cambió: textos de la interfaz (avisos, ayudas, estados vacíos, errores y placeholders) pasan a un español neutro con tuteo («No tienes permisos», «Prueba con otra búsqueda», «Selecciona una junta», «Puedes cargar otra imagen»…). Unos 150 reemplazos en `Frontend/src`, `Frontend/e2e` y el README de Frontend. Sin cambios de lógica; Backend sin textos afectados.
+- Por qué / quién lo pidió: el responsable (interfaz con lenguaje neutro).
+- E2E (carril QA, §1.1): las aserciones que leían «No tenés permisos» ahora leen «No tienes permisos»; ajuste solo de texto.
+- Verificación: `tsc -b` y `oxlint` sin errores; 23 de 23 pruebas aprobadas con Chrome (roles, dashboard, configuración, reclamos de junta e invitaciones). Sin commit.
+- Pendiente (QA): correr la suite completa; hay aserciones de texto en otros E2E que ya se ajustaron por búsqueda, pero conviene confirmarlo en CI.
+
+### 2026-11-19 · Frontend · M-06: el rol se crea sin «Código del rol» y la tabla de roles se simplifica
+- Qué cambió: `rol-drawer.tsx` ya no pide ni envía el código técnico; `roles-permisos.tsx` quita la columna y el orden «Código», el código en la vista de tarjetas y la búsqueda por código (se busca por nombre y descripción).
+- Backend sin cambios: ya cubría la necesidad (`code` es opcional en `POST /roles`; si se omite lo deriva del nombre como `slug_jN`, con sufijo si se repite, bajo bloqueo por junta; es inmutable al editar y la respuesta lo devuelve). Sin DBA ni dependencias nuevas.
+- Por qué / quién lo pidió: el responsable (QA M-06).
+- E2E (carril QA, §1.1): `roles-permisos.spec.ts` y `security.spec.ts` ya no llenan el código, comprueban que el campo no existe y buscan el rol por nombre.
+- Verificación: `tsc -b` y `oxlint` sin errores; 6 de 6 pruebas de roles aprobadas con Chrome. Sin commit.
+
 ### 2026-11-19 · Docs · SPEC V68: sello de la junta para los recibos
 - Qué cambió: `SPEC.md` §V agrega **V68** (sello de la junta: bucket privado y referencia en `juntas_sellos`, servido por el propio API, `cobros.ver` para ver y `juntas.editar` para cambiar o quitar, PNG validado en el servidor, fila y auditoría en una transacción con compensación y borrado posterior, auditoría sin bytes, clave ni hash, 503 sin almacenamiento) y la tarea T41 pasa de «V nueva pendiente» a V68 autorizada.
 - Por qué / quién lo pidió: el responsable (coordinador de Backend) aceptó la propuesta con la explicación de RULES §1.2. Sin V68, las garantías del sello quedaban solo en `I.sello_recibo`.

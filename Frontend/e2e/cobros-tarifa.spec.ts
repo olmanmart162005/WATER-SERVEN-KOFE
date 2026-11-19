@@ -294,7 +294,9 @@ test("V15 Tarifa conserva la elección ante 404, 409 y 422 y admite quitarla", a
   await expect(dialog).toBeHidden()
   await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
   await dialog.getByRole("combobox").click()
-  await page.getByRole("option", { name: "Sin excepción (usa la tarifa del abonado)", exact: true }).click()
+  // M-15: la opción dice qué tarifa volverá a aplicarse (la del perfil del abonado), antes de confirmar.
+  await page.getByRole("option", { name: /^Sin excepción: General real, .*150\.00$/ }).click()
+  await expect(dialog.getByRole("status")).toContainText("volverá a la tarifa General real")
   const quitarResponse = page.waitForResponse(r => r.url().endsWith(`/conexiones/${datos.conexionId}/excepcion-tarifa`) && r.request().method() === "PATCH")
   await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
   expect((await quitarResponse).request().postDataJSON()).toEqual({ tipoTarifaId: null })
@@ -342,7 +344,7 @@ test("V4 una cuenta sin permisos no entra a Cobros ni Tarifa", async ({ page }) 
   await entrar(page, "demo.tesorero")
   for (const path of ["/cobros/caja?junta=1", "/tarifas/conexiones?junta=1"]) {
     await page.goto(path)
-    await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+    await expect(page.getByRole("alert")).toContainText("No tienes permisos")
     await expect(page.getByRole("button", { name: /Registrar pago y emitir recibo|Guardar tarifa/ })).toHaveCount(0)
     await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
   }

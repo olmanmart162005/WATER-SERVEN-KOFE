@@ -133,7 +133,7 @@ export default function FinanzasInformesPage() {
                   {meses.length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={4} className="p-0 whitespace-normal">
-                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elegí otro ejercicio o registrá movimientos en el libro." />
+                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elige otro ejercicio o registra movimientos en el libro." />
                       </TableCell>
                     </TableRow>
                   )}
@@ -171,7 +171,7 @@ export default function FinanzasInformesPage() {
                   {(trimestral.data ?? []).length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={8} className="p-0 whitespace-normal">
-                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elegí otro ejercicio o registrá movimientos en el libro." />
+                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elige otro ejercicio o registra movimientos en el libro." />
                       </TableCell>
                     </TableRow>
                   )}

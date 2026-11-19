@@ -139,7 +139,7 @@ export default function FinanzasCategoriasPage() {
               {filtradas.length === 0 && (
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={4} className="p-0 whitespace-normal">
-                    <EstadoVacio icono={SearchXIcon} titulo="Ninguna categoría coincide con los filtros." descripcion="Probá con otra búsqueda, otro tipo o quitá «Solo activas»." />
+                    <EstadoVacio icono={SearchXIcon} titulo="Ninguna categoría coincide con los filtros." descripcion="Prueba con otra búsqueda, otro tipo o quita «Solo activas»." />
                   </TableCell>
                 </TableRow>
               )}

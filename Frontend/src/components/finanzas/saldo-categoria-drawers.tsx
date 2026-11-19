@@ -47,7 +47,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
       <Field>
         <FieldLabel htmlFor="cuenta-saldo">Cuenta</FieldLabel>
         <Select value={cuentaId} onValueChange={setCuentaId}>
-          <SelectTrigger id="cuenta-saldo"><SelectValue placeholder="Elegí una cuenta" /></SelectTrigger>
+          <SelectTrigger id="cuenta-saldo"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger>
           <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}</SelectContent>
         </Select>
         {cuentas.data?.length === 0 && <FieldDescription>No hay cuentas activas en esta junta.</FieldDescription>}

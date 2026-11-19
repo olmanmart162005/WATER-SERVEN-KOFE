@@ -39,6 +39,7 @@ import {
   type Calle,
   type Sector,
   type Tarifa,
+  type TarifaFormulario,
   type TipoTarifa,
 } from "@/lib/catalogos"
 
@@ -342,38 +343,48 @@ export function TipoDrawer({
 
 // ---------- Tarifa ----------
 
+/**
+ * Alta y corrección de una tarifa. Al corregir (`item`) el tipo no cambia; se pueden ajustar monto, inicio y fin de vigencia.
+ * Si la tarifa ya tiene cargos emitidos el servidor solo permite cerrar su vigencia y responde con el motivo: el formulario
+ * lo muestra y conserva lo escrito.
+ */
 export function TarifaDrawer({
   open,
   onOpenChange,
   tipos,
   tipoInicialId,
+  item = null,
   onGuardar,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   tipos: TipoTarifa[]
   tipoInicialId: string
-  onGuardar: (tarifa: Omit<Tarifa, "id" | "hasta">) => void | Promise<void>
+  item?: Tarifa | null
+  onGuardar: (tarifa: TarifaFormulario) => void | Promise<void>
 }) {
-  const [tipoId, setTipoId] = React.useState(tipoInicialId)
-  const [monto, setMonto] = React.useState("")
-  const [desde, setDesde] = React.useState(hoyLocal)
+  const [tipoId, setTipoId] = React.useState(item?.tipoId ?? tipoInicialId)
+  const [monto, setMonto] = React.useState(item ? String(item.monto) : "")
+  const [desde, setDesde] = React.useState(item?.desde ?? hoyLocal())
+  const [hasta, setHasta] = React.useState(item?.hasta ?? "")
 
   const montoValido = Number.isFinite(aNumero(monto)) && aNumero(monto) > 0
+  const rangoValido = hasta === "" || hasta >= desde
+  const cambio = !item || aNumero(monto) !== item.monto || desde !== item.desde || hasta !== (item.hasta ?? "")
 
   return (
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      titulo="Nueva tarifa"
-      descripcion="Registra un nuevo precio mensual para un tipo de tarifa."
-      etiquetaGuardar="Crear tarifa"
-      valido={tipoId !== "" && montoValido && desde !== ""}
-      onSubmit={() => onGuardar({ tipoId, monto: aNumero(monto), desde })}
+      titulo={item ? "Corregir tarifa" : "Nueva tarifa"}
+      descripcion={item ? "Corrige el monto o las fechas de este precio. Si ya tiene cargos emitidos, solo se podrá cerrar su vigencia." : "Registra un nuevo precio mensual para un tipo de tarifa."}
+      etiquetaGuardar={item ? "Guardar cambios" : "Crear tarifa"}
+      valido={tipoId !== "" && montoValido && desde !== "" && rangoValido && cambio}
+      onSubmit={() => onGuardar({ tipoId, monto: aNumero(monto), desde, hasta: hasta === "" ? null : hasta })}
     >
       <Field>
         <FieldLabel htmlFor="tarifa-tipo">Tipo de tarifa *</FieldLabel>
-        <Select value={tipoId} onValueChange={setTipoId}>
+        <Select value={tipoId} onValueChange={setTipoId} disabled={Boolean(item)}>
           <SelectTrigger id="tarifa-tipo">
             <SelectValue />
           </SelectTrigger>
@@ -408,11 +419,27 @@ export function TarifaDrawer({
           value={desde}
           onChange={(e) => setDesde(e.target.value)}
         />
-        <FieldDescription>
-          La tarifa vigente actual se cerrará el día anterior a esta fecha.
-        </FieldDescription>
+        {!item && (
+          <FieldDescription>
+            La tarifa vigente actual se cerrará el día anterior a esta fecha.
+          </FieldDescription>
+        )}
       </Field>
+      {item && (
+        <Field>
+          <FieldLabel htmlFor="tarifa-hasta">Vigente hasta</FieldLabel>
+          <Input
+            id="tarifa-hasta"
+            type="date"
+            value={hasta}
+            aria-invalid={!rangoValido}
+            onChange={(e) => setHasta(e.target.value)}
+          />
+          <FieldDescription>
+            {rangoValido ? "Déjalo vacío si la tarifa no tiene fecha final." : "La fecha final no puede ser anterior al inicio."}
+          </FieldDescription>
+        </Field>
+      )}
     </FormDrawer>
   )
 }
-

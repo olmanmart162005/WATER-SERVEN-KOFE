@@ -112,7 +112,7 @@ export default function ConexionesPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Conexiones</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Conexiones de agua de la junta, con su abonado, su tarifa y su saldo. Para ver cuáles deben, usá el filtro «En mora».
+            Conexiones de agua de la junta, con su abonado, su tarifa y su saldo. Para ver cuáles deben, usa el filtro «En mora».
           </p>
         </div>
         {auth.can("conexiones.crear") && <Button onClick={() => setNueva((d) => ({ abierto: true, clave: d.clave + 1 }))}><PlusIcon /> Nueva conexión</Button>}
@@ -191,7 +191,7 @@ export default function ConexionesPage() {
                   {morosos.data.items.length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={5} className="p-0 whitespace-normal">
-                        <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión en mora" descripcion={filtrosActivos ? "Probá con otra búsqueda o quitá los filtros." : "Todas las conexiones están al día."} accion={filtrosActivos ? <Button variant="outline" onClick={limpiar}>Limpiar filtros</Button> : undefined} />
+                        <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión en mora" descripcion={filtrosActivos ? "Prueba con otra búsqueda o quita los filtros." : "Todas las conexiones están al día."} accion={filtrosActivos ? <Button variant="outline" onClick={limpiar}>Limpiar filtros</Button> : undefined} />
                       </TableCell>
                     </TableRow>
                   )}
@@ -262,8 +262,8 @@ export default function ConexionesPage() {
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={6} className="p-0 whitespace-normal">
                         {filtrosActivos
-                          ? <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
-                          : <EstadoVacio icono={PlugIcon} titulo="Aún no hay conexiones" descripcion="Registrá la primera conexión de la junta para empezar a cobrar." />}
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          : <EstadoVacio icono={PlugIcon} titulo="Aún no hay conexiones" descripcion="Registra la primera conexión de la junta para empezar a cobrar." />}
                       </TableCell>
                     </TableRow>
                   )}

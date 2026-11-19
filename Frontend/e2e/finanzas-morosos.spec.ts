@@ -80,7 +80,7 @@ async function elegir(page: Page, etiqueta: string, valor: string) {
 
 async function errorConserva(page: Page, endpoint: string, guardar: string, campo: string, valor: string) {
   const patron = `**/juntas/1/${endpoint}`
-  await page.route(patron, route => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "Conflicto de prueba; conservá tus datos" } }) }) : route.fallback())
+  await page.route(patron, route => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "Conflicto de prueba; conserva tus datos" } }) }) : route.fallback())
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: guardar, exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("Conflicto de prueba")
@@ -191,7 +191,7 @@ test("V4 permisos negativos de Finanzas y Suspensiones no solicitan datos", asyn
   page.on("request", r => { if (/\/juntas\/1\/(cuentas-bancarias|movimientos|saldos-bancarios|categorias-financieras|informes|morosos|suspensiones)/.test(r.url())) peticiones.push(r.url()) })
   for (const path of ["finanzas/cuentas", "finanzas/movimientos", "finanzas/saldos", "finanzas/categorias", "finanzas/informes", "suspensiones"]) {
     await page.goto(`/${path}?junta=1`)
-    await expect(page.getByRole("alert").first()).toContainText("No tenés permisos")
+    await expect(page.getByRole("alert").first()).toContainText("No tienes permisos")
     await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
   }
   expect(peticiones).toEqual([])

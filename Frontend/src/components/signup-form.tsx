@@ -20,7 +20,7 @@ export function SignupForm(){
   return <form className="flex flex-col gap-6" onSubmit={async event=>{
     event.preventDefault();if(busy)return;setError(null)
     const parsed=registroInput.safeParse({junta:{nombre:form.juntaNombre??'',direccion:optional('direccion'),telefono:optional('telefono'),correo:optional('juntaCorreo')},solicitante:{primerNombre:form.primerNombre??'',segundoNombre:optional('segundoNombre'),primerApellido:form.primerApellido??'',segundoApellido:optional('segundoApellido'),correo:form.correo??''}})
-    if(!parsed.success){setError('Revisá los campos obligatorios, el correo y los límites indicados.');return}
+    if(!parsed.success){setError('Revisa los campos obligatorios, el correo y los límites indicados.');return}
     setBusy(true)
     try{const result=await publicApi<{message:string}>('/registro-juntas',{method:'POST',body:jsonBody(parsed.data)});setSuccess(result.message)}
     catch(reason){if(reason instanceof ApiError&&reason.status===404)setUnavailable(true);else setError((reason as Error).message)}finally{setBusy(false)}
@@ -29,6 +29,6 @@ export function SignupForm(){
     {error&&<FieldDescription role="alert" className="text-destructive">{error}</FieldDescription>}
     {success&&<FieldDescription role="status">{success}</FieldDescription>}
     <Button type="submit" disabled={busy||Boolean(success)}>{busy?'Enviando…':'Enviar solicitud'}</Button>
-    <FieldDescription>¿Ya tenés cuenta? <Link to="/login" className="underline">Iniciar sesión</Link></FieldDescription>
+    <FieldDescription>¿Ya tienes cuenta? <Link to="/login" className="underline">Iniciar sesión</Link></FieldDescription>
   </FieldGroup></form>
 }

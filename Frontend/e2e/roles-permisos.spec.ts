@@ -22,7 +22,8 @@ test('matriz real conserva edición ante fallo y concede acceso parcial después
   await page.getByRole('button',{name:'Cancelar',exact:true}).click()
   await page.getByRole('button',{name:'Nuevo rol',exact:true}).click()
   const code=`lector_${randomUUID().slice(0,8)}`
-  await page.getByLabel('Código del rol',{exact:true}).fill(code)
+  // M-06: el código técnico ya no se pide; el servidor lo deriva del nombre.
+  await expect(page.getByLabel('Código del rol',{exact:true})).toHaveCount(0)
   await page.getByLabel('Nombre del rol',{exact:true}).fill(code)
   const checkbox=page.getByRole('checkbox',{name:'abonados.ver',exact:true})
   await checkbox.focus();await page.keyboard.press('Space');await expect(checkbox).toBeChecked()
@@ -35,7 +36,7 @@ test('matriz real conserva edición ante fallo y concede acceso parcial después
   await expect(aviso(page,"Rol guardado")).toBeVisible()
   const access=await token(request),headers={Authorization:`Bearer ${access}`}
   const roles=await (await request.get(`${base}/juntas/1/roles`,{headers})).json()
-  const role=roles.find((r:{code:string})=>r.code===code)
+  const role=roles.find((r:{name:string})=>r.name===code)
   expect(role.permissions).toEqual(['abonados.ver'])
   const username=`parcial_${randomUUID().slice(0,8)}`,temporary='Temporal.E2E.2026!',password='Definitiva.E2E.2026!'
   const created=await request.post(`${base}/juntas/1/usuarios`,{headers,data:{dni:String(8300000000000n+BigInt(Date.now()%100000000000)),username,email:`${username}@example.test`,firstName:'Lector',lastName:'Parcial',password:temporary,roleIds:[role.id]}})
@@ -82,7 +83,7 @@ test('permisos no poseídos deshabilitados y rechazo real del servidor al forzar
   try{
     await enter(page)
     await page.getByRole('button',{name:'Nuevo rol',exact:true}).click()
-    await expect(page.getByRole('checkbox',{name:'finanzas.ver (no poseés este permiso)',exact:true})).toBeDisabled()
+    await expect(page.getByRole('checkbox',{name:'finanzas.ver (no posees este permiso)',exact:true})).toBeDisabled()
     const access=await token(request)
     const response=await request.put(`${base}/roles/3/permisos`,{headers:{Authorization:`Bearer ${access}`},data:{permisos:['finanzas.ver']}})
     expect(response.status()).toBe(403)

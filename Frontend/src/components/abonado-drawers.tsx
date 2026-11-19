@@ -132,7 +132,7 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
           {form[campo] && errores.has(campo) && <FieldDescription>{errores.get(campo)}</FieldDescription>}
         </Field>
       ))}
-      {item&&<FieldDescription>DNI actual: {item.dni}. Dejá DNI vacío para conservarlo o escribí 13 dígitos para corregirlo.</FieldDescription>}
+      {item&&<FieldDescription>DNI actual: {item.dni}. Deja DNI vacío para conservarlo o escribe 13 dígitos para corregirlo.</FieldDescription>}
       <Field>
         <FieldLabel htmlFor="ab-nacimiento">Fecha de nacimiento</FieldLabel>
         <Input

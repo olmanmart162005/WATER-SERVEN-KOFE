@@ -156,7 +156,7 @@ test("V4 Dashboard: sin cobros.ver muestra aviso y hace cero peticiones", async 
   const peticiones: string[] = []
   page.on("request", r => { if (r.resourceType() !== "document" && /\/juntas\/\d+\/dashboard/.test(r.url())) peticiones.push(r.url()) })
   await entrar(page, "demo.tesorero")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos para ver el dashboard")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos para ver el dashboard")
   expect(peticiones).toEqual([])
   await expect(page.locator('[data-slot="chart"]')).toHaveCount(0)
 })

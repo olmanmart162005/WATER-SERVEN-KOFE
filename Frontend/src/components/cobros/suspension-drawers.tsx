@@ -110,7 +110,7 @@ export function ReconectarDrawer({ open, onOpenChange, conexion }: {
                 <div className="flex justify-between"><dt>Mensualidades vencidas</dt><dd className="tabular-nums">{resultado.mensualidadesAdeudadas} ({lempiras(resultado.deudaMensualidades)})</dd></div>
                 <div className="flex justify-between"><dt>Saldo de la reconexión</dt><dd className="tabular-nums">{lempiras(resultado.saldoReconexion)}</dd></div>
               </dl>
-              <p className="text-muted-foreground">Registrá el pago en caja y volvé a intentarlo.</p>
+              <p className="text-muted-foreground">Registra el pago en caja y vuelve a intentarlo.</p>
             </div>
           )}
           {error && <p role="alert" className="text-destructive">{error}</p>}

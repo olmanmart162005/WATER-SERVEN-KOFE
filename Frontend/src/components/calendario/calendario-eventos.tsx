@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton"
 import { useEffect } from "react"
 import { addDays, addMonths, addWeeks, endOfWeek, format, isSameMonth, startOfWeek, subMonths, subWeeks } from "date-fns"
 import { es } from "date-fns/locale"
@@ -56,7 +57,7 @@ export function CalendarioEventos({ fecha, onFecha, vista, onVista, eventos, car
           <Button variant="ghost" size="icon-sm" onClick={anterior} aria-label="Anterior"><ChevronLeftIcon /></Button>
           <Button variant="ghost" size="icon-sm" onClick={siguiente} aria-label="Siguiente"><ChevronRightIcon /></Button>
         </div>
-        <h2 className="order-last w-full text-center text-base font-semibold sm:order-none sm:w-auto sm:text-lg">{tituloDe(fecha, vista)}{cargando && <span role="status" className="ml-2 text-xs font-normal text-muted-foreground">Cargando calendario…</span>}</h2>
+        <h2 className="order-last w-full text-center text-base font-semibold sm:order-none sm:w-auto sm:text-lg">{tituloDe(fecha, vista)}{cargando && <span role="status" aria-busy="true" className="ml-2 inline-block align-middle"><span className="sr-only">Cargando calendario…</span><Skeleton className="inline-block h-3 w-20" /></span>}</h2>
         <ToggleGroup type="single" variant="outline" size="sm" value={vista} onValueChange={(v) => { if (v) onVista(v as VistaCalendario) }} aria-label="Vista del calendario">
           <ToggleGroupItem value="mes" aria-label="Vista de mes">Mes</ToggleGroupItem>
           <ToggleGroupItem value="semana" aria-label="Vista de semana">Semana</ToggleGroupItem>

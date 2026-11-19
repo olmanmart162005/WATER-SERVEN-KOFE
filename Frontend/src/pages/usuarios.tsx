@@ -1,3 +1,4 @@
+import { CargandoLista, CargandoTabla } from "@/components/estados-carga"
 import { lazy, Suspense, useState } from "react"
 import { useLocation } from "react-router"
 import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, EllipsisVerticalIcon, SearchIcon, ShieldCheckIcon, UserIcon } from "lucide-react"
@@ -90,7 +91,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     </DropdownMenuContent></DropdownMenu> : null
   }
   return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-    {invitaciones && InvitacionesPanel ? <Suspense fallback={<p role="status">Cargando invitaciones…</p>}><InvitacionesPanel roles={assignable} estadoRoles={{ loading: auth.can("roles.ver") && roles.loading, error: auth.can("roles.ver") ? roles.error : null, reload: roles.reload }} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
+    {invitaciones && InvitacionesPanel ? <Suspense fallback={<CargandoLista nombre="invitaciones" />}><InvitacionesPanel roles={assignable} estadoRoles={{ loading: auth.can("roles.ver") && roles.loading, error: auth.can("roles.ver") ? roles.error : null, reload: roles.reload }} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
     <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{globalView ? "Todas las cuentas" : "Miembros de la junta"}</h1><p className="text-sm text-muted-foreground">{globalView ? "Cuentas de toda la plataforma." : `Personas con acceso a ${auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"}, con su rol y estado.`}</p></div>
     {/* Banda de filtrado con rayado, igual que en el selector de juntas. */}
     <div role="search" aria-label="Filtrar miembros" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
@@ -119,8 +120,8 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
       </div>
     </div>
     {(error || resource.error || roles.error) && <div role="alert" className="space-y-2"><p className="text-destructive">{error || resource.error || roles.error}</p><Button variant="outline" onClick={reload}>Reintentar</Button></div>}
-    {!globalView && !auth.juntaId && <p>Seleccioná una junta activa para consultar sus usuarios.</p>}
-    {resource.loading ? <p role="status" className="rounded-xl border p-4 text-sm">Cargando usuarios…</p> : visibles.length === 0 ? <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Probá con otra búsqueda o cambiá los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} /> : vistaLista === "tarjetas" ? (visibles.length ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visibles.map((row) => <Card key={row.id} className={`group/miembro relative gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${row.active ? "bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40" : "bg-card/60 opacity-80"}`}>
+    {!globalView && !auth.juntaId && <p>Selecciona una junta activa para consultar sus usuarios.</p>}
+    {resource.loading ? <CargandoTabla nombre="usuarios" /> : visibles.length === 0 ? <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Prueba con otra búsqueda o cambia los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} /> : vistaLista === "tarjetas" ? (visibles.length ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visibles.map((row) => <Card key={row.id} className={`group/miembro relative gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${row.active ? "bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40" : "bg-card/60 opacity-80"}`}>
       <UserIcon aria-hidden="true" strokeWidth={1.25} className={`pointer-events-none absolute -right-8 -bottom-10 size-48 rotate-[18deg] fill-current transition-transform duration-500 group-hover/miembro:rotate-[10deg] group-hover/miembro:scale-110 ${row.active ? "text-primary opacity-[0.09]" : "text-muted-foreground opacity-[0.06]"}`} />
       <CardContent className="relative flex min-h-48 flex-col justify-between gap-5 p-5">
         <div className="flex items-start justify-between gap-3">
@@ -130,7 +131,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
         <div className="flex items-center gap-3"><FotoUsuarioAvatar usuarioId={row.id} nombre={row.name} className="size-12" /><div className="min-w-0"><h2 className="truncate text-lg leading-tight font-semibold tracking-tight">{row.name}</h2><p className="truncate text-sm text-muted-foreground">{row.email}</p><p className="truncate font-mono text-xs text-muted-foreground">@{row.username}</p></div></div>
         <div className="flex flex-wrap gap-1 border-t pt-3">{rolesDe(row)}</div>
       </CardContent>
-    </Card>)}</div> : <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Probá con otra búsqueda o cambiá los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} />) : <div className="overflow-hidden rounded-xl border bg-card">
+    </Card>)}</div> : <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Prueba con otra búsqueda o cambia los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} />) : <div className="overflow-hidden rounded-xl border bg-card">
       <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">{globalView ? "Cuentas" : "Miembros"} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{visibles.length}</span></div>
       <Table><TableHeader><TableRow>
       <EncabezadoOrdenable etiqueta="Usuario" sentido={sentidoDe("name")} onOrdenar={() => alternar("name")} />

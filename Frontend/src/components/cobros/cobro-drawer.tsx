@@ -188,7 +188,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                     <FieldDescription>
                       Saldo pendiente <strong className="font-semibold text-foreground tabular-nums">{lempiras(centavosATexto(saldoTotal))}</strong> · {cargos.length} {cargos.length === 1 ? "cargo" : "cargos"}
                     </FieldDescription>
-                    {monto !== "" && !montoTexto && <FieldDescription className="text-destructive">Escribí un importe válido, con hasta dos decimales.</FieldDescription>}
+                    {monto !== "" && !montoTexto && <FieldDescription className="text-destructive">Escribe un importe válido, con hasta dos decimales.</FieldDescription>}
                   </Field>
                 </Seccion>
 
@@ -259,7 +259,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   )}
                   {aplicacion.excedente > 0 && (
                     <FieldDescription>
-                      Sobran {lempiras(centavosATexto(aplicacion.excedente))} frente a la deuda: marcá «Pagar mensualidades anticipadas» o reducí el monto.
+                      Sobran {lempiras(centavosATexto(aplicacion.excedente))} frente a la deuda: marca «Pagar mensualidades anticipadas» o reduce el monto.
                     </FieldDescription>
                   )}
                   <CampoEstado id="pagar-anticipado" etiqueta="Pagar mensualidades anticipadas" checked={anticipar} onChange={setAnticipar} />
@@ -278,7 +278,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   </div>
                   {error && <p role="alert" className="text-destructive">{error}</p>}
                   {intento.incierto && (
-                    <p role="status" className="text-sm text-muted-foreground">El resultado del cobro está pendiente de confirmar. Reintentá con los mismos datos para recuperar el recibo.</p>
+                    <p role="status" className="text-sm text-muted-foreground">El resultado del cobro está pendiente de confirmar. Reintenta con los mismos datos para recuperar el recibo.</p>
                   )}
                 </Seccion>
               </fieldset>

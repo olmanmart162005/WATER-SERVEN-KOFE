@@ -1,3 +1,4 @@
+import { CargandoFormulario } from "@/components/estados-carga"
 import * as React from "react"
 import { CalendarIcon, SaveIcon } from "lucide-react"
 import { Link } from "react-router"
@@ -153,7 +154,7 @@ export default function ConfiguracionPage() {
         </p>
       </div>
 
-      {cargando && <p role="status" className="text-sm text-muted-foreground">Cargando la configuración…</p>}
+      {cargando && <CargandoFormulario nombre="la configuración" campos={5} />}
       {!cargando && error && (
         <div role="alert" className="space-y-2">
           <p className="text-destructive">{error}</p>

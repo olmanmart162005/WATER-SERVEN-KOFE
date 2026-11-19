@@ -10,7 +10,7 @@ export type ApiConfiguracion = {
 export type ApiSector = { sectorId: number; juntaId: number; nombre: string; activo: boolean }
 export type ApiCalle = { calleId: number; juntaId: number; sectorId: number; nombre: string; activa: boolean }
 export type ApiTipo = { tipoTarifaId: number; juntaId: number; codigo: string; nombre: string; descripcion: string | null; activo: boolean; requiereTerceraEdad:boolean; requiereCisterna:boolean }
-export type ApiTarifa = { tarifaId: number; juntaId: number; tipoTarifaId: number; montoMensual: number; vigenteDesde: string; vigenteHasta: string | null }
+export type ApiTarifa = { tarifaId: number; juntaId: number; tipoTarifaId: number; montoMensual: number; vigenteDesde: string; vigenteHasta: string | null; estado?: "activa" | "cancelada"; canceladaEn?: string | null; motivoCancelacion?: string | null }
 export type ApiEvento = {
   id: string; juntaId: number | null; usuarioId: number | null; accion: string; tabla: string | null;
   registroId: string | null; fecha: string; ipOrigen: string | null; detalle: Record<string, unknown>
