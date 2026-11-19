@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
-import { demoPassword } from "./fixtures"
+import { aviso, demoPassword } from "./fixtures"
 import { createRequire } from "node:module"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
@@ -183,6 +183,19 @@ test("Mora en Abonados: consulta válida, filtros y suspensión real con formula
   await page.goto("/suspensiones?junta=1")
   await expect(page.getByRole("row").filter({ hasText: "MORA-1" })).toContainText("Suspensión E2E")
   await expect(page.getByRole("button", { name: "Reconectar la conexión MORA-1", exact: true })).toBeVisible()
+  // M-12: si todavía no se puede reconectar, el panel sigue abierto con el motivo; al reconectar se cierra y se confirma.
+  await page.getByRole("button", { name: "Reconectar la conexión MORA-1", exact: true }).click()
+  const dialogo = page.getByRole("dialog")
+  const reconexion = "**/juntas/1/conexiones/*/reconexion"
+  await page.route(reconexion, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reconectada: false, mensualidadesAdeudadas: 2, deudaMensualidades: "300.00", cargoReconexionId: null, saldoReconexion: "0.00" }) }))
+  await dialogo.getByRole("button", { name: "Reconectar", exact: true }).click()
+  await expect(dialogo.getByRole("alert")).toContainText("Todavía no se puede reconectar")
+  await expect(aviso(page, "reconectada")).toHaveCount(0)
+  await page.unroute(reconexion)
+  await page.route(reconexion, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reconectada: true, mensualidadesAdeudadas: 0, deudaMensualidades: "0.00", cargoReconexionId: null, saldoReconexion: "0.00" }) }))
+  await dialogo.getByRole("button", { name: "Reconectar", exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(aviso(page, "Conexión MORA-1 reconectada")).toBeVisible()
 })
 
 test("V4 permisos negativos de Finanzas y Suspensiones no solicitan datos", async ({ page }) => {

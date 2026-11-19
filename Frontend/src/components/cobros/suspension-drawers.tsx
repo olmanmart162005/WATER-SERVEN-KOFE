@@ -83,6 +83,12 @@ export function ReconectarDrawer({ open, onOpenChange, conexion }: {
         real: async (base) => reconexionSchema.parse(await api(`${base}/conexiones/${conexion.conexionId}/reconexion`, { method: "POST" })),
       })
       setResultado(respuesta)
+      if (respuesta.reconectada) {
+        // Reconectada: se cierra el panel y se confirma, para no volver a intentar una operación que ya se hizo.
+        // La lista se actualiza sola y muestra el nuevo estado.
+        avisarExito(`Conexión ${conexion.codigo} reconectada. ${conexion.nombre} vuelve a tener servicio.`)
+        onOpenChange(false)
+      }
     } catch (razon) {
       setError((razon as Error).message)
     } finally {

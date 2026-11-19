@@ -1,5 +1,12 @@
 # Bitácora
 
+### 2026-11-19 · Frontend · M-12: al reconectar, el panel se cierra y se confirma
+- Qué cambió: en el panel «Reconectar la conexión» (Abonados, Conexiones y Suspensiones, `components/cobros/suspension-drawers.tsx`), cuando el servidor reconecta la conexión el panel se **cierra** y aparece el aviso «Conexión X reconectada» con el nombre del abonado; la lista se actualiza sola y muestra el nuevo estado. Antes el panel se quedaba abierto sin decir nada y se podía volver a intentar. Si todavía no se puede reconectar (mensualidades vencidas o saldo de reconexión), sigue abierto con el detalle, como antes. La ficha de la conexión ya cerraba y confirmaba, no cambia.
+- Backend sin cambios. Sin dependencias nuevas.
+- Por qué / quién lo pidió: el responsable (QA M-12).
+- E2E (carril QA, §1.1): se amplía la prueba de Suspensiones en `finanzas-morosos.spec.ts`: «todavía no se puede» mantiene el panel abierto; al reconectar se cierra y aparece el aviso (respuestas del servidor simuladas).
+- Verificación: `tsc -b` sin errores; `finanzas-morosos.spec.ts` 16 de 16 con Chrome. Sin commit.
+
 ### 2026-11-19 · Frontend · M-09: el error de dato duplicado se muestra junto al campo, con el foco
 - Qué cambió: cuando el servidor responde 409 con `details.campo` (dato duplicado), el formulario muestra el mensaje **debajo del campo repetido**, lo marca (`aria-invalid` y `aria-describedby`), le lleva el foco y **no muestra el aviso general** al final. Al editar cualquier campo el aviso se quita. Si el error no trae campo, o el formulario no tiene ese campo, conserva el aviso general de siempre. Piezas: `ApiError` conserva `details` (`lib/api.ts`); nuevo `components/error-campo.tsx` (`useErrorServidor`, `ErrorServidor`, `ErrorCampo`); `FormDrawer` lo integra, así que sirve a todos los formularios que lo usan. Campos conectados: usuario (correo, nombre de usuario y DNI), abonado (DNI), conexión (código), sector, calle y tipo de tarifa (nombre), junta (nombre), cuenta bancaria (número de cuenta), categoría financiera (nombre) y saldo (fecha de corte).
 - Backend sin cambios: ya envía `details.campo` y el mensaje específico (`Backend/src/errors/duplicados.ts`, solicitud `docs/solicitudes/frontend/2026-11-18T23-05-51-qa-backend-409-campo-y-busqueda-caja.md`, punto 1). Los puntos 2 (Caja: DNI solo completo y su texto de ayuda) y 3 de esa solicitud siguen pendientes, por eso no se cierra.
