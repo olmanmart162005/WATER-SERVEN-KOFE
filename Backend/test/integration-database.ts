@@ -6,7 +6,7 @@ import { Pool, type PoolClient } from 'pg';
 import { z } from 'zod';
 import { inject } from 'vitest';
 import { initializeDevelopmentFixture, type DevelopmentDatabase } from '../scripts/development-fixture.js';
-import { LocalSecurityPool } from '../scripts/local-security-db.js';
+import { poolDePruebas, tiposPgPorDefecto, type TiposPg } from './pg-tipos.js';
 import type { SqlPool } from '../src/security/repository.js';
 
 export interface IntegrationDatabase extends DevelopmentDatabase { close(): Promise<void> }
@@ -24,8 +24,12 @@ export function localTestServer(value: string) {
   throw new Error('TEST_DATABASE_URL debe apuntar exclusivamente al servidor de pruebas localhost:55432/postgres, sin opciones adicionales');
 }
 
-export async function createIntegrationDatabase(): Promise<DatabaseFixture> {
+export type IntegrationOptions = { tiposPg?: TiposPg };
+
+export async function createIntegrationDatabase(options: IntegrationOptions = {}): Promise<DatabaseFixture> {
   const configured = process.env.TEST_DATABASE_URL;
+  // Por defecto la base embebida entrega bigint y numeric como texto, igual que `pg` (B56); ver pg-tipos.ts.
+  const tiposPg = options.tiposPg ?? tiposPgPorDefecto();
   if (configured === undefined) {
     const templatePath = inject('pgliteTemplatePath');
     const template = templatePath ? new Blob([await readFile(templatePath)]) : undefined;
@@ -33,7 +37,7 @@ export async function createIntegrationDatabase(): Promise<DatabaseFixture> {
     try {
       if (template) await db.waitReady;
       else await initializeDevelopmentFixture(db);
-      return { db, pool: new LocalSecurityPool(db), mode: 'pglite' };
+      return { db, pool: poolDePruebas(db, tiposPg), mode: 'pglite' };
     } catch (error) { await db.close(); throw error; }
   }
   const config = localTestServer(configured);
