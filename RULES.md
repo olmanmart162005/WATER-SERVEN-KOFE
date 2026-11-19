@@ -25,9 +25,9 @@ Las reglas del **producto** (qué debe cumplir el sistema) viven en `SPEC.md` §
 
 ## 4. Comandos y cambios: qué puede hacer la IA
 
-**Permitido sin preguntar (solo lectura / local inocuo):** listar y leer archivos, buscar, `git status`, `git diff`, `git log`, y comprobaciones locales que no cambien estado compartido.
+**Permitido sin preguntar (solo lectura / local inocuo):** listar y leer archivos, buscar, `git status`, `git diff`, `git log`, y comprobaciones locales que no cambien estado compartido. También, **solo lectura** contra servicios externos: `gh` para listar y ver PR, checks, ejecuciones y anotaciones, y consultas a Neon dentro de `BEGIN READ ONLY` con `ROLLBACK` desde un script temporal (fuera del repositorio), sin imprimir credenciales ni filas con datos personales (conteos y metadatos del esquema). Nunca se lee ni se copia el contenido de `.env` al chat (§2.4).
 
-**Prohibido ejecutar (la IA guía paso a paso al usuario):** instalar o actualizar dependencias, migraciones, scripts que escriban en BD, cualquier operación git que modifique historial o remoto, comandos contra Neon/GitHub/servicios, despliegues, borrados.
+**Prohibido ejecutar (la IA guía paso a paso al usuario):** instalar o actualizar dependencias, migraciones, scripts que escriban en BD, cualquier operación git que modifique historial o remoto, comandos de **escritura** contra Neon/GitHub/servicios (DDL/DML, comentarios, crear, aceptar o cerrar PR, ejecutar de nuevo flujos de CI), despliegues, borrados.
 
 **Cualquier otro comando:** se pregunta primero y el usuario decide si se permite.
 

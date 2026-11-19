@@ -11,7 +11,7 @@ const base = `WITH period AS (SELECT public.fn_primer_dia_mes($2::date) AS dia),
   JOIN public.abonados a ON a.abonado_id=co.abonado_id AND a.junta_id=co.junta_id
   JOIN public.sectores se ON se.sector_id=co.sector_id LEFT JOIN public.calles ca ON ca.calle_id=co.calle_id
   LEFT JOIN public.tipos_tarifa t ON t.tipo_tarifa_id=public.fn_tarifa_conexion(co.conexion_id)
-  LEFT JOIN public.tarifas tf ON tf.tipo_tarifa_id=t.tipo_tarifa_id AND period.dia>=tf.vigente_desde AND (tf.vigente_hasta IS NULL OR period.dia<=tf.vigente_hasta)
+  LEFT JOIN public.tarifas tf ON tf.tipo_tarifa_id=t.tipo_tarifa_id AND tf.estado='activa' AND period.dia>=tf.vigente_desde AND (tf.vigente_hasta IS NULL OR period.dia<=tf.vigente_hasta)
   LEFT JOIN public.cargos existing ON existing.conexion_id=co.conexion_id AND existing.tipo='mensualidad' AND existing.estado<>'anulado' AND existing.periodo=period.dia
   WHERE co.junta_id=$1 AND co.estado='activa' AND (co.fecha_alta IS NULL OR period.dia>=public.fn_primer_dia_mes(co.fecha_alta)))`;
 const filters = `WHERE ($3::text IS NULL OR validacion=$3) AND ($4::text IS NULL OR position(lower($4) in lower(codigo||' '||abonado))>0)`;

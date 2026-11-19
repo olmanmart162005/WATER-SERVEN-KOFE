@@ -481,6 +481,30 @@
       ]
     },
     {
+      "name": "juntas_sellos_junta_id_fkey",
+      "table_name": "juntas_sellos",
+      "target": "juntas",
+      "definition": "FOREIGN KEY (junta_id) REFERENCES juntas(junta_id) ON DELETE CASCADE",
+      "columns_from": [
+        "junta_id"
+      ],
+      "columns_to": [
+        "junta_id"
+      ]
+    },
+    {
+      "name": "juntas_sellos_usuario_id_fkey",
+      "table_name": "juntas_sellos",
+      "target": "usuarios",
+      "definition": "FOREIGN KEY (usuario_id) REFERENCES usuarios(usuario_id)",
+      "columns_from": [
+        "usuario_id"
+      ],
+      "columns_to": [
+        "usuario_id"
+      ]
+    },
+    {
       "name": "fk_mantenimiento_sector",
       "table_name": "mantenimientos",
       "target": "sectores",
@@ -897,6 +921,18 @@
       "definition": "FOREIGN KEY (usuario_reconexion_id) REFERENCES usuarios(usuario_id)",
       "columns_from": [
         "usuario_reconexion_id"
+      ],
+      "columns_to": [
+        "usuario_id"
+      ]
+    },
+    {
+      "name": "tarifas_cancelada_por_fkey",
+      "table_name": "tarifas",
+      "target": "usuarios",
+      "definition": "FOREIGN KEY (cancelada_por) REFERENCES usuarios(usuario_id)",
+      "columns_from": [
+        "cancelada_por"
       ],
       "columns_to": [
         "usuario_id"
@@ -1843,6 +1879,26 @@
       "method": "btree",
       "definition": "CREATE INDEX ix_invitaciones_usuario_id ON public.invitaciones USING btree (usuario_id) WHERE (usuario_id IS NOT NULL)",
       "predicate": "(usuario_id IS NOT NULL)",
+      "expressions": [
+        "usuario_id"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "usuario_id",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ix_juntas_sellos_usuario",
+      "table_name": "juntas_sellos",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_juntas_sellos_usuario ON public.juntas_sellos USING btree (usuario_id)",
+      "predicate": null,
       "expressions": [
         "usuario_id"
       ],

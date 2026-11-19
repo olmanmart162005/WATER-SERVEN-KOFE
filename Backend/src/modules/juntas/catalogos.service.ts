@@ -50,6 +50,9 @@ export type TarifaRecord = {
   vigenteDesde: string;
   vigenteHasta: string | null;
   tipoTarifaNombre?: string | null;
+  estado?: 'activa' | 'cancelada';
+  canceladaEn?: string | null;
+  motivoCancelacion?: string | null;
 };
 
 // Aliases for compatibility
