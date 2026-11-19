@@ -1,5 +1,7 @@
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { z } from 'zod';
+import { auditQuery, auditResponse, auditSummaryResponse } from '../bitacora/bitacora.schema.js';
+import { PostgresBitacoraRepository } from '../bitacora/bitacora.repository.js';
 import { AppError } from '../../errors/app-error.js';
 import { errorResponseSchema } from '../../errors/error-schema.js';
 import type { SecurityService } from '../../security/service.js';
@@ -127,20 +129,12 @@ export async function registerSprint1(app:FastifyInstance,service:SecurityServic
   route({method:'PATCH',url:'/juntas/:juntaId/calendario/:registroId',permission:'catalogos.editar',summary:'Editar turno programado',body:editarDistribucionSchema,response:distribucionResponse,table:'distribucion_programada',action:'EDITAR_TURNO',work:(s,p,b)=>s.distribucion.editar(p.juntaId!,p.registroId!,b)});
   route({method:'PATCH',url:'/juntas/:juntaId/calendario/:registroId/estado',permission:'catalogos.editar',summary:'Cancelar turno programado sin borrar historial',body:cancelarDistribucionSchema,response:distribucionResponse,table:'distribucion_programada',action:'CANCELAR_TURNO',work:(s,p)=>s.distribucion.cancelar(p.juntaId!,p.registroId!)});
   route({method:'POST',url:'/juntas/:juntaId/calendario/generar',permission:'catalogos.editar',summary:'Generar turnos con el ciclo DBA (repetición sin duplicados)',body:generarDistribucionSchema,response:z.object({generados:z.number().int().nonnegative()}),table:'distribucion_programada',action:'GENERAR_DISTRIBUCION',work:(s,p,b)=>s.distribucion.generar(p.juntaId!,b.desde,b.hasta)});
-  const auditQuery=z.strictObject({limit:z.coerce.number().int().min(1).max(100).default(25),offset:z.coerce.number().int().min(0).max(1000000).default(0),usuarioId:resourceId.optional(),registroId:resourceId.optional(),accion:z.string().trim().min(1).max(40).optional(),tabla:z.string().trim().min(1).max(60).optional(),desde:z.iso.datetime({offset:true}).optional(),hasta:z.iso.datetime({offset:true}).optional()}).refine(q=>!q.desde||!q.hasta||Date.parse(q.hasta)>=Date.parse(q.desde),'Rango de fechas invalido');
-  const auditResponse=z.array(z.object({id:z.string(),juntaId:z.number().nullable(),usuarioId:z.number().nullable(),accion:z.string(),tabla:nullableText,registroId:nullableText,fecha:z.string(),ipOrigen:nullableText,detalle:z.record(z.string(),z.unknown())}));
-  for(const global of [false,true]) route({method:'GET',url:global?'/bitacora':'/juntas/:juntaId/bitacora',permission:'bitacora.ver',rootOnly:global,summary:global?'Superadmin: bitacora global':'Bitacora de la junta',query:auditQuery,response:auditResponse,table:'bitacora',work:async(_s,p,_b,q,tx)=>{
-   const values:unknown[]=[];const conditions:string[]=[];
-   const condition=(sql:string,value:unknown)=>{values.push(value);conditions.push(sql.replace('?',`$${values.length}`));};
-   if(!global) condition('junta_id=?',p.juntaId);
-   if(q.usuarioId!==undefined) condition('usuario_id=?',q.usuarioId);
-   if(q.accion) condition('accion=?',q.accion);if(q.tabla) condition('tabla=?',q.tabla);
-   if(q.registroId!==undefined) condition('registro_id=?',q.registroId);
-   if(q.desde) condition('fecha>=?',q.desde);if(q.hasta) condition('fecha<=?',q.hasta);
-   values.push(q.limit,q.offset);
-   return tx.rows(`SELECT bitacora_id::text AS id,junta_id AS "juntaId",usuario_id AS "usuarioId",accion,tabla,registro_id::text AS "registroId",fecha::text AS fecha,ip_origen AS "ipOrigen",
-     jsonb_strip_nulls(jsonb_build_object('module',detalle->'module','fields',detalle->'fields','roleIds',detalle->'roleIds','active',detalle->'active')) AS detalle
-     FROM public.bitacora ${conditions.length?'WHERE '+conditions.join(' AND '):''} ORDER BY bitacora_id DESC LIMIT $${values.length-1} OFFSET $${values.length}`,values);
-  }});
+  for(const global of [false,true]) {
+   const base=global?'/bitacora':'/juntas/:juntaId/bitacora';
+   route({method:'GET',url:base,permission:'bitacora.ver',rootOnly:global,summary:global?'Superadmin: bitacora global':'Bitacora de la junta',query:auditQuery,response:auditResponse,table:'bitacora',
+    work:(_s,p,_b,q,tx)=>new PostgresBitacoraRepository(tx.connection).listar(global?undefined:p.juntaId,q)});
+   route({method:'GET',url:`${base}/resumen`,permission:'bitacora.ver',rootOnly:global,summary:'Resumen de actividad por actor',query:auditQuery,response:auditSummaryResponse,table:'bitacora',
+    work:(_s,p,_b,q,tx)=>new PostgresBitacoraRepository(tx.connection).resumen(global?undefined:p.juntaId,q)});
+  }
  });
 }

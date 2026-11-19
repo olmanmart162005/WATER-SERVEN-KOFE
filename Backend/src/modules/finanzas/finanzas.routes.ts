@@ -143,12 +143,10 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
 
             if (options.action && options.table) {
               const record = value as Record<string, unknown> | undefined;
-              const entityId =
-                p.registroId ??
-                (record?.categoriaId as number | undefined) ??
-                (record?.cuentaId as number | undefined) ??
-                (record?.movimientoId as number | undefined) ??
-                (record?.saldoId as number | undefined);
+              const idKey = ({ categorias_financieras: 'categoriaId', cuentas_bancarias: 'cuentaId',
+                movimientos: 'movimientoId', saldos_bancarios: 'saldoId' } as Record<string, string>)[options.table];
+              // A foreign key in the response is not the ID of the audited entity.
+              const entityId = p.registroId ?? (idKey ? record?.[idKey] as number | undefined : undefined);
 
               const auditJunta = p.juntaId ?? (record?.juntaId as number | null | undefined) ?? null;
 
@@ -158,7 +156,8 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
                 options.action,
                 options.table,
                 Number.isFinite(entityId) ? (entityId as number) : null,
-                { fields: body && typeof body === 'object' ? Object.keys(body) : [] },
+                { fields: body && typeof body === 'object' ? Object.keys(body) : [],
+                  ...(options.table === 'mapeo_cargo_categoria' ? { tipoCargo: p.tipoCargo! } : {}) },
                 'finanzas',
                 request.ip
               );

@@ -32,7 +32,7 @@ it('S2 bitácora filtra registro y tabla, pagina y conserva permisos y aislamien
   await f.req('GET', `/juntas/1/bitacora?${filtro}`, await f.token('demo.admin_b'), undefined, 403);
   await f.req('GET', `/juntas/1/bitacora?${filtro}`, await f.token('demo.tesorero'), undefined, 403);
   await f.req('GET', `/bitacora?${filtro}`, admin, undefined, 403);
-  for (const id of ['0', '-1', '1.5', 'abc', '2147483648']) {
+  for (const id of ['0', '-1', '1.5', 'abc', '9223372036854775808']) {
     await f.req('GET', `/juntas/1/bitacora?registroId=${id}`, admin, undefined, 400);
   }
   await f.db.query("UPDATE usuarios SET estado='inactivo' WHERE usuario_id=$1", [2]);
