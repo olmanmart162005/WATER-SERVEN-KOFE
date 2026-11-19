@@ -13,7 +13,10 @@ const columns = `p.pago_id::int AS "pagoId",p.conexion_id AS "conexionId",co.cod
       (SELECT string_agg(CASE WHEN r.codigo='superadmin' THEN 'Superadministrador' ELSE r.nombre END,' · ' ORDER BY r.nombre)
          FROM public.usuarios_roles ur JOIN public.roles r ON r.rol_id=ur.rol_id AND r.junta_id=ur.junta_id
         WHERE ur.usuario_id=u.usuario_id AND ur.junta_id=p.junta_id AND r.estado='activo'))
-    FROM public.usuarios u WHERE u.usuario_id=p.usuario_id) AS "registradoPor"`;
+    FROM public.usuarios u WHERE u.usuario_id=p.usuario_id) AS "registradoPor",
+  (SELECT jsonb_build_object('tipo',cb.tipo,'alias',cb.alias,'banco',cb.banco,
+      'numeroEnmascarado',CASE WHEN cb.numero_cuenta IS NULL THEN NULL ELSE '•••• '||right(cb.numero_cuenta,4) END)
+    FROM public.cuentas_bancarias cb WHERE cb.cuenta_id=p.cuenta_id AND cb.junta_id=p.junta_id) AS "cuenta"`;
 const from = `FROM public.pagos p JOIN public.conexiones co ON co.conexion_id=p.conexion_id AND co.junta_id=p.junta_id
   JOIN public.abonados ab ON ab.abonado_id=co.abonado_id AND ab.junta_id=p.junta_id`;
 const filters = `WHERE p.junta_id=$1 AND ($2::int IS NULL OR p.conexion_id=$2) AND ($3::date IS NULL OR p.fecha_pago>=$3) AND ($4::date IS NULL OR p.fecha_pago<=$4)

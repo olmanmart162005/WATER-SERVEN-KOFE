@@ -3,8 +3,8 @@
 - De (área / persona): Backend (Sprint 3: suspensiones y reconexiones)
 - Para (área): Backend (coordinación y responsable de `operacion/conexiones`)
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-19 — el responsable adoptó las dos reglas. Implementadas localmente: `forzar:true` exige motivo (400 «La suspensión forzada requiere motivo») y, sin forzar y bajo el umbral de mora de la junta, 409 «Debe N mes(es); la junta suspende desde M» con `details {mesesAdeudados, mesesSuspension}`, comprobado antes del procedimiento y solo en conexión activa. Contrato en `frontend/2026-11-19T05-00-00-contrato-sello-cuenta-version-y-suspension.md`; SPEC `I.operacion.suspension` actualizado.
 
 ## Qué se necesita
 Decidir si las rutas de `main` `POST /juntas/:juntaId/conexiones/:registroId/suspension` y `…/reconexion` (`Backend/src/modules/operacion/conexiones.*`) adoptan dos reglas que tenía la rama `feature/suspensiones-reconexiones` antes de integrarla con `main`:

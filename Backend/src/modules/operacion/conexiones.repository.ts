@@ -72,6 +72,11 @@ export class PostgresConexionesRepository {
       observaciones=CASE WHEN $3::text IS NULL THEN observaciones ELSE left(coalesce(observaciones||' | ','')||'Cancelada: '||$3,300) END
       WHERE junta_id=$1 AND conexion_id=$2`, [juntaId, id, motivo ?? null]);
   }
+  /** Meses adeudados de la conexión y meses de mora desde los que su junta suspende, para explicar un rechazo (solo lectura). */
+  async mesesYUmbral(juntaId: number, id: number) {
+    return (await this.connection.query<{ meses: number; umbral: number }>(`SELECT public.fn_meses_adeudados(co.conexion_id)::int AS meses,j.meses_suspension::int AS umbral
+      FROM public.conexiones co JOIN public.juntas j ON j.junta_id=co.junta_id WHERE co.junta_id=$1 AND co.conexion_id=$2`, [juntaId, id])).rows[0] ?? null;
+  }
   async suspender(id: number, usuarioId: number, motivo: string | undefined, forzar: boolean) {
     return (await this.connection.query<{ suspensionId: number }>('SELECT public.sp_suspender_conexion($1,$2,$3,$4) AS "suspensionId"', [id, usuarioId, motivo ?? null, forzar])).rows[0]!;
   }

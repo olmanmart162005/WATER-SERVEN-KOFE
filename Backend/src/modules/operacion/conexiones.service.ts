@@ -43,7 +43,14 @@ export class ConexionesService {
     return (await this.repository.find(juntaId, id))!;
   }
   async suspender(juntaId: number, id: number, usuarioId: number, input: SuspenderInput) {
-    await this.locked(juntaId, id);
+    const current = await this.locked(juntaId, id);
+    // Antes del procedimiento: si no llega al umbral y no se fuerza, se dice cuánto debe y desde cuándo suspende la junta.
+    if (!input.forzar && current.estado === 'activa') {
+      const mora = await this.repository.mesesYUmbral(juntaId, id);
+      if (mora && mora.meses < mora.umbral) {
+        throw new AppError('CONFLICT', `Debe ${mora.meses} mes(es); la junta suspende desde ${mora.umbral}`, { mesesAdeudados: mora.meses, mesesSuspension: mora.umbral });
+      }
+    }
     return dbCall(() => this.repository.suspender(id, usuarioId, input.motivo, input.forzar));
   }
   async reconectar(juntaId: number, id: number, usuarioId: number) {

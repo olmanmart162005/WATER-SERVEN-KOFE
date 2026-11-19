@@ -3,8 +3,8 @@
 - De (área / persona): Frontend (pedido por el responsable del proyecto)
 - Para (área): Backend (depende de la solicitud al DBA `dba/2026-11-18T09-10-09-almacenamiento-firma-sello-junta.md`)
 - Urgencia: baja
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-19 — implementada localmente: `GET|PUT|DELETE /juntas/:juntaId/sello-recibo` y `GET .../imagen` (módulo `Backend/src/modules/sello-recibo/`), con validación del PNG sin dependencias nuevas, `cobros.ver` para leer y `juntas.editar` para cambiar, auditoría `CARGAR_SELLO_JUNTA` y `QUITAR_SELLO_JUNTA` sin bytes, clave ni hash, y compensación del objeto. Tabla `juntas_sellos` del DBA (development y qa; production pendiente) y bucket `SELLOS_BUCKET` (`sellos-juntas`). No se despliega en un entorno sin la tabla ni el bucket (SPEC T41). Contrato en `frontend/2026-11-19T05-00-00-contrato-sello-cuenta-version-y-suspension.md`.
 
 ## Qué se necesita
 

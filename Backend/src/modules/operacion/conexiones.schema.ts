@@ -16,7 +16,9 @@ export const conexionQuerySchema = z.strictObject({
   search: z.string().trim().min(1).max(80).optional(), ...pageFields,
 });
 export const activarSchema = z.strictObject({});
-export const suspenderSchema = z.strictObject({ motivo: z.string().trim().min(1).max(200).optional(), forzar: z.boolean().default(false) });
+export const suspenderSchema = z.strictObject({ motivo: z.string().trim().min(1).max(200).optional(), forzar: z.boolean().default(false) })
+  // Una suspensión forzada salta el umbral de mora: la bitácora debe explicar siempre por qué.
+  .refine((value) => !value.forzar || Boolean(value.motivo), { path: ['motivo'], message: 'La suspensión forzada requiere motivo' });
 export const cancelarSchema = z.strictObject({ motivo: z.string().trim().min(1).max(200).optional() });
 export const conexionResponse = z.object({
   conexionId: z.number(), juntaId: z.number(), sectorId: z.number(), calleId: z.number().nullable(), abonadoId: z.number(),

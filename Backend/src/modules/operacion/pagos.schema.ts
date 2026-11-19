@@ -29,6 +29,8 @@ export const pagoResponse = z.strictObject({
   anulado: z.strictObject({ por: idSchema, en: instante, motivo: z.string() }).nullable(),
   // Quién registró el cobro, para el recibo: solo nombre y apellido y su rol vigente en la junta del pago (sin usuario, DNI ni correo).
   registradoPor: z.strictObject({ primerNombre: z.string(), primerApellido: z.string(), rol: z.string().nullable() }).nullable(),
+  // Cuenta donde entró el cobro, para el recibo: nunca el número completo, solo los últimos 4 dígitos.
+  cuenta: z.strictObject({ tipo: z.enum(['caja', 'corriente', 'ahorro']), alias: nullableText, banco: nullableText, numeroEnmascarado: nullableText }).nullable(),
 });
 export const pagoDetalleResponse = pagoResponse.extend({
   detalle: z.array(z.strictObject({ cargoId: idSchema, descripcion: z.string(), tipo: z.enum(['mensualidad', 'reconexion', 'pegue', 'multa']), periodo: isoDate.nullable(), montoAplicado: dinero })),

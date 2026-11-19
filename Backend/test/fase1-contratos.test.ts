@@ -24,7 +24,7 @@ it('T2: pago y detalle coinciden con el contrato, fechas ISO y nulos explícitos
   await f.req('POST', '/juntas/1/mensualidades/generar', access, { periodo: '2026-01-01' });
   const pago = (await f.req('POST', '/juntas/1/pagos', access, { conexionId, monto: '100.00', metodo: 'efectivo', fecha: '2026-01-15' }, 201)).json();
   expect(pago).toMatchObject({ conexionId, conexionCodigo: 'C-001', abonadoNombre: 'Ana Lopez', fechaPago: '2026-01-15', total: '100.00', verificadoPor: null, verificadoEn: null, anulado: null });
-  expect(Object.keys(pago).sort()).toEqual(['pagoId','conexionId','conexionCodigo','abonadoNombre','numeroRecibo','serie','fechaPago','total','metodo','referenciaComprobante','estado','estadoVerificacion','cuentaId','descripcion','usuarioId','fechaRegistro','verificadoPor','verificadoEn','anulado','registradoPor','detalle'].sort());
+  expect(Object.keys(pago).sort()).toEqual(['pagoId','conexionId','conexionCodigo','abonadoNombre','numeroRecibo','serie','fechaPago','total','metodo','referenciaComprobante','estado','estadoVerificacion','cuentaId','descripcion','usuarioId','fechaRegistro','verificadoPor','verificadoEn','anulado','registradoPor','cuenta','detalle'].sort());
   expect(z.iso.datetime({ offset: true }).safeParse(pago.fechaRegistro).success).toBe(true);
   expect(pago.detalle[0]).toMatchObject({ descripcion: expect.any(String), montoAplicado: '100.00' });
   const list = (await f.req('GET', '/juntas/1/pagos?q=ana&limit=1&offset=10', access)).json();
@@ -40,7 +40,7 @@ it('T2: pago y detalle coinciden con el contrato, fechas ISO y nulos explícitos
 it('T3: suspensión entrega solo su ID y reconexión pendiente conserva el contrato monetario', async () => {
   const access = await f.token();
   const { conexionId } = await conexionActiva(f, access, ids);
-  const suspension = (await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, access, { forzar: true })).json();
+  const suspension = (await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, access, { forzar: true, motivo: 'Prueba' })).json();
   expect(suspension).toEqual({ suspensionId: expect.any(Number) });
   const result = (await f.req('POST', `/juntas/1/conexiones/${conexionId}/reconexion`, access)).json();
   expect(result).toEqual({ reconectada: false, mensualidadesAdeudadas: 0, deudaMensualidades: '0.00', cargoReconexionId: expect.any(Number), saldoReconexion: '200.00' });
