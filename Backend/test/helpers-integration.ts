@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { seedDevelopmentFixture, type DevelopmentDatabase } from '../scripts/development-fixture.js';
-import { createIntegrationDatabase, type IntegrationDatabase } from './integration-database.js';
+import { createIntegrationDatabase, type IntegrationDatabase, type IntegrationOptions } from './integration-database.js';
 import { buildApp } from '../src/app.js';
 import { SecurityRepository } from '../src/security/repository.js';
 import { SecurityService } from '../src/security/service.js';
@@ -21,8 +21,8 @@ export type Fixture = {
   close: () => Promise<void>;
 };
 
-export async function startFixture(setup?: (app: FastifyInstance, service: SecurityService) => void | Promise<void>, extra: Omit<NonNullable<Parameters<typeof buildApp>[1]>, 'security'> = {}): Promise<Fixture> {
-  const { db, pool, mode } = await createIntegrationDatabase();
+export async function startFixture(setup?: (app: FastifyInstance, service: SecurityService) => void | Promise<void>, extra: Omit<NonNullable<Parameters<typeof buildApp>[1]>, 'security'> = {}, options: IntegrationOptions = {}): Promise<Fixture> {
+  const { db, pool, mode } = await createIntegrationDatabase(options);
   let app: FastifyInstance | undefined;
   try {
     const hash = await hashPassword(password);

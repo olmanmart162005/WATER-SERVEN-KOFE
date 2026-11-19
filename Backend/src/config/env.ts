@@ -42,6 +42,7 @@ const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: emptyAsUnset(z.string().min(1).optional()),
   AWS_REGION: emptyAsUnset(z.string().min(1).optional()),
   FOTOS_PERFIL_BUCKET: emptyAsUnset(z.string().min(3).max(63).default('fotos-perfil')),
+  SELLOS_BUCKET: emptyAsUnset(z.string().min(3).max(63).default('sellos-juntas')),
 });
 
 export type AppConfig = {
@@ -55,6 +56,8 @@ export type AppConfig = {
   frontendDist?: string;
   trustProxy?: boolean;
   fotosPerfil?: FotosPerfilConfig;
+  /** Sello de la junta para los recibos: mismo almacenamiento y credenciales que las fotos de perfil, otro bucket. */
+  sellosRecibo?: FotosPerfilConfig;
 };
 export type FotosPerfilConfig = { endpoint:string;accessKeyId:string;secretAccessKey:string;region:string;bucket:string };
 
@@ -82,6 +85,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     ...(result.data.AWS_ENDPOINT_URL_S3 && result.data.AWS_ACCESS_KEY_ID && result.data.AWS_SECRET_ACCESS_KEY && result.data.AWS_REGION ? {
       fotosPerfil:{endpoint:result.data.AWS_ENDPOINT_URL_S3,accessKeyId:result.data.AWS_ACCESS_KEY_ID,secretAccessKey:result.data.AWS_SECRET_ACCESS_KEY,
         region:result.data.AWS_REGION,bucket:result.data.FOTOS_PERFIL_BUCKET},
+      sellosRecibo:{endpoint:result.data.AWS_ENDPOINT_URL_S3,accessKeyId:result.data.AWS_ACCESS_KEY_ID,secretAccessKey:result.data.AWS_SECRET_ACCESS_KEY,
+        region:result.data.AWS_REGION,bucket:result.data.SELLOS_BUCKET},
     } : {}),
   };
 }

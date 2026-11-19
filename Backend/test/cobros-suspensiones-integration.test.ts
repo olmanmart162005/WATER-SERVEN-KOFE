@@ -3,7 +3,7 @@ import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { initializeDevelopmentFixture, seedDevelopmentFixture } from '../scripts/development-fixture.js';
-import { LocalSecurityPool } from '../scripts/local-security-db.js';
+import { poolDePruebas } from './pg-tipos.js';
 import { buildApp } from '../src/app.js';
 import { SecurityRepository } from '../src/security/repository.js';
 import { SecurityService } from '../src/security/service.js';
@@ -15,7 +15,7 @@ let db: PGlite, app: FastifyInstance, hash: string;
 const password = 'Temporal.segura.2026!';
 beforeAll(async () => {
   db = new PGlite({ extensions: { btree_gist } }); await initializeDevelopmentFixture(db); hash = await hashPassword(password);
-  const service = await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)), 'testing-secret-with-at-least-thirty-two-bytes', { async sendReset() {} });
+  const service = await SecurityService.create(new SecurityRepository(poolDePruebas(db)), 'testing-secret-with-at-least-thirty-two-bytes', { async sendReset() {} });
   app = await buildApp(testConfig(), { security: { service, secureCookie: false, sameSite: 'lax', allowedOrigins: ['http://localhost:5173'], rateLimitMax: 1000 } });
   await app.ready();
 }, 60000);
