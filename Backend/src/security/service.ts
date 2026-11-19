@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { AppError } from '../errors/app-error.js';
 import { AccessTokens, hashPassword, randomToken, tokenHash, verifyPassword } from './crypto.js';
 import { knownPermissions } from './policy.js';
+import { deriveRoleCode, isProtectedRoleCode } from './role-code.js';
 import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type User, userColumns } from './repository.js';
 
 export interface ResetMailer { sendReset(email: string, token: string): Promise<void> }
@@ -266,20 +267,28 @@ export class SecurityService {
       return Promise.all(roles.map(async r=>({...r,permissions:r.code==='superadmin'?[...knownPermissions]:await tx.rolePermissions(r.id)})));
     });
   }
-  saveRole(identity:Identity,input:{code:string;name:string;description?:string|null;juntaId:number},roleId?:number){
+  saveRole(identity:Identity,input:{code?:string;name:string;description?:string|null;juntaId:number},roleId?:number){
     return this.withActor(identity,async(tx,actor)=>{
       await authorizeRoleManagement(tx,actor,input.juntaId,roleId===undefined?'roles.crear':'roles.editar',roleId);
-      if(input.code==='superadmin') throw new AppError('FORBIDDEN','Rol protegido');
+      let code=input.code;
       if(roleId!==undefined){
         const current=(await tx.rows<{code:string;juntaId:number}>('SELECT codigo AS code,junta_id AS "juntaId" FROM public.roles WHERE rol_id=$1 FOR UPDATE',[roleId]))[0];
         if(!current) throw new AppError('NOT_FOUND','Rol no encontrado');
-        if(current.code!==input.code || current.juntaId!==input.juntaId) throw new AppError('BAD_REQUEST','El código y la junta del rol son inmutables');
+        if((code!==undefined && current.code!==code) || current.juntaId!==input.juntaId) throw new AppError('BAD_REQUEST','El código y la junta del rol son inmutables');
+        code=current.code;
+      } else if(code!==undefined){
+        if(isProtectedRoleCode(code)) throw new AppError('FORBIDDEN','Rol protegido');
+      } else {
+        // Serializa las altas de la junta para que dos nombres iguales no reciban el mismo código.
+        await tx.rows('SELECT pg_advisory_xact_lock(hashtext($1),$2)',['roles_codigo',input.juntaId]);
+        const taken=await tx.rows<{code:string}>('SELECT codigo AS code FROM public.roles WHERE junta_id=$1',[input.juntaId]);
+        code=deriveRoleCode(input.name,input.juntaId,new Set(taken.map(r=>r.code)));
       }
       const rows=roleId===undefined
-        ?await tx.rows<{id:number}>('INSERT INTO public.roles(junta_id,codigo,nombre,descripcion) VALUES($1,$2,$3,$4) RETURNING rol_id AS id',[input.juntaId,input.code,input.name,input.description??null])
+        ?await tx.rows<{id:number}>('INSERT INTO public.roles(junta_id,codigo,nombre,descripcion) VALUES($1,$2,$3,$4) RETURNING rol_id AS id',[input.juntaId,code,input.name,input.description??null])
         :await tx.rows<{id:number}>('UPDATE public.roles SET nombre=$2,descripcion=$3 WHERE rol_id=$1 RETURNING rol_id AS id',[roleId,input.name,input.description??null]);
       await tx.audit(actor.id,input.juntaId,roleId===undefined?'CREAR_ROL':'EDITAR_ROL','roles',rows[0]!.id);
-      return rows[0]!;
+      return {id:rows[0]!.id,code};
     });
   }
   setRoleState(identity: Identity, roleId: number, active: boolean) {
