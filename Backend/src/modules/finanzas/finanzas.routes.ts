@@ -133,7 +133,8 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
               )[0];
               if (!target) throw new AppError('NOT_FOUND', 'La junta no existe');
             } else if (!options.rootOnly) {
-              if (!actor.active) throw new AppError('FORBIDDEN', 'Usuario inactivo');
+              // Sin junta en la ruta, el permiso se evalúa en la junta de la cuenta (como /permisos): estar activo no basta (V4, V23).
+              await tx.authorize(actor, actor.juntaId, options.permission);
             }
 
             const repo = new PostgresFinanzasRepository(tx.connection);

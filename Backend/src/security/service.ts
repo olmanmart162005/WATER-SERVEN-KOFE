@@ -48,7 +48,7 @@ export class SecurityService {
       if (user.mustChangePassword && !allowPasswordChange) throw new AppError('FORBIDDEN', 'Debe cambiar su contraseña antes de continuar');
       await tx.rows('UPDATE public.auth_sesiones SET ultimo_uso=$2 WHERE sesion_id=$1', [identity.sessionId, now]);
       return work(tx, user);
-    });
+    }, { detalleDuplicado: true });
   }
   async authorize(identity: Identity, juntaId: number, permission: string) {
     return this.withActor(identity, async (tx, user) => {

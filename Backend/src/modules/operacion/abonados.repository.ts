@@ -1,8 +1,12 @@
 import type { SqlConnection } from '../../security/repository.js';
 import type { Abonado, AbonadoConexion, AbonadoQuery, CreateAbonado, UpdateAbonado } from './abonados.schema.js';
 import { setClause } from './operacion.sql.js';
+import { maskDni } from '../../security/dni.js';
 
-const columns = `a.abonado_id AS "abonadoId",a.junta_id AS "juntaId",a.tipo_tarifa_id AS "tipoTarifaId",left(a.dni,4)||'-••••-•••••' AS dni,a.telefono,a.correo,a.estado,
+/** El DNI sale de SQL completo y se enmascara aquí con la máscara única; sin DNI sigue siendo null. */
+const masked = <T extends { dni: string | null }>(row: T): T => ({ ...row, dni: row.dni === null ? null : maskDni(row.dni) });
+
+const columns = `a.abonado_id AS "abonadoId",a.junta_id AS "juntaId",a.tipo_tarifa_id AS "tipoTarifaId",a.dni,a.telefono,a.correo,a.estado,
   a.fecha_registro::text AS "fechaRegistro",a.primer_nombre AS "primerNombre",a.segundo_nombre AS "segundoNombre",
   a.primer_apellido AS "primerApellido",a.segundo_apellido AS "segundoApellido",a.fecha_nacimiento::text AS "fechaNacimiento",
   concat_ws(' ',a.primer_nombre,a.segundo_nombre,a.primer_apellido,a.segundo_apellido) AS "nombreCompleto",
@@ -24,10 +28,11 @@ export class PostgresAbonadosRepository {
       FROM public.abonados a ${filters}
       ORDER BY a.fecha_registro DESC,a.abonado_id DESC LIMIT $4 OFFSET $5`, [...values,q.limit,q.offset])).rows;
     const total = (await this.connection.query<{ total: number }>(`SELECT count(*)::int AS total FROM public.abonados a ${filters}`, values)).rows[0]!.total;
-    return { items, total };
+    return { items: items.map(masked), total };
   }
   async find(juntaId: number, id: number, lock = false) {
-    return (await this.connection.query<Abonado>(`SELECT ${columns} FROM public.abonados a WHERE a.junta_id=$1 AND a.abonado_id=$2 ${lock ? 'FOR UPDATE OF a' : ''}`, [juntaId, id])).rows[0] ?? null;
+    const row = (await this.connection.query<Abonado>(`SELECT ${columns} FROM public.abonados a WHERE a.junta_id=$1 AND a.abonado_id=$2 ${lock ? 'FOR UPDATE OF a' : ''}`, [juntaId, id])).rows[0];
+    return row ? masked(row) : null;
   }
   async conexionesDe(juntaId: number, abonadoId: number) {
     return (await this.connection.query<AbonadoConexion>(`SELECT conexion_id AS "conexionId",codigo,direccion,estado FROM public.conexiones

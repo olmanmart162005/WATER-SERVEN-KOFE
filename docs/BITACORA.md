@@ -1,5 +1,20 @@
 # Bitácora
 
+### 2026-11-18 · Backend · Incidencias QA B6, B5, B2 y B7 (DEF-004/M-13, M-10, M-09, COB-CAJ-03)
+- Qué cambió:
+  - **B6:** `modules/finanzas/finanzas.routes.ts` autoriza las rutas sin `juntaId` con `tx.authorize` en la junta de la cuenta; `GET /finanzas/categorias` respondía 200 a un rol sin `finanzas.ver` (SPEC §B B57). Nueva `test/rbac-roles-acceso.test.ts` (cobrador frente a las 12 lecturas de finanzas contrastadas con el OpenAPI, `/auth/me` exacto, otra junta, y 401/200 al otorgar el permiso). `/auth/me` ya entregaba los permisos efectivos.
+  - **B5:** `maskDni` única en `security/dni.ts` (reexportada en `cobros.schema.ts`) para usuarios, abonados, morosos y caja; caja compara el DNI exacto (B58). A5 de `cobros-nuevos.test.ts` reescrita.
+  - **B2:** `errors/duplicados.ts` (restricción → campo y mensaje); `SecurityRepository.transaction` detalla `details:{campo}` solo con `withActor`; las rutas públicas responden igual que antes; se corrige el mensaje del recibo repetido (B59). Nueva `test/duplicados.test.ts`.
+  - **B7:** diagnóstico sin métricas reales. Comprobado: pool `pg` 8.23.1 sin `idleTimeoutMillis` (cierra a los 10 s) y ~13 consultas por cobro. Sin cambios de código; procedimiento de medición y pasos pendientes en el análisis.
+- Análisis y plan: `docs/analisis/backend/2026-11-18T22-25-44-incidencias-qa-b2-b5-b6-b7.md`. SPEC: T40, `I.errors`, B57–B59. Solicitudes: `frontend/2026-11-18T23-05-51-qa-backend-409-campo-y-busqueda-caja.md` y `dba/2026-11-18T23-05-51-restricciones-unicas-y-tiempos-de-pago.md` (índice regenerado).
+- Por qué / quién lo pidió: el responsable (rama `fix/qa-backend-correcciones`), con decisiones del 2026-11-18: B2 en todas las operaciones autenticadas con `details:{campo}`, y B5 con DNI exacto sin tocar el texto de V58.
+- Verificación: B6 rojo con el código anterior (1 de 18) y verde con la corrección; typecheck sin errores; suite completa `--maxWorkers=2`: 503 aprobadas y 8 omitidas (requieren `TEST_DATABASE_URL`). Implementado localmente; sin commit, CI ni QA.
+- Bloqueos:
+  - Permisos del cobrador (provisionales `cobros.ver` y `cobros.editar`) y listado de los 28 403 (QA).
+  - ~~Nombres de restricciones en qa y production, y tiempos de `fn_registrar_pago` (DBA).~~ Atendida el mismo día: los nombres coinciden (falta confirmar `categorias_financieras_nombre_tipo_key`); sin `pg_stat_statements`; la función no parece lenta y la sospecha es el arranque en frío de Neon. Quedan pendientes por decisión del responsable: corregir IV004 en `sp_invitacion_aceptar`, instalar `pg_stat_statements` en QA, ajustar la suspensión de Neon y los mensajes propios de cargos y suspensión.
+  - Plan y logs de Render, y suspensión y región de Neon (B7).
+  - Texto de ayuda de Caja y uso de `details.campo` (Frontend).
+
 ### 2026-11-18 · Frontend · Conexiones rediseñada con el patrón sin tarjetas y siguiente paso planteado (M-03 y M-05)
 - Qué cambió: `pages/conexiones.tsx` sigue el patrón de los demás módulos: encabezado con «Nueva conexión», banda de filtros (búsqueda, pestañas Todas / En mora / A suspender con `cobros.ver`, «Más filtros» con Estado y Sector), franja resumen de mora con enlace al historial de suspensiones, filas clicables hacia la ficha, Suspender/Reconectar desde la vista de mora y estados vacíos con acción. Sin tarjetas. Lee `?mora=`.
 - Por qué / quién lo pidió: el responsable (continuar Abonados y conexiones, parte 2). Solo Frontend; Backend sin cambios, sin dependencias nuevas.
