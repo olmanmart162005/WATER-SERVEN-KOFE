@@ -11,5 +11,7 @@ export const tarifaConexionResponse = z.strictObject({ items: z.array(tarifaCone
   terceraEdad: integer, conCisterna: integer, proyeccionMensual: money, porTarifa: z.array(z.strictObject({ tarifa: z.string(), conexiones: integer, montoMensual: money.nullable(), montoTotal: money })) }) });
 export type TarifaConexionQuery = z.infer<typeof tarifaConexionQuery>;
 export const tarifaConexionDetail = tarifaConexionRow.extend({ tipoTarifaNombre: z.string().nullable(), requiereTerceraEdad: z.boolean().nullable(), requiereCisterna: z.boolean().nullable(),
-  vigenteDesde: isoDate.nullable(), vigenteHasta: isoDate.nullable(), origen: z.enum(['excepcion','abonado']), edadTerceraEdadJunta: integer });
+  vigenteDesde: isoDate.nullable(), vigenteHasta: isoDate.nullable(), origen: z.enum(['excepcion','abonado']), edadTerceraEdadJunta: integer,
+  tarifaSinExcepcion: z.strictObject({ tipoTarifaId: idSchema, tarifa: z.string(), tipoTarifaNombre: z.string(), montoVigente: money.nullable() }).nullable()
+    .describe('Tarifa que aplicaría al quitar la excepción (perfil tercera edad/cisterna); null si ningún tipo activo corresponde') });
 export const excepcionTarifaInput = z.strictObject({ tipoTarifaId: idSchema.nullable() });

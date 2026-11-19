@@ -19,9 +19,12 @@ export class TarifaConexionRepository {
   }
   async detail(juntaId: number, conexionId: number) {
     return (await this.connection.query(`SELECT ${columns},t.nombre AS "tipoTarifaNombre",t.requiere_tercera_edad AS "requiereTerceraEdad",t.requiere_cisterna AS "requiereCisterna",
-      tf.vigente_desde::text AS "vigenteDesde",tf.vigente_hasta::text AS "vigenteHasta",CASE WHEN v.tiene_excepcion THEN 'excepcion' ELSE 'abonado' END AS origen,j.edad_tercera_edad AS "edadTerceraEdadJunta"
+      tf.vigente_desde::text AS "vigenteDesde",tf.vigente_hasta::text AS "vigenteHasta",CASE WHEN v.tiene_excepcion THEN 'excepcion' ELSE 'abonado' END AS origen,j.edad_tercera_edad AS "edadTerceraEdadJunta",
+      se.tipo_tarifa_id AS "sinExcepcionTipoId",se.codigo AS "sinExcepcionTarifa",se.nombre AS "sinExcepcionNombre",sf.monto_mensual::text AS "sinExcepcionMonto"
       ${from} JOIN public.juntas j ON j.junta_id=v.junta_id LEFT JOIN public.tipos_tarifa t ON t.tipo_tarifa_id=v.tipo_tarifa_id
       LEFT JOIN public.tarifas tf ON tf.tipo_tarifa_id=t.tipo_tarifa_id AND public.fn_hoy()>=tf.vigente_desde AND (tf.vigente_hasta IS NULL OR public.fn_hoy()<=tf.vigente_hasta)
+      LEFT JOIN public.tipos_tarifa se ON se.tipo_tarifa_id=public.fn_tipo_tarifa_para(v.junta_id,v.es_tercera_edad,v.tiene_cisterna)
+      LEFT JOIN public.tarifas sf ON sf.tipo_tarifa_id=se.tipo_tarifa_id AND public.fn_hoy()>=sf.vigente_desde AND (sf.vigente_hasta IS NULL OR public.fn_hoy()<=sf.vigente_hasta)
       WHERE v.junta_id=$1 AND v.conexion_id=$2`,[juntaId,conexionId])).rows[0] ?? null;
   }
   async list(juntaId: number, q: TarifaConexionQuery) {

@@ -1,5 +1,11 @@
 # Bitácora
 
+### 2026-11-18 · Backend · Detalle de tarifa por conexión anticipa la tarifa «sin excepción» (TAR-03)
+- Qué cambió: `GET /juntas/:juntaId/conexiones-tarifa/:registroId` y la respuesta de `PATCH .../excepcion-tarifa` agregan `tarifaSinExcepcion {tipoTarifaId, tarifa, tipoTarifaNombre, montoVigente|null} | null`: es la tarifa que corresponde al perfil (tercera edad y cisterna, `fn_tipo_tarifa_para`) con su monto vigente hoy. Es `null` si ningún tipo activo corresponde al perfil. Archivos: `Backend/src/modules/operacion/tarifa-conexion.repository.ts`, `.service.ts` y `.schema.ts`. Sin cambios de BD; el campo se agrega sin quitar ninguno.
+- Por qué / quién lo pidió: en TAR-03, QA esperaba General L 110.00 al quitar la excepción, pero la conexión del escenario tiene cisterna y Backend devuelve Cisterna L 200.00, que es lo que dice la regla vigente (`Frontend/docs/qa/tarifas.md`). Con el campo nuevo, Frontend puede mostrar el resultado antes de confirmar. A pedido del responsable.
+- Verificación: `Backend/test/tarifa-sin-excepcion.test.ts` (4 pruebas: caso TAR-03 con anticipo igual al resultado real, perfil general y tercera edad, sin tarifa vigente, sin tipo activo); fallaron antes del cambio (campo ausente) y pasan después. El contrato de Frontend (`contratos-frontend.test.ts`) sigue en verde. Suite Backend completa con `maxWorkers=2`; `npm run typecheck` limpio.
+- Bloqueos: falta que QA y negocio decidan si se corrige el esperado de TAR-03 o se cambia la regla; la recomendación es corregir el esperado. Solicitudes a QA y Frontend vía coordinación. CI y QA pendientes.
+
 ### 2026-11-18 · Frontend · Conexiones rediseñada con el patrón sin tarjetas y siguiente paso planteado (M-03 y M-05)
 - Qué cambió: `pages/conexiones.tsx` sigue el patrón de los demás módulos: encabezado con «Nueva conexión», banda de filtros (búsqueda, pestañas Todas / En mora / A suspender con `cobros.ver`, «Más filtros» con Estado y Sector), franja resumen de mora con enlace al historial de suspensiones, filas clicables hacia la ficha, Suspender/Reconectar desde la vista de mora y estados vacíos con acción. Sin tarjetas. Lee `?mora=`.
 - Por qué / quién lo pidió: el responsable (continuar Abonados y conexiones, parte 2). Solo Frontend; Backend sin cambios, sin dependencias nuevas.
