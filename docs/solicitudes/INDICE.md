@@ -1,6 +1,6 @@
 # Índice de solicitudes de traspaso
 
-Actualizado: 2026-11-18. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+Actualizado: 2026-11-19. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
 
 ## Para DBA
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -45,6 +45,7 @@ Actualizado: 2026-11-18. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `frontend/2026-11-16T01-28-43-contrato-invitaciones.md` | 2026-11-16 | alta | atendida | 2026-11-16T08:24:44-06:00. Panel existente integrado sobre cambios de Joshi; lista/resumen, creación, reenvío/revocación y permisos. Página pública con aceptación, DNI y contraseña; enlace desde correo local hasta login y negativos comprobados. 3/3 E2E y 13/13 Backend; A2 excluida. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes. |
 | `frontend/2026-11-16T01-45-50-contrato-foto-perfil.md` | 2026-11-16 | media | atendida | 2026-11-16T08:24:44-06:00. Mi perfil permite vista previa, guardar y quitar; menú y usuarios piden URL bajo demanda y renuevan. Validación y reintento con almacenamiento en memoria; error opcional no bloquea perfil. 9/9 Backend; cuatro E2E en suite final. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes. |
 | `frontend/2026-11-18T23-05-51-qa-backend-409-campo-y-busqueda-caja.md` | 2026-11-18 | media | pendiente | — |
+| `frontend/2026-11-19T03-10-00-contratos-qa-roles-tarifas.md` | 2026-11-19 | media | pendiente | — |
 
 ## Para QA
 Sin solicitudes.
@@ -56,7 +57,7 @@ Sin solicitudes.
 - rechazada: 1
 - atendida: 23
 - en curso: 1
-- pendiente: 7
+- pendiente: 8
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |
