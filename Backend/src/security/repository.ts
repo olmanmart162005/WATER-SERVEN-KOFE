@@ -2,6 +2,8 @@ import { knownPermissions } from './policy.js';
 import { writeAudit, type AuditDetail } from '../audit/write-audit.js';
 import type { QueryResultRow } from 'pg';
 import { AppError } from '../errors/app-error.js';
+import { maskDni } from './dni.js';
+import { conflictoDuplicado } from '../errors/duplicados.js';
 
 export interface SqlConnection {
   query<T extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[]): Promise<{ rows: T[] }>;
@@ -29,7 +31,7 @@ export const userColumns = `u.dni,u.usuario_id AS id,u.usuario AS username,u.cor
   u.debe_cambiar_password AS "mustChangePassword",u.auth_version AS "authVersion"`;
 export function publicUser(user: User) {
   const { passwordHash: _hash, authVersion: _version, juntaActive: _juntaActive, ...safe } = user;
-  return { ...safe,dni: `${user.dni.slice(0,4)}-••••-•••••` };
+  return { ...safe,dni: maskDni(user.dni) };
 }
 
 export class SecurityTx {
@@ -122,7 +124,8 @@ export class SecurityTx {
 
 export class SecurityRepository {
   constructor(readonly pool: SqlPool) {}
-  async transaction<T>(work: (tx: SecurityTx) => Promise<T>): Promise<T> {
+  /** `detalleDuplicado` solo lo activa withActor (operaciones autenticadas); las rutas públicas quedan genéricas (B2). */
+  async transaction<T>(work: (tx: SecurityTx) => Promise<T>, opciones: { detalleDuplicado?: boolean } = {}): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -132,9 +135,7 @@ export class SecurityRepository {
     } catch (error) {
       await client.query('ROLLBACK');
       const code = (error as { code?: string }).code;
-      if (code === '23505' && (error as {constraint?:string}).constraint === 'ux_usuarios_dni') throw new AppError('CONFLICT','El DNI ya está registrado');
-      if (code === '23505' && (error as {constraint?:string}).constraint === 'ux_tipos_tarifa_combinacion') throw new AppError('CONFLICT','Ya existe un tipo activo para esta combinación de tercera edad y cisterna en la junta');
-      if (code === '23505') throw new AppError('CONFLICT', 'El usuario, correo, nombre o código ya existe');
+      if (code === '23505') throw conflictoDuplicado((error as { constraint?: string }).constraint, opciones.detalleDuplicado === true);
       if (code === '23503') throw new AppError('CONFLICT', 'La relación solicitada no está disponible');
       if (code === '23P01') throw new AppError('CONFLICT', 'La vigencia se superpone con otra tarifa');
       if (code === '23514' || code === '22003' || code === '22007' || code === '22008') throw new AppError('BAD_REQUEST', 'Los valores no cumplen las restricciones del registro');
