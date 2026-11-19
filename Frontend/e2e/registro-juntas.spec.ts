@@ -37,13 +37,13 @@ async function signIn(page:Page,user='demo.root'){
 }
 async function access(request:APIRequestContext,user='demo.root'){const result=await request.post(`${apiBase}/auth/login`,{data:{login:user,password:await demoPassword()}});expect(result.status()).toBe(200);return(await result.json()).accessToken as string}
 async function submit(page:Page){
-  await page.goto('/registro');await page.getByLabel('Nombre de la junta *',{exact:true}).fill('Junta Registro 1');await page.getByLabel('Primer nombre *',{exact:true}).fill('Ana');await page.getByLabel('Primer apellido *',{exact:true}).fill('Prueba');await page.getByLabel('Correo del solicitante *',{exact:true}).fill('registro1@example.test')
+  await page.goto('/registro');await page.getByLabel('Nombre de la junta *',{exact:true}).fill('Junta Registro 1');await page.getByLabel('Primer nombre *',{exact:true}).fill('Ana');await page.getByLabel('Primer apellido *',{exact:true}).fill('Prueba');await page.getByLabel('Tu correo *',{exact:true}).fill('registro1@example.test')
 }
 test('solicitud pública conserva datos ante error y aprobación exige DNI, crea cuenta y cambio inicial',async({page,request})=>{
   await submit(page);await expect(page.getByLabel(/DNI/)).toHaveCount(0)
   await page.route('**/registro-juntas',route=>route.fulfill({status:413,contentType:'application/json',body:JSON.stringify({error:{code:'PAYLOAD_TOO_LARGE',message:'Solicitud demasiado grande'}})}))
   await page.getByRole('button',{name:'Enviar solicitud',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Solicitud demasiado grande');await expect(page.getByLabel('Primer nombre *',{exact:true})).toHaveValue('Ana')
-  await page.unroute('**/registro-juntas');await page.getByRole('button',{name:'Enviar solicitud',exact:true}).click();await expect(page.getByRole('status')).toContainText('Si la solicitud puede registrarse')
+  await page.unroute('**/registro-juntas');await page.getByRole('button',{name:'Enviar solicitud',exact:true}).click();await expect(page).toHaveURL(/\/registro\/enviada$/);await expect(page.getByRole('heading',{name:'¡Gracias! Recibimos tu solicitud',exact:true})).toBeVisible();await expect(page.getByText('registro1@example.test',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Ir al inicio',exact:true})).toHaveAttribute('href','/')
   await signIn(page);await page.getByRole('link',{name:'Solicitudes de registro',exact:true}).click();await page.getByRole('button',{name:'Ver solicitud #1',exact:true}).click();await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click()
   const confirm=page.getByRole('button',{name:'Confirmar aprobación',exact:true});await expect(confirm).toBeDisabled();await page.getByLabel('DNI del administrador',{exact:true}).fill('123');await expect(confirm).toBeDisabled();await page.getByLabel('DNI del administrador',{exact:true}).fill('0801199900998');await confirm.click()
   await expect(page.getByRole('status').filter({hasText:'Junta aprobada'})).toBeVisible();expect(delivered).toHaveLength(1)
@@ -69,7 +69,7 @@ test('si el servidor no publica el módulo, se muestra no disponible y enlace a 
   await page.goto('/registro');await expect(page.getByRole('status')).toHaveText('El registro de nuevas juntas no está disponible por ahora');await expect(page.getByRole('link',{name:'Iniciar sesión',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Enviar solicitud',exact:true})).toHaveCount(0)
 })
 test('registro público con teclado y ocho vistas',async({page},testInfo)=>{
-  await page.emulateMedia({reducedMotion:'reduce'});await submit(page);await page.getByLabel('Nombre de la junta *',{exact:true}).focus();await page.keyboard.press('Tab');await expect(page.getByLabel('Dirección',{exact:true})).toBeFocused()
+  await page.emulateMedia({reducedMotion:'reduce'});await submit(page);await page.getByLabel('Nombre de la junta *',{exact:true}).focus();await page.keyboard.press('Tab');await expect(page.getByLabel('Dirección de la junta (opcional)',{exact:true})).toBeFocused()
   for(const theme of ['light','dark'])for(const width of [375,768,1024,1440]){await page.setViewportSize({width,height:900});await page.evaluate(t=>document.documentElement.classList.toggle('dark',t==='dark'),theme);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath(`registro-${theme}-${width}.png`),animations:'disabled'})}
 })
 // Segunda mitad de la prueba anterior, separada para que cada recorrido quepa en el tiempo del CI (Argon2 + 8 vistas).
