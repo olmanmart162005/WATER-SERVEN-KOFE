@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import {
   ArrowLeftRightIcon, BanknoteIcon, CircleCheckIcon, CircleDashedIcon, CircleIcon, FileTextIcon, LandmarkIcon, ReceiptTextIcon,
@@ -269,7 +270,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   <div className="grid gap-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
                     <Field>
                       <FieldLabel htmlFor="fecha-pago">Fecha del pago</FieldLabel>
-                      <Input id="fecha-pago" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+                      <CampoFecha id="fecha-pago" required max={hoy} value={fecha} onChange={setFecha} />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="descripcion-pago">Nota interna (opcional)</FieldLabel>

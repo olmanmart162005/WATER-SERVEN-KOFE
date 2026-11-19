@@ -1,3 +1,6 @@
+import { CampoFecha } from "@/components/campo-fecha"
+import { hoyLocal } from "@/lib/operaciones-api"
+import { EstadoCuentaAbonado } from "@/components/abonados/estado-cuenta"
 import * as React from "react"
 import { toast } from "sonner"
 import { LockIcon } from "lucide-react"
@@ -72,6 +75,8 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
     dni: "", telefono: item?.telefono ?? "", correo: item?.correo ?? "",
     fechaNacimiento: item?.fechaNacimiento ?? "", tipoTarifaId: item?.tipoTarifaId ?? 0,
   }))
+  // La fecha de nacimiento es opcional: una fecha escrita a medias o fuera de rango no debe guardarse como «sin fecha».
+  const [fechaConError, setFechaConError] = React.useState(false)
   const set = <K extends keyof AbonadoForm>(campo: K, value: AbonadoForm[K]) => setForm(f => ({ ...f, [campo]: value }))
   const input = {
     ...form, segundoNombre: form.segundoNombre.trim() || null, segundoApellido: form.segundoApellido.trim() || null,
@@ -94,7 +99,7 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
       descripcion="Datos personales del abonado."
       etiquetaGuardar={item ? "Guardar cambios" : "Guardar abonado"}
 
-      valido={validacion.success}
+      valido={validacion.success && !fechaConError}
       onSubmit={() => onGuardar((item?abonadoUpdateSchema:abonadoInputSchema).parse(input))}
     >
       {campos.map(([campo, etiqueta, max]) => (
@@ -135,11 +140,13 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
       {item&&<FieldDescription>DNI actual: {item.dni}. Deja DNI vacío para conservarlo o escribe 13 dígitos para corregirlo.</FieldDescription>}
       <Field>
         <FieldLabel htmlFor="ab-nacimiento">Fecha de nacimiento</FieldLabel>
-        <Input
+        <CampoFecha
           id="ab-nacimiento"
-          type="date"
           value={form.fechaNacimiento}
-          onChange={e => set("fechaNacimiento", e.target.value)}
+          min="1900-01-01"
+          max={hoyLocal()}
+          onChange={fecha => set("fechaNacimiento", fecha)}
+          onErrorChange={setFechaConError}
         />
       </Field>
       <Field>
@@ -170,11 +177,11 @@ export function AbonadoDetalleDrawer({ open, onOpenChange, abonadoId }: DrawerBa
   return (
     <Drawer open={open} onOpenChange={onOpenChange} direction="right">
       <DrawerContent
-        className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md"
+        className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-xl"
       >
         <DrawerHeader>
           <DrawerTitle>Ficha del abonado</DrawerTitle>
-          <DrawerDescription>Información registrada del abonado.</DrawerDescription>
+          <DrawerDescription>Información registrada del abonado y estado de cuenta de sus conexiones.</DrawerDescription>
         </DrawerHeader>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
           <EstadoModulo origen={detalle.origen} error={detalle.error} nombre="el abonado" onReintentar={detalle.reload}>
@@ -202,6 +209,8 @@ export function AbonadoDetalleDrawer({ open, onOpenChange, abonadoId }: DrawerBa
                   </li>
                 ))}</ul>
               )}
+              {abonado.conexiones.length > 0 && auth.can("cobros.ver") && <Separator />}
+              <EstadoCuentaAbonado conexiones={abonado.conexiones} />
             </>}
           </EstadoModulo>
         </div>

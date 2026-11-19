@@ -94,7 +94,7 @@ test("V24/V29 alta con nombres separados y error que conserva el formulario", as
   await expect(dialog.getByLabel("Primer nombre", { exact: false })).toHaveValue("Ana")
   await expect(dialog.getByLabel('DNI *',{exact:true})).toHaveValue('0801195012345')
   await expect(dialog.getByLabel('Correo *',{exact:true})).toHaveValue('ana.sintetica@example.test')
-  await expect(dialog.getByLabel("Fecha de nacimiento", { exact: true })).toHaveValue("1950-01-01")
+  await expect(dialog.getByLabel("Fecha de nacimiento", { exact: true })).toHaveValue("01/01/1950")
   await page.unroute("**/juntas/1/abonados")
   await dialog.getByRole("button", { name: "Guardar abonado", exact: true }).click()
   await expect(dialog).toBeHidden()
@@ -102,6 +102,68 @@ test("V24/V29 alta con nombres separados y error que conserva el formulario", as
   expect((await db.query("SELECT primer_nombre,segundo_nombre,primer_apellido,segundo_apellido FROM abonados")).rows).toEqual([{ primer_nombre: "Ana", segundo_nombre: "Maria", primer_apellido: "Lopez", segundo_apellido: "Perez" }])
   await page.reload()
   await expect(page.getByRole("row").filter({ hasText: "Ana Maria Lopez Perez" })).toBeVisible()
+})
+
+test("M-03 fecha de nacimiento: selector visual, límites 1900 a hoy y aviso inmediato", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Primer nombre *", { exact: true }).fill("Fecha")
+  await dialog.getByLabel("Primer apellido *", { exact: true }).fill("Limites")
+  await dialog.getByLabel("DNI *", { exact: true }).fill("0801199012345")
+  await dialog.getByLabel("Correo *", { exact: true }).fill("fecha.limites@example.test")
+  await dialog.getByRole("combobox", { name: /Tipo de tarifa/ }).click()
+  await page.getByRole("option").first().click()
+  const nacimiento = dialog.getByLabel("Fecha de nacimiento", { exact: true })
+  const guardar = dialog.getByRole("button", { name: "Guardar abonado", exact: true })
+  await expect(guardar).toBeEnabled()
+  // Futura: el aviso aparece al escribir, sin guardar, y no se puede guardar.
+  await nacimiento.fill("01/01/2099")
+  await expect(dialog.getByRole("alert").filter({ hasText: "no puede ser futura" })).toBeVisible()
+  await expect(nacimiento).toHaveAttribute("aria-invalid", "true")
+  await expect(guardar).toBeDisabled()
+  // Anterior a 1900.
+  await nacimiento.fill("31/12/1899")
+  await expect(dialog.getByRole("alert").filter({ hasText: "anterior al 1 de enero de 1900" })).toBeVisible()
+  await expect(guardar).toBeDisabled()
+  // Texto que no es una fecha: se avisa al salir del campo.
+  await nacimiento.fill("32/13/1990")
+  await nacimiento.blur()
+  await expect(dialog.getByRole("alert").filter({ hasText: "día/mes/año" })).toBeVisible()
+  await expect(guardar).toBeDisabled()
+  // Válida escrita: sin aviso y se puede guardar.
+  await nacimiento.fill("15/06/1950")
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  await expect(guardar).toBeEnabled()
+  // Selector visual: los días futuros no se pueden elegir y elegir uno válido llena el campo.
+  await dialog.getByRole("button", { name: "Abrir calendario", exact: true }).click()
+  const calendario = page.getByRole("grid")
+  await expect(calendario).toBeVisible()
+  const hoy = new Date()
+  // Mes y año se eligen dentro del mismo recuadro (sin listas nativas, que se cerraban al abrirse dentro del drawer).
+  const botonAnio = page.getByRole("button", { name: "Elegir año", exact: true })
+  const botonMes = page.getByRole("button", { name: "Elegir mes", exact: true })
+  await botonAnio.click()
+  const anios = page.getByRole("group", { name: "Años", exact: true })
+  await expect(anios).toBeVisible()
+  await page.getByRole("button", { name: "Años anteriores", exact: true }).click()
+  await expect(anios.getByRole("button", { name: "1938", exact: true })).toBeVisible()
+  await anios.getByRole("button", { name: "1940", exact: true }).click()
+  const meses = page.getByRole("group", { name: "Meses", exact: true })
+  await expect(meses).toBeVisible()
+  await meses.getByRole("button", { name: "mar", exact: true }).click()
+  await expect(calendario).toBeVisible()
+  await expect(botonAnio).toContainText("1940")
+  await expect(botonMes).toContainText("marzo")
+  await page.getByRole("button", { name: "Mes siguiente", exact: true }).click()
+  await expect(botonMes).toContainText("abril")
+  await page.getByRole("button", { name: "Mes anterior", exact: true }).click()
+  await page.getByRole("button", { name: "Mes anterior", exact: true }).click()
+  await expect(botonMes).toContainText("febrero")
+  await expect(calendario.getByRole("button", { name: new RegExp(`${hoy.getFullYear() + 1}`) })).toHaveCount(0)
+  await calendario.getByRole("gridcell").filter({ hasText: /^10$/ }).first().getByRole("button").click()
+  await expect(nacimiento).toHaveValue("10/02/1940")
+  await expect(guardar).toBeEnabled()
 })
 
 test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ page, request }) => {
@@ -241,6 +303,32 @@ test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", 
   await expect(page.getByText("Sin reclamos", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Nuevo reclamo", exact: true })).toBeVisible()
   await expect(page.getByRole("tab", { name: "Talonarios", exact: true })).toHaveCount(0)
+})
+
+test("Ficha del abonado: estado de cuenta de sus conexiones dentro del drawer", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Estado", primerApellido: "Cuenta", tipoTarifaId: tipoId })
+  for (const codigo of ["EC-01", "EC-02"]) {
+    const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo, direccion: "Dirección real", requisitosCompletos: true })
+    await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
+  }
+  const hoy = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Tegucigalpa" }).format(new Date())
+  await crear(request, "/mensualidades/generar", { periodo: `${hoy.slice(0, 7)}-01` }, 200)
+  await entrar(page)
+  await page.goto(`/abonados?junta=1&ver=${abonado.abonadoId}`)
+  const drawer = page.getByRole("dialog")
+  const cuenta = drawer.getByRole("region", { name: "Estado de cuenta", exact: true })
+  // Resumen y cargos de la primera conexión.
+  await expect(cuenta.getByRole("region", { name: "Resumen de la cuenta de EC-01" })).toContainText("150.00")
+  await expect(cuenta.getByRole("region", { name: "Resumen de la cuenta de EC-01" })).toContainText("1 mensualidad adeudada")
+  await expect(cuenta.getByRole("row").filter({ hasText: "Pendiente" })).toContainText("150.00")
+  await expect(cuenta.getByRole("link", { name: /Ver la ficha completa de EC-01/ })).toHaveAttribute("href", /\/abonados\/conexiones\/EC-01\?junta=1/)
+  // Con varias conexiones, el selector cambia la cuenta que se consulta (otra petición de cargos).
+  const otra = page.waitForResponse(r => /\/cargos\?/.test(r.url()) && new URL(r.url()).searchParams.get("conexionId") !== null && r.url().includes("conexionId") && r.status() === 200)
+  await cuenta.getByRole("combobox", { name: "Conexión", exact: true }).click()
+  await page.getByRole("option", { name: /EC-02/ }).click()
+  await otra
+  await expect(cuenta.getByRole("region", { name: "Resumen de la cuenta de EC-02" })).toContainText("150.00")
+  await expect(page.locator('[data-slot="card"]')).toHaveCount(0)
 })
 
 test("S2 historial real ordenado, paginado y con carga, error, reintento y vacío", async ({ page, request }) => {

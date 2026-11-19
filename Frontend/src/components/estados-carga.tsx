@@ -178,3 +178,25 @@ export function CargandoInvitaciones() {
     </div>
   )
 }
+
+/** Estado de cuenta de una conexión: tres cifras y una tabla corta (como `EstadoCuentaAbonado`). */
+export function EsqueletoEstadoCuenta() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex gap-6 border-b pb-4">
+        {veces(3).map((i) => <div key={i} className="flex flex-col gap-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-7 w-24" /></div>)}
+      </div>
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="flex gap-4 border-b px-4 py-3"><Skeleton className="h-3 w-1/3" /><Skeleton className="ml-auto h-3 w-12" /><Skeleton className="h-3 w-14" /></div>
+        <div className="divide-y">
+          {veces(5).map((fila) => (
+            <div key={fila} className="flex items-center gap-4 px-4 py-3.5">
+              <div className="flex flex-1 flex-col gap-2"><Skeleton className={`h-4 ${ancho(fila)}`} /><Skeleton className="h-3 w-1/2" /></div>
+              <Skeleton className="h-4 w-14" /><Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import {useMemo,useState} from "react"
 import {Link} from "react-router"
 import {addHours,endOfMonth,endOfWeek,format,startOfMonth,startOfWeek} from "date-fns"
@@ -37,8 +38,8 @@ function rangoVisible(fecha:Date,vista:VistaCalendario):Rango{
 }
 function CamposRango({value,onChange,prefix="filtro"}:{value:Rango;onChange:(value:Rango)=>void;prefix?:string}){
  return <>
-  <Field><FieldLabel htmlFor={`${prefix}-calendario-desde`}>Desde</FieldLabel><Input id={`${prefix}-calendario-desde`} type="date" required value={value.desde} onChange={event=>onChange({...value,desde:event.target.value})}/></Field>
-  <Field><FieldLabel htmlFor={`${prefix}-calendario-hasta`}>Hasta</FieldLabel><Input id={`${prefix}-calendario-hasta`} type="date" required value={value.hasta} onChange={event=>onChange({...value,hasta:event.target.value})}/></Field>
+  <Field><FieldLabel htmlFor={`${prefix}-calendario-desde`}>Desde</FieldLabel><CampoFecha id={`${prefix}-calendario-desde`} required value={value.desde} onChange={desde=>onChange({...value,desde})}/></Field>
+  <Field><FieldLabel htmlFor={`${prefix}-calendario-hasta`}>Hasta</FieldLabel><CampoFecha id={`${prefix}-calendario-hasta`} required min={value.desde||undefined} value={value.hasta} onChange={hasta=>onChange({...value,hasta})}/></Field>
  </>
 }
 function ConfigurarCiclo({initial,onSave,onClose}:{initial:Configuracion;onSave:(body:object)=>Promise<void>;onClose:()=>void}){
@@ -47,7 +48,7 @@ function ConfigurarCiclo({initial,onSave,onClose}:{initial:Configuracion;onSave:
  return <FormDrawer open onOpenChange={open=>{if(!open)onClose()}} titulo="Configurar distribución" descripcion="El ciclo se repite desde la fecha base y asigna sectores activos en orden de ID. Guardar no modifica turnos existentes." etiquetaGuardar="Guardar ciclo" valido={valido} onSubmit={()=>onSave({...form,cicloDias:Number(form.cicloDias)})}>
   <Field><FieldLabel htmlFor="ciclo-dias">Días del ciclo</FieldLabel><Input id="ciclo-dias" type="number" min={1} max={30} required value={form.cicloDias} onChange={e=>setForm({...form,cicloDias:e.target.value})}/><FieldDescription>Cada sector recibe un turno por ciclo.</FieldDescription></Field>
   <Field><FieldLabel htmlFor="ciclo-horas">Horas por turno</FieldLabel><Input id="ciclo-horas" inputMode="decimal" required value={form.horasTurno} onChange={e=>setForm({...form,horasTurno:e.target.value.replace(",",".")})}/></Field>
-  <Field><FieldLabel htmlFor="ciclo-fecha">Fecha base</FieldLabel><Input id="ciclo-fecha" type="date" required value={form.fechaBase} onChange={e=>setForm({...form,fechaBase:e.target.value})}/></Field>
+  <Field><FieldLabel htmlFor="ciclo-fecha">Fecha base</FieldLabel><CampoFecha id="ciclo-fecha" required value={form.fechaBase} onChange={fechaBase=>setForm({...form,fechaBase})}/></Field>
   <Field><FieldLabel htmlFor="ciclo-inicio">Hora inicial del día</FieldLabel><Input id="ciclo-inicio" type="time" step={1} required value={form.horaInicio} onChange={e=>setForm({...form,horaInicio:e.target.value})}/></Field>
  </FormDrawer>
 }
@@ -56,7 +57,7 @@ function EditarTurno({initial,prefill,sectores,onSave,onClose}:{initial:Turno|un
  const options=sectores.filter(s=>s.activo||s.sectorId===initial?.sectorId)
  return <FormDrawer open onOpenChange={open=>{if(!open)onClose()}} titulo={initial?"Editar turno":"Nuevo turno"} descripcion="Horario local del sector. Los turnos iniciados, completados o cancelados conservan su historial." etiquetaGuardar={initial?"Guardar turno":"Crear turno"} valido={Boolean(form.sectorId&&form.fecha&&form.horaInicio&&form.horaFin&&form.horaFin.padEnd(8,":00")>form.horaInicio.padEnd(8,":00"))} onSubmit={()=>onSave({...form,sectorId:Number(form.sectorId),observaciones:form.observaciones.trim()||null})}>
   <Field><FieldLabel htmlFor="turno-sector">Sector</FieldLabel><Select value={form.sectorId} onValueChange={value=>setForm({...form,sectorId:value})}><SelectTrigger id="turno-sector"><SelectValue placeholder="Selecciona un sector"/></SelectTrigger><SelectContent>{options.map(s=><SelectItem key={s.sectorId} value={String(s.sectorId)}>{s.nombre}{s.activo?"":" (inactivo)"}</SelectItem>)}</SelectContent></Select></Field>
-  <Field><FieldLabel htmlFor="turno-fecha">Fecha del turno</FieldLabel><Input id="turno-fecha" type="date" required value={form.fecha} onChange={e=>setForm({...form,fecha:e.target.value})}/></Field>
+  <Field><FieldLabel htmlFor="turno-fecha">Fecha del turno</FieldLabel><CampoFecha id="turno-fecha" required value={form.fecha} onChange={fecha=>setForm({...form,fecha})}/></Field>
   <Field><FieldLabel htmlFor="turno-inicio">Hora de inicio</FieldLabel><Input id="turno-inicio" type="time" step={1} required value={form.horaInicio} onChange={e=>setForm({...form,horaInicio:e.target.value})}/></Field>
   <Field><FieldLabel htmlFor="turno-fin">Hora de finalización</FieldLabel><Input id="turno-fin" type="time" step={1} required value={form.horaFin} onChange={e=>setForm({...form,horaFin:e.target.value})}/><FieldDescription>El turno debe terminar el mismo día, después de su inicio.</FieldDescription></Field>
   <Field><FieldLabel htmlFor="turno-observaciones">Observaciones</FieldLabel><Textarea id="turno-observaciones" maxLength={200} value={form.observaciones} onChange={e=>setForm({...form,observaciones:e.target.value})}/></Field>

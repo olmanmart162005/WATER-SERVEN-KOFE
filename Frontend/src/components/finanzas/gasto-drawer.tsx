@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
 
@@ -71,7 +72,7 @@ export function GastoDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
       </Field>
       <Field>
         <FieldLabel htmlFor="fecha-gasto">Fecha</FieldLabel>
-        <Input id="fecha-gasto" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        <CampoFecha id="fecha-gasto" required max={hoy} value={fecha} onChange={setFecha} />
       </Field>
       <Field>
         <FieldLabel htmlFor="descripcion-gasto">Descripción</FieldLabel>

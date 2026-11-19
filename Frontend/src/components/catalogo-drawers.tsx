@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { hoyLocal } from "@/lib/operaciones-api"
 import { CheckIcon } from "lucide-react"
@@ -323,12 +324,7 @@ export function TipoDrawer({
           </Field>
           <Field>
             <FieldLabel htmlFor="tipo-desde">Vigente desde *</FieldLabel>
-            <Input
-              id="tipo-desde"
-              type="date"
-              value={desde}
-              onChange={(e) => setDesde(e.target.value)}
-            />
+            <CampoFecha id="tipo-desde" required value={desde} onChange={setDesde} />
           </Field>
         </>
       )}
@@ -413,12 +409,7 @@ export function TarifaDrawer({
       </Field>
       <Field>
         <FieldLabel htmlFor="tarifa-desde">Vigente desde *</FieldLabel>
-        <Input
-          id="tarifa-desde"
-          type="date"
-          value={desde}
-          onChange={(e) => setDesde(e.target.value)}
-        />
+        <CampoFecha id="tarifa-desde" required value={desde} onChange={setDesde} />
         {!item && (
           <FieldDescription>
             La tarifa vigente actual se cerrará el día anterior a esta fecha.
@@ -428,13 +419,7 @@ export function TarifaDrawer({
       {item && (
         <Field>
           <FieldLabel htmlFor="tarifa-hasta">Vigente hasta</FieldLabel>
-          <Input
-            id="tarifa-hasta"
-            type="date"
-            value={hasta}
-            aria-invalid={!rangoValido}
-            onChange={(e) => setHasta(e.target.value)}
-          />
+          <CampoFecha id="tarifa-hasta" value={hasta} aria-invalid={!rangoValido} onChange={setHasta} />
           <FieldDescription>
             {rangoValido ? "Déjalo vacío si la tarifa no tiene fecha final." : "La fecha final no puede ser anterior al inicio."}
           </FieldDescription>

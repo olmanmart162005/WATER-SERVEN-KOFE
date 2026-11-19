@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { ChevronRightIcon, MessageSquareIcon, PencilIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
 import { Link } from "react-router"
@@ -10,7 +11,6 @@ import { GestionarReclamoDrawer, NuevoReclamoDrawer } from "@/components/reclamo
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -118,7 +118,7 @@ function PanelReclamos({ conexion }: { conexion?: { id: number; codigo: string }
           {(["desde", "hasta"] as const).map((clave) => (
             <div key={clave} className="flex flex-col gap-1.5">
               <Label htmlFor={`reclamos-${clave}`} className="text-xs text-muted-foreground">{clave === "desde" ? "Desde" : "Hasta"}</Label>
-              <Input id={`reclamos-${clave}`} type="date" value={filtros[clave]} onChange={(e) => { setFiltros((f) => ({ ...f, [clave]: e.target.value })); setPagina(0) }} />
+              <CampoFecha id={`reclamos-${clave}`} value={filtros[clave]} onChange={(fecha) => { setFiltros((f) => ({ ...f, [clave]: fecha })); setPagina(0) }} />
             </div>
           ))}
         </MasFiltros>

@@ -1,5 +1,36 @@
 # Bitácora
 
+### 2026-11-19 · Frontend · Fix: el selector de fecha ya no usa listas nativas para mes y año
+- Qué cambió: tras volver el popover `modal`, la lista nativa de mes y año se cerraba al abrirse y no dejaba elegir ni navegar. `CampoFecha` ya no usa esas listas: el encabezado del calendario tiene flechas y los botones «Elegir mes» y «Elegir año»; cada uno cambia el recuadro a una rejilla de meses (Ene–Dic) o de años (12 por página, con «Años anteriores/siguientes»), dentro del mismo popover y sin elementos fuera de él. Respeta los límites (1900 a hoy en la fecha de nacimiento): meses y años fuera de rango quedan deshabilitados. Archivo: `components/campo-fecha.tsx` (`SelectorDeDia`).
+- Causa: el navegador abre la lista nativa en un panel propio que, dentro de un drawer con popover modal, se cierra al instante. Se descartó por eso el enfoque anterior.
+- Por qué / quién lo pidió: el responsable. Solo Frontend; sin dependencias nuevas.
+- E2E (carril QA, §1.1): la prueba «M-03 fecha de nacimiento…» ahora elige año, mes y navega entre meses con los botones (llega a 10/02/1940); capturas de días, meses y años revisadas.
+- Verificación: `tsc -b` sin errores; M-03 verde; `calendario` y `reclamos`: 19 de 19 con Chrome. Sin commit.
+
+### 2026-11-19 · Frontend · Fix: el selector de fecha se cerraba al elegir mes o año
+- Qué cambió: dentro de un drawer, el calendario de `CampoFecha` se cerraba al elegir un mes o un año en sus listas (el drawer le quitaba el foco al popover sin modo modal). El popover ahora es `modal` (`components/campo-fecha.tsx`): conserva su foco, se cierra con Escape o al pulsar fuera y ya no se va al elegir mes o año.
+- Causa y evidencia: reproducido en una prueba (Enter al elegir mes: el popover pasaba de 1 a 0 elementos) y verde con el cambio. Sin dependencias nuevas; Backend sin cambios.
+- Por qué / quién lo pidió: el responsable.
+- E2E (carril QA, §1.1): la prueba «M-03 fecha de nacimiento…» ahora elige mes y año con teclado y por lista y comprueba que el calendario sigue abierto.
+- Verificación: `tsc -b` sin errores; M-03 verde; `calendario`, `operaciones` y `reclamos`: 26 de 26 aprobadas con Chrome. Sin commit.
+- Límite: la lista desplegable de mes y año es la nativa del navegador; se probó con teclado y por selección directa, no con el ratón sobre la lista nativa (no se puede automatizar).
+
+### 2026-11-19 · Frontend · M-03: selector visual de fecha con límites y aviso inmediato en todos los campos de fecha
+- Qué cambió: nuevo `components/campo-fecha.tsx` (`CampoFecha`: InputGroup, Popover y Calendar de shadcn, en español). Se puede escribir (`dd/mm/aaaa`; también se entiende `AAAA-MM-DD` y se muestra enseguida como día/mes/año) o elegir en el calendario con listas de mes y año; los días fuera de rango no se pueden elegir. Lo escrito fuera de rango marca el campo y dice el motivo al instante («La fecha no puede ser futura», «anterior al 1 de enero de 1900»); un texto que no es fecha se avisa al salir del campo. Aplicado a **Fecha de nacimiento** de Abonados (1900-01-01 a hoy; no deja guardar mientras haya error, para no guardarlo como «sin fecha») y a todos los demás campos de fecha: fecha de pago (Caja y drawer de pago, hasta hoy), gasto y saldo (hasta hoy), vigencia de tipos y tarifas (incluida la corrección), Calendario (generar turnos, fecha base del ciclo, fecha del turno) y los filtros Desde/Hasta de Reclamos, Pagos por verificar y Movimientos. Rango general de los campos sin límite propio: 1900 a 2100. Los campos de hora siguen siendo nativos. La bitácora ya usaba un calendario propio y no cambia.
+- Backend sin cambios: la API sigue enviando y recibiendo `AAAA-MM-DD`. Mejora opcional para otro carril: validar el mismo rango de la fecha de nacimiento en servidor (hoy solo valida el formato).
+- Por qué / quién lo pidió: el responsable (QA M-03 y extender el selector a todos los campos de fecha). SPEC: la tarea T39 pasa a esta entrada.
+- E2E (carril QA, §1.1): prueba nueva «M-03 fecha de nacimiento…» en `abonados-conexiones.spec.ts` (futura, anterior a 1900, texto inválido, válida y selección en el calendario sin días futuros); el valor de la fecha de nacimiento ahora se lee como `01/01/1950`. El resto de las pruebas escriben `AAAA-MM-DD` y siguen funcionando.
+- Verificación: `tsc -b` y `oxlint` sin errores; captura del calendario revisada; con Chrome pasan `abonados-conexiones` (salvo 3 pruebas de suspensión ajenas, ver la entrada anterior), `calendario`, `reclamos`, `operaciones`, `finanzas-morosos` y `cobros-tarifa`. Sin commit.
+- Pendiente: T38 (M-05, confirmar antes de descartar cambios en drawers) sigue planteado.
+
+### 2026-11-19 · Frontend · Estado de cuenta dentro de la ficha del abonado (drawer)
+- Qué cambió: la ficha del abonado (`AbonadoDetalleDrawer`, abierta desde Abonados o con `?ver=`) incluye ahora la sección **«Estado de cuenta»**: franja plana con total cargado, total pagado y saldo pendiente (en rojo si hay deuda, con las mensualidades adeudadas), la tabla de cargos paginada (concepto con emisión y monto, vencimiento, saldo y estado) y el enlace «Ver la ficha completa de la conexión». El estado de cuenta es por conexión: con varias conexiones, un selector «Conexión» elige cuál ver. Solo aparece con `cobros.ver`; carga con un skeleton propio. El drawer pasa a ancho `xl` para que quepa la tabla. Archivos: `components/abonados/estado-cuenta.tsx` (nuevo), `components/abonado-drawers.tsx`, `components/estados-carga.tsx` (`EsqueletoEstadoCuenta`).
+- Backend sin cambios: reutiliza los endpoints de la ficha de la conexión (`GET /conexiones/:id` con los totales y `GET /cargos?conexionId=`). Sin dependencias nuevas.
+- Por qué / quién lo pidió: el responsable (llevar el estado de cuenta al drawer de abonados con el mismo sistema de diseño: sin tarjetas, franja plana, tabla por defecto).
+- E2E (carril QA, §1.1): prueba nueva en `abonados-conexiones.spec.ts` (dos conexiones, resumen y cargos, enlace, cambio de conexión con nueva petición y cero tarjetas).
+- Verificación: `tsc -b` sin errores; capturas de escritorio y móvil revisadas; la prueba nueva pasa con Chrome.
+- Hallazgo (fuera de esta tarea): al correr `abonados-conexiones.spec.ts` completo fallan 3 pruebas de suspensión («La suspensión forzada requiere motivo», `body.motivo`): el Backend ya exige motivo con `forzar:true` y devuelve 409 bajo el umbral de mora (SPEC I.operacion.suspension, commit 1d3627f), y los drawers de suspensión de Frontend aún no piden el motivo. Pendiente de adaptar en Frontend.
+
 ### 2026-11-19 · Frontend · Skeleton de Invitaciones rehecho con la forma real de la pantalla
 - Qué cambió: el skeleton de Invitaciones era una lista suelta; ahora reproduce la pantalla (lista a la izquierda con título, pestañas, búsqueda y filas con círculo, correo, estado y mensaje; detalle a la derecha con persona, acciones y línea de tiempo). Mientras carga la lista también se esquematizan el detalle y el contador del pie, en vez de mostrar «Ninguna invitación seleccionada» y «—». Los bloques de `estados-carga.tsx` usan un gris más marcado (`bg-foreground/10`), porque el del tema casi no se distinguía en claro. `EstadoModulo` acepta un `esqueleto` propio opcional.
 - Por qué / quién lo pidió: el responsable (el skeleton de Invitaciones se veía mal). Solo Frontend.

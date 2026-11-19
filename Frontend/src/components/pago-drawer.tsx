@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { z } from "zod"
 import { toast } from "sonner"
@@ -71,7 +72,7 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
       </Field>
       <Field>
         <FieldLabel htmlFor="pago-fecha">Fecha del pago</FieldLabel>
-        <Input id="pago-fecha" type="date" max={hoy} value={fecha} onChange={e => setFecha(e.target.value)} />
+        <CampoFecha id="pago-fecha" required max={hoy} value={fecha} onChange={setFecha} />
       </Field>
       <Field>
         <FieldLabel htmlFor="pago-metodo">Método de pago</FieldLabel>

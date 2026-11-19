@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
 
@@ -55,7 +56,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
       </EstadoModulo>
       <Field>
         <FieldLabel htmlFor="fecha-saldo">Fecha de corte</FieldLabel>
-        <Input id="fecha-saldo" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        <CampoFecha id="fecha-saldo" required max={hoy} value={fecha} onChange={setFecha} />
         <FieldDescription>No puede ser futura. Si ya hay un saldo para esa cuenta y fecha, se rechaza.</FieldDescription>
       </Field>
       <Field>
