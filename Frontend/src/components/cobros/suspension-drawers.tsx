@@ -29,7 +29,7 @@ export function SuspenderDrawer({ open, onOpenChange, moroso }: {
       titulo={`Suspender la conexión ${moroso.codigo}`}
       descripcion={`${moroso.nombreCompleto} · ${moroso.sector}`}
       etiquetaGuardar="Suspender el servicio"
-      valido={candidata || forzar}
+      valido={candidata || (forzar && motivo.trim() !== "")}
       onSubmit={async () => {
         await ejecutar({
           real: (base) => api(`${base}/conexiones/${moroso.conexionId}/suspension`, {
@@ -45,9 +45,9 @@ export function SuspenderDrawer({ open, onOpenChange, moroso }: {
         <div className="flex justify-between font-medium"><dt>Deuda total</dt><dd className="tabular-nums">{lempiras(moroso.deudaTotal)}</dd></div>
       </dl>
       <Field>
-        <FieldLabel htmlFor="motivo-suspension">Motivo (opcional)</FieldLabel>
-        <Textarea id="motivo-suspension" value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} placeholder={`Por defecto: mora de ${moroso.mesesAdeudados} meses`} />
-        <FieldDescription>Queda registrado en la bitácora junto con quién suspendió.</FieldDescription>
+        <FieldLabel htmlFor="motivo-suspension">{forzar ? "Motivo (obligatorio al forzar)" : "Motivo (opcional)"}</FieldLabel>
+        <Textarea id="motivo-suspension" value={motivo} maxLength={200} required={forzar} aria-required={forzar} onChange={(e) => setMotivo(e.target.value)} placeholder={forzar ? "Por qué se suspende sin llegar al umbral" : `Por defecto: mora de ${moroso.mesesAdeudados} meses`} />
+        <FieldDescription>{forzar ? "Una suspensión forzada exige explicar el motivo. Queda en la bitácora junto con quién suspendió." : "Queda registrado en la bitácora junto con quién suspendió."}</FieldDescription>
       </Field>
       {!candidata && (
         <>

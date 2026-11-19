@@ -177,7 +177,12 @@ test("V36/V38 conexión real, activación, suspensión forzada, reconexión pend
   await dialog.getByRole("button", { name: "Confirmar suspensión", exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("la junta suspende desde")
   await dialog.getByRole("switch", { name: "Confirmo suspender sin alcanzar el umbral de mora", exact: true }).click()
-  await dialog.getByRole("button", { name: "Confirmar suspensión forzada", exact: true }).click()
+  // Una suspensión forzada exige motivo: sin él, el botón no deja enviar.
+  const confirmarForzada = dialog.getByRole("button", { name: "Confirmar suspensión forzada", exact: true })
+  await expect(confirmarForzada).toBeDisabled()
+  await dialog.getByLabel("Motivo (obligatorio al forzar)").fill("Solicitud de la junta")
+  await expect(confirmarForzada).toBeEnabled()
+  await confirmarForzada.click()
   await expect(dialog).toBeHidden()
   await page.getByRole("button", { name: "Reconectar", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
@@ -253,7 +258,7 @@ test("S2 historial real ordenado, paginado y con carga, error, reintento y vací
     })
     expect(response.status()).toBe(200)
   }
-  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true }, 200)
+  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true, motivo: "Preparación de la prueba" }, 200)
   await entrar(page)
   let liberar!: () => void
   const gate = new Promise<void>(resolve => { liberar = resolve })
@@ -313,7 +318,7 @@ test("V36 pago de reconexión y reconexión efectiva desde el formulario", async
   const abonado = await crear(request, "/abonados", { primerNombre: "Reconectar", primerApellido: "Real", tipoTarifaId: tipoId })
   const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "RECON01", direccion: "Dirección real", requisitosCompletos: true })
   await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
-  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true }, 200)
+  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true, motivo: "Preparación de la prueba" }, 200)
   await entrar(page)
   await page.goto("/abonados/conexiones/RECON01?junta=1")
   const dialog = page.getByRole("dialog")

@@ -419,7 +419,7 @@ export function CambiarEstadoDrawer({ open, onOpenChange, conexion, accion, onRe
 
       etiquetaGuardar={accion === "suspension" && forzar ? "Confirmar suspensión forzada" : CONFIRMACION[accion][1]}
 
-      valido={auth.can(permiso) && (!ofrecerForzado || forzar)}
+      valido={auth.can(permiso) && (!ofrecerForzado || (forzar && motivo.trim() !== ""))}
       onSubmit={async () => {
         const path = `/conexiones/${conexion.conexionId}/${accion}`
         try {
@@ -442,8 +442,9 @@ export function CambiarEstadoDrawer({ open, onOpenChange, conexion, accion, onRe
     >
       <FieldDescription>Estado actual: {ESTADO_CONEXION[conexion.estado]}</FieldDescription>
       {(accion === "suspension" || accion === "cancelar") && <Field>
-        <FieldLabel htmlFor="ce-motivo">Motivo</FieldLabel>
-        <Textarea id="ce-motivo" maxLength={200} value={motivo} onChange={e => setMotivo(e.target.value)} />
+        <FieldLabel htmlFor="ce-motivo">{forzar ? "Motivo (obligatorio al forzar)" : "Motivo"}</FieldLabel>
+        <Textarea id="ce-motivo" maxLength={200} value={motivo} required={forzar} aria-required={forzar} onChange={e => setMotivo(e.target.value)} />
+        {forzar && <FieldDescription>Una suspensión forzada exige explicar el motivo.</FieldDescription>}
       </Field>}
       {accion === "cancelar" && <FieldDescription>La cancelación es definitiva.</FieldDescription>}
       {accion === "reconexion" && <FieldDescription>El servidor comprobará la deuda y el cargo de reconexión antes de restablecer el servicio.</FieldDescription>}
