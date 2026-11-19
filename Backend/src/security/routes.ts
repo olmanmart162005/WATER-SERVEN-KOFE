@@ -32,7 +32,7 @@ const membership = z.object({
 });
 const sessionResponse = z.object({ accessToken: z.string(), expiresIn: z.number(), user, juntas: z.array(membership) });
 const role = z.object({ id: z.number(), code: z.string(), name: z.string(), description: z.string().nullable(), permissions: z.array(z.string()), juntaId: z.number(), active: z.boolean() });
-const roleInput = z.strictObject({ juntaId: id, code: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,29}$/), name: z.string().trim().min(1).max(60), description: z.string().trim().max(200).nullable().optional() });
+const roleInput = z.strictObject({ juntaId: id, code: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,29}$/).optional().describe('Opcional: si se omite, se deriva del nombre (slug_j<N>)'), name: z.string().trim().min(1).max(60), description: z.string().trim().max(200).nullable().optional() });
 const errors = { 400: errorResponseSchema, 401: errorResponseSchema, 403: errorResponseSchema, 404: errorResponseSchema, 409: errorResponseSchema, 429: errorResponseSchema, 500: errorResponseSchema };
 const juntaParams = z.object({ juntaId: id });
 const memberParams = z.object({ juntaId: id, usuarioId: id });
@@ -175,11 +175,11 @@ export async function registerSecurity(app: FastifyInstance, runtime: SecurityRu
       schema: { tags: ['Roles'], summary: 'Superadmin: roles por junta', security: bearerSecurity, response: { 200: z.array(role), ...errors } },
     }, async (request) => service.listRoles(await identity(request)));
     api.post('/roles', {
-      schema: { tags: ['Roles'], summary: 'Superadmin: crear rol en una junta', security: bearerSecurity, body: roleInput, response: { 201: z.object({ id: z.number() }), ...errors } },
+      schema: { tags: ['Roles'], summary: 'Superadmin: crear rol en una junta', security: bearerSecurity, body: roleInput, response: { 201: z.object({ id: z.number(), code: z.string() }), ...errors } },
     }, async (request, reply) => reply.code(201).send(await service.saveRole(await identity(request), request.body)));
     api.put('/roles/:rolId', {
       schema: { tags: ['Roles'], summary: 'Superadmin: editar nombre y descripción del rol', security: bearerSecurity, params: z.object({ rolId: id }), body: roleInput,
-        response: { 200: z.object({ id: z.number() }), ...errors } },
+        response: { 200: z.object({ id: z.number(), code: z.string() }), ...errors } },
     }, async (request) => service.saveRole(await identity(request), request.body, request.params.rolId));
     api.patch('/roles/:rolId/estado', {
       schema: { tags: ['Roles'], summary: 'Superadmin: activar o desactivar un rol', security: bearerSecurity, params: z.object({ rolId: id }),
