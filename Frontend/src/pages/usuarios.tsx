@@ -1,4 +1,4 @@
-import { CargandoLista, CargandoTabla } from "@/components/estados-carga"
+import { CargandoInvitaciones, CargandoTabla } from "@/components/estados-carga"
 import { lazy, Suspense, useState } from "react"
 import { useLocation } from "react-router"
 import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, EllipsisVerticalIcon, SearchIcon, ShieldCheckIcon, UserIcon } from "lucide-react"
@@ -91,7 +91,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     </DropdownMenuContent></DropdownMenu> : null
   }
   return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-    {invitaciones && InvitacionesPanel ? <Suspense fallback={<CargandoLista nombre="invitaciones" />}><InvitacionesPanel roles={assignable} estadoRoles={{ loading: auth.can("roles.ver") && roles.loading, error: auth.can("roles.ver") ? roles.error : null, reload: roles.reload }} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
+    {invitaciones && InvitacionesPanel ? <Suspense fallback={<CargandoInvitaciones />}><InvitacionesPanel roles={assignable} estadoRoles={{ loading: auth.can("roles.ver") && roles.loading, error: auth.can("roles.ver") ? roles.error : null, reload: roles.reload }} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
     <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{globalView ? "Todas las cuentas" : "Miembros de la junta"}</h1><p className="text-sm text-muted-foreground">{globalView ? "Cuentas de toda la plataforma." : `Personas con acceso a ${auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"}, con su rol y estado.`}</p></div>
     {/* Banda de filtrado con rayado, igual que en el selector de juntas. */}
     <div role="search" aria-label="Filtrar miembros" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">

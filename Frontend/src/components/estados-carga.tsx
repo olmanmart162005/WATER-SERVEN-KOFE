@@ -1,10 +1,16 @@
-import { Skeleton } from "@/components/ui/skeleton"
+import type * as React from "react"
+import { Skeleton as SkeletonBase } from "@/components/ui/skeleton"
 import { TableCell, TableRow } from "@/components/ui/table"
 
 /**
  * Estados de carga con la forma de lo que va a aparecer (tabla, lista, formulario, página), hechos solo con el
  * `Skeleton` de shadcn. Todos anuncian «Cargando …» a los lectores de pantalla con `role="status"` y marcan `aria-busy`.
  */
+
+/** `Skeleton` de shadcn con un gris algo más marcado que el acento del tema, que en claro casi no se distingue. */
+function Skeleton({ className = "", ...props }: React.ComponentProps<"div">) {
+  return <SkeletonBase className={`bg-foreground/10 ${className}`} {...props} />
+}
 
 const veces = (n: number) => Array.from({ length: n }, (_, i) => i)
 /** Anchos variados para que las líneas no parezcan una rejilla artificial. */
@@ -111,6 +117,64 @@ export function CargandoImagen({ nombre }: { nombre: string }) {
     <div role="status" aria-busy="true">
       <Aviso nombre={nombre} />
       <Skeleton className="h-40 w-full max-w-xs rounded-md" />
+    </div>
+  )
+}
+
+/** Filas de invitaciones: círculo, correo con fecha, estado con puntos de rol y una línea de mensaje (como `ItemLista`). */
+export function ItemsInvitacionCargando({ filas = 6 }: { filas?: number }) {
+  return (
+    <div className="flex flex-col p-3 pt-0">
+      {veces(filas).map((fila) => (
+        <div key={fila} className="flex items-start gap-3 rounded-md p-3">
+          <Skeleton className="size-10 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex items-center gap-3"><Skeleton className={`h-4 ${ancho(fila)}`} /><Skeleton className="ml-auto h-3 w-10" /></div>
+            <div className="flex items-center gap-3"><Skeleton className="h-3 w-24" /><span className="ml-auto flex gap-1"><Skeleton className="size-1.5 rounded-full" /><Skeleton className="size-1.5 rounded-full" /></span></div>
+            <Skeleton className="h-3 w-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Lista de Invitaciones mientras carga: barra de búsqueda con sus botones y las filas. */
+export function ListaInvitacionesCargando() {
+  return (
+    <>
+      <div className="border-b px-3 py-3"><div className="flex items-center gap-2"><Skeleton className="h-9 flex-1 rounded-md" /><Skeleton className="h-9 w-24 rounded-md" /><Skeleton className="size-9 rounded-md" /></div></div>
+      <div className="min-h-0 flex-1 overflow-hidden"><ItemsInvitacionCargando filas={5} /></div>
+    </>
+  )
+}
+
+/** Detalle de una invitación mientras carga: persona, acciones y línea de tiempo. */
+export function DetalleInvitacionCargando() {
+  return (
+    <div className="flex h-full min-w-0 flex-1 flex-col gap-6 p-8">
+      <div className="flex items-center gap-4"><Skeleton className="size-14 shrink-0 rounded-full" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-5 w-64 max-w-full" /><Skeleton className="h-4 w-40" /></div></div>
+      <div className="flex gap-2"><Skeleton className="h-9 w-28 rounded-md" /><Skeleton className="h-9 w-28 rounded-md" /></div>
+      <div className="flex flex-col gap-5 border-t pt-6">
+        {veces(4).map((i) => <div key={i} className="flex gap-4"><Skeleton className="mt-1 size-3 shrink-0 rounded-full" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-32" /></div></div>)}
+      </div>
+    </div>
+  )
+}
+
+/** Pantalla completa de Invitaciones: lista a la izquierda (título, pestañas, búsqueda, filas) y detalle a la derecha. */
+export function CargandoInvitaciones() {
+  return (
+    <div role="status" aria-busy="true" className="-mx-4 -mt-4 -mb-4 md:-mt-6 md:-mb-6 lg:-mx-6">
+      <Aviso nombre="invitaciones" />
+      <div className="flex h-[calc(100dvh-var(--header-height)-1rem)] min-h-[32rem] overflow-hidden bg-background">
+        <div className="flex min-h-0 w-full flex-col gap-3 border-r lg:w-[24rem] lg:shrink-0 xl:w-[28rem]">
+          <div className="flex items-center gap-3 p-3 pb-0"><Skeleton className="h-6 w-32" /><Skeleton className="ml-auto h-8 w-36 rounded-md" /></div>
+          <div className="px-3"><Skeleton className="h-9 w-56 rounded-lg" /></div>
+          <ListaInvitacionesCargando />
+        </div>
+        <div className="hidden min-w-0 flex-1 lg:flex"><DetalleInvitacionCargando /></div>
+      </div>
     </div>
   )
 }

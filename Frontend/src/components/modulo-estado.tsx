@@ -6,11 +6,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 type Origen = "api" | "no-disponible" | "error" | "cargando" | "sin-acceso"
 
 /** Estados comunes de un módulo: sin permiso, cargando, error con reintento y módulo aún no disponible. */
-export function EstadoModulo({ origen, error, nombre, onReintentar, children }: {
+export function EstadoModulo({ origen, error, nombre, onReintentar, esqueleto, children }: {
   origen: Origen
   error: string | null
   nombre: string
   onReintentar: () => void
+  /** Skeleton propio con la forma del contenido; si falta, se usan dos bloques genéricos. */
+  esqueleto?: React.ReactNode
   children: React.ReactNode
 }) {
   if (origen === "sin-acceso") {
@@ -20,8 +22,7 @@ export function EstadoModulo({ origen, error, nombre, onReintentar, children }: 
     return (
       <div role="status" aria-busy="true" className="flex flex-col gap-3">
         <span className="sr-only">Cargando {nombre}…</span>
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-64 w-full" />
+        {esqueleto ?? <><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></>}
       </div>
     )
   }

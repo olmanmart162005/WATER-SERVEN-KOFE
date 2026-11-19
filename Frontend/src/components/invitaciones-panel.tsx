@@ -1,4 +1,4 @@
-import { CargandoLineas } from "@/components/estados-carga"
+import { CargandoLineas, DetalleInvitacionCargando, ListaInvitacionesCargando } from "@/components/estados-carga"
 import { useEffect, useRef, useState } from "react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
@@ -209,10 +209,10 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
 
   return <div className="-mx-4 -mt-4 -mb-4 md:-mt-6 md:-mb-6 lg:-mx-6">
     <div className="flex h-[calc(100dvh-var(--header-height)-1rem)] min-h-[32rem] overflow-hidden bg-background">
-      <section aria-label="Lista de invitaciones" className={cn("min-h-0 w-full flex-col gap-3 border-r lg:flex lg:w-[24rem] lg:shrink-0 xl:w-[28rem]", movil === "lista" ? "flex" : "hidden")}>{encabezadoLista}{pestanas}<Separator />{error && <p role="alert" className="px-3 text-sm text-destructive">{error}</p>}<EstadoModulo origen={recurso.origen} error={recurso.error} nombre="las invitaciones" onReintentar={recurso.reload}>{lista}</EstadoModulo><p className="border-t px-3 py-2 text-xs text-muted-foreground">{recurso.data?.resumen.total ?? "—"} invitaciones · {recurso.data?.resumen.aceptadas ?? "—"} aceptadas · {recurso.data?.resumen.revocadas ?? "—"} revocadas · {recurso.data?.resumen.vencidas ?? "—"} vencidas</p><PiePaginacion total={recurso.data?.total ?? 0} pagina={pagina} porPagina={porPagina} nombre="invitaciones" onPagina={setPagina} onPorPagina={setPorPagina} /></section>
+      <section aria-label="Lista de invitaciones" className={cn("min-h-0 w-full flex-col gap-3 border-r lg:flex lg:w-[24rem] lg:shrink-0 xl:w-[28rem]", movil === "lista" ? "flex" : "hidden")}>{encabezadoLista}{pestanas}<Separator />{error && <p role="alert" className="px-3 text-sm text-destructive">{error}</p>}<EstadoModulo origen={recurso.origen} error={recurso.error} nombre="las invitaciones" onReintentar={recurso.reload} esqueleto={<ListaInvitacionesCargando />}>{lista}</EstadoModulo><p className="border-t px-3 py-2 text-xs text-muted-foreground">{recurso.origen === "cargando" ? <span aria-hidden="true" className="block h-3 w-56 animate-pulse rounded-md bg-foreground/10" /> : <>{recurso.data?.resumen.total ?? "—"} invitaciones · {recurso.data?.resumen.aceptadas ?? "—"} aceptadas · {recurso.data?.resumen.revocadas ?? "—"} revocadas · {recurso.data?.resumen.vencidas ?? "—"} vencidas</>}</p><PiePaginacion total={recurso.data?.total ?? 0} pagina={pagina} porPagina={porPagina} nombre="invitaciones" onPagina={setPagina} onPorPagina={setPorPagina} /></section>
       <section aria-label="Detalle de la invitación" className={cn("relative min-h-0 min-w-0 flex-1 flex-col lg:flex", movil === "detalle" ? "flex" : "hidden")}>
         <Button variant="ghost" size="sm" className="absolute top-1.5 left-2 z-10 lg:hidden" onClick={() => setMovil("lista")}><ChevronLeftIcon />{titulo}</Button>
-        <div className="min-h-0 flex-1 max-lg:pt-9">{detalle}</div>
+        <div className="min-h-0 flex-1 max-lg:pt-9">{recurso.origen === "cargando" ? <DetalleInvitacionCargando /> : detalle}</div>
       </section>
     </div>
     {abierto && <Drawer open onOpenChange={value => { if (!busy) setAbierto(value) }} direction="right"><DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md"><DrawerHeader><DrawerTitle>Invitar usuario</DrawerTitle><DrawerDescription>La persona elegirá su propia contraseña al aceptar. Nadie más la conoce.</DrawerDescription></DrawerHeader>

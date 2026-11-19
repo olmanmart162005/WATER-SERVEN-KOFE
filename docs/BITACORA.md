@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-19 · Frontend · Skeleton de Invitaciones rehecho con la forma real de la pantalla
+- Qué cambió: el skeleton de Invitaciones era una lista suelta; ahora reproduce la pantalla (lista a la izquierda con título, pestañas, búsqueda y filas con círculo, correo, estado y mensaje; detalle a la derecha con persona, acciones y línea de tiempo). Mientras carga la lista también se esquematizan el detalle y el contador del pie, en vez de mostrar «Ninguna invitación seleccionada» y «—». Los bloques de `estados-carga.tsx` usan un gris más marcado (`bg-foreground/10`), porque el del tema casi no se distinguía en claro. `EstadoModulo` acepta un `esqueleto` propio opcional.
+- Por qué / quién lo pidió: el responsable (el skeleton de Invitaciones se veía mal). Solo Frontend.
+- Verificación: `tsc -b` sin errores; capturas de escritorio y móvil revisadas; `invitaciones.spec.ts` y `roles-permisos.spec.ts`: 7 de 7 aprobadas con Chrome. Sin commit.
+
 ### 2026-11-19 · Frontend · Skeleton de carga en todas las pantallas que mostraban solo un texto «Cargando…»
 - Qué cambió: nuevo `components/estados-carga.tsx` (solo `Skeleton` de shadcn): `CargandoTabla`, `FilasCargando`, `CargandoLista`, `CargandoFormulario`, `CargandoLineas`, `CargandoPagina` y `CargandoImagen`. Todos anuncian «Cargando …» a los lectores de pantalla (`role="status"`, `aria-busy`) y toman la forma de lo que va a aparecer. Pantallas actualizadas: Bitácora, Catálogos, Configuración de la junta, Juntas, Roles y permisos, Usuarios (miembros e invitaciones), Solicitudes de registro (lista y drawer), guardia de rutas («Comprobando sesión…» y «Cargando junta…»), formulario de invitaciones (roles), drawer de junta, foto de reclamo y calendario (indicador junto al título). Los módulos que ya usaban `EstadoModulo` (Abonados, Conexiones, Cobros, Finanzas, Dashboard, Reclamos, Suspensiones, Tarifa por conexión) ya tenían skeleton y no cambian.
 - Por qué / quién lo pidió: el responsable (todas las páginas sin skeleton deben tenerlo). Solo Frontend; sin dependencias nuevas ni cambios de Backend.
