@@ -1,5 +1,12 @@
 # Bitácora
 
+### 2026-11-18 · Backend · Corrección de tarifas protegida por los cargos emitidos
+- Qué cambió: `PATCH /juntas/:juntaId/tarifas/:registroId` llama a `Backend/src/modules/juntas/tarifa-correccion.ts` antes de escribir. Bloquea la tarifa (`FOR UPDATE`) y, si tiene cargos no anulados (`cargos.tarifa_id`), rechaza con 409 los cambios de monto, tipo o inicio de vigencia. En ese caso solo deja cerrar o reabrir la vigencia, y nunca antes del último periodo cobrado. Los valores reenviados sin cambios no cuentan como corrección. Sin cargos emitidos, la edición sigue como antes; los traslapes los sigue rechazando `ex_tarifas_sin_traslape`.
+- Por qué / quién lo pidió: mejora de QA, prioridad alta, a pedido del responsable. Corregir el monto de una tarifa ya cobrada dejaba cargos que ya no coincidían con su tarifa.
+- Verificación: `Backend/test/tarifas-correccion.test.ts` (5 pruebas: edición libre sin cargos, rechazo sin escritura ni auditoría, cierre de vigencia, cargos anulados, otra junta y sin permiso); falló antes del cambio (200 en lugar de 409) y pasa después; suite Backend completa con `maxWorkers=2`; `npm run typecheck` limpio.
+- Bloqueos: **cancelar una tarifa** (cambio de estado, sin borrado, RULES §7.4) queda bloqueado hasta que el DBA agregue el estado a `tarifas`. La solicitud se envía vía coordinación.
+- Límites: CI y QA pendientes. Frontend debería mostrar el mensaje del 409 y, si se decide, bloquear esos campos cuando la tarifa ya tiene cargos.
+
 ### 2026-11-18 · Frontend · Conexiones rediseñada con el patrón sin tarjetas y siguiente paso planteado (M-03 y M-05)
 - Qué cambió: `pages/conexiones.tsx` sigue el patrón de los demás módulos: encabezado con «Nueva conexión», banda de filtros (búsqueda, pestañas Todas / En mora / A suspender con `cobros.ver`, «Más filtros» con Estado y Sector), franja resumen de mora con enlace al historial de suspensiones, filas clicables hacia la ficha, Suspender/Reconectar desde la vista de mora y estados vacíos con acción. Sin tarjetas. Lee `?mora=`.
 - Por qué / quién lo pidió: el responsable (continuar Abonados y conexiones, parte 2). Solo Frontend; Backend sin cambios, sin dependencias nuevas.

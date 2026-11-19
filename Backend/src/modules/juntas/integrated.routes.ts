@@ -11,6 +11,7 @@ import { PostgresConfiguracionRepository } from './configuracion.repository.js';
 import { CatalogosService } from './catalogos.service.js';
 import { PostgresCatalogosRepository } from './catalogos.repository.js';
 import {DistribucionService} from './distribucion.service.js';
+import { validarCorreccionTarifa } from './tarifa-correccion.js';
 import {PostgresDistribucionRepository} from './distribucion.repository.js';
 import {configurarDistribucionSchema,consultarDistribucionSchema,crearDistribucionSchema,editarDistribucionSchema,cancelarDistribucionSchema,generarDistribucionSchema,configuracionDistribucionResponse,distribucionResponse} from './distribucion.schema.js';
 import { createJuntaSchema,updateJuntaSchema,estadoJuntaSchema,resourceId } from './juntas.schema.js';
@@ -117,7 +118,7 @@ export async function registerSprint1(app:FastifyInstance,service:SecurityServic
    }
    return s.catalogos.crearTarifa(p.juntaId!,b);
   }});
-  route({method:'PATCH',url:'/juntas/:juntaId/tarifas/:registroId',permission:'catalogos.editar',summary:'Editar tarifa con vigencia',body:updateTarifaSchema,response:tarifaResponse,table:'tarifas',action:'EDITAR_TARIFA',work:(s,p,b)=>s.catalogos.actualizarTarifa(p.juntaId!,p.registroId!,b)});
+  route({method:'PATCH',url:'/juntas/:juntaId/tarifas/:registroId',permission:'catalogos.editar',summary:'Editar tarifa con vigencia',body:updateTarifaSchema,response:tarifaResponse,table:'tarifas',action:'EDITAR_TARIFA',work:async(s,p,b,_q,tx)=>{await validarCorreccionTarifa(tx,p.juntaId!,p.registroId!,b);return s.catalogos.actualizarTarifa(p.juntaId!,p.registroId!,b);}});
   route({method:'GET',url:'/juntas/:juntaId/calendario/configuracion',permission:'catalogos.ver',summary:'Consultar ciclo de distribución',response:configuracionDistribucionResponse,work:(s,p)=>s.distribucion.configuracion(p.juntaId!)});
   route({method:'PUT',url:'/juntas/:juntaId/calendario/configuracion',permission:'catalogos.editar',summary:'Configurar ciclo de distribución',body:configurarDistribucionSchema,response:configuracionDistribucionResponse,table:'juntas',action:'CONFIGURAR_DISTRIBUCION',work:(s,p,b)=>s.distribucion.configurar(p.juntaId!,b)});
   route({method:'GET',url:'/juntas/:juntaId/calendario',permission:'catalogos.ver',summary:'Consultar turnos por fecha',query:consultarDistribucionSchema,response:z.array(distribucionResponse),work:(s,p,_b,q)=>s.distribucion.listar(p.juntaId!,q)});
