@@ -257,6 +257,31 @@ test("V29 cargos reales, pago desde Caja, recibo y excepción de tarifa persisti
   expect((await db.query("SELECT tipo_tarifa_id AS id FROM conexiones WHERE conexion_id=$1", [datos.conexionId])).rows).toEqual([{ id: datos.excepcionId }])
 })
 
+test("M-14 emisión: el selector de períodos incluye diciembre y muestra las mensualidades registradas", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/cobros/emision?junta=1")
+  const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+  const anio = hoy().slice(0, 4)
+  const mesActual = meses[Number(hoy().slice(5, 7)) - 1]
+  await page.getByRole("combobox", { name: "Período a generar", exact: true }).click()
+  // Diciembre del año en curso está disponible aunque falten meses para llegar.
+  await expect(page.getByRole("option", { name: new RegExp(`^dic ${anio}`) })).toBeVisible()
+  // El mes con la mensualidad generada lo dice; los meses sin emitir también.
+  await expect(page.getByRole("option", { name: new RegExp(`^${mesActual} ${anio} · 1 emitida`) })).toBeVisible()
+  await expect(page.getByRole("option", { name: /sin emitir/ }).first()).toBeVisible()
+  await page.getByRole("option", { name: new RegExp(`^dic ${anio}`) }).click()
+  await expect(page.getByRole("combobox", { name: "Período a generar", exact: true })).toContainText(`dic ${anio}`)
+})
+
+test("M-10 Caja: el DNI de la conexión se muestra enmascarado igual que en Abonados", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await elegirEnCaja(page)
+  await expect(page.getByRole("dialog")).toContainText(/DNI \d{4}-••••-•••••/)
+  expect(await page.locator("body").innerText()).not.toMatch(/\b\d{13}\b/)
+})
+
 test("V15 un 500 al cobrar conserva los datos y permite reintentar", async ({ page, request }) => {
   await datosReales(request)
   await entrar(page)
@@ -294,7 +319,9 @@ test("V15 Tarifa conserva la elección ante 404, 409 y 422 y admite quitarla", a
   await expect(dialog).toBeHidden()
   await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
   await dialog.getByRole("combobox").click()
-  await page.getByRole("option", { name: "Sin excepción (usa la tarifa del abonado)", exact: true }).click()
+  // M-15: la opción dice qué tarifa volverá a aplicarse (la del perfil del abonado), antes de confirmar.
+  await page.getByRole("option", { name: /^Sin excepción: General real, .*150\.00$/ }).click()
+  await expect(dialog.getByRole("status")).toContainText("volverá a la tarifa General real")
   const quitarResponse = page.waitForResponse(r => r.url().endsWith(`/conexiones/${datos.conexionId}/excepcion-tarifa`) && r.request().method() === "PATCH")
   await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
   expect((await quitarResponse).request().postDataJSON()).toEqual({ tipoTarifaId: null })
@@ -325,6 +352,7 @@ test("V14 cambiar junta descarta la conexión, el formulario y los drawers", asy
   await page.getByLabel("Monto", { exact: true }).fill("12.35")
   // El drawer es modal: para cambiar de junta se cierra primero, y no debe quedar nada del cobro.
   await page.keyboard.press("Escape")
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   let liberar!: () => void
   const pendiente = new Promise<void>(resolve => { liberar = resolve })
@@ -342,7 +370,7 @@ test("V4 una cuenta sin permisos no entra a Cobros ni Tarifa", async ({ page }) 
   await entrar(page, "demo.tesorero")
   for (const path of ["/cobros/caja?junta=1", "/tarifas/conexiones?junta=1"]) {
     await page.goto(path)
-    await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+    await expect(page.getByRole("alert")).toContainText("No tienes permisos")
     await expect(page.getByRole("button", { name: /Registrar pago y emitir recibo|Guardar tarifa/ })).toHaveCount(0)
     await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
   }

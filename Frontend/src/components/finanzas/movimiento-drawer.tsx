@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import * as React from "react"
 import { BanIcon } from "lucide-react"
 import { avisarExito } from "@/lib/avisar"
@@ -54,9 +55,12 @@ export function MovimientoDrawer({ movimientoId, open, onOpenChange }: { movimie
     }
   }
 
+  // Cerrar con un motivo escrito y sin enviar pregunta antes de descartarlo.
+  const descarte = useConfirmarDescarte(onOpenChange)
   return (
-    <Drawer open={open} onOpenChange={(valor) => { if (!enviando.current) onOpenChange(valor) }} direction="right">
-      <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg">
+    <Drawer open={open} onOpenChange={(valor) => { if (!enviando.current) descarte.onOpenChange(valor) }} direction="right">
+      {descarte.dialogo}
+      <DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg">
         <DrawerHeader>
           <DrawerTitle>{m ? `Movimiento #${m.movimientoId}` : "Detalle del movimiento"}</DrawerTitle>
           <DrawerDescription>{m ? m.descripcion : "Consulta del movimiento del libro."}</DrawerDescription>
@@ -76,7 +80,7 @@ export function MovimientoDrawer({ movimientoId, open, onOpenChange }: { movimie
                   <Dato titulo="Origen">{m.pagoId ? `Pago #${m.pagoId}` : "Gasto registrado a mano"}</Dato>
                 </dl>
                 {m.anulado && <p className="rounded-md border border-destructive/40 p-3 text-sm">Anulado el {fechaCorta(m.anulado.en.slice(0, 10))}. Motivo: {m.anulado.motivo}</p>}
-                {m.pagoId !== null && m.estado === "registrado" && <p className="text-sm text-muted-foreground">Este ingreso nace de un pago: para anularlo, anulá el pago en Cobros → Caja.</p>}
+                {m.pagoId !== null && m.estado === "registrado" && <p className="text-sm text-muted-foreground">Este ingreso nace de un pago: para anularlo, anula el pago en Cobros → Caja.</p>}
                 {anulando && (
                   <form id="anular-movimiento" onSubmit={anular} className="flex flex-col gap-3" aria-busy={ocupado}>
                     <Field>

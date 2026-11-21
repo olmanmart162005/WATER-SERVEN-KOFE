@@ -133,7 +133,7 @@ export default function FinanzasInformesPage() {
                   {meses.length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={4} className="p-0 whitespace-normal">
-                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elegí otro ejercicio o registrá movimientos en el libro." />
+                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elige otro ejercicio o registra movimientos en el libro." />
                       </TableCell>
                     </TableRow>
                   )}
@@ -157,7 +157,7 @@ export default function FinanzasInformesPage() {
             <div className="overflow-hidden rounded-xl border bg-card">
               <div className="border-b px-4 py-3">
                 <h2 className="text-sm font-medium">Resumen trimestral {anio}</h2>
-                <p className="text-xs text-muted-foreground">Saldos y flujos de cada trimestre; el saldo registrado sale de los saldos de corte.</p>
+                <p className="text-xs text-muted-foreground">Saldos y flujos de cada trimestre; el saldo registrado sale del cierre de cuentas.</p>
               </div>
               <Table>
                 <TableHeader>
@@ -171,7 +171,7 @@ export default function FinanzasInformesPage() {
                   {(trimestral.data ?? []).length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={8} className="p-0 whitespace-normal">
-                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elegí otro ejercicio o registrá movimientos en el libro." />
+                        <EstadoVacio icono={ChartColumnIcon} titulo="Sin movimientos en el ejercicio." descripcion="Elige otro ejercicio o registra movimientos en el libro." />
                       </TableCell>
                     </TableRow>
                   )}

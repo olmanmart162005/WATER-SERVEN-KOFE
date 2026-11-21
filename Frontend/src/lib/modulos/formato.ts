@@ -33,15 +33,6 @@ export const finesDeMesCerrados = (hoy: string, n: number) => {
   }).filter((fecha) => fecha < hoy).slice(0, n)
 }
 
-/** Dos periodos hacia atrás y dos hacia adelante a partir de una fecha civil, del más futuro al más antiguo. */
-export const periodosCercanos = (hoy: string) => {
-  const [anio, mes] = hoy.split("-").map(Number)
-  return [2, 1, 0, -1, -2].map((delta) => {
-    const total = anio * 12 + (mes - 1) + delta
-    return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}-01`
-  })
-}
-
 export * from "./dinero"
 
 import { fechaHora12 } from "../hora-honduras"

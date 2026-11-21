@@ -1,6 +1,7 @@
+import { CargandoTabla } from "@/components/estados-carga"
 import * as React from "react"
 import { useLocation } from "react-router"
-import { CalendarIcon, CircleCheckIcon, CircleDollarSignIcon, CircleOffIcon, MapPinIcon, PencilIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, SignpostIcon, TagIcon, type LucideIcon } from "lucide-react"
+import { BanIcon, CalendarIcon, CircleCheckIcon, CircleDollarSignIcon, CircleOffIcon, MapPinIcon, PencilIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, SignpostIcon, TagIcon, type LucideIcon } from "lucide-react"
 
 import {
   CalleDrawer,
@@ -9,6 +10,7 @@ import {
   TipoDrawer,
 } from "@/components/catalogo-drawers"
 import { useAuth } from "@/components/auth-provider"
+import { CancelarTarifaDialog } from "@/components/cancelar-tarifa-dialog"
 import { avisarError, avisarExito } from "@/lib/avisar"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
@@ -132,7 +134,7 @@ const TITULOS: Record<Pestana, { titulo: string; texto: string }> = {
 function CatalogosVista({ pestana }: { pestana: Pestana }) {
   const auth = useAuth()
   const [today] = React.useState(hoyLocal)
-  const { sectores, calles, tipos, tarifas, loading, error, reload, guardarSector, guardarCalle, guardarTipo, guardarTarifa, estado: guardarEstado } = useCatalogos()
+  const { sectores, calles, tipos, tarifas, loading, error, reload, guardarSector, guardarCalle, guardarTipo, guardarTarifa, editarTarifa, cancelarTarifa, estado: guardarEstado } = useCatalogos()
   const [busy, setBusy] = React.useState(false)
   const setMessage = (texto: string | null) => { if (texto) avisarExito(texto) }
   const [mutationError, setMutationError] = React.useState<string | null>(null)
@@ -168,9 +170,12 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
   const historial = tarifas
     .filter((f) => f.tipoId === tipoElegido?.id)
     .sort((a, b) => b.desde.localeCompare(a.desde))
-  const vigente = historial.find((f) => vigenteEn(f.desde, f.hasta, today))
+  const activa = (f: { estado?: string }) => f.estado !== "cancelada"
+  const vigente = historial.find((f) => activa(f) && vigenteEn(f.desde, f.hasta, today))
+  const [cancelando, setCancelando] = React.useState<{ id: string; clave: number; descripcion: string } | null>(null)
+  const [cancelacionAbierta, setCancelacionAbierta] = React.useState(false)
   const tarifaVigenteDe = (tipoId: string) =>
-    tarifas.find((f) => f.tipoId === tipoId && vigenteEn(f.desde, f.hasta, today))
+    tarifas.find((f) => f.tipoId === tipoId && activa(f) && vigenteEn(f.desde, f.hasta, today))
 
   const nombreSector = (id: string | null) =>
     sectores.find((s) => s.id === id)?.nombre ?? null
@@ -193,6 +198,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
     sector: sectores.find((s) => s.id === drawer?.id) ?? null,
     calle: calles.find((c) => c.id === drawer?.id) ?? null,
     tipo: tipos.find((t) => t.id === drawer?.id) ?? null,
+    tarifa: tarifas.find((f) => f.id === drawer?.id) ?? null,
   }
 
   const [orden, setOrden] = React.useState<{ clave: string; sentido: SentidoOrden } | null>(null)
@@ -220,8 +226,8 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
   const botonNuevo = <Button className="ml-auto" disabled={!canEdit || busy} onClick={() => abrir(pestana)}><PlusIcon /> {BOTON_NUEVO[pestana]}</Button>
   const cabeceraTabla = (titulo: string, n: number) => <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">{titulo} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{n}</span></div>
   const vacio = (total: number, singular: string, plural: string, limpiar: () => void) => total === 0
-    ? <EstadoVacio icono={ICONO_VACIO[pestana]} titulo={`Aún no hay ${plural}`} descripcion={canEdit ? `Creá ${singular} para empezar a usar este catálogo.` : "Cuando se registren, aparecerán aquí."} accion={canEdit ? <Button disabled={busy} onClick={() => abrir(pestana)}><PlusIcon /> {BOTON_NUEVO[pestana]}</Button> : undefined} />
-    : <EstadoVacio icono={SearchXIcon} titulo={`Ningún ${singular.replace(/^(un|una) /, "")} coincide`} descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+    ? <EstadoVacio icono={ICONO_VACIO[pestana]} titulo={`Aún no hay ${plural}`} descripcion={canEdit ? `Crea ${singular} para empezar a usar este catálogo.` : "Cuando se registren, aparecerán aquí."} accion={canEdit ? <Button disabled={busy} onClick={() => abrir(pestana)}><PlusIcon /> {BOTON_NUEVO[pestana]}</Button> : undefined} />
+    : <EstadoVacio icono={SearchXIcon} titulo={`Ningún ${singular.replace(/^(un|una) /, "")} coincide`} descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
   const limpiar = () => { setBusqueda({ sectores: "", calles: "", tipos: "" }); setEstado({ sectores: "todos", calles: "todos", tipos: "todos" }); setFiltroSector("todos") }
   const estadoBadge = (activo: boolean, f: "o" | "a") => <Badge variant={activo ? "default" : "secondary"} className="gap-1">{activo ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{activo ? `Activ${f}` : `Inactiv${f}`}</Badge>
   const tiposVisibles = tiposActivos.filter((t) => coincide(t.nombre, busqueda.tipos))
@@ -231,7 +237,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
       <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{TITULOS[pestana].titulo}</h1><p className="text-sm text-muted-foreground">{TITULOS[pestana].texto}</p></div>
       {(error || mutationError) && <p role="alert" className="text-destructive">{error || mutationError}</p>}
       {error && <Button variant="outline" onClick={reload}>Reintentar catálogos</Button>}
-      {loading && <p role="status">Cargando catálogos…</p>}
+      {loading && <CargandoTabla nombre="catálogos" />}
       {!loading && !error && <>
       <Tabs value={pestana} className="flex-1 gap-4">
 
@@ -410,6 +416,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                         <TableHead>Vigente desde</TableHead>
                         <TableHead>Vigente hasta</TableHead>
                         <TableHead>Estado</TableHead>
+                        {canEdit && <TableHead className="pe-4 text-end lg:pe-6">Acciones</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -419,10 +426,27 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                           <TableCell>{fechaCorta(f.desde)}</TableCell>
                           <TableCell>{f.hasta ? fechaCorta(f.hasta) : "—"}</TableCell>
                           <TableCell>
-                            <Badge variant={vigenteEn(f.desde,f.hasta,today) ? "default" : "secondary"}>
-                              {vigenteEn(f.desde,f.hasta,today) ? "Vigente" : f.desde > today ? "Programada" : "Cerrada"}
-                            </Badge>
+                            {activa(f)
+                              ? <Badge variant={vigenteEn(f.desde,f.hasta,today) ? "default" : "secondary"}>
+                                {vigenteEn(f.desde,f.hasta,today) ? "Vigente" : f.desde > today ? "Programada" : "Cerrada"}
+                              </Badge>
+                              : <div className="space-y-1">
+                                <Badge variant="outline" className="gap-1"><BanIcon aria-hidden="true" />Cancelada</Badge>
+                                {f.motivoCancelacion && <p className="max-w-56 text-xs text-muted-foreground">Motivo: {f.motivoCancelacion}</p>}
+                              </div>}
                           </TableCell>
+                          {canEdit && <TableCell className="pe-4 lg:pe-6">
+                            {activa(f) && <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="size-8" disabled={busy} onClick={() => abrir("tarifas", f.id)}>
+                                <PencilIcon />
+                                <span className="sr-only">Corregir tarifa de {moneda(f.monto)} desde {fechaCorta(f.desde)}</span>
+                              </Button>
+                              <Button variant="ghost" size="icon" className="size-8" disabled={busy} onClick={() => { setCancelando((c) => ({ id: f.id, clave: (c?.clave ?? 0) + 1, descripcion: `Tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}` })); setCancelacionAbierta(true) }}>
+                                <BanIcon />
+                                <span className="sr-only">Cancelar tarifa de {moneda(f.monto)} desde {fechaCorta(f.desde)}</span>
+                              </Button>
+                            </div>}
+                          </TableCell>}
                         </TableRow>
                       ))}
                     </TableBody>
@@ -432,6 +456,16 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
           </div>)}
         </TabsContent>
       </Tabs>
+
+      {cancelando && (
+        <CancelarTarifaDialog
+          key={`cancelar-${cancelando.clave}`}
+          open={cancelacionAbierta}
+          onOpenChange={setCancelacionAbierta}
+          descripcion={cancelando.descripcion}
+          onConfirmar={async (motivo) => { await cancelarTarifa(cancelando.id, motivo); avisarExito("Tarifa cancelada") }}
+        />
+      )}
 
       {drawer && (
         <>
@@ -463,7 +497,21 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
             onOpenChange={setDrawerAbierto}
             tipos={tiposActivos}
             tipoInicialId={tipoElegido?.id ?? ""}
-            onGuardar={(value) => saved(async () => { await guardarTarifa(value); setTipoElegidoId(value.tipoId) })}
+            item={editando.tarifa}
+            onGuardar={(value) => saved(async () => {
+              const original = editando.tarifa
+              if (original) {
+                // Solo viaja lo que cambió: el servidor decide si la tarifa admite la corrección.
+                await editarTarifa(original.id, {
+                  ...(value.monto !== original.monto ? { monto: value.monto } : {}),
+                  ...(value.desde !== original.desde ? { desde: value.desde } : {}),
+                  ...(value.hasta !== original.hasta ? { hasta: value.hasta } : {}),
+                })
+              } else {
+                await guardarTarifa(value)
+                setTipoElegidoId(value.tipoId)
+              }
+            })}
           />
         </>
       )}

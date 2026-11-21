@@ -182,7 +182,7 @@ for (const permiso of ["ninguno", "ver", "crear", "responder"] as const) {
     page.on("request", r => { if (/\/juntas\/\d+\/reclamos(?:[/?]|$)/.test(r.url())) requests.push(r.url()) })
     await entrar(page, "demo.tesorero")
     if (permiso === "ninguno") {
-      await expect(page.getByRole("alert")).toContainText("No tenés permisos para ver los reclamos")
+      await expect(page.getByRole("alert")).toContainText("No tienes permisos para ver los reclamos")
       expect(requests).toEqual([])
     } else {
       await expect(page.getByRole("button", { name: "Ver reclamo #1", exact: true })).toBeVisible()
@@ -209,6 +209,7 @@ test("V14 Reclamos: cambio de junta descarta lista y formulario con respuesta si
   await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
   await page.getByLabel("Descripción", { exact: true }).fill("Borrador privado A")
   await page.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
   let liberar!: () => void
   const pendiente = new Promise<void>(resolve => { liberar = resolve })
   let retenida!: () => void
@@ -275,7 +276,7 @@ test("V15 foto inválida se descarta y permite alta sin perder descripción", as
 test("Reclamos: crear sin ver sigue independiente y foto con firma falsa conserva alta", async ({ page }) => {
   await db.query("INSERT INTO roles_permisos SELECT 3,permiso_id FROM permisos WHERE codigo=ANY($1::text[])", [["abonados.ver", "conexiones.ver", "reclamos.crear"]])
   await entrar(page, "demo.tesorero")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos para ver los reclamos")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos para ver los reclamos")
   await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
   await page.getByLabel("Descripción", { exact: true }).fill("Creación independiente")
   await page.getByLabel("Foto (opcional)", { exact: true }).setInputFiles({ name: "falsa.png", mimeType: "image/png", buffer: Buffer.from("imagen falsa") })

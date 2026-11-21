@@ -78,9 +78,9 @@ export default function FinanzasCategoriasPage() {
         })
       }
       setEleccion({})
-      avisarExito("Mapeo guardado")
+      avisarExito("Destino contable guardado")
     } catch (razon) {
-      avisarError("No se pudo guardar el mapeo", razon)
+      avisarError("No se pudo guardar el destino contable", razon)
     } finally {
       setGuardando(false)
     }
@@ -90,14 +90,14 @@ export default function FinanzasCategoriasPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Categorías y mapeo</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Categorías y destino contable</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
             Catálogo de rubros de ingreso y gasto y el destino contable de cada tipo de cargo. Son <strong>globales</strong>: aplican a todas las juntas.
           </p>
         </div>
         {esSuperadmin && <Button onClick={() => abrir(null)}><PlusIcon /> Nueva categoría</Button>}
       </div>
-      {!esSuperadmin && <p role="note" className="text-sm text-muted-foreground">Solo el superadmin puede crear o cambiar categorías y el mapeo. Tu cuenta puede consultarlos.</p>}
+      {!esSuperadmin && <p role="note" className="text-sm text-muted-foreground">Solo el superadmin puede crear o cambiar categorías y el destino contable. Tu cuenta puede consultarlos.</p>}
 
       <EstadoModulo origen={categorias.origen} error={categorias.error} nombre="las categorías financieras" onReintentar={categorias.reload}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -139,7 +139,7 @@ export default function FinanzasCategoriasPage() {
               {filtradas.length === 0 && (
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={4} className="p-0 whitespace-normal">
-                    <EstadoVacio icono={SearchXIcon} titulo="Ninguna categoría coincide con los filtros." descripcion="Probá con otra búsqueda, otro tipo o quitá «Solo activas»." />
+                    <EstadoVacio icono={SearchXIcon} titulo="Ninguna categoría coincide con los filtros." descripcion="Prueba con otra búsqueda, otro tipo o quita «Solo activas»." />
                   </TableCell>
                 </TableRow>
               )}
@@ -166,11 +166,11 @@ export default function FinanzasCategoriasPage() {
 
         <section aria-labelledby="titulo-mapeo" className="overflow-hidden rounded-xl border bg-card">
           <div className="border-b px-4 py-3">
-            <h2 id="titulo-mapeo" className="text-sm font-medium">Mapeo de cargos a categorías de ingreso</h2>
+            <h2 id="titulo-mapeo" className="text-sm font-medium">Destino contable de los cargos</h2>
             <p className="text-xs text-muted-foreground">Cada pago genera sus ingresos en la categoría que corresponde al tipo de cargo que cubre.</p>
           </div>
           <div className="px-4 py-2">
-            <EstadoModulo origen={mapeo.origen} error={mapeo.error} nombre="el mapeo contable" onReintentar={mapeo.reload}>
+            <EstadoModulo origen={mapeo.origen} error={mapeo.error} nombre="el destino contable" onReintentar={mapeo.reload}>
               <ul className="flex flex-col divide-y">
                 {TIPOS_CARGO.map((tipo) => (
                   <li key={tipo} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -187,7 +187,7 @@ export default function FinanzasCategoriasPage() {
                   <p className="text-sm text-muted-foreground">Afecta a los ingresos de los pagos que se registren desde ahora.</p>
                   <div className="flex gap-2">
                     <Button variant="outline" disabled={cambios.length === 0 || guardando} onClick={() => setEleccion({})}>Restablecer</Button>
-                    <Button disabled={cambios.length === 0 || guardando} onClick={() => void guardarMapeo()}><SaveIcon /> {guardando ? "Guardando…" : "Guardar mapeo"}</Button>
+                    <Button disabled={cambios.length === 0 || guardando} onClick={() => void guardarMapeo()}><SaveIcon /> {guardando ? "Guardando…" : "Guardar destino contable"}</Button>
                   </div>
                 </div>
               )}

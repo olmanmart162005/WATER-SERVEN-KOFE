@@ -144,7 +144,7 @@ test("V15/V21: crea cuenta, conserva errores de red y exige cambiar contraseña 
   await page.unroute("**/juntas/1/usuarios*")
   await signOut(page)
   await signIn(page, username, temporary)
-  await expect(page.getByText("Actualizá tu contraseña temporal para continuar.")).toBeVisible()
+  await expect(page.getByText("Actualiza tu contraseña temporal para continuar.")).toBeVisible()
   const next = "Nueva.Prueba.2026!"
   await page.getByLabel("Contraseña actual", { exact: true }).fill(temporary)
   await page.getByLabel("Nueva contraseña", { exact: true }).fill(next)
@@ -158,6 +158,42 @@ test("V15/V21: crea cuenta, conserva errores de red y exige cambiar contraseña 
   await page.getByRole("button", { name: "Entrar a Demo Junta A", exact: true }).click()
   await expect(page).toHaveURL(/mi-perfil/)
   await expect(page.getByRole("button", { name: "Nuevo usuario", exact: true })).toHaveCount(0)
+})
+
+test("M-09: un dato duplicado se señala junto a su campo, con el foco y sin mensaje general", async ({ page, request }) => {
+  const existente = await createAccount(request)
+  await signIn(page)
+  await enterA(page)
+  await page.getByRole("button", { name: "Nuevo usuario", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  const nuevo = unique()
+  await dialog.getByLabel("Primer nombre", { exact: true }).fill("Persona")
+  await dialog.getByLabel("Primer apellido", { exact: true }).fill("Duplicada")
+  await dialog.getByLabel("DNI", { exact: true }).fill(String(8300000000000n + BigInt(Date.now() % 100000000000)))
+  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(nuevo)
+  await dialog.getByLabel("Correo", { exact: true }).fill(existente.email)
+  await dialog.getByRole("checkbox", { name: "Tesorero demo", exact: true }).check()
+  await dialog.getByLabel("Contraseña temporal", { exact: true }).fill(temporary)
+  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
+  // Correo repetido: el aviso está en el campo Correo, que recibe el foco y queda marcado; no hay otro aviso general.
+  const correo = dialog.getByLabel("Correo", { exact: true })
+  await expect(dialog.getByRole("alert")).toHaveCount(1)
+  await expect(dialog.getByRole("alert")).toHaveText("El correo ya pertenece a una cuenta")
+  await expect(correo).toBeFocused()
+  await expect(correo).toHaveAttribute("aria-invalid", "true")
+  await expect(dialog.getByLabel("Nombre de usuario", { exact: true })).toHaveValue(nuevo)
+  // Al corregirlo, el aviso se quita.
+  await correo.fill(`${nuevo}@example.test`)
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  await expect(correo).not.toHaveAttribute("aria-invalid", "true")
+  // Nombre de usuario repetido: ahora el aviso va en ese campo.
+  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(existente.username)
+  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
+  await expect(dialog.getByRole("alert")).toHaveText("El nombre de usuario ya está en uso")
+  await expect(dialog.getByLabel("Nombre de usuario", { exact: true })).toBeFocused()
+  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(nuevo)
+  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
+  await expect(dialog).toBeHidden()
 })
 
 test("V15: recupera una cuenta desde el correo local y el formulario real", async ({ page, request }) => {
@@ -208,18 +244,17 @@ test("V23/V24: superadmin crea un rol de su junta sin privilegios implícitos", 
   await page.getByRole("link",{name:"Roles y permisos",exact:true}).click()
   await page.getByRole("button",{name:"Nuevo rol",exact:true}).click()
   const code=unique().replaceAll(".","_").toUpperCase(),name=`Rol ${code}`
-  await page.getByLabel("Código del rol",{exact:true}).fill(code)
+  await expect(page.getByLabel("Código del rol",{exact:true})).toHaveCount(0)
   await page.getByLabel("Nombre del rol",{exact:true}).fill(name)
   await page.getByRole("button",{name:"Guardar rol",exact:true}).click()
   await expect(aviso(page,"Rol guardado")).toContainText("Rol guardado")
-  await expect(page.getByRole("row").filter({hasText:code})).toContainText("Sin administración de usuarios")
+  await expect(page.getByRole("row").filter({hasText:name})).toContainText("Sin administración de usuarios")
   await page.reload()
-  await expect(page.getByRole("row").filter({hasText:code})).toBeVisible()
+  await expect(page.getByRole("row").filter({hasText:name})).toBeVisible()
   await page.getByRole("button",{name:`Editar rol ${name}`,exact:true}).click()
-  await expect(page.getByLabel("Código del rol",{exact:true})).toHaveAttribute("readonly","")
   await page.getByLabel("Descripción",{exact:true}).fill("Descripción actualizada")
   await page.getByRole("button",{name:"Guardar rol",exact:true}).click()
-  await expect(page.getByRole("row").filter({hasText:code})).toContainText("Descripción actualizada")
+  await expect(page.getByRole("row").filter({hasText:name})).toContainText("Descripción actualizada")
 })
 
 test("V13: un 401 recuperable refresca la sesión y reintenta una consulta", async ({ page }) => {
@@ -275,7 +310,7 @@ test("V23/V24: tesorero usa su perfil y no accede a administración",async({page
   await expect(page.getByRole("link",{name:"Roles y permisos",exact:true})).toHaveCount(0)
   await expect(page.getByLabel("Nombre de usuario",{exact:true})).toHaveValue("demo.tesorero")
   await page.goto("/usuarios?junta=1")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos")
 })
 
 test("V13: dos pestañas restauran sesión y logout limpia ambas", async ({ page, context }) => {

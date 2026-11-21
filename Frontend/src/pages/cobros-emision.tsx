@@ -16,7 +16,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
 import { previaRespuestaSchema } from "@/lib/modulos/contratos"
-import { lempiras, periodoCorto, periodosCercanos } from "@/lib/modulos/formato"
+import { usePeriodosEmision } from "@/hooks/use-periodos-emision"
+import { lempiras, periodoCorto } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 const ETIQUETA_VALIDACION = { lista: "Lista para emitir", ya_emitida: "Ya emitida", sin_tarifa: "Sin tarifa" } as const
@@ -25,7 +26,7 @@ const VARIANTE_VALIDACION = { lista: "default", ya_emitida: "secondary", sin_tar
 export default function CobrosEmisionPage() {
   const auth = useAuth()
   const [hoy] = React.useState(hoyLocal)
-  const periodos = React.useMemo(() => periodosCercanos(hoy), [hoy])
+  const periodos = usePeriodosEmision(hoy)
   const [periodo, setPeriodo] = React.useState(`${hoy.slice(0, 7)}-01`)
   const [busqueda, setBusqueda] = React.useState("")
   const [validacion, setValidacion] = React.useState("todas")
@@ -48,9 +49,9 @@ export default function CobrosEmisionPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-col gap-3 pt-1 md:flex-row md:items-start md:justify-between">
         <div className="max-w-2xl space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Emisión masiva</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Generar mensualidades</h1>
           <p className="text-sm text-muted-foreground">
-            Genera la mensualidad de un período para todas las conexiones activas. Antes de emitir se muestra qué se generará y qué se omite.
+            Genera la mensualidad de un período para todas las conexiones activas. Antes de confirmar se muestra qué se generará y qué se omite.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -66,11 +67,13 @@ export default function CobrosEmisionPage() {
       </div>
 
       {/* Filtros: período y búsqueda a la vista; el resto en «Más filtros». El período queda visible aunque la consulta falle. */}
-      <BandaFiltros etiqueta="Filtros del padrón de emisión">
-        <label htmlFor="periodo-emision" className="text-xs text-muted-foreground">Período a emitir</label>
+      <BandaFiltros etiqueta="Filtros del padrón para generar mensualidades">
+        <label htmlFor="periodo-emision" className="text-xs text-muted-foreground">Período a generar</label>
         <Select value={periodo} onValueChange={(v) => { setPeriodo(v); setPagina(0) }}>
-          <SelectTrigger id="periodo-emision" className="w-44 bg-background"><SelectValue /></SelectTrigger>
-          <SelectContent>{periodos.map((p) => <SelectItem key={p} value={p}>{periodoCorto(p)}</SelectItem>)}</SelectContent>
+          <SelectTrigger id="periodo-emision" className="w-64 bg-background"><SelectValue /></SelectTrigger>
+          <SelectContent>{periodos.map(({ periodo: p, emitidas }) => (
+            <SelectItem key={p} value={p}>{periodoCorto(p)}{emitidas !== null && <span className="text-muted-foreground"> · {emitidas > 0 ? `${emitidas} ${emitidas === 1 ? "emitida" : "emitidas"}` : "sin emitir"}</span>}</SelectItem>
+          ))}</SelectContent>
         </Select>
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
@@ -90,17 +93,17 @@ export default function CobrosEmisionPage() {
         </MasFiltros>
       </BandaFiltros>
 
-      <EstadoModulo origen={previa.origen} error={previa.error} nombre="la emisión de mensualidades" onReintentar={previa.reload}>
+      <EstadoModulo origen={previa.origen} error={previa.error} nombre="la generación de mensualidades" onReintentar={previa.reload}>
         {datos && (
           <>
             <FranjaResumen
-              etiqueta="Resumen de la emisión"
+              etiqueta="Resumen de la generación"
               cifras={[
-                { titulo: "Por emitir", valor: String(datos.resumen.porCrear), detalle: `Estimado ${lempiras(datos.resumen.montoEstimado)}` },
+                { titulo: "Por generar", valor: String(datos.resumen.porCrear), detalle: `Estimado ${lempiras(datos.resumen.montoEstimado)}` },
                 { titulo: "Sin tarifa", valor: String(datos.resumen.sinTarifa), alerta: datos.resumen.sinTarifa > 0, detalle: "No se emiten hasta tener tarifa" },
               ]}
             >
-              {datos.resumen.porCrear === 0 && <p>No hay mensualidades pendientes de emitir para {periodoCorto(datos.resumen.periodo)}.</p>}
+              {datos.resumen.porCrear === 0 && <p>No hay mensualidades pendientes de generar para {periodoCorto(datos.resumen.periodo)}.</p>}
               <p className="text-xs">{datos.resumen.conexionesActivas} conexiones activas · {datos.resumen.yaExistentes} ya emitidas (se omiten, no se duplican)</p>
             </FranjaResumen>
 
@@ -113,7 +116,7 @@ export default function CobrosEmisionPage() {
                   <TableRow>
                     <TableHead>Conexión y abonado</TableHead>
                     <TableHead className="hidden md:table-cell">Tarifa</TableHead>
-                    <TableHead className="text-right">Monto a emitir</TableHead>
+                    <TableHead className="text-right">Monto a generar</TableHead>
                     <TableHead>Validación previa</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -122,7 +125,7 @@ export default function CobrosEmisionPage() {
                   {datos.items.length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={4} className="p-0 whitespace-normal">
-                        <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Probá con otra búsqueda, otra validación u otro período." />
+                        <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Prueba con otra búsqueda, otra validación u otro período." />
                       </TableCell>
                     </TableRow>
                   )}
@@ -142,7 +145,7 @@ export default function CobrosEmisionPage() {
               <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="conexiones" onPagina={setPagina} onPorPagina={setPorPagina} />
             </div>
 
-            {!puedeEmitir && <p className="text-sm text-muted-foreground">Tu cuenta puede consultar la emisión, pero no generarla.</p>}
+            {!puedeEmitir && <p className="text-sm text-muted-foreground">Tu cuenta puede consultar el resumen, pero no generar mensualidades.</p>}
 
             <ConfirmarEmisionDrawer open={confirmando} onOpenChange={setConfirmando} resumen={datos.resumen} />
           </>

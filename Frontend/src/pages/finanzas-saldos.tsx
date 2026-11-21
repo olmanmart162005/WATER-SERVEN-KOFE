@@ -36,7 +36,7 @@ export default function FinanzasSaldosPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Saldos de corte</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Cierre de cuentas</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
             Compara el saldo real de cada cuenta (extracto del banco o arqueo de caja) con el que calcula el libro de movimientos a una fecha de corte.
           </p>

@@ -43,14 +43,14 @@ export function PendientesHoy({ debenSuspenderse }: { debenSuspenderse: number |
       },
       {
         clave: "emision", icono: FilePlus2Icon, cantidad: estado(emision, emision.data?.resumen.porCrear),
-        pendiente: (n) => `${n} ${n === 1 ? "mensualidad" : "mensualidades"} de ${periodoCorto(periodo)} por emitir`, alDia: (emision.data?.resumen.sinTarifa ?? 0) > 0 ? `No hay mensualidades de ${periodoCorto(periodo)} listas para emitir` : `Las mensualidades de ${periodoCorto(periodo)} ya están emitidas`, a: `/cobros/emision?${junta}`, accion: "Emitir mensualidades",
+        pendiente: (n) => `${n} ${n === 1 ? "mensualidad" : "mensualidades"} de ${periodoCorto(periodo)} por generar`, alDia: (emision.data?.resumen.sinTarifa ?? 0) > 0 ? `No hay mensualidades de ${periodoCorto(periodo)} listas para emitir` : `Las mensualidades de ${periodoCorto(periodo)} ya están emitidas`, a: `/cobros/emision?${junta}`, accion: "Generar mensualidades",
       },
     )
     // «0 por emitir» no significa «ya emitidas» si hay conexiones sin tarifa: esas no se pueden emitir.
     if (emision.data && emision.data.resumen.sinTarifa > 0 && auth.can("catalogos.ver")) {
       pendientes.push({
         clave: "sintarifa", icono: BadgePercentIcon, cantidad: emision.data.resumen.sinTarifa,
-        pendiente: (n) => `${n} ${n === 1 ? "conexión sin tarifa" : "conexiones sin tarifa"}: no se pueden emitir`, alDia: "", a: `/tarifas/conexiones?${junta}`, accion: "Asignar tarifa",
+        pendiente: (n) => `${n} ${n === 1 ? "conexión sin tarifa" : "conexiones sin tarifa"}: no se pueden generar`, alDia: "", a: `/tarifas/conexiones?${junta}`, accion: "Asignar tarifa",
       })
     }
     if (debenSuspenderse !== null) {

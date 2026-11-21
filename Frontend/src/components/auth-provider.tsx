@@ -1,3 +1,4 @@
+import { CargandoPagina } from "@/components/estados-carga"
 import * as React from "react"
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router"
 import { Button } from "@/components/ui/button"
@@ -55,11 +56,11 @@ export function useAuth() {
 export function RequireAuth({ permission }: { permission?: string }) {
   const auth = useAuth()
   const location = useLocation()
-  if (auth.loading) return <p className="p-6 text-muted-foreground" role="status">Comprobando sesión…</p>
+  if (auth.loading) return <CargandoPagina nombre="la sesión" texto="Comprobando sesión…" />
   if (auth.error && !auth.session) return <div className="space-y-3 p-6"><p role="alert">{auth.error}</p><Button onClick={auth.retry}>Reintentar conexión</Button></div>
   if (!auth.session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   if (auth.session.user.mustChangePassword) return <Navigate to="/cambiar-contrasena" replace />
-  if (permission && auth.contextLoading) return <p className="p-6 text-muted-foreground" role="status">Cargando junta…</p>
-  if (permission && !auth.can(permission)) return <div className="p-6" role="alert">No tenés permisos para acceder a esta sección en la junta seleccionada.</div>
+  if (permission && auth.contextLoading) return <CargandoPagina nombre="junta" />
+  if (permission && !auth.can(permission)) return <div className="p-6" role="alert">No tienes permisos para acceder a esta sección en la junta seleccionada.</div>
   return <Outlet />
 }

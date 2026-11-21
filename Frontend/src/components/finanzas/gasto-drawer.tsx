@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
 
@@ -49,7 +50,7 @@ export function GastoDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
       <Field>
         <FieldLabel htmlFor="categoria-gasto">Categoría</FieldLabel>
         <Select value={categoriaId} onValueChange={setCategoriaId}>
-          <SelectTrigger id="categoria-gasto"><SelectValue placeholder="Elegí una categoría" /></SelectTrigger>
+          <SelectTrigger id="categoria-gasto"><SelectValue placeholder="Elige una categoría" /></SelectTrigger>
           <SelectContent>{categorias.data?.map((c) => <SelectItem key={c.categoriaId} value={String(c.categoriaId)}>{c.nombre}</SelectItem>)}</SelectContent>
         </Select>
         {categorias.data?.length === 0 && <FieldDescription>No hay categorías de egreso activas.</FieldDescription>}
@@ -59,7 +60,7 @@ export function GastoDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
       <Field>
         <FieldLabel htmlFor="cuenta-gasto">Cuenta de donde sale</FieldLabel>
         <Select value={cuentaId} onValueChange={setCuentaId}>
-          <SelectTrigger id="cuenta-gasto"><SelectValue placeholder="Elegí una cuenta" /></SelectTrigger>
+          <SelectTrigger id="cuenta-gasto"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger>
           <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}</SelectContent>
         </Select>
         {cuentas.data?.length === 0 && <FieldDescription>No hay cuentas activas en esta junta.</FieldDescription>}
@@ -71,7 +72,7 @@ export function GastoDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
       </Field>
       <Field>
         <FieldLabel htmlFor="fecha-gasto">Fecha</FieldLabel>
-        <Input id="fecha-gasto" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        <CampoFecha id="fecha-gasto" required max={hoy} value={fecha} onChange={setFecha} />
       </Field>
       <Field>
         <FieldLabel htmlFor="descripcion-gasto">Descripción</FieldLabel>

@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { BanknoteIcon, ClipboardCheckIcon, EyeIcon, LandmarkIcon, ReceiptTextIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
@@ -10,7 +11,6 @@ import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { api } from "@/lib/api"
 import { pagosPorVerificarRespuestaSchema, type PagosPorVerificarRespuesta } from "@/lib/modulos/contratos"
@@ -98,9 +98,9 @@ function VerificarPage() {
           <InputGroupInput aria-label="Buscar pago" placeholder="Recibo, conexión o referencia…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         <label htmlFor="pagos-desde" className="text-xs text-muted-foreground">Desde</label>
-        <Input id="pagos-desde" type="date" className="w-40 bg-background" value={desde} onChange={event=>{setDesde(event.target.value);setPagina(0)}}/>
+        <CampoFecha id="pagos-desde" className="w-44 bg-background" value={desde} onChange={fecha=>{setDesde(fecha);setPagina(0)}}/>
         <label htmlFor="pagos-hasta" className="text-xs text-muted-foreground">Hasta</label>
-        <Input id="pagos-hasta" type="date" className="w-40 bg-background" min={desde||undefined} value={hasta} onChange={event=>{setHasta(event.target.value);setPagina(0)}}/>
+        <CampoFecha id="pagos-hasta" className="w-44 bg-background" min={desde||undefined} value={hasta} onChange={fecha=>{setHasta(fecha);setPagina(0)}}/>
       </BandaFiltros>
 
       <EstadoModulo origen={lista.origen} error={lista.error} nombre="los pagos por verificar" onReintentar={lista.reload}>
@@ -128,7 +128,7 @@ function VerificarPage() {
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={8} className="p-0 whitespace-normal">
                     {filtrosActivos
-                      ? <EstadoVacio icono={SearchXIcon} titulo="Ningún pago coincide con los filtros." descripcion="Probá con otra búsqueda, otro método o cambiá las fechas." />
+                      ? <EstadoVacio icono={SearchXIcon} titulo="Ningún pago coincide con los filtros." descripcion="Prueba con otra búsqueda, otro método o cambia las fechas." />
                       : <EstadoVacio icono={ClipboardCheckIcon} titulo="No hay pagos pendientes de verificar." descripcion="Los depósitos y transferencias que se registren en Caja aparecerán aquí." />}
                   </TableCell>
                 </TableRow>

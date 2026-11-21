@@ -19,11 +19,11 @@ export function useIntentoCobro() {
   const vivo = useRef(true)
   useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
   async function registrar(datos: object) {
-    if (!auth.juntaId) throw new Error("Seleccioná una junta")
+    if (!auth.juntaId) throw new Error("Selecciona una junta")
     const body = cuerpoPendiente.current ?? jsonBody(datos)
     try {
       const pago = pagoDetalleSchema.parse(await api(`/juntas/${auth.juntaId}/pagos`, { method: "POST", headers: { "Idempotency-Key": clave }, body }))
-      if (!vivo.current) throw new Error("El contexto cambió. Consultá el recibo en la junta original.")
+      if (!vivo.current) throw new Error("El contexto cambió. Consulta el recibo en la junta original.")
       cuerpoPendiente.current = null
       setIncierto(false)
       setClave(crypto.randomUUID())

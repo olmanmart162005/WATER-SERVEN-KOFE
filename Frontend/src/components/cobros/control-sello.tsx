@@ -46,7 +46,7 @@ export function ControlSello() {
           <AlertDialogHeader>
             <AlertDialogTitle>¿Quitar la firma o sello?</AlertDialogTitle>
             <AlertDialogDescription>
-              Los recibos que se vean o se descarguen a partir de ahora saldrán sin él. Podés cargar otra imagen cuando quieras. Esto solo afecta a este equipo.
+              Los recibos que se vean o se descarguen a partir de ahora saldrán sin él. Puedes cargar otra imagen cuando quieras. Esto solo afecta a este equipo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

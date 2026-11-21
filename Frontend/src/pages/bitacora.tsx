@@ -1,3 +1,4 @@
+import { FilasCargando } from "@/components/estados-carga"
 import * as React from "react"
 import { fechaHora12 } from "@/lib/hora-honduras"
 import { CalendarIcon, DownloadIcon, ScrollTextIcon, SearchIcon } from "lucide-react"
@@ -215,7 +216,7 @@ export default function BitacoraPage() {
         </Button>
       </BandaFiltros>
 
-      {!resource.loading && !resource.error && registros.length === 0 ? <EstadoVacio icono={ScrollTextIcon} titulo="No hay registros" descripcion="No hay eventos con esos filtros. Probá con otro rango o quitá algún filtro." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} /> : <div className="overflow-hidden rounded-xl border bg-card">
+      {!resource.loading && !resource.error && registros.length === 0 ? <EstadoVacio icono={ScrollTextIcon} titulo="No hay registros" descripcion="No hay eventos con esos filtros. Prueba con otro rango o quita algún filtro." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} /> : <div className="overflow-hidden rounded-xl border bg-card">
           <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">Registros <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{registros.length}</span></div>
           <Table>
             <TableHeader>
@@ -229,7 +230,7 @@ export default function BitacoraPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {resource.loading ? <TableRow><TableCell colSpan={6} role="status">Cargando bitácora…</TableCell></TableRow> : resource.error ? <TableRow><TableCell colSpan={6}>No se pudo cargar la bitácora.</TableCell></TableRow> : registros.length === 0 ? (
+              {resource.loading ? <FilasCargando nombre="bitácora" columnas={6} /> : resource.error ? <TableRow><TableCell colSpan={6}>No se pudo cargar la bitácora.</TableCell></TableRow> : registros.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={6}

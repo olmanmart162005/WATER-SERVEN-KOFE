@@ -1,3 +1,4 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import * as React from "react"
 import { BanIcon, CheckIcon, XIcon } from "lucide-react"
 import { avisarExito } from "@/lib/avisar"
@@ -190,9 +191,12 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
     }), "Pago anulado")
   }
 
+  // Cerrar con un motivo escrito y sin enviar pregunta antes de descartarlo.
+  const descarte = useConfirmarDescarte(onOpenChange)
   return (
-    <Drawer open={open} onOpenChange={(valor) => { if (!enviando.current) onOpenChange(valor) }} direction="right">
-      <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-xl">
+    <Drawer open={open} onOpenChange={(valor) => { if (!enviando.current) descarte.onOpenChange(valor) }} direction="right">
+      {descarte.dialogo}
+      <DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-xl">
         <DrawerHeader>
           <DrawerTitle>{pago ? `Recibo ${pago.numeroRecibo}` : "Recibo de pago"}</DrawerTitle>
           <DrawerDescription>{pago ? `${pago.conexionCodigo} · ${pago.abonadoNombre}` : "Consulta del pago y sus rubros."}</DrawerDescription>
