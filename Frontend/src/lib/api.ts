@@ -65,7 +65,7 @@ async function raw<T>(path: string, options: RequestInit = {}, format: "json" | 
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error
-    throw new ApiError(0, "NETWORK_ERROR", "No se pudo conectar con el servidor. Revisa que la API esté activa.")
+    throw new ApiError(0, "NETWORK_ERROR", "No se pudo conectar. Revisa tu conexión a internet e inténtalo de nuevo.")
   }
   if (response.ok && format === "blob") return await response.blob() as T
   const body = await response.json().catch(() => null)

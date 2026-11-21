@@ -198,6 +198,19 @@ test("Mora en Abonados: consulta válida, filtros y suspensión real con formula
   await expect(aviso(page, "Conexión MORA-1 reconectada")).toBeVisible()
 })
 
+test("M-11 error de red en el Libro de movimientos: mensaje comprensible sin «API» y «Reintentar»", async ({ page }) => {
+  await entrar(page)
+  await page.route("**/juntas/1/movimientos*", route => route.abort())
+  await page.goto("/finanzas/movimientos?junta=1")
+  const alerta = page.getByRole("alert").first()
+  await expect(alerta).toHaveText("No se pudo conectar. Revisa tu conexión a internet e inténtalo de nuevo.")
+  await expect(page.locator("main")).not.toContainText(/\bAPI\b/)
+  await page.unroute("**/juntas/1/movimientos*")
+  await page.getByRole("button", { name: "Reintentar", exact: true }).click()
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  await expect(page.getByRole("heading", { level: 1, name: "Libro de movimientos", exact: true })).toBeVisible()
+})
+
 test("V4 permisos negativos de Finanzas y Suspensiones no solicitan datos", async ({ page }) => {
   await entrar(page, "demo.tesorero")
   const peticiones: string[] = []
