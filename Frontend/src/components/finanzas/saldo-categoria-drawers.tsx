@@ -32,7 +32,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      titulo="Registrar saldo de corte"
+      titulo="Registrar cierre de cuenta"
       descripcion="El saldo real de una cuenta en una fecha, según el extracto del banco o el arqueo de la caja."
       etiquetaGuardar="Registrar saldo"
       valido={cuentas.origen === "api" && cuentaId !== "" && fecha !== "" && fecha <= hoy && saldoValido}

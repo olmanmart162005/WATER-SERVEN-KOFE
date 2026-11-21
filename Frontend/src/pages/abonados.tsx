@@ -189,7 +189,7 @@ export default function AbonadosPage() {
                     >
                       <TableCell>
                         <p className="font-medium">{m.nombreCompleto}</p>
-                        <p className="flex items-center gap-1 text-xs text-muted-foreground"><LockIcon className="size-3" aria-hidden="true" />{m.dni}</p>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground"><LockIcon className="size-3" aria-hidden="true" />{enmascararDni(m.dni)}</p>
                       </TableCell>
                       <TableCell>
                         <Link

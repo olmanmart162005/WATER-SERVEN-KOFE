@@ -264,14 +264,22 @@ test("M-14 emisión: el selector de períodos incluye diciembre y muestra las me
   const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
   const anio = hoy().slice(0, 4)
   const mesActual = meses[Number(hoy().slice(5, 7)) - 1]
-  await page.getByRole("combobox", { name: "Período a emitir", exact: true }).click()
+  await page.getByRole("combobox", { name: "Período a generar", exact: true }).click()
   // Diciembre del año en curso está disponible aunque falten meses para llegar.
   await expect(page.getByRole("option", { name: new RegExp(`^dic ${anio}`) })).toBeVisible()
   // El mes con la mensualidad generada lo dice; los meses sin emitir también.
   await expect(page.getByRole("option", { name: new RegExp(`^${mesActual} ${anio} · 1 emitida`) })).toBeVisible()
   await expect(page.getByRole("option", { name: /sin emitir/ }).first()).toBeVisible()
   await page.getByRole("option", { name: new RegExp(`^dic ${anio}`) }).click()
-  await expect(page.getByRole("combobox", { name: "Período a emitir", exact: true })).toContainText(`dic ${anio}`)
+  await expect(page.getByRole("combobox", { name: "Período a generar", exact: true })).toContainText(`dic ${anio}`)
+})
+
+test("M-10 Caja: el DNI de la conexión se muestra enmascarado igual que en Abonados", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await elegirEnCaja(page)
+  await expect(page.getByRole("dialog")).toContainText(/DNI \d{4}-••••-•••••/)
+  expect(await page.locator("body").innerText()).not.toMatch(/\b\d{13}\b/)
 })
 
 test("V15 un 500 al cobrar conserva los datos y permite reintentar", async ({ page, request }) => {

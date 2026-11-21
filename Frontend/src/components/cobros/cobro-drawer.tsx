@@ -25,6 +25,7 @@ import { useModuloJunta } from "@/hooks/use-modulo"
 import { cargosRespuestaSchema, type Cargo, type ConexionCobro, type MetodoPago, type PagoDetalle } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CONEXION, ETIQUETA_METODO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
 import { aCentavos, aDinero, centavosATexto, fechaCorta, lempiras, periodoCorto, sumarDinero } from "@/lib/modulos/formato"
+import { enmascararDni } from "@/lib/abonados"
 import { hoyLocal } from "@/lib/operaciones-api"
 import { armarRecibo } from "@/lib/recibo"
 
@@ -174,7 +175,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
               </div>
               <DrawerTitle className="text-xl break-words">Cobro a {conexion.abonadoNombre}</DrawerTitle>
               <DrawerDescription className="break-words">
-                {conexion.direccion} · Tarifa {conexion.tarifa ?? "—"}{conexion.montoMensual && ` (${lempiras(conexion.montoMensual)} al mes)`} · DNI {conexion.dni}
+                {conexion.direccion} · Tarifa {conexion.tarifa ?? "—"}{conexion.montoMensual && ` (${lempiras(conexion.montoMensual)} al mes)`} · DNI {enmascararDni(conexion.dni)}
               </DrawerDescription>
             </DrawerHeader>
 

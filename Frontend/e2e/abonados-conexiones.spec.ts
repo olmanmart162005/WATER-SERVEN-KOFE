@@ -144,6 +144,21 @@ test("M-05 formularios en drawer: confirma antes de descartar cambios sin guarda
   await expect(confirmacion).toHaveCount(0)
 })
 
+test("M-10 DNI: mismo formato enmascarado en el padrón, la ficha y la edición", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Dni", primerApellido: "Oculto", dni: "0801199012345", tipoTarifaId: tipoId })
+  await entrar(page)
+  await page.goto(`/abonados?junta=1&ver=${abonado.abonadoId}`)
+  const ficha = page.getByRole("dialog")
+  await expect(ficha.getByText("0801-••••-•••••", { exact: true })).toBeVisible()
+  await ficha.getByRole("button", { name: "Cerrar", exact: true }).click()
+  await expect(page.getByRole("row").filter({ hasText: "Dni Oculto" })).toContainText("0801-••••-•••••")
+  await page.getByRole("button", { name: "Editar Dni Oculto", exact: true }).click()
+  await expect(page.getByRole("dialog")).toContainText("DNI actual: 0801-••••-•••••")
+  // En ninguna pantalla aparece el DNI completo.
+  expect(await page.locator("body").innerText()).not.toContain("0801199012345")
+  expect(await page.locator("body").innerText()).not.toMatch(/\b\d{13}\b/)
+})
+
 test("M-03 fecha de nacimiento: selector visual, límites 1900 a hoy y aviso inmediato", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()

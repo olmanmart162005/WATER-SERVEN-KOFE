@@ -45,7 +45,7 @@ const OFRECE = [
   { icono: UsersIcon, titulo: "Juntas, usuarios y actividad", texto: "Administración de cada junta, cuentas, roles, permisos y perfiles, con una bitácora para consultar las acciones realizadas." },
   { icono: TagIcon, titulo: "Catálogos y configuración", texto: "Sectores, calles, tipos de tarifa y tarifas vigentes, junto con los parámetros de operación de cada junta." },
   { icono: UsersIcon, titulo: "Abonados y conexiones", texto: "Padrón, altas y ediciones, con datos del abonado y de sus conexiones. Permite activar, suspender, reconectar y cancelar una conexión." },
-  { icono: ReceiptIcon, titulo: "Cobros y pagos", texto: "Cargos, emisión de mensualidades, caja con recibo, verificación de pagos y tarifa aplicada por conexión. Permite controlar la mora y las suspensiones y registrar el cobro de reconexión." },
+  { icono: ReceiptIcon, titulo: "Cobros y pagos", texto: "Cargos, generación de mensualidades, caja con recibo, verificación de pagos y tarifa aplicada por conexión. Permite controlar la mora y las suspensiones y registrar el cobro de reconexión." },
   { icono: CalendarDaysIcon, titulo: "Calendario de distribución", texto: "Programación del reparto de agua por sector y fecha." },
   { icono: LandmarkIcon, titulo: "Finanzas", texto: "Gestión de cuentas, movimientos y gastos, consulta de saldos, conciliación, categorías e informes para el control financiero de la junta." },
   { icono: MessageSquareIcon, titulo: "Atención al abonado", texto: "Gestión de reclamos y solicitudes de los abonados." },
