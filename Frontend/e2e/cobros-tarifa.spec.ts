@@ -257,6 +257,23 @@ test("V29 cargos reales, pago desde Caja, recibo y excepción de tarifa persisti
   expect((await db.query("SELECT tipo_tarifa_id AS id FROM conexiones WHERE conexion_id=$1", [datos.conexionId])).rows).toEqual([{ id: datos.excepcionId }])
 })
 
+test("M-14 emisión: el selector de períodos incluye diciembre y muestra las mensualidades registradas", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/cobros/emision?junta=1")
+  const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+  const anio = hoy().slice(0, 4)
+  const mesActual = meses[Number(hoy().slice(5, 7)) - 1]
+  await page.getByRole("combobox", { name: "Período a emitir", exact: true }).click()
+  // Diciembre del año en curso está disponible aunque falten meses para llegar.
+  await expect(page.getByRole("option", { name: new RegExp(`^dic ${anio}`) })).toBeVisible()
+  // El mes con la mensualidad generada lo dice; los meses sin emitir también.
+  await expect(page.getByRole("option", { name: new RegExp(`^${mesActual} ${anio} · 1 emitida`) })).toBeVisible()
+  await expect(page.getByRole("option", { name: /sin emitir/ }).first()).toBeVisible()
+  await page.getByRole("option", { name: new RegExp(`^dic ${anio}`) }).click()
+  await expect(page.getByRole("combobox", { name: "Período a emitir", exact: true })).toContainText(`dic ${anio}`)
+})
+
 test("V15 un 500 al cobrar conserva los datos y permite reintentar", async ({ page, request }) => {
   await datosReales(request)
   await entrar(page)

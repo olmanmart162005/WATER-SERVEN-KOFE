@@ -1,5 +1,13 @@
 # Bitácora
 
+### 2026-11-19 · Frontend · M-14: selector de períodos de Emisión masiva con las mensualidades registradas
+- Qué cambió: el selector «Período a emitir» (Cobros › Emisión) ya no es una ventana fija de ±2 meses. Ahora ofrece 6 meses hacia atrás y los meses hacia adelante hasta **diciembre del año en curso** (mínimo 3 hacia adelante, para poder emitir los próximos aunque ya sea fin de año), y cada mes dice **cuántas mensualidades ya tiene emitidas** («nov 2026 · 412 emitidas») o «sin emitir». Se vuelve a consultar después de emitir. Si la consulta de un mes falla, el mes sigue disponible sin su cuenta. Archivos: `hooks/use-periodos-emision.ts` (nuevo), `pages/cobros-emision.tsx`; se retira `periodosCercanos` de `lib/modulos/formato.ts` (sin otros usos).
+- Cómo se obtienen las cuentas: no existe un endpoint que liste los períodos con mensualidades, así que se consulta, por cada mes de la ventana, `GET /cargos?tipo=mensualidad&periodo=…&limit=1` y se lee el total (unas 10 a 18 consultas pequeñas en paralelo al abrir la pantalla). Mejora para Backend (decisión pendiente del responsable): un endpoint único `GET /juntas/:juntaId/mensualidades/periodos` (cobros.ver) con `{periodo, cantidad}[]` reemplazaría esas consultas y permitiría listar meses fuera de la ventana.
+- Por qué / quién lo pidió: el responsable (QA M-14).
+- E2E (carril QA, §1.1): prueba nueva en `cobros-tarifa.spec.ts`: el selector incluye diciembre del año en curso, marca el mes con la mensualidad generada («1 emitida»), marca meses «sin emitir» y permite elegir diciembre.
+- Verificación: `tsc -b` y `oxlint` sin errores; `cobros-tarifa.spec.ts` 22 de 22 con Chrome. Sin commit.
+- Límite: meses fuera de la ventana (más de 6 atrás) no aparecen; con el endpoint propuesto podrían listarse todos los registrados.
+
 ### 2026-11-19 · Frontend · M-12: al reconectar, el panel se cierra y se confirma
 - Qué cambió: en el panel «Reconectar la conexión» (Abonados, Conexiones y Suspensiones, `components/cobros/suspension-drawers.tsx`), cuando el servidor reconecta la conexión el panel se **cierra** y aparece el aviso «Conexión X reconectada» con el nombre del abonado; la lista se actualiza sola y muestra el nuevo estado. Antes el panel se quedaba abierto sin decir nada y se podía volver a intentar. Si todavía no se puede reconectar (mensualidades vencidas o saldo de reconexión), sigue abierto con el detalle, como antes. La ficha de la conexión ya cerraba y confirmaba, no cambia.
 - Backend sin cambios. Sin dependencias nuevas.

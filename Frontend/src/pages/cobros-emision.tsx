@@ -16,7 +16,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
 import { previaRespuestaSchema } from "@/lib/modulos/contratos"
-import { lempiras, periodoCorto, periodosCercanos } from "@/lib/modulos/formato"
+import { usePeriodosEmision } from "@/hooks/use-periodos-emision"
+import { lempiras, periodoCorto } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 const ETIQUETA_VALIDACION = { lista: "Lista para emitir", ya_emitida: "Ya emitida", sin_tarifa: "Sin tarifa" } as const
@@ -25,7 +26,7 @@ const VARIANTE_VALIDACION = { lista: "default", ya_emitida: "secondary", sin_tar
 export default function CobrosEmisionPage() {
   const auth = useAuth()
   const [hoy] = React.useState(hoyLocal)
-  const periodos = React.useMemo(() => periodosCercanos(hoy), [hoy])
+  const periodos = usePeriodosEmision(hoy)
   const [periodo, setPeriodo] = React.useState(`${hoy.slice(0, 7)}-01`)
   const [busqueda, setBusqueda] = React.useState("")
   const [validacion, setValidacion] = React.useState("todas")
@@ -69,8 +70,10 @@ export default function CobrosEmisionPage() {
       <BandaFiltros etiqueta="Filtros del padrón de emisión">
         <label htmlFor="periodo-emision" className="text-xs text-muted-foreground">Período a emitir</label>
         <Select value={periodo} onValueChange={(v) => { setPeriodo(v); setPagina(0) }}>
-          <SelectTrigger id="periodo-emision" className="w-44 bg-background"><SelectValue /></SelectTrigger>
-          <SelectContent>{periodos.map((p) => <SelectItem key={p} value={p}>{periodoCorto(p)}</SelectItem>)}</SelectContent>
+          <SelectTrigger id="periodo-emision" className="w-64 bg-background"><SelectValue /></SelectTrigger>
+          <SelectContent>{periodos.map(({ periodo: p, emitidas }) => (
+            <SelectItem key={p} value={p}>{periodoCorto(p)}{emitidas !== null && <span className="text-muted-foreground"> · {emitidas > 0 ? `${emitidas} ${emitidas === 1 ? "emitida" : "emitidas"}` : "sin emitir"}</span>}</SelectItem>
+          ))}</SelectContent>
         </Select>
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
