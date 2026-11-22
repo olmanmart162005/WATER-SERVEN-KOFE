@@ -66,6 +66,16 @@ const CAMPOS: Record<string, string> = {
   montoMensual: "monto mensual", vigenteDesde: "inicio de vigencia", vigenteHasta: "fin de vigencia", direccion: "dirección",
   telefono: "teléfono", tipoTarifaId: "tipo de tarifa", estado: "estado", motivo: "motivo", nombre: "nombre", correo: "correo",
   foto: "foto", sello: "sello", tipoTarifaAnterior: "tipo de tarifa anterior", tipoTarifaNueva: "tipo de tarifa nuevo",
+  activo: "activo", activa: "activa", sectorId: "sector", calleId: "calle", terceraEdad: "tercera edad", tieneCisterna: "cisterna",
+  requisitosCompletos: "requisitos completos", requiereTerceraEdad: "requiere tercera edad", requiereCisterna: "requiere cisterna",
+  excepcionTarifaId: "excepción de tarifa", mesesSuspension: "meses para suspender", diaVencimientoMes: "día de vencimiento",
+  costoReconexion: "costo de reconexión", costoPegue: "costo de pegue", codigo: "código",
+  categoria: "categoría", conexionId: "conexión", respondidoPor: "respondido por", titulo: "título", fechaReporte: "fecha de reporte",
+  fechaResolucion: "fecha de resolución", fechaInicio: "inicio", fechaFin: "fin", medioNotificacion: "medio de aviso", notificada: "avisada",
+  programada: "programada", costo: "costo", banco: "banco", alias: "alias", saldoInicial: "saldo inicial", categoriaId: "categoría contable",
+  descripcion: "descripción", horaInicio: "hora de inicio", horaFin: "hora de fin", cicloDias: "días del ciclo",
+  horasTurno: "horas por turno", fechaBase: "fecha base", fecha: "fecha",
+  estado_verificacion: "verificación", meses_adeudados: "meses adeudados", recibo: "recibo", total: "total",
 }
 
 /** Nombre legible de un campo: del diccionario o, si no está, de su nombre en camelCase o snake_case. */
@@ -93,6 +103,7 @@ export function valorLegible(campo: string, valor: unknown): string {
   if (valor === null || valor === undefined || valor === "") return "sin valor"
   if (typeof valor === "boolean") return valor ? "sí" : "no"
   if (typeof valor === "string" && /^-?\d+\.\d{2}$/.test(valor) && /monto|total|saldo|costo|importe/i.test(campo)) return lempiras(valor)
+  if (typeof valor === "string" && /^estado/.test(campo)) return valor.replaceAll("_", " ")
   return String(valor)
 }
 

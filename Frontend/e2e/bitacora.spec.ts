@@ -258,3 +258,31 @@ test('T2: 15 registros por página con esqueleto y aviso de carga, y pie «Mostr
   expect(pedidos.filter((p, i) => i === 0 || p !== pedidos[i - 1])).toEqual([0, 15, 30])
   await page.screenshot({ path: 'test-results/t2-bitacora-paginacion.png', fullPage: true })
 })
+
+test('T2: los combobox de módulo y acción tienen buscador propio (sin acentos, sin resultados y con teclado)', async ({ page }) => {
+  await entrar(page)
+  await expect(page.getByRole('button', { name: 'Ver detalle del registro' }).first()).toBeVisible()
+  const modulo = page.getByRole('combobox', { name: 'Módulo de bitácora', exact: true })
+  await modulo.click()
+  const buscador = page.getByRole('combobox', { name: 'Buscar en módulo de bitácora' })
+  await expect(buscador).toBeFocused()
+  // «seguridad» sin acento y en minúsculas deja solo ese módulo.
+  await buscador.fill('SEGURI')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await expect(page.getByRole('option', { name: 'Seguridad', exact: true })).toBeVisible()
+  await buscador.fill('zzzz')
+  await expect(page.getByText('Sin resultados.')).toBeVisible()
+  // Con teclado: escribir, bajar y Enter eligen y cierran, y se filtra solo.
+  const respuesta = page.waitForResponse(r => r.url().includes('/bitacora?') && r.url().includes('modulo=security'))
+  await buscador.fill('seguridad')
+  await page.keyboard.press('Enter')
+  expect((await respuesta).ok()).toBe(true)
+  await expect(modulo).toHaveText('Seguridad')
+  await expect(page.getByRole('option')).toHaveCount(0)
+
+  // Acciones: el texto encuentra por nombre y por tipo; «anulacion» (sin tilde) llega a las anulaciones.
+  await page.getByRole('combobox', { name: 'Acción de bitácora' }).click()
+  await page.getByRole('combobox', { name: 'Buscar en acción de bitácora' }).fill('anulacion')
+  await expect(page.getByRole('option', { name: 'Anulación (todas)', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+})

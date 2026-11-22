@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
+import { ComboboxFiltro } from "@/components/tabla/combobox-filtro"
 import {
   Accordion,
   AccordionContent,
@@ -24,15 +25,6 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -295,28 +287,18 @@ function BitacoraContenido() {
           />
         </div>
 
-        <Select value={filtros.modulo} onValueChange={(modulo) => cambiar({ modulo })}>
-          <SelectTrigger aria-label="Módulo de bitácora" className="w-44 bg-background"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todos">Todos los módulos</SelectItem>
-            {Object.entries(MODULOS).map(([id, nombre]) => <SelectItem key={id} value={id}>{nombre}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <ComboboxFiltro etiqueta="Módulo de bitácora" className="w-44" placeholderBusqueda="Buscar módulo…" valor={filtros.modulo} onChange={(modulo) => cambiar({ modulo })}
+          grupos={[{ opciones: [{ valor: "todos", etiqueta: "Todos los módulos" }, ...Object.entries(MODULOS).map(([id, nombre]) => ({ valor: id, etiqueta: nombre }))] }]} />
 
         {/* Una sola lista de acciones: cada tipo agrupa las suyas y permite elegir todas las del tipo o una en concreto. */}
-        <Select value={filtros.accion} onValueChange={(accion) => cambiar({ accion })}>
-          <SelectTrigger aria-label="Acción de bitácora" className="w-48 bg-background"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todas">Todas las acciones</SelectItem>
-            {ACCIONES_POR_CATEGORIA.map(({ categoria, acciones }) => (
-              <SelectGroup key={categoria}>
-                <SelectLabel>{CATEGORIAS[categoria].etiqueta}</SelectLabel>
-                <SelectItem value={`cat:${categoria}`}>{CATEGORIAS[categoria].etiqueta} (todas)</SelectItem>
-                {acciones.map((a) => <SelectItem key={a} value={`acc:${a}`}>{etiquetaAccion(a)}</SelectItem>)}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
+        <ComboboxFiltro etiqueta="Acción de bitácora" className="w-48" placeholderBusqueda="Buscar acción…" valor={filtros.accion} onChange={(accion) => cambiar({ accion })}
+          grupos={[
+            { opciones: [{ valor: "todas", etiqueta: "Todas las acciones" }] },
+            ...ACCIONES_POR_CATEGORIA.map(({ categoria, acciones }) => ({
+              titulo: CATEGORIAS[categoria].etiqueta,
+              opciones: [{ valor: `cat:${categoria}`, etiqueta: `${CATEGORIAS[categoria].etiqueta} (todas)` }, ...acciones.map((x) => ({ valor: `acc:${x}`, etiqueta: etiquetaAccion(x) }))],
+            })),
+          ]} />
 
         <Popover open={fechasAbiertas} onOpenChange={setFechasAbiertas}>
           <PopoverTrigger asChild>
@@ -350,7 +332,7 @@ function BitacoraContenido() {
       </BandaFiltros>
 
       {!resource.loading && !resource.error && registros.length === 0 ? (
-        <EstadoVacio icono={ScrollTextIcon} titulo="No hay registros" descripcion="No hay eventos con esos filtros. Probá con otro rango o quitá algún filtro."
+        <EstadoVacio icono={ScrollTextIcon} titulo="No hay registros" descripcion="No hay eventos con esos filtros. Prueba con otro rango o quita algún filtro."
           accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
       ) : (
         <div className="overflow-hidden">
