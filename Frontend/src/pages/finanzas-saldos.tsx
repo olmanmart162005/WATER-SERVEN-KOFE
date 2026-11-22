@@ -1,7 +1,10 @@
 import * as React from "react"
 import { CheckCircle2Icon, CircleAlertIcon, LandmarkIcon, PlusIcon, ScaleIcon, WalletIcon } from "lucide-react"
 
+import { useNavigate } from "react-router"
 import { useAuth } from "@/components/auth-provider"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 import { Indicador } from "@/components/cobros/bloques"
 import { SaldoDrawer } from "@/components/finanzas/saldo-categoria-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
@@ -30,6 +33,8 @@ export default function FinanzasSaldosPage() {
   const registradas = filas.filter((f) => f.saldoRegistrado !== null)
   const diferenciaTotal = sumarDinero(filas.flatMap((f) => (f.diferencia ? [f.diferencia] : [])))
   const puedeEditar = auth.can("finanzas.editar")
+  const navigate = useNavigate()
+  const sinRegistrar = (f: { saldoRegistrado: string | null }) => puedeEditar && f.saldoRegistrado === null
   const abrir = (cuentaId?: number) => setDrawer((d) => ({ clave: d.clave + 1, abierto: true, cuentaId }))
 
   return (
@@ -83,7 +88,7 @@ export default function FinanzasSaldosPage() {
                 </TableRow>
               )}
               {filas.map((f) => (
-                <TableRow key={f.cuentaId}>
+                <TableRow key={f.cuentaId} {...(sinRegistrar(f) ? filaClicable(() => abrir(f.cuentaId)) : {})} className={sinRegistrar(f) ? filaClicable(() => undefined).className : ""}>
                   <TableCell className="font-medium">{f.alias ?? `Cuenta ${f.cuentaId}`}</TableCell>
                   <TableCell className="tabular-nums">{fechaCorta(corte)}</TableCell>
                   <TableCell className="text-right tabular-nums">{f.saldoRegistrado ? lempiras(f.saldoRegistrado) : "—"}</TableCell>
@@ -94,7 +99,10 @@ export default function FinanzasSaldosPage() {
                       : <Badge variant="destructive">{aCentavos(f.diferencia) > 0 ? "+" : ""}{lempiras(f.diferencia)}</Badge>}
                   </TableCell>
                   <TableCell className="text-right">
-                    {puedeEditar && f.saldoRegistrado === null && <Button variant="outline" size="sm" onClick={() => abrir(f.cuentaId)}>Registrar<span className="sr-only"> el saldo de {f.alias}</span></Button>}
+                    <AccionesFila nombre={`la cuenta ${f.alias ?? f.cuentaId}`} acciones={[
+                      sinRegistrar(f) && { etiqueta: "Registrar saldo", icono: PlusIcon, onSelect: () => abrir(f.cuentaId) },
+                      { etiqueta: "Ver movimientos", icono: WalletIcon, onSelect: () => navigate(`/finanzas/movimientos?cuentaId=${f.cuentaId}`) },
+                    ]} />
                   </TableCell>
                 </TableRow>
               ))}

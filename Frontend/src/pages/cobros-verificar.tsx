@@ -9,7 +9,8 @@ import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { api } from "@/lib/api"
@@ -134,7 +135,7 @@ function VerificarPage() {
                 </TableRow>
               )}
               {visibles.map((p) => (
-                <TableRow key={p.pagoId}>
+                <TableRow key={p.pagoId} {...filaClicable(() => abrir(p.pagoId))}>
                   <TableCell className="font-mono text-sm">{p.numeroRecibo}</TableCell>
                   <TableCell>{fechaCorta(p.fechaPago)}</TableCell>
                   <TableCell className="font-mono text-sm">{p.conexion}</TableCell>
@@ -143,7 +144,7 @@ function VerificarPage() {
                   <TableCell className="text-right tabular-nums">{lempiras(p.total)}</TableCell>
                   <TableCell><Badge variant={p.diasPendiente >= 3 ? "destructive" : "secondary"}>{p.diasPendiente === 0 ? "Hoy" : `${p.diasPendiente} d`}</Badge></TableCell>
                   <TableCell className="text-right">
-                    <Button variant="outline" size="sm" onClick={() => abrir(p.pagoId)}><EyeIcon /> Revisar<span className="sr-only"> el recibo {p.numeroRecibo}</span></Button>
+                    <AccionesFila nombre={`el recibo ${p.numeroRecibo}`} acciones={[{ etiqueta: "Revisar pago", icono: EyeIcon, onSelect: () => abrir(p.pagoId) }]} />
                   </TableCell>
                 </TableRow>
               ))}

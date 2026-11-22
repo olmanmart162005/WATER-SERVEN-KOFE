@@ -1,25 +1,24 @@
 import { test,expect,type Page,type APIRequestContext } from '@playwright/test'
 import {randomUUID} from 'node:crypto'
-import { demoPassword, aviso } from "./fixtures"
+import { demoPassword, aviso, irAAdministracion } from "./fixtures"
 const base='http://localhost:3101'
 async function token(request:APIRequestContext,user='demo.admin_a'){
   const result=await request.post(`${base}/auth/login`,{data:{login:user,password:await demoPassword()}})
   expect(result.ok()).toBeTruthy();return (await result.json()).accessToken as string
 }
-async function enter(page:Page,user='demo.admin_a'){
+// Roles y permisos vive en la administración general (solo superadmin): se entra por el selector de juntas.
+async function enter(page:Page,user='demo.root'){
   await page.goto('/login');await page.getByLabel('Usuario o correo').fill(user)
   await page.getByLabel('Contraseña',{exact:true}).fill(await demoPassword())
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click()
   await page.getByRole('button',{name:'Entrar a Demo Junta A',exact:true}).click()
-  await page.getByRole('link',{name:'Roles y permisos',exact:true}).click()
+  
+  await irAAdministracion(page,'Roles y permisos')
   await expect(page.getByText('Cargando roles…')).toHaveCount(0)
 }
 test('matriz real conserva edición ante fallo y concede acceso parcial después de iniciar sesión',async({page,request,browser})=>{
   await enter(page)
-  await page.getByRole('button',{name:'Editar rol Administrador demo',exact:true}).click()
-  await expect(page.getByRole('button',{name:'Guardar rol',exact:true})).toBeDisabled()
-  await expect(page.getByText(/Este rol es de solo lectura/)).toBeVisible()
-  await page.getByRole('button',{name:'Cancelar',exact:true}).click()
+  // El rol de solo lectura era del administrador de junta sobre su propio rol; el superadmin sí puede editarlo.
   await page.getByRole('button',{name:'Nuevo rol',exact:true}).click()
   const code=`lector_${randomUUID().slice(0,8)}`
   // M-06: el código técnico ya no se pide; el servidor lo deriva del nombre.
@@ -75,14 +74,14 @@ test('M-05 el drawer de roles pregunta antes de descartar cambios, incluidos per
 
 test('cambio de junta descarta matriz y drawer accesible en cuatro anchos y ambos temas',async({page},testInfo)=>{
   await page.emulateMedia({reducedMotion:'reduce'})
-  await enter(page,'demo.root')
+  await enter(page)
   await page.getByRole('button',{name:'Nuevo rol',exact:true}).click()
   await page.getByLabel('Nombre del rol',{exact:true}).fill('No conservar entre juntas')
   await page.getByRole('button',{name:'Cancelar',exact:true}).click()
   await page.getByRole('alertdialog').getByRole('button',{name:'Descartar cambios',exact:true}).click()
-  await page.getByRole('button',{name:'Cambiar de junta',exact:true}).click()
-  await page.getByRole('menuitem',{name:'Demo Junta B',exact:true}).click()
-  await expect(page).toHaveURL(/junta=2/)
+  await page.getByRole('combobox',{name:'Junta',exact:true}).click()
+  await page.getByRole('option',{name:'Demo Junta B',exact:true}).click()
+  await expect(page.getByRole('combobox',{name:'Junta',exact:true})).toContainText('Demo Junta B')
   await expect(page.getByText('Cargando roles…')).toHaveCount(0)
   await page.getByRole('button',{name:'Nuevo rol',exact:true}).click()
   await expect(page.getByLabel('Nombre del rol',{exact:true})).toHaveValue('')
@@ -94,18 +93,49 @@ test('cambio de junta descarta matriz y drawer accesible en cuatro anchos y ambo
     await page.screenshot({path:testInfo.outputPath(`roles-${theme}-${width}.png`),animations:'disabled'})
   }
 })
-test('permisos no poseídos deshabilitados y rechazo real del servidor al forzar asignación',async({page,request})=>{
+test('permisos no poseídos deshabilitados y rechazo real del servidor al forzar asignación',async({request})=>{
   const root=await token(request,'demo.root'),headers={Authorization:`Bearer ${root}`}
   const roles=await (await request.get(`${base}/juntas/1/roles`,{headers})).json()
   const admin=roles.find((r:{code:string})=>r.code==='admin_j1')
   const original=admin.permissions as string[]
   expect((await request.put(`${base}/roles/${admin.id}/permisos`,{headers,data:{permisos:original.filter(p=>p!=='finanzas.ver')}})).ok()).toBeTruthy()
   try{
-    await enter(page)
-    await page.getByRole('button',{name:'Nuevo rol',exact:true}).click()
-    await expect(page.getByRole('checkbox',{name:'finanzas.ver (no posees este permiso)',exact:true})).toBeDisabled()
+    // La pantalla ya no es del administrador de junta: solo queda comprobar el rechazo real del servidor.
     const access=await token(request)
     const response=await request.put(`${base}/roles/3/permisos`,{headers:{Authorization:`Bearer ${access}`},data:{permisos:['finanzas.ver']}})
     expect(response.status()).toBe(403)
   }finally{expect((await request.put(`${base}/roles/${admin.id}/permisos`,{headers,data:{permisos:original}})).ok()).toBeTruthy()}
+})
+
+test('administración general: solo el superadmin la ve, la abre por URL y las direcciones antiguas redirigen',async({page})=>{
+  // Administrador de junta: ni entrada en el selector, ni enlaces, ni acceso directo.
+  await page.goto('/login');await page.getByLabel('Usuario o correo').fill('demo.admin_a')
+  await page.getByLabel('Contraseña',{exact:true}).fill(await demoPassword())
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click()
+  // «Mis juntas» no le muestra el menú de administración general.
+  await expect(page.getByRole('navigation',{name:'Administración general',exact:true})).toHaveCount(0)
+  await page.getByRole('button',{name:'Entrar a Demo Junta A',exact:true}).click()
+  await page.getByRole('button',{name:'Cambiar de junta',exact:true}).click()
+  await expect(page.getByRole('menuitem',{name:'Administración general',exact:true})).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  for(const nombre of ['Roles y permisos','Solicitudes de registro','Todos los usuarios de las juntas','Todas las cuentas'])await expect(page.getByRole('link',{name:nombre,exact:true})).toHaveCount(0)
+  await page.goto('/admin/roles-y-permisos?junta=1')
+  await expect(page.getByRole('alert')).toContainText('Solo el superadministrador')
+  await page.goto('/roles-y-permisos?junta=1')
+  await expect(page).toHaveURL(/\/admin\/roles-y-permisos/)
+  await expect(page.getByRole('alert')).toContainText('Solo el superadministrador')
+})
+test('administración general: el superadmin tiene su propio menú con tres pantallas y vuelve a una junta desde el selector',async({page})=>{
+  await enter(page)
+  for(const nombre of ['Solicitudes de registro','Roles y permisos','Todos los usuarios de las juntas'])await expect(page.getByRole('link',{name:nombre,exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:'Dashboard',exact:true})).toHaveCount(0)
+  await page.goto('/usuarios/cuentas?junta=1')
+  await expect(page).toHaveURL(/\/admin\/cuentas/)
+  await expect(page.getByRole('heading',{name:'Todas las cuentas',exact:true})).toBeVisible()
+  // La administración usa la barra de «Mis juntas»: de ahí se vuelve a una junta.
+  await page.getByRole('link',{name:'Mis juntas',exact:true}).click()
+  await expect(page.getByRole('link',{name:'Roles y permisos',exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Entrar a Demo Junta B',exact:true}).click()
+  await expect(page).toHaveURL(/junta=2/)
+  await expect(page.getByRole('link',{name:'Roles y permisos',exact:true})).toHaveCount(0)
 })

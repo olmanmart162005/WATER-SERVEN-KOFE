@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronRightIcon, LockIcon, PauseCircleIcon, PencilIcon, PlugZapIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
+import { EyeIcon, LockIcon, PauseCircleIcon, PencilIcon, PlugZapIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { AbonadoDetalleDrawer, AbonadoDrawer } from "@/components/abonado-drawers"
@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth-provider"
 import { FormDrawer } from "@/components/catalogo-drawers"
 import { ReconectarDrawer, SuspenderDrawer } from "@/components/cobros/suspension-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { AccionesFila } from "@/components/acciones-fila"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { FranjaResumen, MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
@@ -205,21 +206,11 @@ export default function AbonadosPage() {
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{lempiras(m.deudaTotal)}</TableCell>
                       <TableCell>
-                        <div className="flex items-center justify-end gap-1">
-                          {puedeSuspender && m.estadoConexion === "activa" && (
-                            <Button variant={m.candidataSuspension ? "destructive" : "outline"} size="sm" onClick={(e) => { e.stopPropagation(); pedir({ tipo: "suspender", moroso: m }) }}>
-                              <PauseCircleIcon /> Suspender<span className="sr-only"> la conexión {m.codigo}</span>
-                            </Button>
-                          )}
-                          {puedeSuspender && m.estadoConexion === "suspendida" && (
-                            <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); pedir({ tipo: "reconectar", conexionId: m.conexionId, codigo: m.codigo, nombre: m.nombreCompleto }) }}>
-                              <PlugZapIcon /> Reconectar<span className="sr-only"> la conexión {m.codigo}</span>
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir("ver", null, m.abonadoId) }}>
-                            <ChevronRightIcon /><span className="sr-only">Ver a {m.nombreCompleto}</span>
-                          </Button>
-                        </div>
+                        <AccionesFila nombre={`la conexión ${m.codigo}`} acciones={[
+                          { etiqueta: "Ver ficha del abonado", icono: EyeIcon, onSelect: () => abrir("ver", null, m.abonadoId) },
+                          puedeSuspender && m.estadoConexion === "activa" && { etiqueta: "Suspender conexión", icono: PauseCircleIcon, destructiva: m.candidataSuspension, separada: true, onSelect: () => pedir({ tipo: "suspender", moroso: m }) },
+                          puedeSuspender && m.estadoConexion === "suspendida" && { etiqueta: "Reconectar conexión", icono: PlugZapIcon, separada: true, onSelect: () => pedir({ tipo: "reconectar", conexionId: m.conexionId, codigo: m.codigo, nombre: m.nombreCompleto }) },
+                        ]} />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -271,21 +262,11 @@ export default function AbonadosPage() {
                       <TableCell className="hidden sm:table-cell"><span className="tabular-nums" aria-label={`Conexiones no canceladas ${a.conexiones}`}>{a.conexiones}</span></TableCell>
                       <TableCell><Badge variant={a.estado === "activo" ? "default" : "secondary"}>{a.estado === "activo" ? "Activo" : "Inactivo"}</Badge></TableCell>
                       <TableCell>
-                        <div className="flex justify-end gap-0.5">
-                          {auth.can("abonados.editar") && (
-                            <>
-                              <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir("editar", a) }}>
-                                <PencilIcon /><span className="sr-only">Editar {a.nombreCompleto}</span>
-                              </Button>
-                              <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir("estado", a) }}>
-                                <PowerIcon /><span className="sr-only">{a.estado === "activo" ? "Desactivar" : "Activar"} {a.nombreCompleto}</span>
-                              </Button>
-                            </>
-                          )}
-                          <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir("ver", a) }}>
-                            <ChevronRightIcon /><span className="sr-only">Ver {a.nombreCompleto}</span>
-                          </Button>
-                        </div>
+                        <AccionesFila nombre={a.nombreCompleto} acciones={[
+                          { etiqueta: "Ver ficha", icono: EyeIcon, onSelect: () => abrir("ver", a) },
+                          auth.can("abonados.editar") && { etiqueta: "Editar datos", icono: PencilIcon, separada: true, onSelect: () => abrir("editar", a) },
+                          auth.can("abonados.editar") && { etiqueta: a.estado === "activo" ? "Desactivar abonado" : "Activar abonado", icono: PowerIcon, destructiva: a.estado === "activo", onSelect: () => abrir("estado", a) },
+                        ]} />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -302,7 +283,17 @@ export default function AbonadosPage() {
         <ReconectarDrawer key={pedido.clave} open={pedidoAbierto} onOpenChange={setPedidoAbierto} conexion={{ conexionId: pedido.conexionId, codigo: pedido.codigo, nombre: pedido.nombre }} />
       )}
       {accion?.tipo === "editar" && <AbonadoDrawer key={accion.clave} open={abierto} onOpenChange={setAbierto} item={accion.item} onGuardar={guardar} />}
-      {accion?.tipo === "ver" && <AbonadoDetalleDrawer key={accion.clave} open={abierto} onOpenChange={setAbierto} abonadoId={accion.id} />}
+      {accion?.tipo === "ver" && (
+        <AbonadoDetalleDrawer
+          key={accion.clave} open={abierto} onOpenChange={setAbierto} abonadoId={accion.id}
+          onEditar={(a) => abrir("editar", a)} onEstado={(a) => abrir("estado", a)}
+          extras={puedeSuspender && enMora ? (morosos.data?.items ?? []).filter((m) => m.abonadoId === accion.id).map((m) => m.estadoConexion === "activa"
+            ? <Button key={m.conexionId} variant={m.candidataSuspension ? "destructive" : "outline"} onClick={() => pedir({ tipo: "suspender", moroso: m })}><PauseCircleIcon />Suspender {m.codigo}</Button>
+            : m.estadoConexion === "suspendida"
+              ? <Button key={m.conexionId} variant="outline" onClick={() => pedir({ tipo: "reconectar", conexionId: m.conexionId, codigo: m.codigo, nombre: m.nombreCompleto })}><PlugZapIcon />Reconectar {m.codigo}</Button>
+              : null) : undefined}
+        />
+      )}
       {accion?.tipo === "estado" && accion.item && (
         <FormDrawer
           key={accion.clave} open={abierto} onOpenChange={setAbierto}

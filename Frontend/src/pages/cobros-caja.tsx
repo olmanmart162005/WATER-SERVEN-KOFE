@@ -1,5 +1,8 @@
 import * as React from "react"
-import { ChevronRightIcon, HandCoinsIcon, SearchIcon, SearchXIcon } from "lucide-react"
+import { useSearchParams } from "react-router"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
+import { EyeIcon, HandCoinsIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
 import { MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
 import { BuscadorConexion } from "@/components/cobros/buscador-conexion"
@@ -101,11 +104,7 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
                   </TableRow>
                 )}
                 {datos.items.map((p) => (
-                  <TableRow
-                    key={p.pagoId} tabIndex={0} onClick={() => onVer(p.pagoId)}
-                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onVer(p.pagoId) } }}
-                    className={`cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none ${p.estado === "anulado" ? "text-muted-foreground" : ""}`}
-                  >
+                  <TableRow key={p.pagoId} {...filaClicable(() => onVer(p.pagoId))} className={`${filaClicable(() => undefined).className} ${p.estado === "anulado" ? "text-muted-foreground" : ""}`}>
                     <TableCell>
                       <p className="font-mono text-sm">{p.numeroRecibo}</p>
                       <p className="text-xs text-muted-foreground">{fechaCorta(p.fechaPago)}</p>
@@ -120,9 +119,7 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
                       {p.estado === "anulado" ? <Badge variant="destructive">Anulado</Badge> : <Badge variant={VARIANTE_VERIFICACION[p.estadoVerificacion]}>{ETIQUETA_VERIFICACION[p.estadoVerificacion]}</Badge>}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); onVer(p.pagoId) }}>
-                        <ChevronRightIcon /><span className="sr-only">Ver el recibo {p.numeroRecibo}</span>
-                      </Button>
+                      <AccionesFila nombre={`el recibo ${p.numeroRecibo}`} acciones={[{ etiqueta: "Ver recibo", icono: EyeIcon, onSelect: () => onVer(p.pagoId) }]} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -138,6 +135,7 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
 
 export default function CobrosCajaPage() {
   const auth = useAuth()
+  const [params] = useSearchParams()
   // Elegir una conexión abre el cobro de inmediato; `clave` reinicia el drawer aunque se elija la misma otra vez.
   const [cobro, setCobro] = React.useState<{ conexion: ConexionCobro; clave: number } | null>(null)
   const [cobroAbierto, setCobroAbierto] = React.useState(false)
@@ -173,7 +171,7 @@ export default function CobrosCajaPage() {
                   <h2 className="text-sm font-medium">¿A quién se le cobra?</h2>
                   <p className="text-xs text-muted-foreground">Busca por código de conexión, nombre o DNI del abonado y elígela para registrar el pago.</p>
                 </div>
-                <BuscadorConexion key={reinicios} elegida={cobro?.conexion ?? null} onElegir={elegir} enfocar={reinicios > 0} />
+                <BuscadorConexion key={reinicios} inicial={reinicios === 0 ? (params.get("q") ?? "") : ""} elegida={cobro?.conexion ?? null} onElegir={elegir} enfocar={reinicios > 0} />
               </section>
             </>
           )}

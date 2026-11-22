@@ -152,7 +152,7 @@ test("M-10 DNI: mismo formato enmascarado en el padrón, la ficha y la edición"
   await expect(ficha.getByText("0801-••••-•••••", { exact: true })).toBeVisible()
   await ficha.getByRole("button", { name: "Cerrar", exact: true }).click()
   await expect(page.getByRole("row").filter({ hasText: "Dni Oculto" })).toContainText("0801-••••-•••••")
-  await page.getByRole("button", { name: "Editar Dni Oculto", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de Dni Oculto", exact: true }).click(); await page.getByRole("menuitem", { name: "Editar datos", exact: true }).click()
   await expect(page.getByRole("dialog")).toContainText("DNI actual: 0801-••••-•••••")
   // En ninguna pantalla aparece el DNI completo.
   expect(await page.locator("body").innerText()).not.toContain("0801199012345")
@@ -239,7 +239,7 @@ test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ p
   await page.getByRole("textbox", { name: "Buscar abonado", exact: true }).fill("Persona4")
   await consulta
   await expect(page.getByRole("row").filter({ hasText: "Persona4 Real" }).getByLabel("Conexiones no canceladas 0", { exact: true })).toHaveText("0")
-  await page.getByRole("button", { name: "Editar Persona4 Real", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de Persona4 Real", exact: true }).click(); await page.getByRole("menuitem", { name: "Editar datos", exact: true }).click()
   const dialog = page.getByRole("dialog")
   const original=(await db.query<{dni:string}>("SELECT dni FROM abonados WHERE primer_nombre='Persona4'")).rows[0]!.dni
   await expect(dialog.getByLabel('DNI (corregir)',{exact:true})).toHaveValue('')
@@ -253,11 +253,11 @@ test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ p
   await expect(dialog).toBeHidden()
   expect((await db.query("SELECT telefono FROM abonados WHERE primer_nombre=$1", ["Persona4"])).rows).toEqual([{ telefono: "99992222" }])
   expect((await db.query("SELECT dni,correo FROM abonados WHERE primer_nombre='Persona4'")).rows[0]).toEqual({dni:original,correo:'editado@example.test'})
-  await page.getByRole("button", { name: "Desactivar Persona4 Real", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de Persona4 Real", exact: true }).click(); await page.getByRole("menuitem", { name: "Desactivar abonado", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("row").filter({ hasText: "Persona4 Real" })).toContainText("Inactivo")
-  await page.getByRole("button", { name: "Ver Persona4 Real", exact: true }).click()
+  await page.getByRole("row", { name: /Persona4 Real/ }).click()
   await expect(dialog).toContainText("Sin conexiones registradas.")
 })
 
@@ -314,7 +314,7 @@ test("V36/V38 conexión real, activación, suspensión forzada, reconexión pend
   expect((await db.query("SELECT estado FROM conexiones WHERE codigo=$1", ["REAL01"])).rows).toEqual([{ estado: "cancelada" }])
 })
 
-test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", async ({ page, request }) => {
+test("V29 cuenta real: el cobro va a Caja con la conexión buscada y la cuenta refleja el pago", async ({ page, request }) => {
   const abonado = await crear(request, "/abonados", { primerNombre: "Cuenta", primerApellido: "Real", tipoTarifaId: tipoId })
   const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "CUENTA01", direccion: "Dirección real", requisitosCompletos: true })
   await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
@@ -323,38 +323,18 @@ test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", 
   await entrar(page)
   await page.goto("/abonados/conexiones/CUENTA01?junta=1&tab=cuenta")
   await expect(page.getByRole("table")).toContainText("150.00")
-  await page.getByRole("button", { name: "Registrar pago", exact: true }).click()
-  const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("Monto", { exact: true }).fill("25.50")
-  await page.route("**/juntas/1/pagos", route => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "No se pudo guardar el pago" } }) }) : route.fallback())
-  await dialog.getByRole("button", { name: "Registrar pago", exact: true }).click()
-  await expect(dialog.getByRole("alert")).toContainText("No se pudo guardar")
-  await expect(dialog.getByLabel("Monto", { exact: true })).toHaveValue("25.50")
-  await page.unroute("**/juntas/1/pagos")
-  let envios = 0
-  let liberar!: () => void
-  const gate = new Promise<void>(resolve => { liberar = resolve })
-  await page.route("**/juntas/1/pagos", async route => {
-    if (route.request().method() === "POST") { envios++; await gate }
-    await route.fallback()
-  })
-  try {
-    await dialog.locator("form").evaluate(form => {
-      if (!(form instanceof HTMLFormElement)) throw new Error("Se esperaba el formulario de pago")
-      form.requestSubmit()
-      form.requestSubmit()
-    })
-    await expect.poll(() => envios).toBe(1)
-    await expect(dialog.getByRole("button", { name: "Guardando…", exact: true })).toBeDisabled()
-    liberar()
-    await expect(page.getByRole("article", { name: "Recibo", exact: true })).toContainText("25.50")
-  } finally { liberar() }
-  await dialog.getByRole("button", { name: "Cerrar", exact: true }).click()
+  // El cobro se hace en Caja: el botón lleva allá con el código de la conexión ya buscado.
+  await expect(page.getByRole("button", { name: "Registrar pago", exact: true })).toHaveCount(0)
+  await page.getByRole("link", { name: "Cobrar en Caja", exact: true }).click()
+  await expect(page).toHaveURL(new RegExp("/cobros/caja\\?q=CUENTA01"))
+  await expect(page.getByLabel("Buscar conexión o abonado")).toHaveValue("CUENTA01")
+  await expect(page.getByRole("list", { name: "Resultados de la búsqueda" })).toContainText("CUENTA01")
+  await crear(request, "/pagos", { conexionId: conexion.conexionId, monto: "25.50", metodo: "efectivo" })
+  await page.goto("/abonados/conexiones/CUENTA01?junta=1&tab=cuenta")
   await expect(page.getByRole("table")).toContainText("124.50")
-  const cuenta = page.getByRole("tabpanel", { name: "Estado de cuenta", exact: true })
-  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Total cargado" })).toContainText("150.00")
-  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Total pagado" })).toContainText("25.50")
-  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Saldo pendiente" })).toContainText("124.50")
+  await expect(page.getByLabel("Resumen de la cuenta").locator("div").filter({ hasText: /^Total cargado/ })).toContainText("150.00")
+  await expect(page.getByLabel("Resumen de la cuenta").locator("div").filter({ hasText: /^Total pagado/ })).toContainText("25.50")
+  await expect(page.getByLabel("Resumen de la cuenta").locator("div").filter({ hasText: /^Saldo pendiente/ })).toContainText("124.50")
   expect((await db.query("SELECT total::text AS total FROM pagos")).rows).toEqual([{ total: "25.50" }])
   await page.getByRole("tab", { name: "Historial de estados", exact: true }).click()
   await expect(page.getByRole("tabpanel", { name: "Historial de estados", exact: true })).toContainText("ACTIVAR_CONEXION")
@@ -468,15 +448,10 @@ test("V36 pago de reconexión y reconexión efectiva desde el formulario", async
   await page.getByRole("button", { name: "Reconectar", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
   await expect(page.getByRole("alert").filter({ hasText: "Reconexión pendiente" })).toBeVisible()
-  await page.getByRole("button", { name: "Registrar pago", exact: true }).click()
-  await dialog.getByLabel("Monto", { exact: true }).fill("200.00")
-  const pago = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
-  await dialog.getByRole("button", { name: "Registrar pago", exact: true }).click()
-  const registrado = await pago
-  expect(registrado.status()).toBe(201)
-  expect(registrado.request().headers()["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/)
-  await expect(page.getByRole("article", { name: "Recibo", exact: true })).toContainText("200.00")
-  await dialog.getByRole("button", { name: "Cerrar", exact: true }).click()
+  // El pago de la reconexión se registra en Caja (aquí se registra por API; el flujo de Caja lo cubre cobros-tarifa).
+  const pagoReconexion = await request.post(`${apiBase}/juntas/1/pagos`, { headers: { Authorization: `Bearer ${access}`, "Idempotency-Key": crypto.randomUUID() }, data: { conexionId: conexion.conexionId, monto: "200.00", metodo: "efectivo" } })
+  expect(pagoReconexion.status()).toBe(201)
+  await page.reload()
   await page.getByRole("button", { name: "Reconectar", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
   await expect(page.getByRole("alert").filter({ hasText: "Conexión reconectada" })).toBeVisible()
@@ -545,7 +520,7 @@ test("V40 desactivar abonado con conexión muestra el conflicto del servidor", a
   const abonado = await crear(request, "/abonados", { primerNombre: "Conectado", primerApellido: "Real", tipoTarifaId: tipoId })
   await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "VIVO01", direccion: "Dirección real" })
   await entrar(page)
-  await page.getByRole("button", { name: "Desactivar Conectado Real", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de Conectado Real", exact: true }).click(); await page.getByRole("menuitem", { name: "Desactivar abonado", exact: true }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("conexiones")

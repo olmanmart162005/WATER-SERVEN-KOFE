@@ -2,19 +2,17 @@ import * as React from "react"
 import type { LucideIcon } from "lucide-react"
 import { Link, useLocation } from "react-router"
 import {
-  CalendarIcon, ChartColumnIcon, ChevronRightIcon, ChevronsUpDownIcon, ClipboardCheckIcon, DropletIcon,
-  FilePlus2Icon, HandCoinsIcon, HistoryIcon, LandmarkIcon, LayoutListIcon, ListIcon, ReceiptTextIcon, ScaleIcon, ShieldIcon,
+  CalendarIcon, ChartColumnIcon, FileCheck2Icon, ChevronRightIcon, ClipboardCheckIcon,
+  FilePlus2Icon, HandCoinsIcon, HistoryIcon, LandmarkIcon, LayoutListIcon, ListIcon, ReceiptTextIcon, ScaleIcon,
   TagsIcon, UserCogIcon, UsersIcon, MailPlusIcon, WalletIcon, BadgePercentIcon,
   MapPinIcon, SignpostIcon, TagIcon, CircleDollarSignIcon, UserPlusIcon, PlugIcon, PauseCircleIcon, MessageSquareIcon, SlidersHorizontalIcon, LayoutDashboardIcon,
 } from "lucide-react"
-import { LogoWater7 } from "@/components/logo-water7"
 import { useAuth } from "@/components/auth-provider"
-import { useRegistroDisponible } from "@/hooks/use-registro-disponible"
 import { NavUser } from "@/components/nav-user"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { SelectorJuntas } from "@/components/selector-juntas"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton,
-  SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useSidebar,
+  SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
@@ -54,10 +52,7 @@ function RamaMenu({ rama, pathname }: { rama: Rama; pathname: string }) {
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const auth = useAuth()
-  const registro=useRegistroDisponible(Boolean(auth.session?.user.superadmin))
-  const { isMobile } = useSidebar()
   const { pathname } = useLocation()
-  const current = auth.juntas.find((j) => j.id === auth.juntaId)
   const cobros = auth.can("cobros.ver")
   const finanzas = auth.can("finanzas.ver")
   const catalogos = auth.can("catalogos.ver")
@@ -74,11 +69,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         {
           title: "Usuarios", icon: UserCogIcon,
           hijos: [
-            { title: "Solicitudes de registro", url: "/solicitudes-registro", icon: ClipboardCheckIcon, allowed: Boolean(auth.session?.user.superadmin)&&registro.state==='available' },
-            { title: "Roles y permisos", url: "/roles-y-permisos", icon: ShieldIcon, allowed: auth.can("roles.ver") },
             { title: "Miembros de la junta", url: "/usuarios", icon: UsersIcon, allowed: auth.can("usuarios.ver") },
             { title: "Invitaciones", url: "/usuarios/invitaciones", icon: MailPlusIcon, allowed: auth.can("invitaciones.ver") || auth.can("invitaciones.crear") },
-            { title: "Todas las cuentas", url: "/usuarios/cuentas", icon: UserCogIcon, allowed: Boolean(auth.session?.user.superadmin) && auth.can("usuarios.ver") },
           ],
         },
         { title: "Configuración de la junta", url: "/configuracion", icon: SlidersHorizontalIcon, allowed: auth.can("juntas.ver") },
@@ -126,6 +118,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             { title: "Categorías y destino contable", url: "/finanzas/categorias", icon: TagsIcon, allowed: finanzas },
             { title: "Libro de movimientos", url: "/finanzas/movimientos", icon: LayoutListIcon, allowed: finanzas },
             { title: "Cierre de cuentas", url: "/finanzas/saldos", icon: ScaleIcon, allowed: finanzas },
+            { title: "Conciliación", url: "/finanzas/conciliacion", icon: FileCheck2Icon, allowed: finanzas, coincide: (p) => p.startsWith("/finanzas/conciliacion") },
             { title: "Informes", url: "/finanzas/informes", icon: ChartColumnIcon, allowed: finanzas },
           ],
         },
@@ -134,14 +127,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   ]
   const visible = (entrada: Hoja | Rama) => (esRama(entrada) ? entrada.hijos.some((h) => h.allowed) : entrada.allowed)
   return <Sidebar collapsible="offcanvas" {...props}>
-    <SidebarHeader><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild><Link to="/juntas"><LogoWater7 className="size-5" /><span className="text-base font-semibold">Water Seven</span></Link></SidebarMenuButton></SidebarMenuItem>
-      <SidebarMenuItem><DropdownMenu><DropdownMenuTrigger asChild><SidebarMenuButton size="lg" aria-label="Cambiar de junta"><DropletIcon /><span className="flex-1 truncate">{current?.name ?? "Seleccionar junta"}</span><ChevronsUpDownIcon /></SidebarMenuButton></DropdownMenuTrigger>
-        <DropdownMenuContent side={isMobile ? "bottom" : "right"} align="start"><DropdownMenuLabel>Cambiar de junta</DropdownMenuLabel>
-          {auth.juntas.map((j) => <DropdownMenuItem key={j.id} disabled={!j.active} onSelect={() => auth.selectJunta(j.id)}>{j.name}</DropdownMenuItem>)}
-          <DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/juntas">Ver mis juntas</Link></DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu></SidebarMenuItem>
-    </SidebarMenu></SidebarHeader>
+    <SidebarHeader><SelectorJuntas /></SidebarHeader>
     <SidebarContent>{grupos.filter((grupo) => grupo.entradas.some(visible)).map((grupo) => <SidebarGroup key={grupo.titulo}><SidebarGroupLabel>{grupo.titulo}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu>
       {grupo.entradas.filter(visible).map((entrada) => esRama(entrada)
         ? <RamaMenu key={entrada.title} rama={entrada} pathname={pathname} />

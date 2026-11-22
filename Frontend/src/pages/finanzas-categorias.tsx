@@ -3,6 +3,8 @@ import { ArrowDownLeftIcon, ArrowUpRightIcon, CircleCheckIcon, CircleOffIcon, Pe
 import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 import { Indicador } from "@/components/cobros/bloques"
 import { CategoriaDrawer } from "@/components/finanzas/saldo-categoria-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
@@ -144,18 +146,16 @@ export default function FinanzasCategoriasPage() {
                 </TableRow>
               )}
               {filtradas.map((c) => (
-                <TableRow key={c.categoriaId} className={c.estado === "inactivo" ? "text-muted-foreground" : ""}>
+                <TableRow key={c.categoriaId} {...(esSuperadmin ? filaClicable(() => abrir(c)) : {})} className={`${esSuperadmin ? filaClicable(() => undefined).className : ""} ${c.estado === "inactivo" ? "text-muted-foreground" : ""}`}>
                   <TableCell className="font-medium">{c.nombre}</TableCell>
                   <TableCell><Badge variant="outline">{c.tipo === "ingreso" ? "Ingreso" : "Egreso"}</Badge></TableCell>
                   <TableCell><Badge variant={c.estado === "activo" ? "default" : "secondary"} className="gap-1">{c.estado === "activo" ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{c.estado === "activo" ? "Activa" : "Inactiva"}</Badge></TableCell>
                   <TableCell className="text-right">
                     {esSuperadmin && (
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir(c)}><PencilIcon /><span className="sr-only">Editar la categoría {c.nombre}</span></Button>
-                        <Button variant="ghost" size="icon" className="size-8" disabled={ocupada !== null} onClick={() => void alternar(c)}>
-                          <PowerIcon /><span className="sr-only">{c.estado === "activo" ? "Desactivar" : "Activar"} la categoría {c.nombre}</span>
-                        </Button>
-                      </div>
+                      <AccionesFila nombre={`la categoría ${c.nombre}`} deshabilitado={ocupada !== null} acciones={[
+                        { etiqueta: "Editar categoría", icono: PencilIcon, onSelect: () => abrir(c) },
+                        { etiqueta: c.estado === "activo" ? "Desactivar categoría" : "Activar categoría", icono: PowerIcon, onSelect: () => void alternar(c), separada: true },
+                      ]} />
                     )}
                   </TableCell>
                 </TableRow>

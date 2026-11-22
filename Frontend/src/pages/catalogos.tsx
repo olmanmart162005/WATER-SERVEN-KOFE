@@ -1,3 +1,5 @@
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 import { CargandoTabla } from "@/components/estados-carga"
 import * as React from "react"
 import { useLocation } from "react-router"
@@ -70,18 +72,10 @@ function Acciones({
   disabled?: boolean
 }) {
   return (
-    <div className="flex justify-end gap-1">
-      <Button variant="ghost" size="icon" className="size-8" disabled={disabled} onClick={onEditar}>
-        <PencilIcon />
-        <span className="sr-only">Editar {etiqueta}</span>
-      </Button>
-      <Button variant="ghost" size="icon" className="size-8" disabled={disabled} onClick={onAlternar}>
-        <PowerIcon />
-        <span className="sr-only">
-          {activo ? "Desactivar" : "Activar"} {etiqueta}
-        </span>
-      </Button>
-    </div>
+    <AccionesFila nombre={etiqueta} deshabilitado={disabled} acciones={[
+      { etiqueta: "Editar", icono: PencilIcon, onSelect: onEditar },
+      { etiqueta: activo ? "Desactivar" : "Activar", icono: PowerIcon, onSelect: onAlternar, separada: true },
+    ]} />
   )
 }
 
@@ -261,7 +255,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
               </TableHeader>
               <TableBody>
                 {ordenar(sectoresFiltrados, (s) => ({ nombre: s.nombre, calles: s.calles, estado: s.activo })).map((s) => (
-                  <TableRow key={s.id}>
+                  <TableRow key={s.id} {...(canEdit ? filaClicable(() => abrir("sectores", s.id)) : {})}>
                     <TableCell className="font-medium">{s.nombre}</TableCell>
                     <TableCell className="text-right">{s.calles}</TableCell>
                     <TableCell>{estadoBadge(s.activo, "o")}</TableCell>
@@ -304,7 +298,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
               </TableHeader>
               <TableBody>
                 {ordenar(callesFiltradas, (c) => ({ nombre: c.nombre, sector: nombreSector(c.sectorId) ?? "", estado: c.activa })).map((c) => (
-                  <TableRow key={c.id}>
+                  <TableRow key={c.id} {...(canEdit ? filaClicable(() => abrir("calles", c.id)) : {})}>
                     <TableCell className="font-medium">{c.nombre}</TableCell>
                     <TableCell><Badge variant={c.sectorId ? "outline" : "secondary"}>{nombreSector(c.sectorId) ?? "Sin sector"}</Badge></TableCell>
                     <TableCell>{estadoBadge(c.activa, "a")}</TableCell>
@@ -341,7 +335,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                 {ordenar(tiposFiltrados, (t) => ({ nombre: t.nombre, monto: Number(tarifaVigenteDe(t.id)?.monto ?? -1), estado: t.activo })).map((t) => {
                   const f = tarifaVigenteDe(t.id)
                   return (
-                    <TableRow key={t.id}>
+                    <TableRow key={t.id} {...(canEdit ? filaClicable(() => abrir("tipos", t.id)) : {})}>
                       <TableCell className="font-medium">{t.nombre}</TableCell>
                       <TableCell>{t.descripcion}</TableCell>
                       <TableCell>{f ? moneda(f.monto) : "—"}</TableCell>
@@ -421,7 +415,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                     </TableHeader>
                     <TableBody>
                       {historial.map((f) => (
-                        <TableRow key={f.id}>
+                        <TableRow key={f.id} {...(canEdit && activa(f) ? filaClicable(() => abrir("tarifas", f.id)) : {})}>
                           <TableCell className="ps-4 font-medium tabular-nums lg:ps-6">{moneda(f.monto)}</TableCell>
                           <TableCell>{fechaCorta(f.desde)}</TableCell>
                           <TableCell>{f.hasta ? fechaCorta(f.hasta) : "—"}</TableCell>
@@ -436,16 +430,10 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                               </div>}
                           </TableCell>
                           {canEdit && <TableCell className="pe-4 lg:pe-6">
-                            {activa(f) && <div className="flex justify-end gap-1">
-                              <Button variant="ghost" size="icon" className="size-8" disabled={busy} onClick={() => abrir("tarifas", f.id)}>
-                                <PencilIcon />
-                                <span className="sr-only">Corregir tarifa de {moneda(f.monto)} desde {fechaCorta(f.desde)}</span>
-                              </Button>
-                              <Button variant="ghost" size="icon" className="size-8" disabled={busy} onClick={() => { setCancelando((c) => ({ id: f.id, clave: (c?.clave ?? 0) + 1, descripcion: `Tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}` })); setCancelacionAbierta(true) }}>
-                                <BanIcon />
-                                <span className="sr-only">Cancelar tarifa de {moneda(f.monto)} desde {fechaCorta(f.desde)}</span>
-                              </Button>
-                            </div>}
+                            {activa(f) && <AccionesFila nombre={`la tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}`} deshabilitado={busy} acciones={[
+                              { etiqueta: "Corregir tarifa", icono: PencilIcon, onSelect: () => abrir("tarifas", f.id) },
+                              { etiqueta: "Cancelar tarifa", icono: BanIcon, destructiva: true, separada: true, onSelect: () => { setCancelando((c) => ({ id: f.id, clave: (c?.clave ?? 0) + 1, descripcion: `Tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}` })); setCancelacionAbierta(true) } },
+                            ]} />}
                           </TableCell>}
                         </TableRow>
                       ))}

@@ -8,6 +8,8 @@ import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 import { GastoDrawer } from "@/components/finanzas/gasto-drawer"
 import { MovimientoDrawer } from "@/components/finanzas/movimiento-drawer"
 import { Badge } from "@/components/ui/badge"
@@ -141,7 +143,7 @@ export default function FinanzasMovimientosPage() {
                     </TableRow>
                   )}
                   {datos.items.map((m) => (
-                    <TableRow key={m.movimientoId} className={m.estado === "anulado" ? "text-muted-foreground line-through" : ""}>
+                    <TableRow key={m.movimientoId} {...filaClicable(() => abrir(m.movimientoId))} className={`${filaClicable(() => undefined).className} ${m.estado === "anulado" ? "text-muted-foreground line-through" : ""}`}>
                       <TableCell className="tabular-nums">{fechaCorta(m.fecha)}</TableCell>
                       <TableCell><Badge variant={m.tipoMovimiento === "ingreso" ? "default" : "secondary"}>{m.categoria}</Badge></TableCell>
                       <TableCell className="max-w-72 truncate" title={m.descripcion}>{m.descripcion}</TableCell>
@@ -152,9 +154,7 @@ export default function FinanzasMovimientosPage() {
                       </TableCell>
                       <TableCell>{m.estado === "anulado" ? <Badge variant="destructive">Anulado</Badge> : <Badge variant="outline">Registrado</Badge>}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir(m.movimientoId)}>
-                          <EyeIcon /><span className="sr-only">Ver el movimiento {m.movimientoId}</span>
-                        </Button>
+                        <AccionesFila nombre={`el movimiento ${m.movimientoId}`} acciones={[{ etiqueta: "Ver movimiento", icono: EyeIcon, onSelect: () => abrir(m.movimientoId) }]} />
                       </TableCell>
                     </TableRow>
                   ))}

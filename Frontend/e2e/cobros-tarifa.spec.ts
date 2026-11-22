@@ -242,7 +242,7 @@ test("V29 cargos reales, pago desde Caja, recibo y excepción de tarifa persisti
   expect((await db.query("SELECT total::text AS total FROM pagos")).rows).toEqual([{ total: "25.00" }])
   await page.getByRole("button", { name: "Cerrar", exact: true }).click()
   await page.goto("/tarifas/conexiones?junta=1")
-  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  await page.getByRole("row", { name: /C-REAL/ }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("combobox", { name: "Excepción de tarifa", exact: true }).click()
   await page.getByRole("option", { name: "Especial real", exact: true }).click()
@@ -303,7 +303,7 @@ test("V15 Tarifa conserva la elección ante 404, 409 y 422 y admite quitarla", a
   const datos = await datosReales(request)
   await entrar(page)
   await page.goto("/tarifas/conexiones?junta=1")
-  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  await page.getByRole("row", { name: /C-REAL/ }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("combobox", { name: "Excepción de tarifa", exact: true }).click()
   await page.getByRole("option", { name: "Especial real", exact: true }).click()
@@ -317,7 +317,7 @@ test("V15 Tarifa conserva la elección ante 404, 409 y 422 y admite quitarla", a
   }
   await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
   await expect(dialog).toBeHidden()
-  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  await page.getByRole("row", { name: /C-REAL/ }).click()
   await dialog.getByRole("combobox").click()
   // M-15: la opción dice qué tarifa volverá a aplicarse (la del perfil del abonado), antes de confirmar.
   await page.getByRole("option", { name: /^Sin excepción: General real, .*150\.00$/ }).click()
