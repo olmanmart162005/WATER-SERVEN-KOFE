@@ -445,6 +445,8 @@ html { scroll-behavior: smooth; }
 
 /* ---------------------------- Notificaciones (sileo) ---------------------------- */
 /* Selectores reforzados (:root:root, [data-sileo-viewport] …) para ganar a la hoja de estilos de la librería. */
+/* Los avisos van por encima de diálogos y paneles (z-50 de shadcn): si no, quedan escondidos detrás. */
+:root:root [data-sileo-viewport] { z-index: 100; }
 :root:root {
     --sileo-width: 22.5rem;
     --sileo-state-success: oklch(0.696 0.17 162.48);

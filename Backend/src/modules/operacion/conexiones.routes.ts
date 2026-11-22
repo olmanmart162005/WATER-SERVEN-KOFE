@@ -6,6 +6,12 @@ import type { GuardedRoute } from './operacion.route.js';
 
 const service = (tx: { connection: ConstructorParameters<typeof PostgresConexionesRepository>[0] }) => new ConexionesService(new PostgresConexionesRepository(tx.connection));
 
+// Solo datos operativos; la dirección escrita y las observaciones quedan fuera.
+const cambios = {
+  campos: ['estado', 'sectorId', 'calleId', 'tipoTarifaId', 'tieneCisterna', 'requisitosCompletos'],
+  leer: ({ juntaId, registroId, tx }: { juntaId: number; registroId: number | undefined; tx: Parameters<typeof service>[0] }) => service(tx).get(juntaId, registroId!),
+};
+
 export function conexionesRoutes(route: GuardedRoute) {
   const tag = 'Conexiones';
   route({ method: 'GET', url: '/juntas/:juntaId/conexiones', permission: 'conexiones.ver', tag, summary: 'Listar conexiones con filtros',
@@ -16,10 +22,10 @@ export function conexionesRoutes(route: GuardedRoute) {
   route({ method: 'GET', url: '/juntas/:juntaId/conexiones/:registroId', permission: 'conexiones.ver', tag, summary: 'Detalle con meses adeudados, saldo y suspensión abierta',
     response: conexionDetalleResponse, work: ({ juntaId, registroId, tx }) => service(tx).get(juntaId, registroId!) });
   route({ method: 'PATCH', url: '/juntas/:juntaId/conexiones/:registroId', permission: 'conexiones.editar', tag, summary: 'Editar datos de la conexión (no su estado)',
-    body: updateConexionSchema, response: conexionResponse, audit: { action: 'EDITAR_CONEXION', table: 'conexiones' },
+    body: updateConexionSchema, response: conexionResponse, audit: { action: 'EDITAR_CONEXION', table: 'conexiones', cambios },
     work: ({ juntaId, registroId, tx }, body) => service(tx).update(juntaId, registroId!, body) });
   route({ method: 'POST', url: '/juntas/:juntaId/conexiones/:registroId/activar', permission: 'conexiones.estado', tag, summary: 'Activar una conexión solicitada',
-    body: activarSchema, response: conexionResponse, audit: { action: 'ACTIVAR_CONEXION', table: 'conexiones' },
+    body: activarSchema, response: conexionResponse, audit: { action: 'ACTIVAR_CONEXION', table: 'conexiones', cambios },
     work: ({ juntaId, registroId, tx }) => service(tx).activar(juntaId, registroId!) });
   route({ method: 'POST', url: '/juntas/:juntaId/conexiones/:registroId/suspension', permission: 'cobros.suspender', tag, summary: 'Suspender conexión (regla de mora del DBA)',
     body: suspenderSchema, response: suspensionResponse,
@@ -34,6 +40,6 @@ export function conexionesRoutes(route: GuardedRoute) {
       return result;
     } });
   route({ method: 'POST', url: '/juntas/:juntaId/conexiones/:registroId/cancelar', permission: 'conexiones.estado', tag, summary: 'Cancelar conexión (terminal)',
-    body: cancelarSchema, response: conexionResponse, audit: { action: 'CANCELAR_CONEXION', table: 'conexiones' },
+    body: cancelarSchema, response: conexionResponse, audit: { action: 'CANCELAR_CONEXION', table: 'conexiones', cambios },
     work: ({ juntaId, registroId, tx }, body) => service(tx).cancelar(juntaId, registroId!, body.motivo) });
 }
