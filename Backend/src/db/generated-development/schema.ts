@@ -965,6 +965,89 @@ export const juntasSellos = pgTable("juntas_sellos", {
 	check("ck_juntas_sellos_tipo", sql`(tipo)::text = 'image/png'::text`),
 ]);
 
+export const conciliaciones = pgTable("conciliaciones", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	conciliacionId: bigint("conciliacion_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "conciliaciones_conciliacion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	cuentaId: integer("cuenta_id"),
+	banco: varchar({ length: 80 }),
+	cuenta: varchar({ length: 60 }),
+	fechaDesde: date("fecha_desde").notNull(),
+	fechaHasta: date("fecha_hasta").notNull(),
+	saldoInicial: numeric("saldo_inicial", { precision: 14, scale:  2 }).default('0').notNull(),
+	totalDebe: numeric("total_debe", { precision: 14, scale:  2 }).default('0').notNull(),
+	totalHaber: numeric("total_haber", { precision: 14, scale:  2 }).default('0').notNull(),
+	saldoFinal: numeric("saldo_final", { precision: 14, scale:  2 }).default('0').notNull(),
+	generadoPor: integer("generado_por").notNull(),
+	generadoEn: timestamp("generado_en", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("ix_conciliaciones_junta_periodo").using("btree", sql.raw("junta_id"), sql.raw("fecha_desde"), sql.raw("fecha_hasta")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "conciliaciones_junta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.cuentaId, table.juntaId],
+			foreignColumns: [cuentasBancarias.cuentaId, cuentasBancarias.juntaId],
+			name: "fk_conciliaciones_cuenta"
+		}),
+	foreignKey({
+			columns: [table.generadoPor, table.juntaId],
+			foreignColumns: [usuarios.usuarioId, usuarios.juntaId],
+			name: "fk_conciliaciones_generado_por"
+		}),
+	unique("uq_conciliaciones_id_junta").on(table.conciliacionId, table.juntaId),
+	check("ck_conciliaciones_fechas", sql`fecha_hasta >= fecha_desde`),
+	check("ck_conciliaciones_totales", sql`(total_debe >= (0)::numeric) AND (total_haber >= (0)::numeric) AND (saldo_final = (total_debe - total_haber))`),
+]);
+
+export const conciliacionesDetalle = pgTable("conciliaciones_detalle", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	detalleId: bigint("detalle_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "conciliaciones_detalle_detalle_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	conciliacionId: bigint("conciliacion_id", { mode: "number" }).notNull(),
+	juntaId: integer("junta_id").notNull(),
+	linea: integer().notNull(),
+	tipoLinea: varchar("tipo_linea", { length: 15 }).notNull(),
+	cuentaId: integer("cuenta_id").notNull(),
+	banco: varchar({ length: 80 }).notNull(),
+	cuenta: varchar({ length: 60 }).notNull(),
+	fecha: date().notNull(),
+	concepto: varchar({ length: 250 }).notNull(),
+	debe: numeric({ precision: 14, scale:  2 }).default('0').notNull(),
+	haber: numeric({ precision: 14, scale:  2 }).default('0').notNull(),
+	saldo: numeric({ precision: 14, scale:  2 }).notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	movimientoId: bigint("movimiento_id", { mode: "number" }),
+	categoriaId: integer("categoria_id"),
+}, (table) => [
+	foreignKey({
+			columns: [table.conciliacionId, table.juntaId],
+			foreignColumns: [conciliaciones.conciliacionId, conciliaciones.juntaId],
+			name: "fk_conciliaciones_detalle_cabecera"
+		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.categoriaId],
+			foreignColumns: [categoriasFinancieras.categoriaId],
+			name: "fk_conciliaciones_detalle_categoria"
+		}),
+	foreignKey({
+			columns: [table.cuentaId, table.juntaId],
+			foreignColumns: [cuentasBancarias.cuentaId, cuentasBancarias.juntaId],
+			name: "fk_conciliaciones_detalle_cuenta"
+		}),
+	foreignKey({
+			columns: [table.movimientoId],
+			foreignColumns: [movimientos.movimientoId],
+			name: "fk_conciliaciones_detalle_movimiento"
+		}),
+	unique("uq_conciliaciones_detalle_linea").on(table.conciliacionId, table.linea),
+	check("ck_conciliaciones_detalle_linea", sql`(((tipo_linea)::text = 'saldo_inicial'::text) AND (movimiento_id IS NULL) AND (categoria_id IS NULL) AND ((debe - haber) = saldo) AND ((debe = (0)::numeric) OR (haber = (0)::numeric))) OR (((tipo_linea)::text = 'movimiento'::text) AND (movimiento_id IS NOT NULL) AND (categoria_id IS NOT NULL) AND (((debe > (0)::numeric) AND (haber = (0)::numeric)) OR ((debe = (0)::numeric) AND (haber > (0)::numeric))))`),
+	check("ck_conciliaciones_detalle_montos", sql`(debe >= (0)::numeric) AND (haber >= (0)::numeric)`),
+	check("ck_conciliaciones_detalle_tipo", sql`(tipo_linea)::text = ANY ((ARRAY['saldo_inicial'::character varying, 'movimiento'::character varying])::text[])`),
+]);
+
 export const cuentasBancarias = pgTable("cuentas_bancarias", {
 	cuentaId: integer("cuenta_id").primaryKey().generatedAlwaysAsIdentity({ name: "cuentas_bancarias_cuenta_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	juntaId: integer("junta_id").notNull(),
