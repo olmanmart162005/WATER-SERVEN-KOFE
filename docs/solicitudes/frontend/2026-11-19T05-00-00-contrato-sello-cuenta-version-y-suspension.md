@@ -3,8 +3,8 @@
 - De (área / persona): Backend
 - Para (área): Frontend
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-22 — integrado en Frontend localmente: sello en el servidor (consultar, cargar, reemplazar y quitar; el rechazo del servidor se muestra tal cual; solo `juntas.editar` cambia o quita; con la copia local anterior se ofrece «Subir el sello de este equipo»), `cuenta` y versión en el recibo (pantalla y PNG; sin `/health` sale sin versión) y la suspensión ya cerrada el 2026-11-19. E2E T10 en `cobros-tarifa.spec.ts`. El sello solo funciona en un entorno con la tabla `juntas_sellos` y el bucket `sellos-juntas`. Aceptación QA pendiente.
 
 ## Qué se necesita
 Backend ya implementó las tres solicitudes pendientes de su lado (sello, cobrador en recibos y reglas de suspensión). Este aviso reúne lo nuevo de contrato; `registradoPor` está en `frontend/2026-11-19T03-45-00-contrato-registrado-por-en-recibos.md`. Todo es aditivo, salvo el punto 4.

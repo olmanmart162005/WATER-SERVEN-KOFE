@@ -52,6 +52,19 @@ it('cargos anticipados crean N meses desde el actual y rechazan fuera de 1..24',
   await f.req('POST', `/juntas/1/conexiones/${conexionId}/cargos-anticipados`, admin, { meses: 25 }, 400);
 });
 
+it('V7: cargos anticipados auditan actor, junta y conexión y revierten si falla la auditoría', async () => {
+  const admin = await f.token();
+  const { conexionId } = await conexionActiva(f, admin, ids);
+  await f.req('POST', `/juntas/1/conexiones/${conexionId}/cargos-anticipados`, admin, { meses: 1 });
+  const audits = (await f.db.query("SELECT usuario_id,junta_id,tabla,registro_id::text,detalle FROM bitacora WHERE accion='GENERAR_CARGOS_ANTICIPADOS'")).rows;
+  expect(audits).toEqual([{ usuario_id: 2, junta_id: 1, tabla: 'conexiones', registro_id: String(conexionId), detalle: { fields: ['meses'], module: 'operacion' } }]);
+  const before = (await f.db.query('SELECT count(*)::int AS n FROM cargos')).rows;
+  await f.db.exec("ALTER TABLE bitacora ADD CONSTRAINT t2_rechazar_anticipados CHECK (accion <> 'GENERAR_CARGOS_ANTICIPADOS') NOT VALID");
+  try { await f.req('POST', `/juntas/1/conexiones/${conexionId}/cargos-anticipados`, admin, { meses: 1 }, 400); }
+  finally { await f.db.exec('ALTER TABLE bitacora DROP CONSTRAINT t2_rechazar_anticipados'); }
+  expect((await f.db.query('SELECT count(*)::int AS n FROM cargos')).rows).toEqual(before);
+});
+
 it('anular cargo: guarda motivo y actor, permite regenerar el mes y rechaza cargos con pagos aplicados', async () => {
   const admin = await f.token();
   const { conexionId } = await conexionActiva(f, admin, ids);

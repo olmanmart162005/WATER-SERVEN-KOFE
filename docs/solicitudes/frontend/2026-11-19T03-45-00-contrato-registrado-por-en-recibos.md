@@ -3,8 +3,8 @@
 - De (área / persona): Backend
 - Para (área): Frontend
 - Urgencia: baja
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-22 — integrado en Frontend: el firmante del recibo sale de `registradoPor` (`firmanteDePago`); se retiró `use-firmante-recibo.ts`. Sin `registradoPor` o sin rol, el recibo sale sin esa parte. E2E T10 en `cobros-tarifa.spec.ts`. Aceptación QA pendiente.
 
 ## Qué se necesita
 Backend ya publica el campo pedido en `backend/2026-11-18T09-27-39-cobrador-en-recibos.md`. Aparece en el **detalle del pago**, en la **respuesta de `POST /juntas/:juntaId/pagos`** (incluida la repetición idempotente) y en los **ítems de la lista**:

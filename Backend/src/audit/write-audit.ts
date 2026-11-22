@@ -1,6 +1,8 @@
 import type { SqlConnection } from '../security/repository.js';
 
-export type AuditDetail = Record<string, string | number | boolean | number[] | string[] | null>;
+import type { Cambio } from './cambios.js';
+
+export type AuditDetail = Record<string, string | number | boolean | number[] | string[] | Cambio[] | null>;
 // The caller supplies its transaction connection. Audit failure aborts the mutation.
 export async function writeAudit(connection: SqlConnection, event: {
   userId: number; juntaId: number | null; action: string; table: string;

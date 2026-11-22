@@ -16,7 +16,7 @@ export function cargosRoutes(route: GuardedRoute) {
     body: generarMensualidadesSchema, response: mensualidadesResponse,
     work: ({ juntaId, tx, actor }, body) => service(tx).generarMensualidades(juntaId, body.periodo, actor.id) });
   route({ method: 'POST', url: '/juntas/:juntaId/conexiones/:registroId/cargos-anticipados', permission: 'cobros.editar', tag, summary: 'Generar de 1 a 24 mensualidades futuras',
-    body: anticipadosSchema, response: anticipadosResponse,
+    body: anticipadosSchema, response: anticipadosResponse, audit: { action: 'GENERAR_CARGOS_ANTICIPADOS', table: 'conexiones' },
     work: ({ juntaId, registroId, tx, actor }, body) => service(tx).anticipados(juntaId, registroId!, body.meses, actor.id) });
   route({ method: 'POST', url: '/juntas/:juntaId/conexiones/:registroId/cargo-pegue', permission: 'cobros.editar', tag, summary: 'Crear el cargo de pegue (uno por conexión)',
     body: pegueSchema, response: cargoResponse, status: 201, audit: { action: 'CREAR_CARGO_PEGUE', table: 'cargos', idKey: 'cargoId' },

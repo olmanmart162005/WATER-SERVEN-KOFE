@@ -18,6 +18,19 @@ export type DatosJunta = {
 /** Quien firma o sella el recibo: primer nombre y primer apellido de quien registró el cobro y su rol (nunca su usuario). */
 export type Firmante = { nombre: string; rol: string | null }
 
+/** Firmante del recibo según `registradoPor` del pago; sin él (o sin nombre) el recibo sale sin firmante, sin inventar nada. */
+export function firmanteDePago(pago: Pick<PagoDetalle, "registradoPor">): Firmante | null {
+  const quien = pago.registradoPor
+  const nombre = quien ? `${quien.primerNombre} ${quien.primerApellido}`.trim() : ""
+  return quien && nombre ? { nombre, rol: quien.rol } : null
+}
+
+/** Cuenta donde entró el cobro, en una línea: banco, alias y número enmascarado (la caja solo lleva su nombre). */
+export function textoCuenta(cuenta: PagoDetalle["cuenta"]): string | null {
+  if (!cuenta) return null
+  const partes = cuenta.tipo === "caja" ? [cuenta.alias ?? "Caja"] : [cuenta.banco, cuenta.alias, cuenta.numeroEnmascarado]
+  return partes.filter(Boolean).join(" · ") || null
+}
 /** Todo lo que aparece en el recibo, ya formateado. Lo usan la vista en pantalla y el PNG, para que sean idénticos. */
 export type ModeloRecibo = {
   junta: { nombre: string; detalles: string[]; logoBase64: string | null }
@@ -28,6 +41,8 @@ export type ModeloRecibo = {
   conexion: string
   metodo: string
   referencia: string | null
+  /** Cuenta donde entró el cobro (banco, alias y número enmascarado), si el pago la tiene. */
+  cuenta: string | null
   verificacion: string
   filas: { n: number; concepto: string; periodo: string; monto: string }[]
   total: string
@@ -38,13 +53,15 @@ export type ModeloRecibo = {
   firmante: Firmante | null
   anulado: { fecha: string; motivo: string } | null
   generado: string
+  /** Versión del sistema al generar el recibo; sin ella el recibo sale sin versión. */
+  version: string | null
 }
 
 export const ENLACE_PLATAFORMA = "water-7.site"
 const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
-/** Arma el modelo del recibo. El sello o firma (si hay) se imprime sin línea; debajo va quién firma, con su rol, si se conoce. */
-export function armarRecibo(pago: PagoDetalle, junta: DatosJunta, sello: string | null = null, firmante: Firmante | null = null): ModeloRecibo {
+/** Arma el modelo del recibo. El sello o firma (si hay) se imprime sin línea; debajo va quién registró el cobro, con su rol, si se conoce. */
+export function armarRecibo(pago: PagoDetalle, junta: DatosJunta, sello: string | null = null, version: string | null = null): ModeloRecibo {
   const detalles = [
     junta.personeriaJuridica ? `Personería jurídica: ${junta.personeriaJuridica}` : null,
     junta.direccion || null,
@@ -59,15 +76,17 @@ export function armarRecibo(pago: PagoDetalle, junta: DatosJunta, sello: string 
     conexion: pago.conexionCodigo,
     metodo: ETIQUETA_METODO[pago.metodo],
     referencia: pago.referenciaComprobante ?? null,
+    cuenta: textoCuenta(pago.cuenta),
     verificacion: ETIQUETA_VERIFICACION[pago.estadoVerificacion],
     filas: pago.detalle.map((l, i) => ({ n: i + 1, concepto: mayuscula(l.descripcion), periodo: l.periodo ? periodoCorto(l.periodo) : "—", monto: lempiras(l.montoAplicado) })),
     total: lempiras(pago.total),
     enLetras: montoEnLetras(pago.total),
     nota: pago.descripcion?.trim() || null,
     sello,
-    firmante,
+    firmante: firmanteDePago(pago),
     anulado: pago.anulado ? { fecha: fechaCorta(pago.anulado.en.slice(0, 10)), motivo: pago.anulado.motivo } : null,
     generado: fechaHora12(new Date()),
+    version,
   }
 }
 
@@ -162,7 +181,9 @@ function dibujar(ctx: CanvasRenderingContext2D, m: ModeloRecibo, img: Imagenes):
   y += Math.max(a1, b1) + 14
   const a2 = dato("Fecha de pago", m.fechaPago, MARGEN, y, ancho / 2 - 24)
   const b2 = dato("Método de pago", m.referencia ? `${m.metodo} · ${m.referencia}` : m.metodo, columna2, y, ancho / 2 - 12)
-  y += Math.max(a2, b2) + 22
+  y += Math.max(a2, b2) + 14
+  if (m.cuenta) { y += dato("Cuenta", m.cuenta, MARGEN, y, ancho - 24) + 8 }
+  y += 8
 
   // --- Tabla de rubros
   const cNum = MARGEN + 14, cConcepto = MARGEN + 56, cPeriodo = MARGEN + 440, cMonto = ANCHO - MARGEN - 14
@@ -210,27 +231,33 @@ function dibujar(ctx: CanvasRenderingContext2D, m: ModeloRecibo, img: Imagenes):
   }
   y += 28
 
-  // --- Firma o sello (sin línea) y, debajo, quién firma: primer nombre, primer apellido y rol
-  if (img.sello) {
-    const escala = Math.min(240 / img.sello.naturalWidth, 110 / img.sello.naturalHeight)
-    const w = img.sello.naturalWidth * escala
-    const h = img.sello.naturalHeight * escala
-    ctx.drawImage(img.sello, ANCHO / 2 - w / 2, y, w, h)
-    y += h + 8
-  }
+  // --- Firma o sello MONTADO sobre el nombre y el rol de quien firma (sin línea): al cubrir parte del texto impreso, el sello no
+  // puede quitarse ni cambiarse sin dañar lo que firma. El texto va primero y la tinta del sello encima (multiplicar la deja ver).
+  const hSello = (img.sello ? Math.min(240 / img.sello.naturalWidth, 110 / img.sello.naturalHeight) * img.sello.naturalHeight : 0)
+  const wSello = (img.sello ? Math.min(240 / img.sello.naturalWidth, 110 / img.sello.naturalHeight) * img.sello.naturalWidth : 0)
+  // Solo el borde inferior del sello toca la parte alta del nombre: se monta sobre el texto sin tapar lo que dice.
+  const solape = m.firmante && img.sello ? Math.min(hSello * 0.16, 16) : 0
+  const yTexto = y + (img.sello ? hSello - solape : 0)
+  let altoTexto = 0
   if (m.firmante) {
-    texto(m.firmante.nombre, ANCHO / 2, y + 16, `600 16px ${SANS}`, TINTA, "center")
-    y += 22
-    if (m.firmante.rol) { texto(m.firmante.rol, ANCHO / 2, y + 14, `400 13px ${SANS}`, GRIS, "center"); y += 20 }
-    y += 6
+    texto(m.firmante.nombre, ANCHO / 2, yTexto + 16, `600 16px ${SANS}`, TINTA, "center")
+    altoTexto = 22
+    if (m.firmante.rol) { texto(m.firmante.rol, ANCHO / 2, yTexto + 36, `400 13px ${SANS}`, GRIS, "center"); altoTexto = 42 }
   }
-  y += 20
+  if (img.sello) {
+    ctx.save()
+    ctx.globalCompositeOperation = "multiply"
+    ctx.drawImage(img.sello, ANCHO / 2 - wSello / 2, y, wSello, hSello)
+    ctx.restore()
+  }
+  y = Math.max(img.sello ? y + hSello : y, yTexto + altoTexto) + (m.firmante || img.sello ? 22 : 0)
+  y += 24
 
   // --- Pie: emitido por Water Seven
   linea(y, 1)
   y += 22
   if (img.plataforma) ctx.drawImage(img.plataforma, MARGEN, y, 26, 31)
-  texto("Emitido por Water Seven", MARGEN + 38, y + 14, `700 14px ${SANS}`)
+  texto(m.version ? `Emitido por Water Seven · versión ${m.version}` : "Emitido por Water Seven", MARGEN + 38, y + 14, `700 14px ${SANS}`)
   texto(`Sistema de gestión para juntas de agua · ${ENLACE_PLATAFORMA}`, MARGEN + 38, y + 31, `400 11.5px ${SANS}`, GRIS)
   texto(`Documento generado el ${m.generado}`, ANCHO - MARGEN, y + 14, `400 11.5px ${SANS}`, GRIS, "right")
   texto("Comprobante de pago: conserve este recibo.", ANCHO - MARGEN, y + 31, `400 11.5px ${SANS}`, GRIS, "right")
@@ -267,6 +294,9 @@ export async function reciboAPng(m: ModeloRecibo): Promise<Blob> {
 }
 
 export const nombreArchivoRecibo = (m: ModeloRecibo) => `recibo-${m.numero.replace(/[^A-Za-z0-9-]+/g, "_")}.png`
+
+/** Texto que acompaña al recibo al compartirlo (hoja del sistema, WhatsApp o correo). */
+export const textoParaCompartir = (m: ModeloRecibo) => `Recibo ${m.numero} · ${m.junta.nombre} · Total ${m.total}${m.anulado ? " (ANULADO)" : ""}`
 
 /** El navegador puede compartir archivos (hoja de compartir del sistema). */
 export function puedeCompartirArchivos(): boolean {

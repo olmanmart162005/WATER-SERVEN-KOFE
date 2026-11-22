@@ -406,3 +406,153 @@ for (const width of [375, 768, 1024, 1440]) {
     })
   }
 }
+
+test("T10 el recibo trae la cuenta del cobro, quién lo registró y la versión del sistema", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/cobros/cargos?junta=1")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  const pagoResponse = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const pago = await (await pagoResponse).json()
+  expect(pago.cuenta).toEqual({ tipo: "caja", alias: "Caja de prueba", banco: null, numeroEnmascarado: null })
+  expect(pago.registradoPor).toMatchObject({ primerNombre: expect.any(String), primerApellido: expect.any(String) })
+  const recibo = page.getByRole("article", { name: "Recibo", exact: true })
+  await expect(recibo).toContainText("Caja de prueba")
+  await expect(recibo).toContainText(`${pago.registradoPor.primerNombre} ${pago.registradoPor.primerApellido}`)
+  await expect(recibo).toContainText(/versión \d+\.\d+\.\d+/)
+})
+
+test("T10 el recibo sale sin versión si /health falla y sin firmante si el pago no trae registradoPor", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.route("**/health", route => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }))
+  await page.goto("/cobros/cargos?junta=1")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  await page.route("**/juntas/1/pagos", async route => {
+    if (route.request().method() !== "POST") return route.fallback()
+    const respuesta = await route.fetch({ url: route.request().url().replace("http://localhost:3101", apiBase) })
+    const cuerpo = await respuesta.json()
+    await route.fulfill({ response: respuesta, json: { ...cuerpo, registradoPor: null } })
+  })
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const recibo = page.getByRole("article", { name: "Recibo", exact: true })
+  await expect(recibo).toContainText("Emitido por Water Seven")
+  await expect(recibo).not.toContainText("versión")
+})
+
+test("T10 sello en el servidor: se carga, un rechazo del servidor se muestra tal cual y se quita", async ({ page }) => {
+  await entrar(page)
+  let existe = false
+  let rechazar = true
+  let subido: { tipo: string | undefined; bytes: number } | null = null
+  const datos = () => ({ existe: true, actualizadaEn: "2026-11-22T12:00:00-06:00", ancho: 100, alto: 60, tamanoBytes: 500 })
+  const png = await page.evaluate(() => {
+    const lienzo = document.createElement("canvas"); lienzo.width = 100; lienzo.height = 60
+    const ctx = lienzo.getContext("2d")!; ctx.fillStyle = "#1d4ed8"; ctx.beginPath(); ctx.ellipse(50, 30, 30, 15, 0, 0, Math.PI * 2); ctx.fill()
+    return lienzo.toDataURL("image/png").split(",")[1]!
+  })
+  const bytesPng = Buffer.from(png, "base64")
+  await page.route("**/juntas/1/sello-recibo", async route => {
+    const metodo = route.request().method()
+    if (metodo === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(existe ? datos() : { existe: false }) })
+    if (metodo === "PUT") {
+      if (rechazar) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "BAD_REQUEST", message: "La imagen tiene fondo (respuesta del servidor)" } }) })
+      subido = { tipo: route.request().headers()["content-type"], bytes: route.request().postDataBuffer()?.length ?? 0 }
+      existe = true
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(datos()) })
+    }
+    if (metodo === "DELETE") { existe = false; return route.fulfill({ status: 204 }) }
+    return route.fallback()
+  })
+  await page.route("**/juntas/1/sello-recibo/imagen", route => route.fulfill({ status: 200, contentType: "image/png", body: bytesPng }))
+  await page.goto("/cobros/caja?junta=1")
+  await page.getByRole("tab", { name: "Recibos emitidos" }).click()
+  await page.getByRole("button", { name: "Cargar firma o sello", exact: true }).click()
+  const dialogo = page.getByRole("dialog")
+  await dialogo.getByLabel("Archivo PNG de la firma o sello").setInputFiles({ name: "sello.png", mimeType: "image/png", buffer: bytesPng })
+  await expect(dialogo).toContainText("Imagen válida")
+  const zona = dialogo.getByLabel("Archivo PNG de la firma o sello").locator("xpath=following-sibling::div[1]")
+  const medidas = await dialogo.boundingBox()
+  await dialogo.getByRole("button", { name: "Eliminar imagen" }).click()
+  expect((await dialogo.boundingBox())!.height).toBeCloseTo(medidas!.height, 0)
+  expect((await zona.boundingBox())!.height).toBeCloseTo(176, 0)
+  await expect(dialogo.getByText("Elige un archivo PNG o arrástralo aquí")).toBeVisible()
+  await dialogo.getByLabel("Archivo PNG de la firma o sello").setInputFiles({ name: "sello.png", mimeType: "image/png", buffer: bytesPng })
+  await expect(dialogo).toContainText("Imagen válida")
+  await dialogo.getByRole("button", { name: "Cambiar imagen" }).hover()
+  await dialogo.getByRole("button", { name: "Guardar", exact: true }).click()
+  await expect(dialogo.getByRole("alert")).toHaveText("La imagen tiene fondo (respuesta del servidor)")
+  rechazar = false
+  await dialogo.getByRole("button", { name: "Guardar", exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  expect(subido).toMatchObject({ tipo: "image/png" })
+  expect(subido!.bytes).toBeGreaterThan(0)
+  await expect(page.getByRole("status").filter({ hasText: "Sello cargado" })).toBeVisible()
+  await page.getByRole("button", { name: "Quitar la firma o sello", exact: true }).click()
+  await page.getByRole("button", { name: "Quitar", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Cargar firma o sello", exact: true })).toBeVisible()
+  expect(existe).toBe(false)
+})
+
+test("T10 el sello se monta sobre el nombre del firmante y Compartir ofrece alternativa sin compartir nativo", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  const bytesPng = Buffer.from(await page.evaluate(() => {
+    const lienzo = document.createElement("canvas"); lienzo.width = 100; lienzo.height = 60
+    const ctx = lienzo.getContext("2d")!; ctx.strokeStyle = "#1d4ed8"; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(50, 30, 40, 22, 0, 0, Math.PI * 2); ctx.stroke()
+    return lienzo.toDataURL("image/png").split(",")[1]!
+  }), "base64")
+  await page.route("**/juntas/1/sello-recibo", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ existe: true, actualizadaEn: "2026-11-22T12:00:00-06:00", ancho: 100, alto: 60, tamanoBytes: 500 }) }))
+  await page.route("**/juntas/1/sello-recibo/imagen", route => route.fulfill({ status: 200, contentType: "image/png", body: bytesPng }))
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.addInitScript(() => { Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true }) })
+  await page.goto("/cobros/cargos?junta=1")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const recibo = page.getByRole("article", { name: "Recibo", exact: true })
+  const sello = recibo.getByRole("img", { name: "Firma o sello de la junta" })
+  await expect(sello).toBeVisible()
+  const firmante = recibo.locator("p.relative")
+  const [caja, texto] = [await sello.boundingBox(), await firmante.boundingBox()]
+  // Montado: el borde inferior del sello entra en el bloque del firmante, pero solo en su parte alta.
+  expect(caja!.y + caja!.height).toBeGreaterThan(texto!.y + 2)
+  expect(caja!.y + caja!.height).toBeLessThan(texto!.y + texto!.height / 2)
+  await page.getByRole("button", { name: "Compartir", exact: true }).click()
+  const compartir = page.getByRole("dialog", { name: "Compartir recibo" })
+  await expect(compartir.getByRole("button", { name: "WhatsApp" })).toBeVisible()
+  await expect(compartir.getByRole("button", { name: "Correo" })).toBeVisible()
+  await expect(compartir.getByRole("button", { name: "Telegram" })).toBeVisible()
+  await expect(compartir.getByRole("button", { name: "Gmail" })).toBeVisible()
+  await expect(compartir.getByRole("button", { name: "Mensajes" })).toHaveCount(0)
+  await expect(compartir.getByRole("button", { name: "Copiar solo la imagen" })).toBeVisible()
+  const popup = page.waitForEvent("popup")
+  await compartir.getByRole("button", { name: "WhatsApp" }).click()
+  // La ventana se abre en el clic y navega cuando termina la copia de la imagen.
+  await (await popup).waitForURL(/whatsapp\.com|wa\.me/, { waitUntil: "commit" })
+  // Antes de abrir la app se copió la imagen del recibo, y el aviso se ve por encima del diálogo.
+  await expect(page.locator("[data-sileo-toast]").filter({ hasText: "Imagen copiada" })).toBeVisible()
+  await expect(page.locator("[data-sileo-viewport]").first()).toHaveCSS("z-index", "100")
+  expect(await page.evaluate(async () => (await navigator.clipboard.read())[0]!.types)).toContain("image/png")
+})
+
+test("T10 con compartir nativo el botón abre la hoja del sistema con la imagen adjunta, sin diálogo", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __compartido?: { archivos: number; nombre?: string; tipo?: string; titulo?: string } }
+    Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true })
+    Object.defineProperty(navigator, "share", { value: async (d: ShareData) => { w.__compartido = { archivos: d.files?.length ?? 0, nombre: d.files?.[0]?.name, tipo: d.files?.[0]?.type, titulo: d.title } }, configurable: true })
+  })
+  await page.goto("/cobros/cargos?junta=1")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("article", { name: "Recibo", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Compartir", exact: true }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __compartido?: unknown }).__compartido)).toMatchObject({ archivos: 1, tipo: "image/png", nombre: expect.stringMatching(/^recibo-SIS-\d+\.png$/) })
+  await expect(page.getByRole("dialog", { name: "Compartir recibo" })).toHaveCount(0)
+})

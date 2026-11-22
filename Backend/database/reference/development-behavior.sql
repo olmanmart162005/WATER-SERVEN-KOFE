@@ -541,10 +541,16 @@ CREATE OR REPLACE FUNCTION public.sp_anular_pago(p_pago bigint, p_motivo charact
  RETURNS void
  LANGUAGE plpgsql
 AS $function$
-DECLARE v_estado varchar(10); v_junta int;
+DECLARE
+  v_estado  varchar(10);
+  v_junta   int;
+  v_recibo  text;
+  v_total   numeric;
 BEGIN
   IF COALESCE(btrim(p_motivo), '') = '' THEN RAISE EXCEPTION 'Anular un pago exige un motivo'; END IF;
-  SELECT estado, junta_id INTO v_estado, v_junta FROM pagos WHERE pago_id = p_pago FOR UPDATE;
+  SELECT estado, junta_id, numero_recibo, total
+    INTO v_estado, v_junta, v_recibo, v_total
+    FROM pagos WHERE pago_id = p_pago FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'El pago % no existe', p_pago; END IF;
   IF v_estado = 'anulado' THEN RAISE EXCEPTION 'El pago % ya esta anulado', p_pago; END IF;
 
@@ -553,7 +559,13 @@ BEGIN
   UPDATE movimientos SET estado = 'anulado', anulado_por = p_usuario, anulado_en = now(), motivo_anulacion = left(p_motivo, 200)
   WHERE pago_id = p_pago AND estado = 'registrado';
 
-  PERFORM fn_bitacora(v_junta, p_usuario, 'PAGO_ANULADO', 'pagos', p_pago, jsonb_build_object('motivo', p_motivo));
+  PERFORM fn_bitacora(v_junta, p_usuario, 'PAGO_ANULADO', 'pagos', p_pago,
+    jsonb_build_object(
+      'motivo', p_motivo,
+      'recibo', v_recibo,
+      'total',  to_char(round(v_total, 2), 'FM999999999990.00'),
+      'cambios', jsonb_build_array(
+        jsonb_build_object('campo', 'estado', 'antes', v_estado, 'despues', 'anulado'))));
 END
 $function$
 ;
@@ -946,15 +958,33 @@ CREATE OR REPLACE FUNCTION public.sp_pago_verificar(p_pago bigint, p_usuario int
  RETURNS void
  LANGUAGE plpgsql
 AS $function$
-DECLARE v_ev varchar(12); v_junta int;
+DECLARE
+  v_ev      varchar(12);
+  v_junta   int;
+  v_recibo  text;
+  v_total   numeric;
+  v_nuevo   varchar(12);
 BEGIN
-  SELECT estado_verificacion, junta_id INTO v_ev, v_junta FROM pagos WHERE pago_id = p_pago AND estado = 'registrado' FOR UPDATE;
+  SELECT estado_verificacion, junta_id, numero_recibo, total
+    INTO v_ev, v_junta, v_recibo, v_total
+    FROM pagos WHERE pago_id = p_pago AND estado = 'registrado' FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'El pago % no existe o esta anulado', p_pago; END IF;
   IF v_ev <> 'pendiente' THEN RAISE EXCEPTION 'El pago % no esta pendiente de verificacion (estado: %)', p_pago, v_ev; END IF;
-  UPDATE pagos SET estado_verificacion = CASE WHEN p_aprobado THEN 'verificado' ELSE 'rechazado' END,
+
+  v_nuevo := CASE WHEN p_aprobado THEN 'verificado' ELSE 'rechazado' END;
+
+  UPDATE pagos SET estado_verificacion = v_nuevo,
                    verificado_por = p_usuario, verificado_en = now()
   WHERE pago_id = p_pago;
-  PERFORM fn_bitacora(v_junta, p_usuario, CASE WHEN p_aprobado THEN 'PAGO_VERIFICADO' ELSE 'PAGO_RECHAZADO' END, 'pagos', p_pago, '{}'::jsonb);
+
+  PERFORM fn_bitacora(v_junta, p_usuario,
+    CASE WHEN p_aprobado THEN 'PAGO_VERIFICADO' ELSE 'PAGO_RECHAZADO' END,
+    'pagos', p_pago,
+    jsonb_build_object(
+      'recibo', v_recibo,
+      'total',  to_char(round(v_total, 2), 'FM999999999990.00'),
+      'cambios', jsonb_build_array(
+        jsonb_build_object('campo', 'estado_verificacion', 'antes', v_ev, 'despues', v_nuevo))));
 END
 $function$
 ;
@@ -988,14 +1018,74 @@ AS $function$ DECLARE v_n integer; BEGIN IF p_dias IS NULL OR p_dias < 0 THEN RA
 CREATE OR REPLACE FUNCTION public.sp_reconectar_conexion(p_conexion integer, p_usuario integer)
  RETURNS jsonb
  LANGUAGE plpgsql
-AS $function$ DECLARE v_co conexiones%ROWTYPE; v_s suspensiones%ROWTYPE; v_costo numeric(12,2); v_meses int; v_deuda numeric(12,2); v_saldo_r numeric(12,2) := 0; v_ok boolean; BEGIN SELECT * INTO v_co FROM conexiones WHERE conexion_id = p_conexion FOR UPDATE; IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no existe', p_conexion; END IF; IF v_co.estado <> 'suspendida' THEN RAISE EXCEPTION 'La conexion % no esta suspendida (estado: %)', v_co.codigo, v_co.estado; END IF; SELECT * INTO v_s FROM suspensiones WHERE conexion_id = p_conexion AND fecha_reconexion IS NULL FOR UPDATE; IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no tiene una suspension abierta', v_co.codigo; END IF; IF v_s.cargo_reconexion_id IS NULL THEN SELECT costo_reconexion INTO v_costo FROM juntas WHERE junta_id = v_co.junta_id; IF v_costo > 0 THEN INSERT INTO cargos (junta_id, conexion_id, tipo, descripcion, monto, fecha_emision, fecha_vencimiento, estado, usuario_id) VALUES (v_co.junta_id, p_conexion, 'reconexion', 'Reconexion del servicio', v_costo, fn_hoy(), fn_hoy(), 'pendiente', p_usuario) RETURNING cargo_id INTO v_s.cargo_reconexion_id; UPDATE suspensiones SET cargo_reconexion_id = v_s.cargo_reconexion_id WHERE suspension_id = v_s.suspension_id; END IF; END IF; v_meses := fn_meses_adeudados(p_conexion); SELECT COALESCE(sum(c.monto - COALESCE(a.pagado, 0)), 0) INTO v_deuda FROM cargos c LEFT JOIN LATERAL (SELECT sum(pd.monto_aplicado) AS pagado FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado' AND p.estado_verificacion <> 'rechazado' WHERE pd.cargo_id = c.cargo_id) a ON true WHERE c.conexion_id = p_conexion AND c.tipo = 'mensualidad' AND c.estado <> 'anulado' AND c.fecha_vencimiento < fn_hoy() AND c.monto - COALESCE(a.pagado, 0) > 0; IF v_s.cargo_reconexion_id IS NOT NULL THEN SELECT c.monto - COALESCE((SELECT sum(pd.monto_aplicado) FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado' AND p.estado_verificacion <> 'rechazado' WHERE pd.cargo_id = c.cargo_id), 0) INTO v_saldo_r FROM cargos c WHERE c.cargo_id = v_s.cargo_reconexion_id; END IF; v_ok := (v_meses = 0 AND v_saldo_r <= 0); IF v_ok THEN UPDATE suspensiones SET fecha_reconexion = fn_hoy(), usuario_reconexion_id = p_usuario WHERE suspension_id = v_s.suspension_id; UPDATE conexiones SET estado = 'activa' WHERE conexion_id = p_conexion; PERFORM fn_bitacora(v_co.junta_id, p_usuario, 'CONEXION_RECONECTADA', 'conexiones', p_conexion, '{}'::jsonb); END IF; RETURN jsonb_build_object('reconectada', v_ok, 'mensualidades_adeudadas', v_meses, 'deuda_mensualidades', v_deuda, 'cargo_reconexion_id', v_s.cargo_reconexion_id, 'saldo_reconexion', v_saldo_r); END $function$
+AS $function$
+DECLARE
+  v_co conexiones%ROWTYPE; v_s suspensiones%ROWTYPE; v_costo numeric(12,2); v_meses int;
+  v_deuda numeric(12,2); v_saldo_r numeric(12,2) := 0; v_ok boolean;
+BEGIN
+  SELECT * INTO v_co FROM conexiones WHERE conexion_id = p_conexion FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no existe', p_conexion; END IF;
+  IF v_co.estado <> 'suspendida' THEN RAISE EXCEPTION 'La conexion % no esta suspendida (estado: %)', v_co.codigo, v_co.estado; END IF;
+
+  SELECT * INTO v_s FROM suspensiones WHERE conexion_id = p_conexion AND fecha_reconexion IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no tiene una suspension abierta', v_co.codigo; END IF;
+
+  IF v_s.cargo_reconexion_id IS NULL THEN
+    SELECT costo_reconexion INTO v_costo FROM juntas WHERE junta_id = v_co.junta_id;
+    IF v_costo > 0 THEN
+      INSERT INTO cargos (junta_id, conexion_id, tipo, descripcion, monto, fecha_emision, fecha_vencimiento, estado, usuario_id)
+      VALUES (v_co.junta_id, p_conexion, 'reconexion', 'Reconexion del servicio', v_costo, fn_hoy(), fn_hoy(), 'pendiente', p_usuario)
+      RETURNING cargo_id INTO v_s.cargo_reconexion_id;
+      UPDATE suspensiones SET cargo_reconexion_id = v_s.cargo_reconexion_id WHERE suspension_id = v_s.suspension_id;
+    END IF;
+  END IF;
+
+  v_meses := fn_meses_adeudados(p_conexion);
+
+  SELECT COALESCE(sum(c.monto - COALESCE(a.pagado, 0)), 0) INTO v_deuda
+  FROM cargos c
+  LEFT JOIN LATERAL (
+    SELECT sum(pd.monto_aplicado) AS pagado
+    FROM pago_detalle pd
+    JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado' AND p.estado_verificacion <> 'rechazado'
+    WHERE pd.cargo_id = c.cargo_id
+  ) a ON true
+  WHERE c.conexion_id = p_conexion AND c.tipo = 'mensualidad' AND c.estado <> 'anulado'
+    AND c.fecha_vencimiento < fn_hoy() AND c.monto - COALESCE(a.pagado, 0) > 0;
+
+  IF v_s.cargo_reconexion_id IS NOT NULL THEN
+    SELECT c.monto - COALESCE((
+             SELECT sum(pd.monto_aplicado)
+             FROM pago_detalle pd
+             JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado' AND p.estado_verificacion <> 'rechazado'
+             WHERE pd.cargo_id = c.cargo_id), 0)
+      INTO v_saldo_r
+      FROM cargos c WHERE c.cargo_id = v_s.cargo_reconexion_id;
+  END IF;
+
+  v_ok := (v_meses = 0 AND v_saldo_r <= 0);
+  IF v_ok THEN
+    UPDATE suspensiones SET fecha_reconexion = fn_hoy(), usuario_reconexion_id = p_usuario WHERE suspension_id = v_s.suspension_id;
+    UPDATE conexiones SET estado = 'activa' WHERE conexion_id = p_conexion;
+    PERFORM fn_bitacora(v_co.junta_id, p_usuario, 'CONEXION_RECONECTADA', 'conexiones', p_conexion,
+      jsonb_build_object(
+        'cambios', jsonb_build_array(
+          jsonb_build_object('campo', 'estado', 'antes', 'suspendida', 'despues', 'activa'),
+          jsonb_build_object('campo', 'meses_adeudados', 'antes', v_s.meses_adeudados, 'despues', v_meses))));
+  END IF;
+
+  RETURN jsonb_build_object('reconectada', v_ok, 'mensualidades_adeudadas', v_meses, 'deuda_mensualidades', v_deuda,
+                            'cargo_reconexion_id', v_s.cargo_reconexion_id, 'saldo_reconexion', v_saldo_r);
+END
+$function$
 ;
 
 CREATE OR REPLACE FUNCTION public.sp_suspender_conexion(p_conexion integer, p_usuario integer, p_motivo character varying DEFAULT NULL::character varying, p_forzar boolean DEFAULT false)
  RETURNS integer
  LANGUAGE plpgsql
 AS $function$
-DECLARE v_co conexiones%ROWTYPE; v_umbral smallint; v_meses int; v_id int;
+DECLARE
+  v_co conexiones%ROWTYPE; v_umbral smallint; v_meses int; v_id int; v_motivo text;
 BEGIN
   SELECT * INTO v_co FROM conexiones WHERE conexion_id = p_conexion FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'La conexion % no existe', p_conexion; END IF;
@@ -1007,13 +1097,20 @@ BEGIN
     RAISE EXCEPTION 'La conexion % debe % mes(es); la junta suspende desde %', v_co.codigo, v_meses, v_umbral;
   END IF;
 
+  v_motivo := COALESCE(NULLIF(btrim(p_motivo), ''), 'Mora de ' || v_meses || ' meses');
+
   INSERT INTO suspensiones (conexion_id, fecha_suspension, motivo, meses_adeudados, usuario_id)
-  VALUES (p_conexion, fn_hoy(), COALESCE(NULLIF(btrim(p_motivo), ''), 'Mora de ' || v_meses || ' meses'), v_meses, p_usuario)
+  VALUES (p_conexion, fn_hoy(), v_motivo, v_meses, p_usuario)
   RETURNING suspension_id INTO v_id;
   UPDATE conexiones SET estado = 'suspendida' WHERE conexion_id = p_conexion;
 
   PERFORM fn_bitacora(v_co.junta_id, p_usuario, 'CONEXION_SUSPENDIDA', 'conexiones', p_conexion,
-                      jsonb_build_object('meses_adeudados', v_meses, 'forzada', p_forzar));
+    jsonb_build_object(
+      'meses_adeudados', v_meses,
+      'forzada', p_forzar,
+      'motivo', v_motivo,
+      'cambios', jsonb_build_array(
+        jsonb_build_object('campo', 'estado', 'antes', v_co.estado, 'despues', 'suspendida'))));
   RETURN v_id;
 END
 $function$
