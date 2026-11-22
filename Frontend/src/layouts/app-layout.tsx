@@ -28,6 +28,8 @@ const TITLES: Record<string, string> = {
   "/finanzas/saldos": "Finanzas · Cierre de cuentas",
   "/finanzas/categorias": "Finanzas · Categorías y destino contable",
   "/finanzas/informes": "Finanzas · Informes y resúmenes",
+  "/finanzas/conciliacion": "Finanzas · Conciliación",
+  "/finanzas/conciliacion/nueva": "Finanzas · Nueva conciliación",
   "/mi-perfil": "Mi perfil",
   "/bitacora": "Bitácora",
   "/usuarios": "Usuarios · Miembros de la junta",
@@ -52,7 +54,7 @@ export default function AppLayout() {
         <SiteHeader
           title={
             TITLES[pathname] ??
-            (pathname.startsWith("/abonados") ? "Abonados y conexiones" : "")
+            (pathname.startsWith("/abonados") ? "Abonados y conexiones" : pathname.startsWith("/finanzas/conciliacion/") ? "Finanzas · Detalle de la conciliación" : "")
           }
         />
         <div className="flex flex-1 flex-col">

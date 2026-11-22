@@ -11,6 +11,9 @@ import CobrosCajaPage from "@/pages/cobros-caja"
 import CobrosCargosPage from "@/pages/cobros-cargos"
 import CobrosEmisionPage from "@/pages/cobros-emision"
 import CobrosVerificarPage from "@/pages/cobros-verificar"
+import ConciliacionDetallePage from "@/pages/conciliacion-detalle"
+import ConciliacionNuevaPage from "@/pages/conciliacion-nueva"
+import ConciliacionPage from "@/pages/conciliacion"
 import FinanzasCategoriasPage from "@/pages/finanzas-categorias"
 import FinanzasCuentasPage from "@/pages/finanzas-cuentas"
 import FinanzasInformesPage from "@/pages/finanzas-informes"
@@ -83,7 +86,12 @@ export default function App() {
             <Route path="finanzas/movimientos" element={<FinanzasMovimientosPage />} />
             <Route path="finanzas/saldos" element={<FinanzasSaldosPage />} />
             <Route path="finanzas/categorias" element={<FinanzasCategoriasPage />} />
+            <Route path="finanzas/conciliacion" element={<ConciliacionPage />} />
+            <Route path="finanzas/conciliacion/:id" element={<ConciliacionDetallePage />} />
             <Route path="finanzas/informes" element={<FinanzasInformesPage />} />
+          </Route>
+          <Route element={<RequireAuth permission="finanzas.editar" />}>
+            <Route path="finanzas/conciliacion/nueva" element={<ConciliacionNuevaPage />} />
           </Route>
           <Route path="mi-perfil" element={<MiPerfilPage />} />
           <Route path="solicitudes-registro" element={<SolicitudesRegistroPage />} />
