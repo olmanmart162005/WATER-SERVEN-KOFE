@@ -1,6 +1,6 @@
 # Índice de solicitudes de traspaso
 
-Actualizado: 2026-11-19. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+Actualizado: 2026-11-22. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
 
 ## Para DBA
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -17,6 +17,7 @@ Actualizado: 2026-11-19. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-16T07-05-55-ampliar-tipo-reclamos-distribucion.md` | 2026-11-16 | alta | atendida | 2026-11-16T08:23:00-06:00. El responsable confirma corrección del DBA en las tres ramas y referencia regenerada. La captura local usa varchar(500); alta y PATCH distribucion pasan sin truncar. Cierre local: 19/19 pruebas Backend y 17/17 E2E de reclamos. Sin modificar referencia ni ejecutar DDL por el agente; CI y aceptación QA pendientes. |
 | `dba/2026-11-18T09-10-09-almacenamiento-firma-sello-junta.md` | 2026-11-18 | baja | pendiente | — |
 | `dba/2026-11-18T23-05-51-restricciones-unicas-y-tiempos-de-pago.md` | 2026-11-18 | media | atendida | 2026-11-18 — revisión de solo lectura del DBA, sin cambios. |
+| `dba/2026-11-19T13-26-20-bitacora-cambios-antes-y-despues.md` | 2026-11-19 | media | en curso | 2026-11-19 — el DBA respondió (script 025 para pagos, anulación, suspensión y reconexión; sin cambio en fn_registrar_pago; índices: no por ahora, volver a medir hacia 50 000 eventos). 2026-11-22 — comprobado en solo lectura: 025 aplicado en development; QA y production pendientes. Se cierra como atendida cuando esté en las tres ramas. |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -46,8 +47,10 @@ Actualizado: 2026-11-19. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `frontend/2026-11-16T01-45-50-contrato-foto-perfil.md` | 2026-11-16 | media | atendida | 2026-11-16T08:24:44-06:00. Mi perfil permite vista previa, guardar y quitar; menú y usuarios piden URL bajo demanda y renuevan. Validación y reintento con almacenamiento en memoria; error opcional no bloquea perfil. 9/9 Backend; cuatro E2E en suite final. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes. |
 | `frontend/2026-11-18T23-05-51-qa-backend-409-campo-y-busqueda-caja.md` | 2026-11-18 | media | pendiente | — |
 | `frontend/2026-11-19T03-10-00-contratos-qa-roles-tarifas.md` | 2026-11-19 | media | pendiente | — |
-| `frontend/2026-11-19T03-45-00-contrato-registrado-por-en-recibos.md` | 2026-11-19 | baja | pendiente | — |
-| `frontend/2026-11-19T05-00-00-contrato-sello-cuenta-version-y-suspension.md` | 2026-11-19 | media | pendiente | — |
+| `frontend/2026-11-19T03-45-00-contrato-registrado-por-en-recibos.md` | 2026-11-19 | baja | atendida | 2026-11-22 — integrado en Frontend: el firmante del recibo sale de `registradoPor` (`firmanteDePago`); se retiró `use-firmante-recibo.ts`. Sin `registradoPor` o sin rol, el recibo sale sin esa parte. E2E T10 en `cobros-tarifa.spec.ts`. Aceptación QA pendiente. |
+| `frontend/2026-11-19T05-00-00-contrato-sello-cuenta-version-y-suspension.md` | 2026-11-19 | media | atendida | 2026-11-22 — integrado en Frontend localmente: sello en el servidor (consultar, cargar, reemplazar y quitar; el rechazo del servidor se muestra tal cual; solo `juntas.editar` cambia o quita; con la copia local anterior se ofrece «Subir el sello de este equipo»), `cuenta` y versión en el recibo (pantalla y PNG; sin `/health` sale sin versión) y la suspensión ya cerrada el 2026-11-19. E2E T10 en `cobros-tarifa.spec.ts`. El sello solo funciona en un entorno con la tabla `juntas_sellos` y el bucket `sellos-juntas`. Aceptación QA pendiente. |
+| `frontend/2026-11-19T10-10-51-bitacora-resumen-modulo-y-recurso.md` | 2026-11-19 | media | atendida | 2026-11-19 — API y consumo de la pantalla implementados localmente en la misma tarea por autorización expresa de ambos carriles. Pruebas enfocadas y E2E locales aprobadas; aceptación del equipo QA y despliegue pendientes. |
+| `frontend/2026-11-19T14-05-00-contrato-bitacora-persona-junta-categoria.md` | 2026-11-19 | media | atendida | 2026-11-19 — integrada en la pantalla de Bitácora (rediseño fase 2) con la autorización de Frontend vigente: tabla con persona, correo, rol «+N», junta por nombre, acción coloreada por categoría y módulo legible; filtros por persona y por tipo de acción en una fila, con «Más filtros» para lo avanzado. El `detalle.cambios` (antes y ahora) ya se muestra si el servidor lo envía; falta su captura en Backend (fase 3). |
 
 ## Para QA
 Sin solicitudes.
@@ -57,9 +60,9 @@ Sin solicitudes.
 
 ## Resumen por estado
 - rechazada: 1
-- atendida: 26
-- en curso: 1
-- pendiente: 7
+- atendida: 30
+- en curso: 2
+- pendiente: 5
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |
