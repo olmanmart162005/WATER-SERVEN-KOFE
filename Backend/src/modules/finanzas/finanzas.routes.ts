@@ -1,5 +1,6 @@
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { z } from 'zod';
+import { calcularCambios, type CampoCambio, type Instantanea } from '../../audit/cambios.js';
 import { AppError } from '../../errors/app-error.js';
 import { errorResponseSchema } from '../../errors/error-schema.js';
 import type { SecurityService } from '../../security/service.js';
@@ -44,6 +45,20 @@ import {
 } from './finanzas.schema.js';
 
 const empty = z.strictObject({});
+
+type Params = { juntaId?: number; registroId?: number; tipoCargo?: string };
+type CambiosFinanzas = { campos: readonly CampoCambio[]; leer: (finanzas: FinanzasService, p: Params) => Promise<Instantanea> };
+// Sin número de cuenta ni datos personales: solo nombre, tipo, estado, banco, alias y montos.
+const cambiosCuenta: CambiosFinanzas = {
+  campos: ['banco', 'alias', 'tipo', 'estado', { campo: 'saldoInicial', dinero: true }],
+  leer: (f, p) => f.consultarCuenta(p.juntaId!, p.registroId!),
+};
+const cambiosCategoria: CambiosFinanzas = {
+  campos: ['nombre', 'tipo', 'estado'],
+  leer: (f, p) => f.consultarCategoria(p.registroId!),
+};
+const cambiosMovimiento: CambiosFinanzas = { campos: ['estado'], leer: (f, p) => f.consultarMovimiento(p.juntaId!, p.registroId!) };
+const cambiosMapeo: CambiosFinanzas = { campos: ['categoriaId'], leer: (f, p) => f.consultarMapeoCargo(p.tipoCargo!) };
 const errors = {
   400: errorResponseSchema,
   401: errorResponseSchema,
@@ -85,6 +100,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       status?: number;
       table?: string;
       action?: string;
+      cambios?: CambiosFinanzas;
       work: (
         finanzas: FinanzasService,
         p: { juntaId?: number; registroId?: number; tipoCargo?: string },
@@ -139,7 +155,11 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
 
             const repo = new PostgresFinanzasRepository(tx.connection);
             const finanzas = new FinanzasService(repo);
+            const antes = options.cambios
+              ? await options.cambios.leer(finanzas, p).catch((error: unknown) => { if (error instanceof AppError) return null; throw error; })
+              : null;
             const value = await options.work(finanzas, p, body as B, query, tx, actor);
+            const cambios = options.cambios ? calcularCambios(antes, await options.cambios.leer(finanzas, p), options.cambios.campos) : [];
 
             if (options.action && options.table) {
               const record = value as Record<string, unknown> | undefined;
@@ -157,7 +177,8 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
                 options.table,
                 Number.isFinite(entityId) ? (entityId as number) : null,
                 { fields: body && typeof body === 'object' ? Object.keys(body) : [],
-                  ...(options.table === 'mapeo_cargo_categoria' ? { tipoCargo: p.tipoCargo! } : {}) },
+                  ...(options.table === 'mapeo_cargo_categoria' ? { tipoCargo: p.tipoCargo! } : {}),
+                  ...(cambios.length > 0 ? { cambios } : {}) },
                 'finanzas',
                 request.ip
               );
@@ -209,6 +230,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       response: cuentaSchema,
       table: 'cuentas_bancarias',
       action: 'EDITAR_CUENTA_BANCARIA',
+      cambios: cambiosCuenta,
       work: (finanzas, p, b) => finanzas.actualizarCuenta(p.juntaId!, p.registroId!, b),
     });
 
@@ -223,6 +245,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       status: 204,
       table: 'cuentas_bancarias',
       action: 'ESTADO_CUENTA_BANCARIA',
+      cambios: cambiosCuenta,
       work: (finanzas, p, b) => finanzas.cambiarEstadoCuenta(p.juntaId!, p.registroId!, b.activa),
     });
 
@@ -275,6 +298,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       status: 200,
       table: 'movimientos',
       action: 'ANULAR_MOVIMIENTO',
+      cambios: cambiosMovimiento,
       work: (finanzas, p, b, _q, _tx, actor) => finanzas.anularMovimiento(p.juntaId!, p.registroId!, actor.id, b),
     });
 
@@ -357,6 +381,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       response: categoriaSchema,
       table: 'categorias_financieras',
       action: 'EDITAR_CATEGORIA_FINANCIERA',
+      cambios: cambiosCategoria,
       work: (finanzas, p, b) => finanzas.actualizarCategoria(p.registroId!, b),
     });
 
@@ -372,6 +397,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       status: 204,
       table: 'categorias_financieras',
       action: 'ESTADO_CATEGORIA_FINANCIERA',
+      cambios: cambiosCategoria,
       work: (finanzas, p, b) => finanzas.cambiarEstadoCategoria(p.registroId!, b.activa),
     });
 
@@ -396,6 +422,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       response: mapeoSchema,
       table: 'mapeo_cargo_categoria',
       action: 'ACTUALIZAR_MAPEO_CARGO',
+      cambios: cambiosMapeo,
       work: (finanzas, p, b) => finanzas.actualizarMapeoCargo(p.tipoCargo!, b.categoriaId),
     });
 
@@ -484,6 +511,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       response: categoriaSchema,
       table: 'categorias_financieras',
       action: 'EDITAR_CATEGORIA_FINANCIERA',
+      cambios: cambiosCategoria,
       work: (finanzas, p, b) => finanzas.actualizarCategoria(p.registroId!, b),
     });
 
@@ -499,6 +527,7 @@ export async function registerFinanzasRoutes(app: FastifyInstance, service: Secu
       status: 204,
       table: 'categorias_financieras',
       action: 'ESTADO_CATEGORIA_FINANCIERA',
+      cambios: cambiosCategoria,
       work: (finanzas, p, b) => finanzas.cambiarEstadoCategoria(p.registroId!, b.activa),
     });
   });

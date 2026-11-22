@@ -64,7 +64,8 @@ export class PostgresBitacoraRepository {
     return (await this.connection.query(`SELECT b.bitacora_id::text AS id,b.junta_id AS "juntaId",b.usuario_id AS "usuarioId",
       b.accion,b.tabla,b.registro_id::text AS "registroId",b.fecha::text AS fecha,b.ip_origen AS "ipOrigen",${moduleSql} AS modulo,
       ${categoriaSql} AS categoria,
-      jsonb_strip_nulls(jsonb_build_object('module',b.detalle->'module','fields',b.detalle->'fields','roleIds',b.detalle->'roleIds','active',b.detalle->'active','tipoCargo',b.detalle->'tipoCargo')) AS detalle,
+      jsonb_strip_nulls(jsonb_build_object('module',b.detalle->'module','fields',b.detalle->'fields','roleIds',b.detalle->'roleIds','active',b.detalle->'active','tipoCargo',b.detalle->'tipoCargo'))
+        || CASE WHEN jsonb_typeof(b.detalle->'cambios')='array' THEN jsonb_build_object('cambios',b.detalle->'cambios') ELSE '{}'::jsonb END AS detalle,
       ${usuarioSql} AS usuario,
       CASE WHEN j.junta_id IS NULL THEN NULL ELSE jsonb_build_object('nombre',j.nombre) END AS junta
       FROM public.bitacora b LEFT JOIN public.usuarios u ON u.usuario_id=b.usuario_id LEFT JOIN public.juntas j ON j.junta_id=b.junta_id
