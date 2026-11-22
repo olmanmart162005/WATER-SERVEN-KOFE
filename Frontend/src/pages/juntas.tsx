@@ -14,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { avisarError, avisarExito } from "@/lib/avisar"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { JuntasNavbar } from "@/components/juntas-navbar"
+import { MenuAdministracion } from "@/components/menu-administracion"
 import { JuntaDrawer } from "@/components/junta-drawer"
 import { api, jsonBody } from "@/lib/api"
 
@@ -57,6 +58,8 @@ export default function JuntasPage() {
       <GridPattern squares={[[1, 14], [3, 12], [2, 10], [5, 13], [6, 9], [8, 11], [4, 7], [9, 14], [11, 12], [7, 6]]} />
     </div>
     <JuntasNavbar onError={setError} />
+    <MenuAdministracion />
+    <div className={root ? "lg:pl-64" : undefined}>
     <main className="relative mx-auto min-h-[calc(100svh-4.5rem)] flex w-[min(100%,calc(30vw+44.8rem))] flex-col gap-8 px-[0.84rem] py-10">
       {/* Líneas verticales que se desvanecen hacia abajo. */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 -z-10 w-px bg-border [mask-image:linear-gradient(to_bottom,transparent_0%,black_22%,black_55%,transparent_95%)]" />
@@ -121,6 +124,6 @@ export default function JuntasPage() {
       {!auth.contextLoading && !auth.error && auth.juntas.length === 0 && <EstadoVacio icono={DropletIcon} titulo="Aún no tienes juntas asignadas" descripcion="Consulta a un administrador para que te asigne una junta activa." />}
       {!auth.contextLoading && auth.juntas.length > 0 && visibles.length === 0 && <EstadoVacio icono={SearchXIcon} titulo="Ninguna junta coincide" descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={() => { setSearch(""); setEstadoF("todas") }}>Limpiar filtros</Button>} />}
       {editor && <JuntaDrawer key={`${editor.id}:${editor.modo}`} open onOpenChange={open=>{if(!open)setEditor(null)}} juntaId={editor.id} modo={editor.modo} onSaved={()=>{auth.reloadJuntas();setMessage(editor.id?"Cambios guardados":"Junta creada")}}/>}
-    </main>
+    </main></div>
   </div>
 }

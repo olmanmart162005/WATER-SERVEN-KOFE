@@ -1,5 +1,7 @@
 import * as React from "react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
+import { AccionesFila } from "@/components/acciones-fila"
+import { tarjetaClicable } from "@/lib/fila-clicable"
 import { ArrowRightIcon, BanknoteIcon, CircleCheckIcon, CircleOffIcon, LandmarkIcon, PencilIcon, PlusIcon, PowerIcon, ScaleIcon, WalletIcon } from "lucide-react"
 import { avisarError, avisarExito } from "@/lib/avisar"
 
@@ -22,6 +24,7 @@ const enmascarar = (numero: string | null) => (numero ? `•••• ${numero.s
 
 export default function FinanzasCuentasPage() {
   const auth = useAuth()
+  const navigate = useNavigate()
   const cuentas = useCuentas()
   const ejecutar = useAccionJunta()
   const [drawer, setDrawer] = React.useState<{ cuenta: Cuenta | null; clave: number } | null>(null)
@@ -83,7 +86,7 @@ export default function FinanzasCuentasPage() {
               const Icono = c.tipo === "caja" ? BanknoteIcon : LandmarkIcon
               return (
                 <li key={c.cuentaId}>
-                  <Card className={`group/cuenta relative h-full gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${activa ? "bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40" : "bg-card/60 opacity-80"}`}>
+                  <Card {...tarjetaClicable(() => (puedeEditar ? abrir(c) : navigate(`/finanzas/movimientos?cuentaId=${c.cuentaId}`)))} aria-label={`Cuenta ${c.alias ?? c.cuentaId}`} className={`cursor-pointer group/cuenta relative h-full gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${activa ? "bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40" : "bg-card/60 opacity-80"}`}>
                     <Icono aria-hidden="true" strokeWidth={1.25} className={`pointer-events-none absolute -right-8 -bottom-10 size-48 rotate-[18deg] transition-transform duration-500 group-hover/cuenta:rotate-[10deg] group-hover/cuenta:scale-110 ${activa ? "text-primary opacity-[0.09]" : "text-muted-foreground opacity-[0.06]"}`} />
                     <CardContent className="relative flex min-h-56 flex-col justify-between gap-5 p-5">
                       <div className="flex items-start justify-between gap-3">
@@ -91,14 +94,11 @@ export default function FinanzasCuentasPage() {
                           <Badge variant={activa ? "default" : "secondary"} className="gap-1">{activa ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{activa ? "Activa" : "Inactiva"}</Badge>
                           <Badge variant="outline">{ETIQUETA_TIPO_CUENTA[c.tipo]}</Badge>
                         </div>
-                        {puedeEditar && (
-                          <div className="flex gap-1">
-                            <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir(c)}><PencilIcon /><span className="sr-only">Editar la cuenta {c.alias ?? c.cuentaId}</span></Button>
-                            <Button variant="ghost" size="icon" className="size-8" disabled={ocupada !== null} onClick={() => void alternar(c)}>
-                              <PowerIcon /><span className="sr-only">{c.estado === "activo" ? "Desactivar" : "Activar"} la cuenta {c.alias ?? c.cuentaId}</span>
-                            </Button>
-                          </div>
-                        )}
+                        <AccionesFila nombre={`la cuenta ${c.alias ?? c.cuentaId}`} deshabilitado={ocupada !== null} acciones={[
+                          puedeEditar && { etiqueta: "Editar cuenta", icono: PencilIcon, onSelect: () => abrir(c) },
+                          { etiqueta: "Ver movimientos", icono: ArrowRightIcon, onSelect: () => navigate(`/finanzas/movimientos?cuentaId=${c.cuentaId}`) },
+                          puedeEditar && { etiqueta: activa ? "Desactivar cuenta" : "Activar cuenta", icono: PowerIcon, onSelect: () => void alternar(c), separada: true },
+                        ]} />
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-sm text-muted-foreground">{c.banco ?? "Efectivo en la junta"}</p>
@@ -110,9 +110,6 @@ export default function FinanzasCuentasPage() {
                           <p className="text-xs text-muted-foreground">Saldo en libros</p>
                           <p className="text-2xl font-semibold tabular-nums">{lempiras(c.saldoCalculado)}</p>
                         </div>
-                        <Button variant="outline" size="sm" className="bg-background" asChild>
-                          <Link to={`/finanzas/movimientos?cuentaId=${c.cuentaId}`}>Movimientos <ArrowRightIcon /></Link>
-                        </Button>
                       </div>
                     </CardContent>
                   </Card>

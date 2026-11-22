@@ -1,9 +1,10 @@
 import * as React from "react"
-import { ChevronRightIcon, PauseCircleIcon, PlugIcon, PlugZapIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
+import { EyeIcon, PauseCircleIcon, PlugIcon, PlugZapIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { ConexionDrawer } from "@/components/abonado-drawers"
 import { useCatalogos } from "@/components/catalogos-provider"
 import { useAuth } from "@/components/auth-provider"
+import { AccionesFila } from "@/components/acciones-fila"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { FranjaResumen, MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
@@ -59,11 +60,7 @@ function FilaConexion({ conexion }: { conexion: ConexionApi }) {
       <TableCell>{tarifa.data?.tipoTarifaNombre ?? tarifa.error ?? "—"}</TableCell>
       <TableCell><Badge variant={VARIANTE_ESTADO_CONEXION[conexion.estado]}>{ESTADO_CONEXION[conexion.estado]}</Badge></TableCell>
       <TableCell className="text-right tabular-nums">{detalle.data ? lempiras(detalle.data.saldoPendiente) : detalle.error ?? "—"}</TableCell>
-      <TableCell className="text-right">
-        <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); ir() }}>
-          <ChevronRightIcon /><span className="sr-only">Ver la conexión {conexion.codigo}</span>
-        </Button>
-      </TableCell>
+      <TableCell><AccionesFila nombre={`la conexión ${conexion.codigo}`} acciones={[{ etiqueta: "Ver ficha de la conexión", icono: EyeIcon, onSelect: ir }]} /></TableCell>
     </TableRow>
   )
 }
@@ -215,21 +212,11 @@ export default function ConexionesPage() {
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{lempiras(m.deudaTotal)}</TableCell>
                       <TableCell>
-                        <div className="flex items-center justify-end gap-1">
-                          {puedeSuspender && m.estadoConexion === "activa" && (
-                            <Button variant={m.candidataSuspension ? "destructive" : "outline"} size="sm" onClick={(e) => { e.stopPropagation(); pedir({ tipo: "suspender", moroso: m }) }}>
-                              <PauseCircleIcon /> Suspender<span className="sr-only"> la conexión {m.codigo}</span>
-                            </Button>
-                          )}
-                          {puedeSuspender && m.estadoConexion === "suspendida" && (
-                            <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); pedir({ tipo: "reconectar", conexionId: m.conexionId, codigo: m.codigo, nombre: m.nombreCompleto }) }}>
-                              <PlugZapIcon /> Reconectar<span className="sr-only"> la conexión {m.codigo}</span>
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); navigate(urlFicha(m.codigo, auth.juntaId)) }}>
-                            <ChevronRightIcon /><span className="sr-only">Ver la conexión {m.codigo}</span>
-                          </Button>
-                        </div>
+                        <AccionesFila nombre={`la conexión ${m.codigo}`} acciones={[
+                          { etiqueta: "Ver ficha de la conexión", icono: EyeIcon, onSelect: () => navigate(urlFicha(m.codigo, auth.juntaId)) },
+                          puedeSuspender && m.estadoConexion === "activa" && { etiqueta: "Suspender conexión", icono: PauseCircleIcon, destructiva: m.candidataSuspension, separada: true, onSelect: () => pedir({ tipo: "suspender", moroso: m }) },
+                          puedeSuspender && m.estadoConexion === "suspendida" && { etiqueta: "Reconectar conexión", icono: PlugZapIcon, separada: true, onSelect: () => pedir({ tipo: "reconectar", conexionId: m.conexionId, codigo: m.codigo, nombre: m.nombreCompleto }) },
+                        ]} />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -254,7 +241,7 @@ export default function ConexionesPage() {
                     <TableHead>Tarifa</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead className="text-right">Saldo</TableHead>
-                    <TableHead className="text-right"><span className="sr-only">Ver</span></TableHead>
+                    <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

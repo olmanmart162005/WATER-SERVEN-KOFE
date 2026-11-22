@@ -53,6 +53,13 @@ export function useAuth() {
   if (!value) throw new Error("useAuth requiere AuthProvider")
   return value
 }
+/** Guardia de la administración general: solo superadministradores. El servidor vuelve a verificarlo en cada petición. */
+export function RequireSuperadmin() {
+  const auth = useAuth()
+  if (auth.loading) return <CargandoPagina nombre="la sesión" texto="Comprobando sesión…" />
+  if (!auth.session?.user.superadmin) return <div className="p-6" role="alert">Solo el superadministrador puede entrar a la administración general.</div>
+  return <Outlet />
+}
 export function RequireAuth({ permission }: { permission?: string }) {
   const auth = useAuth()
   const location = useLocation()

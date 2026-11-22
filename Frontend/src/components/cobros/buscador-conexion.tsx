@@ -11,12 +11,14 @@ import { ETIQUETA_ESTADO_CONEXION, VARIANTE_ESTADO_CONEXION } from "@/lib/modulo
 import { lempiras } from "@/lib/modulos/formato"
 
 /** Busca conexiones por código, nombre o DNI y permite elegir una. Los resultados son filas separadas por líneas. */
-export function BuscadorConexion({ elegida, onElegir, enfocar = false }: {
+export function BuscadorConexion({ elegida, onElegir, enfocar = false, inicial = "" }: {
   elegida: ConexionCobro | null
   onElegir: (conexion: ConexionCobro) => void
   enfocar?: boolean
+  /** Texto con el que arranca la búsqueda (por ejemplo, el código que llega desde la ficha de una conexión). */
+  inicial?: string
 }) {
-  const [texto, setTexto] = React.useState("")
+  const [texto, setTexto] = React.useState(inicial)
   const q = useDebounced(texto.trim(), 300)
   const resultados = useModuloJunta({
     permiso: "cobros.ver", sub: "/cobros/conexiones", consulta: { q: q || undefined, limit: 8 },

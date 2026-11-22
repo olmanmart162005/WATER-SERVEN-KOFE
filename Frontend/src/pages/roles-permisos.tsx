@@ -5,6 +5,8 @@ import { useAuth } from "@/components/auth-provider"
 import { useRoles } from "@/components/roles-provider"
 import { avisarExito } from "@/lib/avisar"
 import { EstadoVacio } from "@/components/estado-vacio"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable, tarjetaClicable } from "@/lib/fila-clicable"
 import { RolDrawer } from "@/components/rol-drawer"
 import { EncabezadoOrdenable, type SentidoOrden } from "@/components/tabla/encabezado-ordenable"
 import { Badge } from "@/components/ui/badge"
@@ -21,6 +23,9 @@ const SIN_ADMIN = "Sin administración de usuarios"
 
 export default function RolesPermisosPage(){
  const auth=useAuth();const store=useRoles()
+ // Administración general: no hay una junta «activa»; la persona elige de cuál quiere ver y editar los roles.
+ const [juntaElegida,setJuntaElegida]=useState<number|null>(null)
+ const juntaId=juntaElegida??auth.juntaId??auth.juntas.find(j=>j.active)?.id??null
  const [editor,setEditor]=useState<{role:ApiRole|null;juntaId:number|null}|null>(null)
  const setMessage=(texto:string|null)=>{if(texto)avisarExito(texto)}
  const [search,setSearch]=useState("")
@@ -29,9 +34,8 @@ export default function RolesPermisosPage(){
  const [orden,setOrden]=useState<{clave:ClaveOrden;sentido:SentidoOrden}|null>(null)
  const [vista,setVista]=useState<"tarjetas"|"filas">(()=>{try{return localStorage.getItem("vista-roles")==="tarjetas"?"tarjetas":"filas"}catch{return"filas"}})
  const cambiarVista=(v:"tarjetas"|"filas")=>{setVista(v);try{localStorage.setItem("vista-roles",v)}catch{/* sin almacenamiento: solo en esta sesión */}}
- const roles=store.roles.filter(role=>role.juntaId===auth.juntaId)
-  const ownIds=auth.session?.juntas.find(j=>j.id===auth.juntaId)?.roles.map(r=>r.id) ?? []
-  const manager=Boolean(auth.session?.user.superadmin) || roles.some(r=>r.active&&r.code===`admin_j${auth.juntaId}`&&ownIds.includes(r.id))
+ const roles=store.roles.filter(role=>role.juntaId===juntaId)
+  const manager=Boolean(auth.session?.user.superadmin)
  const filtro=search.trim().toLowerCase()
  const visibles=roles
   .filter(r=>(!filtro||[r.name,r.description??""].some(v=>v.toLowerCase().includes(filtro)))&&(estado==="todos"||(estado==="activos")===r.active)&&(capacidad==="todas"||(capacidad==="con")===(r.permissions.length>0)))
@@ -46,9 +50,15 @@ export default function RolesPermisosPage(){
   return <>{role.permissions.slice(0,MAX_CAPACIDADES).map(p=><Badge key={p} variant="outline">{p}</Badge>)}{resto.length>0&&<Badge variant="outline" title={`Y ${resto.length} más: ${resto.join(", ")}`} aria-label={`Y ${resto.length} capacidades más: ${resto.join(", ")}`}>…</Badge>}</>
  }
  const estadoBadge=(role:ApiRole)=><Badge variant={role.active?"default":"secondary"} className="gap-1">{role.active?<CircleCheckIcon aria-hidden="true" />:<CircleOffIcon aria-hidden="true" />}{role.active?"Activo":"Inactivo"}</Badge>
- const editar=(role:ApiRole)=><Button variant="ghost" size="icon" aria-label={`Editar rol ${role.name}`} onClick={()=>setEditor({role,juntaId:auth.juntaId})}><PencilIcon /></Button>
+ const editar=(role:ApiRole)=><AccionesFila nombre={`el rol ${role.name}`} acciones={[{etiqueta:"Editar rol",icono:PencilIcon,onSelect:()=>setEditor({role,juntaId})}]} />
+ const abrirRol=(role:ApiRole)=>setEditor({role,juntaId})
  return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-  <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">Roles y permisos</h1><p className="max-w-3xl text-sm text-muted-foreground">Los roles pertenecen a esta junta. Los permisos efectivos se asignan a cada rol; el administrador gestiona los roles sin otorgar capacidades que no posee.</p></div>
+  <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">Roles y permisos</h1><p className="max-w-3xl text-sm text-muted-foreground">Los roles pertenecen a cada junta. Elige la junta cuyos roles quieres ver o editar; los permisos se asignan a cada rol.</p></div>
+  <div className="flex max-w-xs flex-col gap-1.5"><label htmlFor="junta-roles" className="text-sm font-medium">Junta</label>
+   <Select value={juntaId?String(juntaId):""} onValueChange={v=>{setJuntaElegida(Number(v));setEditor(null)}}>
+    <SelectTrigger id="junta-roles" className="bg-background"><SelectValue placeholder="Elige una junta" /></SelectTrigger>
+    <SelectContent>{auth.juntas.map(j=><SelectItem key={j.id} value={String(j.id)}>{j.name}{j.active?"":" (inactiva)"}</SelectItem>)}</SelectContent>
+   </Select></div>
   {/* Banda de filtrado con rayado, igual que en juntas y miembros. */}
   <div role="search" aria-label="Filtrar roles" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 lg:px-6">
@@ -73,12 +83,12 @@ export default function RolesPermisosPage(){
       <ToggleGroupItem value="tarjetas" aria-label="Vista de tarjetas"><LayoutGridIcon /></ToggleGroupItem>
       <ToggleGroupItem value="filas" aria-label="Vista de filas"><ListIcon /></ToggleGroupItem>
      </ToggleGroup>
-     {manager&&auth.can("roles.crear")&&<Button disabled={!auth.juntaId||store.loading} onClick={()=>setEditor({role:null,juntaId:auth.juntaId})}><PlusIcon />Nuevo rol</Button>}
+     {manager&&<Button disabled={!juntaId||store.loading} onClick={()=>setEditor({role:null,juntaId})}><PlusIcon />Nuevo rol</Button>}
     </div>
    </div>
   </div>
   {store.error&&<div role="alert"><p>{store.error}</p><Button onClick={store.reload}>Reintentar</Button></div>}
-  {store.loading?<CargandoTabla nombre="roles" columnas={5} />:visibles.length===0?<EstadoVacio icono={SearchXIcon} titulo="No se encontraron roles" descripcion="Prueba con otra búsqueda o cambia los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} />:vista==="tarjetas"?(visibles.length?<div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visibles.map(role=><Card key={role.id} className={`group/rol relative gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${role.active?"bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40":"bg-card/60 opacity-80"}`}>
+  {store.loading?<CargandoTabla nombre="roles" columnas={5} />:visibles.length===0?<EstadoVacio icono={SearchXIcon} titulo="No se encontraron roles" descripcion="Prueba con otra búsqueda o cambia los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} />:vista==="tarjetas"?(visibles.length?<div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visibles.map(role=><Card key={role.id} {...tarjetaClicable(()=>abrirRol(role))} className={`cursor-pointer group/rol relative gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${role.active?"bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40":"bg-card/60 opacity-80"}`}>
     <ShieldIcon aria-hidden="true" strokeWidth={1.25} className={`pointer-events-none absolute -right-8 -bottom-10 size-48 rotate-[18deg] fill-current transition-transform duration-500 group-hover/rol:rotate-[10deg] group-hover/rol:scale-110 ${role.active?"text-primary opacity-[0.09]":"text-muted-foreground opacity-[0.06]"}`} />
     <CardContent className="relative flex min-h-48 flex-col justify-between gap-5 p-5">
      <div className="flex items-start justify-between gap-3">{estadoBadge(role)}{editar(role)&&<div className="-mt-1.5 -mr-2">{editar(role)}</div>}</div>
@@ -92,8 +102,8 @@ export default function RolesPermisosPage(){
      <TableHead>Capacidades</TableHead>
      <EncabezadoOrdenable etiqueta="Estado" sentido={sentidoDe("active")} onOrdenar={()=>alternar("active")} />
      <TableHead>Acciones</TableHead></TableRow></TableHeader><TableBody>
-     {visibles.map(role=><TableRow key={role.id}><TableCell><p className="font-medium">{role.name}</p><p className="text-sm text-muted-foreground">{role.description}</p></TableCell><TableCell><div className="flex flex-wrap gap-1">{capacidades(role)}</div></TableCell><TableCell>{estadoBadge(role)}</TableCell><TableCell>{editar(role)}</TableCell></TableRow>)}
+     {visibles.map(role=><TableRow key={role.id} {...filaClicable(()=>abrirRol(role))}><TableCell><p className="font-medium">{role.name}</p><p className="text-sm text-muted-foreground">{role.description}</p></TableCell><TableCell><div className="flex flex-wrap gap-1">{capacidades(role)}</div></TableCell><TableCell>{estadoBadge(role)}</TableCell><TableCell>{editar(role)}</TableCell></TableRow>)}
     </TableBody></Table></div>}
-  {editor&&editor.juntaId===auth.juntaId&&auth.juntaId&&<RolDrawer open onOpenChange={open=>{if(!open)setEditor(null)}} rol={editor.role} juntaId={auth.juntaId} onSaved={()=>{setMessage("Rol guardado");store.reload()}} />}
+  {editor&&editor.juntaId===juntaId&&juntaId&&<RolDrawer open onOpenChange={open=>{if(!open)setEditor(null)}} rol={editor.role} juntaId={juntaId} onSaved={()=>{setMessage("Rol guardado");store.reload()}} />}
  </div>
 }

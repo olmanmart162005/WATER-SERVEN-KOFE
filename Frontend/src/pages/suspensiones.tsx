@@ -1,9 +1,11 @@
 import * as React from "react"
-import { HistoryIcon, PlugZapIcon, UsersIcon } from "lucide-react"
+import { EyeIcon, HistoryIcon, PlugZapIcon, UsersIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { FranjaResumen, PiePaginacion } from "@/components/cobros/bloques"
 import { ReconectarDrawer } from "@/components/cobros/suspension-drawers"
+import { SuspensionDetalle } from "@/components/cobros/suspension-detalle"
+import { AccionesFila } from "@/components/acciones-fila"
 import { useAuth } from "@/components/auth-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
@@ -13,7 +15,8 @@ import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModuloJunta } from "@/hooks/use-modulo"
-import { suspensionesRespuestaSchema } from "@/lib/modulos/contratos"
+import { filaClicable } from "@/lib/fila-clicable"
+import { suspensionesRespuestaSchema, type Suspension } from "@/lib/modulos/contratos"
 import { fechaCorta } from "@/lib/modulos/formato"
 
 /** Atajos del historial: la API solo distingue «abiertas» (sin reconexión) del total. */
@@ -32,6 +35,10 @@ export default function SuspensionesPage() {
   const [pagina, setPagina] = React.useState(0)
   const [reconexion, setReconexion] = React.useState<{ clave: number; conexionId: number; codigo: string; nombre: string } | null>(null)
   const [abierta, setAbierta] = React.useState(false)
+  const [detalle, setDetalle] = React.useState<{ clave: number; suspension: Suspension } | null>(null)
+  const [detalleAbierto, setDetalleAbierto] = React.useState(false)
+  const verDetalle = (suspension: Suspension) => { setDetalle((d) => ({ clave: (d?.clave ?? 0) + 1, suspension })); setDetalleAbierto(true) }
+  const reconectar = (s: Suspension) => { setReconexion((r) => ({ clave: (r?.clave ?? 0) + 1, conexionId: s.conexionId, codigo: s.conexionCodigo, nombre: `Suspendida desde el ${fechaCorta(s.fechaSuspension)}` })); setAbierta(true) }
 
   const lista = useModuloJunta({
     permiso: "cobros.ver", sub: "/suspensiones", schema: suspensionesRespuestaSchema,
@@ -106,11 +113,11 @@ export default function SuspensionesPage() {
                   </TableRow>
                 )}
                 {datos.items.map((s) => (
-                  <TableRow key={s.suspensionId}>
+                  <TableRow key={s.suspensionId} {...filaClicable(() => verDetalle(s))}>
                     <TableCell>
                       <Link
                         to={`/abonados/conexiones/${encodeURIComponent(s.conexionCodigo)}?junta=${auth.juntaId}`}
-                        className="font-mono text-sm underline-offset-4 hover:underline"
+                        onClick={(e) => e.stopPropagation()} className="font-mono text-sm underline-offset-4 hover:underline"
                       >{s.conexionCodigo}</Link>
                     </TableCell>
                     <TableCell>{fechaCorta(s.fechaSuspension)}</TableCell>
@@ -119,15 +126,11 @@ export default function SuspensionesPage() {
                     <TableCell>
                       {s.fechaReconexion ? <Badge variant="outline">Reconectada el {fechaCorta(s.fechaReconexion)}</Badge> : <Badge variant="destructive">Suspendida</Badge>}
                     </TableCell>
-                    <TableCell className="text-right">
-                      {puedeSuspender && !s.fechaReconexion && (
-                        <Button
-                          variant="outline" size="sm"
-                          onClick={() => { setReconexion((r) => ({ clave: (r?.clave ?? 0) + 1, conexionId: s.conexionId, codigo: s.conexionCodigo, nombre: `Suspendida desde el ${fechaCorta(s.fechaSuspension)}` })); setAbierta(true) }}
-                        >
-                          <PlugZapIcon /> Reconectar<span className="sr-only"> la conexión {s.conexionCodigo}</span>
-                        </Button>
-                      )}
+                    <TableCell>
+                      <AccionesFila nombre={`la suspensión de ${s.conexionCodigo}`} acciones={[
+                        { etiqueta: "Ver detalle", icono: EyeIcon, onSelect: () => verDetalle(s) },
+                        puedeSuspender && !s.fechaReconexion && { etiqueta: "Reconectar conexión", icono: PlugZapIcon, separada: true, onSelect: () => reconectar(s) },
+                      ]} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -138,6 +141,7 @@ export default function SuspensionesPage() {
         )}
       </EstadoModulo>
 
+      {detalle && <SuspensionDetalle key={detalle.clave} open={detalleAbierto} onOpenChange={setDetalleAbierto} suspension={detalle.suspension} onReconectar={(s) => { setDetalleAbierto(false); reconectar(s) }} />}
       {reconexion && (
         <ReconectarDrawer
           key={reconexion.clave} open={abierta} onOpenChange={setAbierta}

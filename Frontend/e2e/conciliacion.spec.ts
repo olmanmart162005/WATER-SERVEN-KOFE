@@ -18,7 +18,7 @@ test("Conciliación: historial, detalle con el reporte auxiliar y reportes", asy
   // El historial distingue la vigente, la reemplazada y la desactualizada.
   await expect(page.getByText("Reemplazada", { exact: true })).toBeVisible()
   await expect(page.getByText("Desactualizada", { exact: true }).first()).toBeVisible()
-  await page.getByRole("link", { name: "Octubre 2026", exact: true }).click()
+  await page.getByRole("row", { name: /Octubre 2026/ }).first().click()
   await expect(page.getByRole("heading", { level: 1, name: /Conciliación de Octubre 2026/ })).toBeVisible()
   // Columnas del reporte, en el orden del DBA, y el saldo inicial en Debe.
   const encabezados = await page.getByRole("table").last().getByRole("columnheader").allTextContents()

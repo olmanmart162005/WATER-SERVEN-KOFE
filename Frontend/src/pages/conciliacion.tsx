@@ -1,8 +1,10 @@
 import * as React from "react"
-import { ChevronRightIcon, ClockIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
+import { ClockIcon, EyeIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 
 import { useAuth } from "@/components/auth-provider"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 import { FranjaResumen } from "@/components/cobros/bloques"
 import { AvisoEjemplo } from "@/components/conciliacion/tabla-auxiliar"
 import { ReportesConciliacion } from "@/components/conciliacion/reportes"
@@ -99,9 +101,9 @@ export default function ConciliacionPage() {
                     <EstadoVacio icono={SearchXIcon} titulo="Ninguna conciliación coincide" descripcion="Prueba con otro mes o quita el filtro de estado." accion={<Button variant="outline" onClick={() => { setBusqueda(""); setEstado("todas") }}>Limpiar filtros</Button>} />
                   </TableCell></TableRow>
                 ) : visibles.map((c) => (
-                  <TableRow key={c.id} className="cursor-pointer" onClick={() => navigate(`/finanzas/conciliacion/${c.id}`)}>
+                  <TableRow key={c.id} {...filaClicable(() => navigate(`/finanzas/conciliacion/${c.id}`))}>
                     <TableCell>
-                      <Link to={`/finanzas/conciliacion/${c.id}`} className="font-medium underline-offset-4 hover:underline" onClick={(e) => e.stopPropagation()}>{c.periodo}</Link>
+                      <p className="font-medium">{c.periodo}</p>
                       <p className="text-xs text-muted-foreground tabular-nums">{fechaCorta(c.desde)} al {fechaCorta(c.hasta)}</p>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">{c.cuentas}</TableCell>
@@ -114,7 +116,7 @@ export default function ConciliacionPage() {
                       {c.nota && <p className="mt-1 max-w-56 text-xs text-muted-foreground">{c.nota}</p>}
                     </TableCell>
                     <TableCell className="hidden text-xs text-muted-foreground xl:table-cell"><span className="flex items-center gap-1"><ClockIcon className="size-3" aria-hidden="true" />{fechaHora(c.generadoEn)}</span><span>{c.generadoPor}</span></TableCell>
-                    <TableCell><ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" /></TableCell>
+                    <TableCell><AccionesFila nombre={`la conciliación de ${c.periodo}`} acciones={[{ etiqueta: "Ver conciliación", icono: EyeIcon, onSelect: () => navigate(`/finanzas/conciliacion/${c.id}`) }]} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

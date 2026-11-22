@@ -1,7 +1,7 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
 import { readFile, readdir } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
-import { demoPassword, demoDirectory, aviso, irA } from "./fixtures"
+import { demoPassword, demoDirectory, aviso, irAAdministracion } from "./fixtures"
 
 const apiBase = "http://localhost:3101"
 const origin = "http://localhost:5184"
@@ -105,7 +105,7 @@ test("V14/V20: superadmin cambia junta sin mostrar registros del contexto anteri
   }
   await expect(page.getByRole("row").filter({ hasText: "demo.admin_b@example.test" })).toBeVisible()
   await expect(page.getByRole("row").filter({ hasText: "demo.admin_a@example.test" })).toHaveCount(0)
-  await page.getByRole("link", { name: "Roles y permisos", exact: true }).click()
+  await irAAdministracion(page, "Roles y permisos")
   await expect(page.getByRole("button", { name: "Nuevo rol", exact: true })).toBeVisible()
 })
 
@@ -241,7 +241,7 @@ test("V15: perfil guarda el nombre en la API y lo conserva al recargar", async (
 
 test("V23/V24: superadmin crea un rol de su junta sin privilegios implícitos", async ({page})=>{
   await signIn(page,"demo.root");await enterA(page)
-  await page.getByRole("link",{name:"Roles y permisos",exact:true}).click()
+  await irAAdministracion(page,"Roles y permisos")
   await page.getByRole("button",{name:"Nuevo rol",exact:true}).click()
   const code=unique().replaceAll(".","_").toUpperCase(),name=`Rol ${code}`
   await expect(page.getByLabel("Código del rol",{exact:true})).toHaveCount(0)
@@ -251,7 +251,7 @@ test("V23/V24: superadmin crea un rol de su junta sin privilegios implícitos", 
   await expect(page.getByRole("row").filter({hasText:name})).toContainText("Sin administración de usuarios")
   await page.reload()
   await expect(page.getByRole("row").filter({hasText:name})).toBeVisible()
-  await page.getByRole("button",{name:`Editar rol ${name}`,exact:true}).click()
+  await page.getByRole("button",{name:`Acciones de el rol ${name}`,exact:true}).click(); await page.getByRole("menuitem",{name:"Editar rol",exact:true}).click()
   await page.getByLabel("Descripción",{exact:true}).fill("Descripción actualizada")
   await page.getByRole("button",{name:"Guardar rol",exact:true}).click()
   await expect(page.getByRole("row").filter({hasText:name})).toContainText("Descripción actualizada")
@@ -288,7 +288,7 @@ test("V15: administra roles, estado y datos de cuentas de una junta", async ({ p
   await page.getByRole("button", { name: `Acciones de ${account.username}`, exact: true }).click()
   await page.getByRole("menuitem", { name: "Desactivar acceso", exact: true }).click()
   await expect(page.getByRole("row").filter({ hasText: account.email })).toContainText("Inactiva")
-  await irA(page, "Usuarios", "Todas las cuentas")
+  await irAAdministracion(page, "Todos los usuarios de las juntas")
   await mostrarFilaDeCuenta(page, account.email)
   await search.fill(account.username)
   await page.getByRole("button", { name: `Acciones de ${account.username}`, exact: true }).click()

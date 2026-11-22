@@ -1,11 +1,12 @@
-import { BrowserRouter, Route, Routes } from "react-router"
+import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
 import { CatalogosProvider } from "@/components/catalogos-provider"
-import { AuthProvider, RequireAuth, useAuth } from "@/components/auth-provider"
+import { AuthProvider, RequireAuth, RequireSuperadmin, useAuth } from "@/components/auth-provider"
 import { RolesProvider } from "@/components/roles-provider"
 import { Notificaciones } from "@/components/notificaciones"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import AdminLayout from "@/layouts/admin-layout"
 import AppLayout from "@/layouts/app-layout"
 import CobrosCajaPage from "@/pages/cobros-caja"
 import CobrosCargosPage from "@/pages/cobros-cargos"
@@ -48,6 +49,10 @@ import SolicitudesRegistroPage from "@/pages/solicitudes-registro"
 function ScopedAppLayout() {
   const auth = useAuth()
   return <RolesProvider><CatalogosProvider key={`${auth.identityKey}:${auth.juntaId}`}><AppLayout /></CatalogosProvider></RolesProvider>
+}
+
+function ScopedAdminLayout() {
+  return <RolesProvider><AdminLayout /></RolesProvider>
 }
 
 export default function App() {
@@ -94,12 +99,22 @@ export default function App() {
             <Route path="finanzas/conciliacion/nueva" element={<ConciliacionNuevaPage />} />
           </Route>
           <Route path="mi-perfil" element={<MiPerfilPage />} />
-          <Route path="solicitudes-registro" element={<SolicitudesRegistroPage />} />
           <Route path="preferencias" element={<PreferencesPage />} />
-          <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>
           <Route element={<RequireAuth permission="bitacora.ver" />}><Route path="bitacora" element={<BitacoraPage />} /></Route>
-          <Route element={<RequireAuth permission="usuarios.ver" />}><Route path="usuarios" element={<UsuariosPage />} /><Route path="usuarios/cuentas" element={<UsuariosPage />} /></Route>
+          <Route element={<RequireAuth permission="usuarios.ver" />}><Route path="usuarios" element={<UsuariosPage />} /></Route>
           <Route path="usuarios/invitaciones" element={<UsuariosPage />} />
+          {/* Direcciones anteriores: esas pantallas ahora viven en la administración general. */}
+          <Route path="solicitudes-registro" element={<Navigate to="/admin/solicitudes-registro" replace />} />
+          <Route path="roles-y-permisos" element={<Navigate to="/admin/roles-y-permisos" replace />} />
+          <Route path="usuarios/cuentas" element={<Navigate to="/admin/cuentas" replace />} />
+        </Route>
+        {/* Administración general: flujos de toda la plataforma, solo superadministradores, con su propio menú lateral. */}
+        <Route element={<RequireSuperadmin />}>
+          <Route element={<ScopedAdminLayout />}>
+            <Route path="admin/solicitudes-registro" element={<SolicitudesRegistroPage />} />
+            <Route path="admin/roles-y-permisos" element={<RolesPermisosPage />} />
+            <Route path="admin/cuentas" element={<UsuariosPage />} />
+          </Route>
         </Route>
         <Route path="juntas" element={<JuntasPage />} />
       </Route>

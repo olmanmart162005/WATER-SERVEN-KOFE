@@ -59,7 +59,7 @@ test("V29: sector/calle persisten y un error conserva el formulario para reinten
   await expect(dialog).toBeHidden()
   const row = page.getByRole("row").filter({ hasText: calle })
   await expect(row).toContainText(nombre)
-  await row.getByRole("button", { name: `Desactivar ${calle}`, exact: true }).click()
+  await row.getByRole("button", { name: `Acciones de ${calle}`, exact: true }).click(); await page.getByRole("menuitem", { name: "Desactivar", exact: true }).click()
   await expect(row).toContainText("Inactiva")
   await page.reload()
   await expect(page.getByText("Cargando catálogos…", { exact: true })).toHaveCount(0)
@@ -103,7 +103,7 @@ test("V29/V30/V31: tipo y tarifa inicial se guardan y una nueva tarifa cierra la
   await dialog.getByRole("button", { name: "Crear tipo", exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("row").filter({ hasText: nombre })).toContainText("110.50")
-  await page.getByRole("row").filter({ hasText: nombre }).getByRole("button", { name: `Editar ${nombre}`, exact: true }).click()
+  await page.getByRole("row").filter({ hasText: nombre }).getByRole("button", { name: `Acciones de ${nombre}`, exact: true }).click(); await page.getByRole("menuitem", { name: "Editar", exact: true }).click()
   await expect(dialog.getByRole("switch", { name: "Requiere cisterna", exact: true })).toBeChecked()
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
   await irA(page, "Catálogos", "Tarifas")
@@ -144,7 +144,7 @@ test("M-08: una tarifa programada se corrige y se cancela con motivo; el 409 del
   await expect(filas.filter({ hasText: "222.00" })).toContainText("Programada")
 
   // Corregir la programada: el formulario es el de corrección y solo guarda con un cambio.
-  await page.getByRole("button", { name: /Corregir tarifa de .*222\.00/ }).click()
+  await page.getByRole("button", { name: /Acciones de la tarifa de .*222.00/ }).click(); await page.getByRole("menuitem", { name: "Corregir tarifa", exact: true }).click()
   await expect(dialog.getByRole("heading", { name: "Corregir tarifa" })).toBeVisible()
   await expect(dialog.getByRole("button", { name: "Guardar cambios", exact: true })).toBeDisabled()
   await dialog.getByLabel("Monto mensual").fill("225.00")
@@ -156,7 +156,7 @@ test("M-08: una tarifa programada se corrige y se cancela con motivo; el 409 del
   // El servidor rechaza corregir una tarifa con cargos (409): se muestra su mensaje y se conserva lo escrito.
   const rechazo = "La tarifa ya tiene cargos emitidos: solo se puede cerrar su vigencia. Para otro monto, cree una tarifa nueva."
   await page.route("**/juntas/1/tarifas/*", route => route.request().method() === "PATCH" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: rechazo } }) }) : route.fallback())
-  await page.getByRole("button", { name: /Corregir tarifa de .*110\.50/ }).click()
+  await page.getByRole("button", { name: /Acciones de la tarifa de .*110.50/ }).click(); await page.getByRole("menuitem", { name: "Corregir tarifa", exact: true }).click()
   await dialog.getByLabel("Monto mensual").fill("120.00")
   await dialog.getByRole("button", { name: "Guardar cambios", exact: true }).click()
   await expect(dialog.getByRole("alert")).toHaveText(rechazo)
@@ -167,7 +167,7 @@ test("M-08: una tarifa programada se corrige y se cancela con motivo; el 409 del
   await expect(dialog).toBeHidden()
 
   // Cancelar la programada: el motivo es obligatorio y la fila queda como «Cancelada», sin acciones.
-  await page.getByRole("button", { name: /Cancelar tarifa de .*225\.00/ }).click()
+  await page.getByRole("button", { name: /Acciones de la tarifa de .*225.00/ }).click(); await page.getByRole("menuitem", { name: "Cancelar tarifa", exact: true }).click()
   await expect(dialog.getByRole("button", { name: "Cancelar tarifa", exact: true })).toBeDisabled()
   await dialog.getByLabel("Motivo de la cancelación").fill("Error de digitación")
   await dialog.getByRole("button", { name: "Cancelar tarifa", exact: true }).click()

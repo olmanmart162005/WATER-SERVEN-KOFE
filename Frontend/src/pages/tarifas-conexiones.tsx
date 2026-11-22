@@ -5,6 +5,8 @@ import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 import { TarifaConexionDrawer } from "@/components/tarifas/tarifa-conexion-drawer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -128,7 +130,7 @@ export default function TarifasConexionesPage() {
                       </TableHeader>
                       <TableBody>
                         {datos.items.map((c) => (
-                          <TableRow key={c.conexionId}>
+                          <TableRow key={c.conexionId} {...filaClicable(() => abrir(c.conexionId))}>
                             <TableCell className="font-mono text-sm">{c.codigo}</TableCell>
                             <TableCell className="font-medium">{c.abonado}</TableCell>
                             <TableCell className="tabular-nums">{c.fechaNacimiento ? fechaCorta(c.fechaNacimiento) : "—"}</TableCell>
@@ -148,9 +150,7 @@ export default function TarifasConexionesPage() {
                             </TableCell>
                             <TableCell className="text-right tabular-nums">{c.montoVigente ? lempiras(c.montoVigente) : "—"}</TableCell>
                             <TableCell className="text-right">
-                              <Button variant="ghost" size="icon" className="size-8" onClick={() => abrir(c.conexionId)}>
-                                <EyeIcon /><span className="sr-only">Ver la tarifa de la conexión {c.codigo}</span>
-                              </Button>
+                              <AccionesFila nombre={`la conexión ${c.codigo}`} acciones={[{ etiqueta: "Ver tarifa", icono: EyeIcon, onSelect: () => abrir(c.conexionId) }]} />
                             </TableCell>
                           </TableRow>
                         ))}

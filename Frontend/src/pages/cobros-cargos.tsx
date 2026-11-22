@@ -1,6 +1,9 @@
 import * as React from "react"
-import { ChevronRightIcon, ReceiptTextIcon, RotateCcwIcon, SearchIcon, SearchXIcon } from "lucide-react"
-import { Link } from "react-router"
+import { EyeIcon, LinkIcon, ReceiptTextIcon, RotateCcwIcon, SearchIcon, SearchXIcon } from "lucide-react"
+import { Link, useNavigate } from "react-router"
+
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 
 import { FranjaResumen, MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
 import { useAuth } from "@/components/auth-provider"
@@ -27,6 +30,7 @@ const PLURAL_ESTADO_CARGO = { pendiente: "Pendientes", parcial: "Parciales", pag
 
 export default function CobrosCargosPage() {
   const auth = useAuth()
+  const navigate = useNavigate()
   const [hoy] = React.useState(hoyLocal)
   const periodos = React.useMemo(() => ultimosPeriodos(hoy, 12), [hoy])
   const [busqueda, setBusqueda] = React.useState("")
@@ -148,13 +152,7 @@ export default function CobrosCargosPage() {
                     const vencido = c.estado !== "anulado" && c.saldo !== "0.00" && c.fechaVencimiento < hoy
                     const conSaldo = c.estado !== "anulado" && c.saldo !== "0.00"
                     return (
-                      <TableRow
-                        key={c.cargoId}
-                        tabIndex={0}
-                        onClick={() => abrir(c.cargoId)}
-                        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrir(c.cargoId) } }}
-                        className={`cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none ${c.estado === "anulado" ? "text-muted-foreground" : ""}`}
-                      >
+                      <TableRow key={c.cargoId} {...filaClicable(() => abrir(c.cargoId))} className={`${filaClicable(() => undefined).className} ${c.estado === "anulado" ? "text-muted-foreground" : ""}`}>
                         <TableCell>
                           <p className="font-medium">{c.abonadoNombre}</p>
                           <p className="text-xs text-muted-foreground md:hidden">{ETIQUETA_TIPO_CARGO[c.tipo]}{c.periodo ? ` · ${periodoCorto(c.periodo)}` : ""} · {lempiras(c.monto)}</p>
@@ -172,9 +170,10 @@ export default function CobrosCargosPage() {
                         </TableCell>
                         <TableCell><Badge variant={VARIANTE_ESTADO_CARGO[c.estado]}>{ETIQUETA_ESTADO_CARGO[c.estado]}</Badge></TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" className="size-8" onClick={(e) => { e.stopPropagation(); abrir(c.cargoId) }}>
-                            <ChevronRightIcon /><span className="sr-only">Ver el cargo {c.cargoId} de {c.abonadoNombre}</span>
-                          </Button>
+                          <AccionesFila nombre={`el cargo ${c.cargoId} de ${c.abonadoNombre}`} acciones={[
+                            { etiqueta: "Ver cargo", icono: EyeIcon, onSelect: () => abrir(c.cargoId) },
+                            { etiqueta: "Ver ficha de la conexión", icono: LinkIcon, onSelect: () => navigate(`/abonados/conexiones/${encodeURIComponent(c.conexionCodigo)}?junta=${auth.juntaId}`) },
+                          ]} />
                         </TableCell>
                       </TableRow>
                     )

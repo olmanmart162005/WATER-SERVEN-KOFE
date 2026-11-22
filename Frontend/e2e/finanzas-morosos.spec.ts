@@ -105,7 +105,8 @@ test("Finanzas cuentas: alta real, conflicto conserva datos y edición persistid
   await expect(page.getByText("Caja persistida", { exact: true })).toBeVisible()
   const cuentas = (await app.inject({ url: "/juntas/1/cuentas-bancarias", headers: { authorization: `Bearer ${access}` } })).json()
   expect(cuentas.find((c: { alias: string }) => c.alias === "Caja persistida")).toMatchObject({ saldoInicial: "234.50", saldoCalculado: "234.50" })
-  await page.getByRole("button", { name: "Editar la cuenta Caja persistida", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de la cuenta Caja persistida", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Editar cuenta", exact: true }).click()
   await page.getByRole("dialog").getByLabel("Nombre corto (opcional)").fill("Caja editada")
   await page.getByRole("dialog").getByRole("button", { name: "Guardar cambios", exact: true }).click()
   await expect(page.getByRole("dialog")).toBeHidden()
@@ -170,7 +171,7 @@ test("Mora en Abonados: consulta válida, filtros y suspensión real con formula
   await page.getByRole("tab", { name: "A suspender", exact: true }).click()
   expect((await filtrada).status()).toBe(200)
   await expect(page.getByRole("row").filter({ hasText: "MORA-2" })).toHaveCount(0)
-  await page.getByRole("row").filter({ hasText: "MORA-1" }).getByRole("button", { name: "Suspender la conexión MORA-1", exact: true }).click()
+  await page.getByRole("row").filter({ hasText: "MORA-1" }).getByRole("button", { name: "Acciones de la conexión MORA-1", exact: true }).click(); await page.getByRole("menuitem", { name: "Suspender conexión", exact: true }).click()
   await page.getByLabel("Motivo (opcional)").fill("Suspensión E2E")
   const patron = "**/juntas/1/conexiones/*/suspension"
   await page.route(patron, route => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "Conflicto de suspensión" } }) }))
@@ -182,9 +183,9 @@ test("Mora en Abonados: consulta válida, filtros y suspensión real con formula
   await expect(page.getByRole("dialog")).toBeHidden()
   await page.goto("/suspensiones?junta=1")
   await expect(page.getByRole("row").filter({ hasText: "MORA-1" })).toContainText("Suspensión E2E")
-  await expect(page.getByRole("button", { name: "Reconectar la conexión MORA-1", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Acciones de la suspensión de MORA-1", exact: true }).click(); await expect(page.getByRole("menuitem", { name: "Reconectar conexión", exact: true })).toBeVisible(); await page.keyboard.press("Escape")
   // M-12: si todavía no se puede reconectar, el panel sigue abierto con el motivo; al reconectar se cierra y se confirma.
-  await page.getByRole("button", { name: "Reconectar la conexión MORA-1", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de la suspensión de MORA-1", exact: true }).click(); await page.getByRole("menuitem", { name: "Reconectar conexión", exact: true }).click()
   const dialogo = page.getByRole("dialog")
   const reconexion = "**/juntas/1/conexiones/*/reconexion"
   await page.route(reconexion, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reconectada: false, mensualidadesAdeudadas: 2, deudaMensualidades: "300.00", cargoReconexionId: null, saldoReconexion: "0.00" }) }))
@@ -252,7 +253,7 @@ for (const [path, endpoint, dato, boton] of [
   ["finanzas/cuentas", "cuentas-bancarias", "Caja contexto", "Nueva cuenta"],
   ["finanzas/movimientos", "movimientos", "Gasto contexto", "Registrar gasto"],
   ["finanzas/saldos", "saldos-bancarios", "Caja contexto", "Registrar saldo"],
-  ["abonados?mora=mora", "morosos", "MORA-1", "Suspender la conexión MORA-1"],
+  ["abonados?mora=mora", "morosos", "MORA-1", "Nuevo abonado"],
 ]) {
   test(`V14 ${path}: cambio de junta descarta lista antes de responder`, async ({ page }) => {
     const cuenta = await crear("/cuentas-bancarias", { tipo: "caja", alias: "Caja contexto", saldoInicial: "100.00" })

@@ -98,7 +98,7 @@ test("Dashboard: cifras y gráfico reales, traducciones y acceso a suspensión e
   }
   await fila.getByRole("button", { name: "Suspender", exact: true }).click()
   await expect(page).toHaveURL(/\/abonados\?mora=suspender&junta=1/)
-  await page.getByRole("button", { name: "Suspender la conexión DASH-1", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de la conexión DASH-1", exact: true }).click(); await page.getByRole("menuitem", { name: "Suspender conexión", exact: true }).click()
   await expect(page.getByRole("dialog")).toBeVisible()
 })
 
