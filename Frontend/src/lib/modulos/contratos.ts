@@ -53,6 +53,13 @@ export const metodoPagoSchema = z.enum(["efectivo", "transferencia", "deposito",
 export type MetodoPago = z.infer<typeof metodoPagoSchema>
 export const estadoVerificacionSchema = z.enum(["no_requerida", "pendiente", "verificado", "rechazado"])
 
+/** Cuenta donde entró el cobro: el número llega enmascarado («•••• 0123»), nunca completo. */
+export const cuentaDelPagoSchema = z.object({
+  tipo: z.enum(["caja", "corriente", "ahorro"]), alias: z.string().nullable(), banco: z.string().nullable(), numeroEnmascarado: z.string().nullable(),
+})
+/** Quién registró el cobro: solo nombre, apellido y rol vigente en la junta del pago. */
+export const registradoPorSchema = z.object({ primerNombre: z.string(), primerApellido: z.string(), rol: z.string().nullable() })
+
 export const pagoSchema = z.object({
   pagoId: id, conexionId: id, conexionCodigo: z.string(), abonadoNombre: z.string(),
   numeroRecibo: z.string(), serie: z.string(), fechaPago: fecha, total: dinero,
@@ -60,6 +67,7 @@ export const pagoSchema = z.object({
   estado: z.enum(["registrado", "anulado"]), estadoVerificacion: estadoVerificacionSchema,
   cuentaId: id.nullable(), descripcion: z.string().nullable(), usuarioId: id, fechaRegistro: instante,
   verificadoPor: id.nullable(), verificadoEn: instante.nullable(), anulado: anulacion,
+  cuenta: cuentaDelPagoSchema.nullable().default(null), registradoPor: registradoPorSchema.nullable().default(null),
 })
 export type Pago = z.infer<typeof pagoSchema>
 

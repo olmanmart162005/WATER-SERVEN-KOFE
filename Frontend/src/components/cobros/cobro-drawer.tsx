@@ -16,9 +16,9 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useIntentoCobro } from "@/hooks/use-intento-cobro"
-import { useFirmanteRecibo } from "@/hooks/use-firmante-recibo"
 import { useJuntaRecibo } from "@/hooks/use-junta-recibo"
 import { useSelloRecibo } from "@/hooks/use-sello-recibo"
+import { useVersionSistema } from "@/hooks/use-version-sistema"
 import { useModuloJunta } from "@/hooks/use-modulo"
 import { cargosRespuestaSchema, type Cargo, type ConexionCobro, type MetodoPago, type PagoDetalle } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CONEXION, ETIQUETA_METODO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
@@ -81,8 +81,8 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
   const enviando = React.useRef(false)
   const junta = useJuntaRecibo()
   const { sello } = useSelloRecibo()
-  const firmante = useFirmanteRecibo(pago?.usuarioId)
-  const modelo = React.useMemo(() => (pago ? armarRecibo(pago, junta, sello, firmante) : null), [pago, junta, sello, firmante])
+  const version = useVersionSistema(Boolean(pago))
+  const modelo = React.useMemo(() => (pago ? armarRecibo(pago, junta, sello, version) : null), [pago, junta, sello, version])
 
   const saldoTotal = sumarDinero(cargos.map((c) => c.saldo))
   // El saldo total es el monto por defecto (se deriva, no se copia a un estado); deja de proponerse apenas la persona escribe.

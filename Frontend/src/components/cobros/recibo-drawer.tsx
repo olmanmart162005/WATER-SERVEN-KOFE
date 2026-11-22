@@ -11,9 +11,9 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, D
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { useFirmanteRecibo } from "@/hooks/use-firmante-recibo"
 import { useJuntaRecibo } from "@/hooks/use-junta-recibo"
 import { useSelloRecibo } from "@/hooks/use-sello-recibo"
+import { useVersionSistema } from "@/hooks/use-version-sistema"
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
 import { pagoDetalleSchema } from "@/lib/modulos/contratos"
@@ -58,6 +58,12 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
             <dt className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Método de pago</dt>
             <dd className="font-semibold">{modelo.metodo}{modelo.referencia && ` · ${modelo.referencia}`}</dd>
           </div>
+          {modelo.cuenta && (
+            <div className="col-span-2">
+              <dt className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Cuenta</dt>
+              <dd className="font-semibold">{modelo.cuenta}</dd>
+            </div>
+          )}
         </dl>
 
         <Table className="border-y border-foreground">
@@ -102,9 +108,10 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
 
         {(modelo.sello || modelo.firmante) && (
           <div className="flex flex-col items-center gap-1 text-center">
-            {modelo.sello && <img src={modelo.sello} alt="Firma o sello de la junta" className="h-24 max-w-64 object-contain" />}
+            {/* El sello se monta sobre el nombre y el rol: al cubrir texto impreso no puede quitarse ni cambiarse sin dañarlo. */}
+            {modelo.sello && <img src={modelo.sello} alt="Firma o sello de la junta" className={`pointer-events-none relative z-10 h-24 max-w-64 object-contain mix-blend-multiply ${modelo.firmante ? "-mb-3" : ""}`} />}
             {modelo.firmante && (
-              <p>
+              <p className="relative">
                 <span className="block text-sm font-semibold">{modelo.firmante.nombre}</span>
                 {modelo.firmante.rol && <span className="block text-xs text-muted-foreground">{modelo.firmante.rol}</span>}
               </p>
@@ -116,7 +123,7 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
           <div className="flex items-center gap-2.5">
             <LogoWater7 className="size-7 text-foreground" />
             <div>
-              <p className="text-sm leading-tight font-bold">Emitido por Water Seven</p>
+              <p className="text-sm leading-tight font-bold">Emitido por Water Seven{modelo.version && ` · versión ${modelo.version}`}</p>
               <p className="text-[11px] text-muted-foreground">Sistema de gestión para juntas de agua · {ENLACE_PLATAFORMA}</p>
             </div>
           </div>
@@ -156,10 +163,10 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
   const puedeAnular = registrado && auth.can("cobros.anular")
   const junta = useJuntaRecibo()
   const { sello } = useSelloRecibo()
-  const firmante = useFirmanteRecibo(pago?.usuarioId)
+  const version = useVersionSistema(Boolean(pago))
   const modelo = React.useMemo(
-    () => (pago ? armarRecibo(pago, junta, sello, firmante) : null),
-    [pago, junta, sello, firmante],
+    () => (pago ? armarRecibo(pago, junta, sello, version) : null),
+    [pago, junta, sello, version],
   )
 
   async function correr(trabajo: () => Promise<unknown>, mensaje: string) {
