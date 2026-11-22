@@ -215,6 +215,8 @@ export const conexionTarifaDetalleSchema = conexionTarifaSchema.extend({
   tipoTarifaNombre: z.string().nullable(), requiereTerceraEdad: z.boolean().nullable(), requiereCisterna: z.boolean().nullable(),
   vigenteDesde: fecha.nullable(), vigenteHasta: fecha.nullable(), origen: z.enum(["excepcion", "abonado"]),
   edadTerceraEdadJunta: entero,
+  /** Tarifa que volvería a aplicar al elegir «Sin excepción» (perfil de tercera edad y cisterna); null = ningún tipo activo corresponde. */
+  tarifaSinExcepcion: z.object({ tipoTarifaId: id, tarifa: z.string(), tipoTarifaNombre: z.string(), montoVigente: dinero.nullable() }).nullable().optional(),
 })
 export type ConexionTarifaDetalle = z.infer<typeof conexionTarifaDetalleSchema>
 

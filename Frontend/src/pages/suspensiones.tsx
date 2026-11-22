@@ -48,7 +48,7 @@ export default function SuspensionesPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Suspensiones</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Historial de suspensiones del servicio y de sus reconexiones. Para ver a quién corresponde suspender, usá el filtro «A suspender» en Abonados.
+            Historial de suspensiones del servicio y de sus reconexiones. Para ver a quién corresponde suspender, usa el filtro «A suspender» en Abonados.
           </p>
         </div>
         <Button asChild variant="outline">

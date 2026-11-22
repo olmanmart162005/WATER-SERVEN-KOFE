@@ -1,3 +1,4 @@
+import { ErrorCampo } from "@/components/error-campo"
 import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
 
@@ -70,6 +71,7 @@ export function CuentaDrawer({ open, onOpenChange, cuenta }: {
           <Field>
             <FieldLabel htmlFor="numero-cuenta">Número de cuenta</FieldLabel>
             <Input id="numero-cuenta" maxLength={30} value={numero} onChange={(e) => setNumero(e.target.value)} aria-required="true" />
+            <ErrorCampo campo="numeroCuenta" />
           </Field>
         </>
       )}

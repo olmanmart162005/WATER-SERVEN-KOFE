@@ -113,7 +113,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         {
           title: "Cobros", icon: ReceiptTextIcon,
           hijos: [
-            { title: "Emisión masiva", url: "/cobros/emision", icon: FilePlus2Icon, allowed: cobros },
+            { title: "Generar mensualidades", url: "/cobros/emision", icon: FilePlus2Icon, allowed: cobros },
             { title: "Cargos", url: "/cobros/cargos", icon: ReceiptTextIcon, allowed: cobros },
             { title: "Caja", url: "/cobros/caja", icon: HandCoinsIcon, allowed: cobros },
             { title: "Pagos por verificar", url: "/cobros/verificar", icon: ClipboardCheckIcon, allowed: cobros },
@@ -123,9 +123,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           title: "Finanzas", icon: LandmarkIcon,
           hijos: [
             { title: "Cuentas", url: "/finanzas/cuentas", icon: WalletIcon, allowed: finanzas },
-            { title: "Categorías y mapeo", url: "/finanzas/categorias", icon: TagsIcon, allowed: finanzas },
+            { title: "Categorías y destino contable", url: "/finanzas/categorias", icon: TagsIcon, allowed: finanzas },
             { title: "Libro de movimientos", url: "/finanzas/movimientos", icon: LayoutListIcon, allowed: finanzas },
-            { title: "Saldos de corte", url: "/finanzas/saldos", icon: ScaleIcon, allowed: finanzas },
+            { title: "Cierre de cuentas", url: "/finanzas/saldos", icon: ScaleIcon, allowed: finanzas },
             { title: "Informes", url: "/finanzas/informes", icon: ChartColumnIcon, allowed: finanzas },
           ],
         },

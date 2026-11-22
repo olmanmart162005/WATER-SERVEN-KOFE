@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { useSearchParams } from "react-router"
 import { ArrowDownLeftIcon, ArrowUpRightIcon, BookOpenIcon, EyeIcon, LandmarkIcon, ListChecksIcon, PlusIcon, RotateCcwIcon, SearchIcon, SearchXIcon } from "lucide-react"
@@ -11,7 +12,6 @@ import { GastoDrawer } from "@/components/finanzas/gasto-drawer"
 import { MovimientoDrawer } from "@/components/finanzas/movimiento-drawer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -74,7 +74,7 @@ export default function FinanzasMovimientosPage() {
               <Indicador titulo="Ingresos" valor={lempiras(datos.resumen.ingresos)} detalle="Movimientos registrados del filtro" icono={ArrowDownLeftIcon} />
               <Indicador titulo="Egresos" valor={lempiras(datos.resumen.egresos)} detalle="Movimientos registrados del filtro" icono={ArrowUpRightIcon} />
               <Indicador titulo="Flujo neto" valor={lempiras(datos.resumen.neto)} alerta={datos.resumen.neto.startsWith("-")} detalle="Ingresos menos egresos" icono={LandmarkIcon} />
-              <Indicador titulo="Movimientos" valor={String(datos.total)} detalle="Incluye los anulados si no filtrás" icono={ListChecksIcon} />
+              <Indicador titulo="Movimientos" valor={String(datos.total)} detalle="Incluye los anulados si no filtras" icono={ListChecksIcon} />
             </div>
 
             {/* Banda de filtrado con rayado, igual que en Administración. */}
@@ -110,9 +110,9 @@ export default function FinanzasMovimientosPage() {
                 <SelectContent><SelectItem value="todos">Todos</SelectItem><SelectItem value="registrado">Registrados</SelectItem><SelectItem value="anulado">Anulados</SelectItem></SelectContent>
               </Select>
               <label htmlFor="desde-mov" className="text-xs text-muted-foreground">Desde</label>
-              <Input id="desde-mov" type="date" className="w-40 bg-background" value={desde} onChange={(e) => { setDesde(e.target.value); setPagina(0) }} />
+              <CampoFecha id="desde-mov" className="w-44 bg-background" value={desde} onChange={(fecha) => { setDesde(fecha); setPagina(0) }} />
               <label htmlFor="hasta-mov" className="text-xs text-muted-foreground">Hasta</label>
-              <Input id="hasta-mov" type="date" className="w-40 bg-background" value={hasta} onChange={(e) => { setHasta(e.target.value); setPagina(0) }} aria-invalid={fechasInvertidas} />
+              <CampoFecha id="hasta-mov" className="w-44 bg-background" value={hasta} onChange={(fecha) => { setHasta(fecha); setPagina(0) }} aria-invalid={fechasInvertidas} />
               <Button variant="outline" className="bg-background" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
               {fechasInvertidas && <p role="alert" className="w-full text-sm text-destructive">La fecha «desde» no puede ser posterior a «hasta».</p>}
             </BandaFiltros>
@@ -135,7 +135,7 @@ export default function FinanzasMovimientosPage() {
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={8} className="p-0 whitespace-normal">
                         {filtrosActivos
-                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún movimiento coincide con los filtros." descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún movimiento coincide con los filtros." descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
                           : <EstadoVacio icono={BookOpenIcon} titulo="Todavía no hay movimientos en el libro." descripcion="Los pagos registrados en Caja y los gastos aparecerán aquí." />}
                       </TableCell>
                     </TableRow>

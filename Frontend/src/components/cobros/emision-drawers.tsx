@@ -21,9 +21,9 @@ export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen }: {
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      titulo={`Confirmar la emisión de ${periodoCorto(resumen.periodo)}`}
+      titulo={`Generar mensualidades de ${periodoCorto(resumen.periodo)}`}
       descripcion="Se genera una mensualidad por cada conexión activa que todavía no la tenga."
-      etiquetaGuardar="Confirmar y emitir"
+      etiquetaGuardar="Confirmar y generar"
       valido={resumen.porCrear > 0}
       onSubmit={async () => {
         const resultado = await ejecutar({
@@ -39,7 +39,7 @@ export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen }: {
         <div className="flex justify-between border-t pt-3 font-medium"><dt>Monto estimado</dt><dd className="tabular-nums">{lempiras(resumen.montoEstimado)}</dd></div>
       </dl>
       <p className="text-sm text-muted-foreground">
-        Repetir la emisión no duplica cargos. Cada cargo emitido se puede anular mientras no tenga pagos aplicados.
+        Volver a generar el mismo período no duplica cargos. Cada cargo generado se puede anular mientras no tenga pagos aplicados.
       </p>
     </FormDrawer>
   )

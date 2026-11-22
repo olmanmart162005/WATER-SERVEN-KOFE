@@ -73,7 +73,7 @@ export default function FinanzasCuentasPage() {
         {lista.length === 0 ? (
           <EstadoVacio
             icono={WalletIcon} titulo="Aún no hay cuentas"
-            descripcion={puedeEditar ? "Todavía no hay cuentas registradas en esta junta. Creá una caja o cuenta bancaria con «Nueva cuenta»." : "Todavía no hay cuentas registradas en esta junta."}
+            descripcion={puedeEditar ? "Todavía no hay cuentas registradas en esta junta. Crea una caja o cuenta bancaria con «Nueva cuenta»." : "Todavía no hay cuentas registradas en esta junta."}
           />
         ) : (
           /* Tarjetas con el mismo estilo que la vista de tarjetas de Administración (Usuarios, Roles). */

@@ -39,6 +39,7 @@ import RolesPermisosPage from "@/pages/roles-permisos"
 import BitacoraPage from "@/pages/bitacora"
 import UsuariosPage from "@/pages/usuarios"
 import SignupPage from "@/pages/signup"
+import RegistroEnviadoPage from "@/pages/registro-enviado"
 import SolicitudesRegistroPage from "@/pages/solicitudes-registro"
 
 function ScopedAppLayout() {
@@ -98,6 +99,7 @@ export default function App() {
       <Route path="acerca" element={<AcercaPage />} />
       <Route path="login" element={<LoginPage />} />
       <Route path="registro" element={<SignupPage />} />
+      <Route path="registro/enviada" element={<RegistroEnviadoPage />} />
       <Route path="invitacion/:token" element={<InvitacionPage />} />
       <Route path="olvide-contrasena" element={<ForgotPasswordPage />} />
       <Route path="cambiar-contrasena" element={<ChangePasswordPage />} />

@@ -31,6 +31,11 @@ export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conex
   const puedeEditar = auth.can("catalogos.editar")
   const actual = d?.tieneExcepcion && d.tipoTarifaId !== null ? String(d.tipoTarifaId) : SIN_EXCEPCION
   const valor = eleccion ?? actual
+  // Qué tarifa volverá a aplicarse al quitar la excepción: se dice antes de confirmar, no después.
+  const sinExcepcion = d?.tarifaSinExcepcion
+  const etiquetaSinExcepcion = sinExcepcion === undefined ? "Sin excepción (usa la tarifa del abonado)"
+    : sinExcepcion === null ? "Sin excepción (ningún tipo activo corresponde al perfil del abonado)"
+    : `Sin excepción: ${sinExcepcion.tipoTarifaNombre}${sinExcepcion.montoVigente ? `, ${lempiras(sinExcepcion.montoVigente)}` : ""}`
   return (
     <FormDrawer
       open={open}
@@ -64,11 +69,16 @@ export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conex
               <Select value={valor} onValueChange={setEleccion} disabled={!puedeEditar}>
                 <SelectTrigger id="excepcion-tarifa"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SIN_EXCEPCION}>Sin excepción (usa la tarifa del abonado)</SelectItem>
+                  <SelectItem value={SIN_EXCEPCION}>{etiquetaSinExcepcion}</SelectItem>
                   {opciones.tipos.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.nombre}</SelectItem>)}
                 </SelectContent>
               </Select>
               <FieldDescription>{puedeEditar ? "La excepción cambia solo esta conexión. Queda registrada en la bitácora." : "Tu cuenta puede consultar la tarifa, pero no cambiarla."}</FieldDescription>
+              {d.tieneExcepcion && valor === SIN_EXCEPCION && sinExcepcion !== undefined && (
+                <FieldDescription role="status">
+                  {sinExcepcion ? `Al quitar la excepción, esta conexión volverá a la tarifa ${sinExcepcion.tipoTarifaNombre}${sinExcepcion.montoVigente ? ` (${lempiras(sinExcepcion.montoVigente)} al mes)` : ""}.` : "Al quitar la excepción, la conexión quedará sin tarifa: ningún tipo activo corresponde al perfil del abonado."}
+                </FieldDescription>
+              )}
             </Field>
           </>
         )}

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test"
 import { createRequire } from "node:module"
-import { demoPassword } from "./fixtures"
+import { demoPassword, irA } from "./fixtures"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
 import { SecurityRepository } from "../../Backend/src/security/repository"
@@ -111,11 +111,26 @@ test("Dashboard: pendientes de hoy con su enlace y las cifras llevan a Abonados"
   await expect(pendientes.getByRole("link", { name: /Verificar pagos/ })).toHaveAttribute("href", /\/cobros\/verificar/)
   await expect(pendientes).toContainText("1 conexión a suspender por mora")
   await expect(pendientes.getByRole("link", { name: /Ver en Abonados/ })).toHaveAttribute("href", /\/abonados\?mora=suspender/)
-  await expect(pendientes.getByRole("link", { name: /Emitir mensualidades|Asignar tarifa/ }).first()).toBeVisible()
+  await expect(pendientes.getByRole("link", { name: /Generar mensualidades|Asignar tarifa/ }).first()).toBeVisible()
   await expect(pendientes).toContainText("No hay reclamos abiertos")
   await page.getByRole("group", { name: "Conexiones morosas", exact: true }).getByRole("link").click()
   await expect(page).toHaveURL(/\/abonados\?mora=mora/)
   await expect(page.getByRole("row").filter({ hasText: "DASH-1" })).toBeVisible()
+})
+
+test("M-01 menú y títulos: nombres comprensibles (Generar mensualidades, Cierre de cuentas, Destino contable)", async ({ page }) => {
+  await sembrar()
+  await entrar(page, "demo.root")
+  await irA(page, "Cobros", "Generar mensualidades")
+  await expect(page.getByRole("heading", { level: 1, name: "Generar mensualidades", exact: true })).toBeVisible()
+  await expect(page.getByText("Cobros · Generar mensualidades", { exact: true })).toBeVisible()
+  await irA(page, "Finanzas", "Cierre de cuentas")
+  await expect(page.getByRole("heading", { level: 1, name: "Cierre de cuentas", exact: true })).toBeVisible()
+  await irA(page, "Finanzas", "Categorías y destino contable")
+  await expect(page.getByRole("heading", { level: 1, name: "Categorías y destino contable", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Destino contable de los cargos", exact: true })).toBeVisible()
+  // Los nombres técnicos anteriores ya no aparecen en el menú.
+  for (const viejo of ["Emisión masiva", "Saldos de corte", "Categorías y mapeo"]) await expect(page.getByRole("link", { name: viejo, exact: true })).toHaveCount(0)
 })
 
 test("Dashboard: el selector de mes cambia solo los pagos y pide ?mes= al servidor", async ({ page }) => {
@@ -156,7 +171,7 @@ test("V4 Dashboard: sin cobros.ver muestra aviso y hace cero peticiones", async 
   const peticiones: string[] = []
   page.on("request", r => { if (r.resourceType() !== "document" && /\/juntas\/\d+\/dashboard/.test(r.url())) peticiones.push(r.url()) })
   await entrar(page, "demo.tesorero")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos para ver el dashboard")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos para ver el dashboard")
   expect(peticiones).toEqual([])
   await expect(page.locator('[data-slot="chart"]')).toHaveCount(0)
 })

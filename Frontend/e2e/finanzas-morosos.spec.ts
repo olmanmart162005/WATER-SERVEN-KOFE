@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
-import { demoPassword } from "./fixtures"
+import { aviso, demoPassword } from "./fixtures"
 import { createRequire } from "node:module"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
@@ -80,7 +80,7 @@ async function elegir(page: Page, etiqueta: string, valor: string) {
 
 async function errorConserva(page: Page, endpoint: string, guardar: string, campo: string, valor: string) {
   const patron = `**/juntas/1/${endpoint}`
-  await page.route(patron, route => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "Conflicto de prueba; conservá tus datos" } }) }) : route.fallback())
+  await page.route(patron, route => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "Conflicto de prueba; conserva tus datos" } }) }) : route.fallback())
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: guardar, exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("Conflicto de prueba")
@@ -183,6 +183,32 @@ test("Mora en Abonados: consulta válida, filtros y suspensión real con formula
   await page.goto("/suspensiones?junta=1")
   await expect(page.getByRole("row").filter({ hasText: "MORA-1" })).toContainText("Suspensión E2E")
   await expect(page.getByRole("button", { name: "Reconectar la conexión MORA-1", exact: true })).toBeVisible()
+  // M-12: si todavía no se puede reconectar, el panel sigue abierto con el motivo; al reconectar se cierra y se confirma.
+  await page.getByRole("button", { name: "Reconectar la conexión MORA-1", exact: true }).click()
+  const dialogo = page.getByRole("dialog")
+  const reconexion = "**/juntas/1/conexiones/*/reconexion"
+  await page.route(reconexion, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reconectada: false, mensualidadesAdeudadas: 2, deudaMensualidades: "300.00", cargoReconexionId: null, saldoReconexion: "0.00" }) }))
+  await dialogo.getByRole("button", { name: "Reconectar", exact: true }).click()
+  await expect(dialogo.getByRole("alert")).toContainText("Todavía no se puede reconectar")
+  await expect(aviso(page, "reconectada")).toHaveCount(0)
+  await page.unroute(reconexion)
+  await page.route(reconexion, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reconectada: true, mensualidadesAdeudadas: 0, deudaMensualidades: "0.00", cargoReconexionId: null, saldoReconexion: "0.00" }) }))
+  await dialogo.getByRole("button", { name: "Reconectar", exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(aviso(page, "Conexión MORA-1 reconectada")).toBeVisible()
+})
+
+test("M-11 error de red en el Libro de movimientos: mensaje comprensible sin «API» y «Reintentar»", async ({ page }) => {
+  await entrar(page)
+  await page.route("**/juntas/1/movimientos*", route => route.abort())
+  await page.goto("/finanzas/movimientos?junta=1")
+  const alerta = page.getByRole("alert").first()
+  await expect(alerta).toHaveText("No se pudo conectar. Revisa tu conexión a internet e inténtalo de nuevo.")
+  await expect(page.locator("main")).not.toContainText(/\bAPI\b/)
+  await page.unroute("**/juntas/1/movimientos*")
+  await page.getByRole("button", { name: "Reintentar", exact: true }).click()
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  await expect(page.getByRole("heading", { level: 1, name: "Libro de movimientos", exact: true })).toBeVisible()
 })
 
 test("V4 permisos negativos de Finanzas y Suspensiones no solicitan datos", async ({ page }) => {
@@ -191,7 +217,7 @@ test("V4 permisos negativos de Finanzas y Suspensiones no solicitan datos", asyn
   page.on("request", r => { if (/\/juntas\/1\/(cuentas-bancarias|movimientos|saldos-bancarios|categorias-financieras|informes|morosos|suspensiones)/.test(r.url())) peticiones.push(r.url()) })
   for (const path of ["finanzas/cuentas", "finanzas/movimientos", "finanzas/saldos", "finanzas/categorias", "finanzas/informes", "suspensiones"]) {
     await page.goto(`/${path}?junta=1`)
-    await expect(page.getByRole("alert").first()).toContainText("No tenés permisos")
+    await expect(page.getByRole("alert").first()).toContainText("No tienes permisos")
     await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
   }
   expect(peticiones).toEqual([])

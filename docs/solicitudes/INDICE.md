@@ -46,7 +46,7 @@ Actualizado: 2026-11-22. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `frontend/2026-11-16T01-28-43-contrato-invitaciones.md` | 2026-11-16 | alta | atendida | 2026-11-16T08:24:44-06:00. Panel existente integrado sobre cambios de Joshi; lista/resumen, creación, reenvío/revocación y permisos. Página pública con aceptación, DNI y contraseña; enlace desde correo local hasta login y negativos comprobados. 3/3 E2E y 13/13 Backend; A2 excluida. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes. |
 | `frontend/2026-11-16T01-45-50-contrato-foto-perfil.md` | 2026-11-16 | media | atendida | 2026-11-16T08:24:44-06:00. Mi perfil permite vista previa, guardar y quitar; menú y usuarios piden URL bajo demanda y renuevan. Validación y reintento con almacenamiento en memoria; error opcional no bloquea perfil. 9/9 Backend; cuatro E2E en suite final. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes. |
 | `frontend/2026-11-18T23-05-51-qa-backend-409-campo-y-busqueda-caja.md` | 2026-11-18 | media | pendiente | — |
-| `frontend/2026-11-19T03-10-00-contratos-qa-roles-tarifas.md` | 2026-11-19 | media | pendiente | — |
+| `frontend/2026-11-19T03-10-00-contratos-qa-roles-tarifas.md` | 2026-11-19 | media | atendida | 2026-11-19: Frontend adaptó M-06 (rol sin código), M-08 (corregir y cancelar tarifas con motivo y 409 visible) y M-15 («Sin excepción» muestra la tarifa que volverá a aplicar). La nota sobre el talonario no se atiende: los talonarios se retiraron por decisión del responsable. |
 | `frontend/2026-11-19T03-45-00-contrato-registrado-por-en-recibos.md` | 2026-11-19 | baja | atendida | 2026-11-22 — integrado en Frontend: el firmante del recibo sale de `registradoPor` (`firmanteDePago`); se retiró `use-firmante-recibo.ts`. Sin `registradoPor` o sin rol, el recibo sale sin esa parte. E2E T10 en `cobros-tarifa.spec.ts`. Aceptación QA pendiente. |
 | `frontend/2026-11-19T05-00-00-contrato-sello-cuenta-version-y-suspension.md` | 2026-11-19 | media | atendida | 2026-11-22 — integrado en Frontend localmente: sello en el servidor (consultar, cargar, reemplazar y quitar; el rechazo del servidor se muestra tal cual; solo `juntas.editar` cambia o quita; con la copia local anterior se ofrece «Subir el sello de este equipo»), `cuenta` y versión en el recibo (pantalla y PNG; sin `/health` sale sin versión) y la suspensión ya cerrada el 2026-11-19. E2E T10 en `cobros-tarifa.spec.ts`. El sello solo funciona en un entorno con la tabla `juntas_sellos` y el bucket `sellos-juntas`. Aceptación QA pendiente. |
 | `frontend/2026-11-19T10-10-51-bitacora-resumen-modulo-y-recurso.md` | 2026-11-19 | media | atendida | 2026-11-19 — API y consumo de la pantalla implementados localmente en la misma tarea por autorización expresa de ambos carriles. Pruebas enfocadas y E2E locales aprobadas; aceptación del equipo QA y despliegue pendientes. |
@@ -60,9 +60,9 @@ Sin solicitudes.
 
 ## Resumen por estado
 - rechazada: 1
-- atendida: 30
+- atendida: 31
 - en curso: 2
-- pendiente: 5
+- pendiente: 4
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |

@@ -1,3 +1,5 @@
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import {
   ArrowLeftRightIcon, BanknoteIcon, CircleCheckIcon, CircleDashedIcon, CircleIcon, FileTextIcon, LandmarkIcon, ReceiptTextIcon,
@@ -23,6 +25,7 @@ import { useModuloJunta } from "@/hooks/use-modulo"
 import { cargosRespuestaSchema, type Cargo, type ConexionCobro, type MetodoPago, type PagoDetalle } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CONEXION, ETIQUETA_METODO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
 import { aCentavos, aDinero, centavosATexto, fechaCorta, lempiras, periodoCorto, sumarDinero } from "@/lib/modulos/formato"
+import { enmascararDni } from "@/lib/abonados"
 import { hoyLocal } from "@/lib/operaciones-api"
 import { armarRecibo } from "@/lib/recibo"
 
@@ -132,11 +135,14 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
   }
 
   // No se cierra con un cobro en curso ni con un resultado incierto: se perdería la clave que evita duplicar el pago.
-  const alCambiar = (valor: boolean) => { if (!valor && (enviando.current || (intento.incierto && !pago))) return; onOpenChange(valor) }
+  // Con cambios sin guardar pregunta antes de descartar; con el recibo ya emitido (pago) se cierra directo.
+  const descarte = useConfirmarDescarte(onOpenChange)
+  const alCambiar = (valor: boolean) => { if (!valor && (enviando.current || (intento.incierto && !pago))) return; if (pago) onOpenChange(valor); else descarte.onOpenChange(valor) }
 
   return (
     <Drawer open={open} onOpenChange={alCambiar} direction="right">
-      <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-xl">
+      {descarte.dialogo}
+      <DrawerContent {...descarte.propsContenido} className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-xl">
         {pago ? (
           <>
             <DrawerHeader className="border-b">
@@ -169,7 +175,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
               </div>
               <DrawerTitle className="text-xl break-words">Cobro a {conexion.abonadoNombre}</DrawerTitle>
               <DrawerDescription className="break-words">
-                {conexion.direccion} · Tarifa {conexion.tarifa ?? "—"}{conexion.montoMensual && ` (${lempiras(conexion.montoMensual)} al mes)`} · DNI {conexion.dni}
+                {conexion.direccion} · Tarifa {conexion.tarifa ?? "—"}{conexion.montoMensual && ` (${lempiras(conexion.montoMensual)} al mes)`} · DNI {enmascararDni(conexion.dni)}
               </DrawerDescription>
             </DrawerHeader>
 
@@ -188,7 +194,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                     <FieldDescription>
                       Saldo pendiente <strong className="font-semibold text-foreground tabular-nums">{lempiras(centavosATexto(saldoTotal))}</strong> · {cargos.length} {cargos.length === 1 ? "cargo" : "cargos"}
                     </FieldDescription>
-                    {monto !== "" && !montoTexto && <FieldDescription className="text-destructive">Escribí un importe válido, con hasta dos decimales.</FieldDescription>}
+                    {monto !== "" && !montoTexto && <FieldDescription className="text-destructive">Escribe un importe válido, con hasta dos decimales.</FieldDescription>}
                   </Field>
                 </Seccion>
 
@@ -259,7 +265,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   )}
                   {aplicacion.excedente > 0 && (
                     <FieldDescription>
-                      Sobran {lempiras(centavosATexto(aplicacion.excedente))} frente a la deuda: marcá «Pagar mensualidades anticipadas» o reducí el monto.
+                      Sobran {lempiras(centavosATexto(aplicacion.excedente))} frente a la deuda: marca «Pagar mensualidades anticipadas» o reduce el monto.
                     </FieldDescription>
                   )}
                   <CampoEstado id="pagar-anticipado" etiqueta="Pagar mensualidades anticipadas" checked={anticipar} onChange={setAnticipar} />
@@ -269,7 +275,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   <div className="grid gap-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
                     <Field>
                       <FieldLabel htmlFor="fecha-pago">Fecha del pago</FieldLabel>
-                      <Input id="fecha-pago" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+                      <CampoFecha id="fecha-pago" required max={hoy} value={fecha} onChange={setFecha} />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="descripcion-pago">Nota interna (opcional)</FieldLabel>
@@ -278,7 +284,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   </div>
                   {error && <p role="alert" className="text-destructive">{error}</p>}
                   {intento.incierto && (
-                    <p role="status" className="text-sm text-muted-foreground">El resultado del cobro está pendiente de confirmar. Reintentá con los mismos datos para recuperar el recibo.</p>
+                    <p role="status" className="text-sm text-muted-foreground">El resultado del cobro está pendiente de confirmar. Reintenta con los mismos datos para recuperar el recibo.</p>
                   )}
                 </Seccion>
               </fieldset>
@@ -290,7 +296,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                 <span className="text-2xl font-semibold tabular-nums">{lempiras(montoTexto ?? "0.00")}</span>
               </p>
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-                <Button type="button" variant="outline" disabled={bloqueado} onClick={() => onOpenChange(false)}>Cancelar</Button>
+                <Button type="button" variant="outline" disabled={bloqueado} onClick={() => alCambiar(false)}>Cancelar</Button>
                 <Button type="submit" form="cobro-form" disabled={(!valido && !intento.incierto) || ocupado}>
                   {ocupado ? "Registrando…" : <><ReceiptTextIcon /> Registrar pago y emitir recibo ({lempiras(montoTexto ?? "0.00")})</>}
                 </Button>

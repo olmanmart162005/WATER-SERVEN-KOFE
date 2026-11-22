@@ -1,3 +1,4 @@
+import { CargandoImagen } from "@/components/estados-carga"
 import * as React from "react"
 import { ImageIcon, UploadIcon, XIcon } from "lucide-react"
 import { FormDrawer } from "@/components/catalogo-drawers"
@@ -15,7 +16,7 @@ import { categoriasReclamo, estadosReclamo, reclamoSchema, tiposReclamo, type Re
 import { fechaHora } from "@/lib/modulos/formato"
 
 type Base = { open: boolean; onOpenChange: (open: boolean) => void; base: string; onGuardado: () => void }
-const errorFoto = (f: File | null) => f && (!["image/jpeg", "image/png", "image/webp"].includes(f.type) || f.size === 0 || f.size > 2097152) ? "Elegí una imagen JPEG, PNG o WebP de hasta 2 MiB." : null
+const errorFoto = (f: File | null) => f && (!["image/jpeg", "image/png", "image/webp"].includes(f.type) || f.size === 0 || f.size > 2097152) ? "Elige una imagen JPEG, PNG o WebP de hasta 2 MiB." : null
 
 /** URL temporal exclusiva del drawer y de su junta; nunca se expone bearer en el src. */
 function FotoReclamo({ base, reclamo }: { base: string; reclamo: ReclamoApi }) {
@@ -36,7 +37,7 @@ function FotoReclamo({ base, reclamo }: { base: string; reclamo: ReclamoApi }) {
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url) }
   }, [base, reclamo.reclamoId, reclamo.tieneFoto, key])
   if (!reclamo.tieneFoto) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><ImageIcon className="size-4" /> Sin foto adjunta</p>
-  if (foto?.key !== key) return <p role="status">Cargando foto…</p>
+  if (foto?.key !== key) return <CargandoImagen nombre="foto" />
   if (foto.error) return <div><p role="alert" className="text-destructive">{foto.error}</p><Button type="button" variant="outline" onClick={() => setIntento(i => i + 1)}>Reintentar foto</Button></div>
   return <img src={foto.url!} alt="Foto del reclamo" className="max-h-64 rounded-md border object-contain" />
 }
@@ -72,8 +73,8 @@ export function NuevoReclamoDrawer({ open, onOpenChange, base, onGuardado, conex
         throw error
       }
     }}>
-    {persistido && <p role="status" className="text-sm text-muted-foreground">Reclamo #{actual?.reclamoId} guardado. Solo queda adjuntar la foto; reintentá sin registrar otro reclamo.</p>}
-    {actual && actual.estado !== "abierto" && <p role="alert" className="text-destructive">Estado actual: {estadosReclamo[actual.estado]}. La edición se conserva. {persistido && actual.estado === "en_proceso" ? "Podés reintentar únicamente la foto." : "Este reclamo ya no admite cambios."}</p>}
+    {persistido && <p role="status" className="text-sm text-muted-foreground">Reclamo #{actual?.reclamoId} guardado. Solo queda adjuntar la foto; reintenta sin registrar otro reclamo.</p>}
+    {actual && actual.estado !== "abierto" && <p role="alert" className="text-destructive">Estado actual: {estadosReclamo[actual.estado]}. La edición se conserva. {persistido && actual.estado === "en_proceso" ? "Puedes reintentar únicamente la foto." : "Este reclamo ya no admite cambios."}</p>}
     <fieldset disabled={persistido} className="flex min-w-0 flex-col gap-6">
       <Field><FieldLabel id="rec-categoria-label">Categoría</FieldLabel><RadioGroup orientation="horizontal" aria-labelledby="rec-categoria-label" value={categoria} onValueChange={v => setCategoria(v as ReclamoApi["categoria"])} className="flex flex-wrap gap-6">{Object.entries(categoriasReclamo).map(([v, t]) => <div key={v} className="flex items-center gap-2"><RadioGroupItem value={v} id={`rec-categoria-${v}`} /><Label htmlFor={`rec-categoria-${v}`}>{t}</Label></div>)}</RadioGroup></Field>
       <Field><FieldLabel htmlFor="rec-tipo">Tipo de problema</FieldLabel><Select value={tipo} onValueChange={v => setTipo(v as ReclamoApi["tipo"])} disabled={persistido}><SelectTrigger id="rec-tipo"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(tiposReclamo).map(([v, t]) => <SelectItem key={v} value={v}>{t}</SelectItem>)}</SelectContent></Select></Field>
@@ -116,6 +117,6 @@ export function GestionarReclamoDrawer({ open, onOpenChange, base, onGuardado, r
     {actual.respuesta && <p className="text-sm">Respuesta registrada: {actual.respuesta}{actual.fechaRespuesta && ` · ${fechaHora(actual.fechaRespuesta)}`}</p>}
     {puedeResponder && !final && <><Field><FieldLabel htmlFor="rec-estado">Estado</FieldLabel><Select value={estado} onValueChange={v => setEstado(v as typeof estado)}><SelectTrigger id="rec-estado"><SelectValue /></SelectTrigger><SelectContent>{opciones.map(e => <SelectItem key={e} value={e}>{estadosReclamo[e]}</SelectItem>)}</SelectContent></Select></Field><Field><FieldLabel htmlFor="rec-respuesta">Respuesta</FieldLabel><Textarea id="rec-respuesta" maxLength={500} value={respuesta} onChange={e => setRespuesta(e.target.value)} aria-required={estado !== "en_proceso"} /><FieldDescription>Obligatoria para resolver o rechazar.</FieldDescription></Field></>}
     {final && respuesta && <Field><FieldLabel htmlFor="rec-respuesta-conservada">Respuesta</FieldLabel><Textarea id="rec-respuesta-conservada" value={respuesta} readOnly /></Field>}
-    {puedeFoto && !final && <Field><FieldLabel htmlFor="rec-reemplazo">Cambiar foto</FieldLabel><Input id="rec-reemplazo" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setArchivo(e.target.files?.[0] ?? null)} /><FieldDescription>Guardá la foto antes de responder. Una imagen de hasta 2 MiB.</FieldDescription>{errorFoto(archivo) && <p role="alert" className="text-destructive">{errorFoto(archivo)}</p>}</Field>}
+    {puedeFoto && !final && <Field><FieldLabel htmlFor="rec-reemplazo">Cambiar foto</FieldLabel><Input id="rec-reemplazo" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setArchivo(e.target.files?.[0] ?? null)} /><FieldDescription>Guarda la foto antes de responder. Una imagen de hasta 2 MiB.</FieldDescription>{errorFoto(archivo) && <p role="alert" className="text-destructive">{errorFoto(archivo)}</p>}</Field>}
   </FormDrawer>
 }

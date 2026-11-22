@@ -33,7 +33,13 @@ export type Tarifa = {
   desde: string
   /** fecha ISO; null = tarifa vigente, sin fecha final */
   hasta: string | null
+  /** una tarifa cancelada (cargada por error) no se usa para cobrar ni se puede editar */
+  estado?: "activa" | "cancelada"
+  motivoCancelacion?: string | null
 }
+
+/** Lo que el formulario de tarifa entrega al guardar: `hasta` solo se edita al corregir una existente. */
+export type TarifaFormulario = { tipoId: string; monto: number; desde: string; hasta: string | null }
 
 export const SIN_SECTOR = "sin-sector"
 

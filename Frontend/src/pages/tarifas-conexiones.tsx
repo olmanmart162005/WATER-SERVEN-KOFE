@@ -111,7 +111,7 @@ export default function TarifasConexionesPage() {
               <div className="flex min-w-0 flex-col gap-4">
                 {datos.items.length === 0 ? (
                   filtrosActivos
-                    ? <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                    ? <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
                     : <EstadoVacio icono={PlugZapIcon} titulo="Aún no hay conexiones" descripcion="Todavía no hay conexiones en esta junta. Cuando se registren, aparecerán aquí con su tarifa." />
                 ) : (
                   <div className="overflow-hidden rounded-xl border bg-card" aria-busy={conexiones.actualizando}>

@@ -41,7 +41,7 @@ export function useModulo<T>({ path, consulta, identityKey, schema }: {
           setResultado({ key, origen: "api", data: valido.data, error: null })
           setUltimo({ identityKey, data: valido.data })
         } else {
-          setResultado({ key, origen: "error", data: null, error: "La respuesta del servidor no cumple el contrato acordado." })
+          setResultado({ key, origen: "error", data: null, error: "No se pudo mostrar la información. Inténtalo de nuevo; si sigue igual, avisa al equipo de soporte." })
         }
       })
       .catch((error: unknown) => {
@@ -88,7 +88,7 @@ export function useAccionJunta() {
   return useCallback(async <R,>(opciones: {
     real: (base: string) => Promise<R>
   }): Promise<R> => {
-    if (!auth.juntaId) throw new Error("Seleccioná una junta")
+    if (!auth.juntaId) throw new Error("Selecciona una junta")
     const resultado = await opciones.real(`/juntas/${auth.juntaId}`)
     invalidarModulos()
     return resultado

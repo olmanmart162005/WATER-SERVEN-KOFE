@@ -10,7 +10,7 @@ export default function ReclamosPage() {
       <div className="space-y-1 pt-1">
         <h1 className="text-2xl font-semibold tracking-tight">Reclamos</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          Reclamos, solicitudes y consultas de los abonados de la junta. Abrí uno para responderlo o rechazarlo; para registrar uno nuevo, hacelo desde la ficha de la conexión.
+          Reclamos, solicitudes y consultas de los abonados de la junta. Abre uno para responderlo o rechazarlo; para registrar uno nuevo, hacelo desde la ficha de la conexión.
         </p>
       </div>
       <ListaReclamos />

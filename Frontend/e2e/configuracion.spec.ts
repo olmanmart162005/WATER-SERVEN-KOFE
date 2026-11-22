@@ -118,7 +118,7 @@ test("M-04 permisos: con juntas.ver es solo lectura y el Dashboard muestra las r
   await expect(page.getByRole("button", { name: "Guardar reglas", exact: true })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Guardar datos", exact: true })).toHaveCount(0)
   await page.goto("/dashboard?junta=1")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos para ver el dashboard")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos para ver el dashboard")
   await expect(page.getByRole("region", { name: "Reglas de la junta" })).toContainText("Suspensión a los 3 meses")
 })
 
@@ -128,7 +128,7 @@ test("M-04 permisos: sin juntas.ver no hay entrada de menú, ni franja, y la rut
   await entrar(page, "demo.tesorero")
   await expect(page.getByRole("link", { name: "Configuración de la junta", exact: true })).toHaveCount(0)
   await page.goto("/configuracion?junta=1")
-  await expect(page.getByRole("alert").first()).toContainText("No tenés permisos")
+  await expect(page.getByRole("alert").first()).toContainText("No tienes permisos")
   await page.goto("/dashboard?junta=1")
   await expect(page.getByRole("region", { name: "Reglas de la junta" })).toHaveCount(0)
   expect(peticiones).toEqual([])

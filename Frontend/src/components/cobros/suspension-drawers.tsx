@@ -83,6 +83,12 @@ export function ReconectarDrawer({ open, onOpenChange, conexion }: {
         real: async (base) => reconexionSchema.parse(await api(`${base}/conexiones/${conexion.conexionId}/reconexion`, { method: "POST" })),
       })
       setResultado(respuesta)
+      if (respuesta.reconectada) {
+        // Reconectada: se cierra el panel y se confirma, para no volver a intentar una operación que ya se hizo.
+        // La lista se actualiza sola y muestra el nuevo estado.
+        avisarExito(`Conexión ${conexion.codigo} reconectada. ${conexion.nombre} vuelve a tener servicio.`)
+        onOpenChange(false)
+      }
     } catch (razon) {
       setError((razon as Error).message)
     } finally {
@@ -110,7 +116,7 @@ export function ReconectarDrawer({ open, onOpenChange, conexion }: {
                 <div className="flex justify-between"><dt>Mensualidades vencidas</dt><dd className="tabular-nums">{resultado.mensualidadesAdeudadas} ({lempiras(resultado.deudaMensualidades)})</dd></div>
                 <div className="flex justify-between"><dt>Saldo de la reconexión</dt><dd className="tabular-nums">{lempiras(resultado.saldoReconexion)}</dd></div>
               </dl>
-              <p className="text-muted-foreground">Registrá el pago en caja y volvé a intentarlo.</p>
+              <p className="text-muted-foreground">Registra el pago en caja y vuelve a intentarlo.</p>
             </div>
           )}
           {error && <p role="alert" className="text-destructive">{error}</p>}

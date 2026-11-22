@@ -1,3 +1,4 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { z } from "zod"
 import { toast } from "sonner"
@@ -49,7 +50,7 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
         onRegistrado(pago.pagoId)
       }}
     >
-      {intento.incierto && <p role="status">El cobro está pendiente de confirmar. Reintentá para recuperar el mismo recibo.</p>}
+      {intento.incierto && <p role="status">El cobro está pendiente de confirmar. Reintenta para recuperar el mismo recibo.</p>}
       <fieldset disabled={intento.incierto} className="contents">
       <FieldDescription>Saldo pendiente: {lempiras(conexion.saldoPendiente)}</FieldDescription>
       <Field data-invalid={Boolean(monto && !importe)}>
@@ -67,11 +68,11 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
             aria-invalid={Boolean(monto && !importe)}
           />
         </InputGroup>
-        {monto && !importe && <FieldDescription>Escribí un importe positivo con hasta dos decimales.</FieldDescription>}
+        {monto && !importe && <FieldDescription>Escribe un importe positivo con hasta dos decimales.</FieldDescription>}
       </Field>
       <Field>
         <FieldLabel htmlFor="pago-fecha">Fecha del pago</FieldLabel>
-        <Input id="pago-fecha" type="date" max={hoy} value={fecha} onChange={e => setFecha(e.target.value)} />
+        <CampoFecha id="pago-fecha" required max={hoy} value={fecha} onChange={setFecha} />
       </Field>
       <Field>
         <FieldLabel htmlFor="pago-metodo">Método de pago</FieldLabel>

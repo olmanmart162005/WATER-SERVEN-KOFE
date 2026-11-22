@@ -97,7 +97,7 @@ export default function AbonadosPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Abonados</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Personas registradas en la junta, con su estado y sus conexiones. Para ver quiénes deben, usá el filtro «En mora».
+            Personas registradas en la junta, con su estado y sus conexiones. Para ver quiénes deben, usa el filtro «En mora».
           </p>
         </div>
         {auth.can("abonados.crear") && <Button onClick={() => abrir("editar")}><PlusIcon /> Nuevo abonado</Button>}
@@ -178,7 +178,7 @@ export default function AbonadosPage() {
                   {morosos.data.items.length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={5} className="p-0 whitespace-normal">
-                        <EstadoVacio icono={SearchXIcon} titulo="Ningún abonado en mora" descripcion={filtrosActivos ? "Probá con otra búsqueda o quitá los filtros." : "Todas las conexiones están al día."} accion={filtrosActivos ? <Button variant="outline" onClick={limpiar}>Limpiar filtros</Button> : undefined} />
+                        <EstadoVacio icono={SearchXIcon} titulo="Ningún abonado en mora" descripcion={filtrosActivos ? "Prueba con otra búsqueda o quita los filtros." : "Todas las conexiones están al día."} accion={filtrosActivos ? <Button variant="outline" onClick={limpiar}>Limpiar filtros</Button> : undefined} />
                       </TableCell>
                     </TableRow>
                   )}
@@ -189,7 +189,7 @@ export default function AbonadosPage() {
                     >
                       <TableCell>
                         <p className="font-medium">{m.nombreCompleto}</p>
-                        <p className="flex items-center gap-1 text-xs text-muted-foreground"><LockIcon className="size-3" aria-hidden="true" />{m.dni}</p>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground"><LockIcon className="size-3" aria-hidden="true" />{enmascararDni(m.dni)}</p>
                       </TableCell>
                       <TableCell>
                         <Link
@@ -251,8 +251,8 @@ export default function AbonadosPage() {
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={5} className="p-0 whitespace-normal">
                         {filtrosActivos
-                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún abonado coincide" descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
-                          : <EstadoVacio icono={UsersIcon} titulo="Aún no hay abonados" descripcion="Registrá el primer abonado de la junta para empezar." />}
+                          ? <EstadoVacio icono={SearchXIcon} titulo="Ningún abonado coincide" descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
+                          : <EstadoVacio icono={UsersIcon} titulo="Aún no hay abonados" descripcion="Registra el primer abonado de la junta para empezar." />}
                       </TableCell>
                     </TableRow>
                   )}

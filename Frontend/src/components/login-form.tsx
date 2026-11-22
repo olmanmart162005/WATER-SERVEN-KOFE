@@ -30,7 +30,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"form">)
       finally { setBusy(false) }
     }}>
       <FieldGroup>
-        <div className="text-center"><h1 className="text-2xl font-bold">Iniciar sesión</h1><p className="text-sm text-muted-foreground">Ingresá con tu usuario o correo electrónico.</p></div>
+        <div className="text-center"><h1 className="text-2xl font-bold">Iniciar sesión</h1><p className="text-sm text-muted-foreground">Ingresa con tu usuario o correo electrónico.</p></div>
         {location.state?.registrationManaged && <FieldDescription>Las cuentas son creadas por un administrador de tu junta.</FieldDescription>}
         {location.state?.notice && <FieldDescription role="status">{location.state.notice}</FieldDescription>}
         <Field><FieldLabel htmlFor="login">Usuario o correo</FieldLabel><Input id="login" autoComplete="username" required maxLength={120} disabled={busy} value={loginName} onChange={(e) => setLoginName(e.target.value)} /></Field>

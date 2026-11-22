@@ -121,7 +121,7 @@ test("M-02 permisos: sin reclamos.ver no aparece «Reclamos» en el menú y la r
   const peticiones: string[] = []
   page.on("request", r => { if (/\/juntas\/\d+\/reclamos(?:[/?]|$)/.test(r.url())) peticiones.push(r.url()) })
   await entrar(page, "demo.tesorero")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos")
   await expect(page.getByText("No debe verse", { exact: true })).toHaveCount(0)
   await page.goto("/abonados?junta=1")
   await expect(page.getByRole("heading", { name: "Abonados", exact: true, level: 1 })).toBeVisible()

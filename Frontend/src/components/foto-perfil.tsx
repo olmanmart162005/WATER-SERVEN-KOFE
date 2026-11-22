@@ -48,14 +48,14 @@ export function FotoPerfilControl({ nombre }: { nombre: string }) {
     </Button>
     <input ref={input} aria-label="Archivo de foto de perfil" disabled={auth.contextLoading} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => {
       const seleccion = e.target.files?.[0]; if (!seleccion) return
-      if (!["image/jpeg", "image/png", "image/webp"].includes(seleccion.type) || seleccion.size === 0 || seleccion.size > 2097152) { setError("Elegí una imagen JPEG, PNG o WebP de hasta 2 MiB."); e.target.value = ""; return }
+      if (!["image/jpeg", "image/png", "image/webp"].includes(seleccion.type) || seleccion.size === 0 || seleccion.size > 2097152) { setError("Elige una imagen JPEG, PNG o WebP de hasta 2 MiB."); e.target.value = ""; return }
       setArchivo(seleccion); setPreview(URL.createObjectURL(seleccion)); setError(null); setModo("cambiar")
     }} />
     {foto.url && <Button variant="ghost" size="icon" aria-label="Quitar foto de perfil" onClick={() => { setError(null); setModo("quitar") }}><Trash2Icon className="size-4" /></Button>}
     {modo === null && error && <p role="alert" className="max-w-48 text-xs text-destructive">{error}</p>}
     {modo === null && foto.error && !error && <div className="max-w-48 text-xs"><p role="status" className="text-muted-foreground">Foto no disponible.</p><Button variant="link" size="sm" onClick={foto.reload}>Reintentar foto</Button></div>}
     <Drawer open={modo !== null} onOpenChange={open => { if (!open) cerrar() }} direction="right"><DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md">
-      <DrawerHeader><DrawerTitle>{modo === "quitar" ? "Quitar foto de perfil" : "Tu nueva foto de perfil"}</DrawerTitle><DrawerDescription>{modo === "quitar" ? "Se quitará tu foto y volverán a mostrarse tus iniciales." : "Revisá la vista previa antes de guardar. JPEG, PNG o WebP de hasta 2 MiB."}</DrawerDescription></DrawerHeader>
+      <DrawerHeader><DrawerTitle>{modo === "quitar" ? "Quitar foto de perfil" : "Tu nueva foto de perfil"}</DrawerTitle><DrawerDescription>{modo === "quitar" ? "Se quitará tu foto y volverán a mostrarse tus iniciales." : "Revisa la vista previa antes de guardar. JPEG, PNG o WebP de hasta 2 MiB."}</DrawerDescription></DrawerHeader>
       <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-4 pb-4">
         {modo === "cambiar" && preview ? <img src={preview} alt="Vista previa de tu foto" className="size-56 max-w-full rounded-2xl border object-cover" /> : <Avatar className="size-24"><AvatarImage src={foto.url ?? undefined} alt="Foto actual" /><AvatarFallback>{iniciales(nombre)}</AvatarFallback></Avatar>}
         {busy && <div role="status" className="w-full space-y-2"><p>Guardando foto…</p><Progress value={100} aria-label="Guardando foto, progreso indeterminado" className="motion-safe:animate-pulse" /></div>}
