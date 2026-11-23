@@ -32,7 +32,9 @@ type Modo = "ver" | "anular" | "rechazar"
 export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
   const logoJunta = modelo.junta.logoBase64 ? `data:image/png;base64,${modelo.junta.logoBase64}` : null
   return (
-    <article aria-label="Recibo" className="relative overflow-hidden rounded-lg border bg-background text-sm break-words">
+    // Un recibo es un documento impreso: siempre se ve blanco, con tinta oscura, sea cual sea el tema. Se fijan aquí los valores del tema claro
+    // para que todo lo de adentro (texto, líneas, tabla) los herede y no se oscurezca en modo oscuro.
+    <article aria-label="Recibo" className="relative overflow-hidden rounded-lg border bg-background text-sm break-words text-foreground [color-scheme:light] [--background:oklch(1_0_0)] [--border:oklch(0.922_0_0)] [--destructive:oklch(0.577_0.245_27.325)] [--foreground:oklch(0.145_0_0)] [--muted-foreground:oklch(0.556_0_0)] [--muted:oklch(0.97_0_0)]">
       <div className="h-2 bg-primary" aria-hidden="true" />
       <div className="flex flex-col gap-5 p-5">
         <header className="flex items-start justify-between gap-4">
@@ -93,9 +95,11 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
             <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Son</p>
             <p className="italic">{modelo.enLetras}</p>
           </div>
-          <div className="min-w-44 border-[1.5px] border-foreground px-4 py-2 text-right">
+          <div className="relative min-w-44 border-[1.5px] border-foreground px-4 py-2 text-right">
             <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Total cobrado</p>
             <p className="font-mono text-2xl leading-tight font-bold tabular-nums">{modelo.total}</p>
+            {/* El sello va montado en la esquina inferior derecha del total, semitransparente y fuera del flujo: no ocupa espacio ni deja huecos. */}
+            {modelo.sello && <img src={modelo.sello} alt="Firma o sello de la junta" className="pointer-events-none absolute -right-4 -bottom-8 z-10 h-20 max-w-56 rotate-25 object-contain opacity-60 mix-blend-multiply" />}
           </div>
         </div>
 
@@ -106,19 +110,6 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
           {modelo.anulado && <p className="text-destructive">Anulado el {modelo.anulado.fecha}. Motivo: {modelo.anulado.motivo}</p>}
           {modelo.nota && <p className="text-muted-foreground">Nota: {modelo.nota}</p>}
         </div>
-
-        {(modelo.sello || modelo.firmante) && (
-          <div className="flex flex-col items-center gap-1 text-center">
-            {/* El sello se monta sobre el nombre y el rol: al cubrir texto impreso no puede quitarse ni cambiarse sin dañarlo. */}
-            {modelo.sello && <img src={modelo.sello} alt="Firma o sello de la junta" className={`pointer-events-none relative z-10 h-24 max-w-64 object-contain mix-blend-multiply ${modelo.firmante ? "-mb-3" : ""}`} />}
-            {modelo.firmante && (
-              <p className="relative">
-                <span className="block text-sm font-semibold">{modelo.firmante.nombre}</span>
-                {modelo.firmante.rol && <span className="block text-xs text-muted-foreground">{modelo.firmante.rol}</span>}
-              </p>
-            )}
-          </div>
-        )}
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <div className="flex items-center gap-2.5">

@@ -1,11 +1,12 @@
 import * as React from "react"
-import { EyeIcon, LockIcon, PauseCircleIcon, PencilIcon, PlugZapIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
+import { EyeIcon, FileTextIcon, LockIcon, PauseCircleIcon, PencilIcon, PlugZapIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { AbonadoDetalleDrawer, AbonadoDrawer } from "@/components/abonado-drawers"
 import { useAuth } from "@/components/auth-provider"
 import { FormDrawer } from "@/components/catalogo-drawers"
 import { ReconectarDrawer, SuspenderDrawer } from "@/components/cobros/suspension-drawers"
+import { ReporteAbonados } from "@/components/reportes/reporte-abonados"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { AccionesFila } from "@/components/acciones-fila"
 import { EstadoVacio } from "@/components/estado-vacio"
@@ -83,7 +84,11 @@ export default function AbonadosPage() {
   const puedeSuspender = auth.can("cobros.suspender")
   const [pedido, setPedido] = React.useState<(Pedido & { clave: number }) | null>(null)
   const [pedidoAbierto, setPedidoAbierto] = React.useState(false)
-  const pedir = (siguiente: Pedido) => { setPedido((p) => ({ ...siguiente, clave: (p?.clave ?? 0) + 1 })); setPedidoAbierto(true) }
+  // El reporte parte de los filtros que la persona tiene en pantalla; cada apertura lo monta de nuevo con su clave.
+  const [reporte, setReporte] = React.useState<{ clave: number } | null>(null)
+  const [reporteAbierto, setReporteAbierto] = React.useState(false)
+  const abrirReporte = () => { setReporte((r) => ({ clave: (r?.clave ?? 0) + 1 })); setReporteAbierto(true) }
+  const pedir =(siguiente: Pedido) => { setPedido((p) => ({ ...siguiente, clave: (p?.clave ?? 0) + 1 })); setPedidoAbierto(true) }
 
   const filtrosActivos = busqueda !== "" || estado !== "todos" || mora !== "todos" || sector !== "todos"
   const secundarios = enMora ? Number(sector !== "todos") : Number(estado !== "todos")
@@ -101,7 +106,10 @@ export default function AbonadosPage() {
             Personas registradas en la junta, con su estado y sus conexiones. Para ver quiénes deben, usa el filtro «En mora».
           </p>
         </div>
-        {auth.can("abonados.crear") && <Button onClick={() => abrir("editar")}><PlusIcon /> Nuevo abonado</Button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {auth.can("abonados.ver") && <Button variant="outline" onClick={abrirReporte}><FileTextIcon /> Reportes</Button>}
+          {auth.can("abonados.crear") && <Button onClick={() => abrir("editar")}><PlusIcon /> Nuevo abonado</Button>}
+        </div>
       </div>
 
       {/* Búsqueda y atajos de mora a la vista; el resto en «Más filtros». */}
@@ -278,6 +286,12 @@ export default function AbonadosPage() {
         </EstadoModulo>
       )}
 
+      {reporte && (
+        <ReporteAbonados
+          key={reporte.clave} open={reporteAbierto} onOpenChange={setReporteAbierto}
+          inicial={{ contenido: puedeVerMora ? mora : "todos", busqueda: busqueda.trim(), estado: estado as "todos" | "activo" | "inactivo", sectorId: sector }}
+        />
+      )}
       {pedido?.tipo === "suspender" && <SuspenderDrawer key={pedido.clave} open={pedidoAbierto} onOpenChange={setPedidoAbierto} moroso={pedido.moroso} />}
       {pedido?.tipo === "reconectar" && (
         <ReconectarDrawer key={pedido.clave} open={pedidoAbierto} onOpenChange={setPedidoAbierto} conexion={{ conexionId: pedido.conexionId, codigo: pedido.codigo, nombre: pedido.nombre }} />

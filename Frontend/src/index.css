@@ -489,3 +489,13 @@ html { scroll-behavior: smooth; }
     *::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, var(--primary) 70%, transparent); }
     *::-webkit-scrollbar-corner { background: transparent; }
 }
+
+/*
+ * Impresión de reportes: mientras existe la copia de impresión de un reporte ([data-reporte-impresion], que se monta solo al pulsar «Imprimir»)
+ * el papel muestra únicamente esa copia, en blanco y sin la barra lateral, la cabecera ni los diálogos. Sin esa copia, imprimir la página no cambia.
+ */
+@media print {
+    html, body:has([data-reporte-impresion]) { background: #fff !important; overflow: visible !important; height: auto !important; position: static !important; }
+    body:has([data-reporte-impresion]) > :not([data-reporte-impresion]) { display: none !important; }
+    [data-reporte-impresion] { display: block !important; color: #0a0a0a; }
+}
