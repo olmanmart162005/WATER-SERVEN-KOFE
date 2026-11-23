@@ -407,7 +407,7 @@ for (const width of [375, 768, 1024, 1440]) {
   }
 }
 
-test("T10 el recibo trae la cuenta del cobro, quién lo registró y la versión del sistema", async ({ page, request }) => {
+test("T10 el recibo trae la cuenta del cobro y la versión del sistema, sin el nombre de quien lo registró", async ({ page, request }) => {
   await datosReales(request)
   await entrar(page)
   await page.goto("/cobros/cargos?junta=1")
@@ -420,11 +420,11 @@ test("T10 el recibo trae la cuenta del cobro, quién lo registró y la versión 
   expect(pago.registradoPor).toMatchObject({ primerNombre: expect.any(String), primerApellido: expect.any(String) })
   const recibo = page.getByRole("article", { name: "Recibo", exact: true })
   await expect(recibo).toContainText("Caja de prueba")
-  await expect(recibo).toContainText(`${pago.registradoPor.primerNombre} ${pago.registradoPor.primerApellido}`)
+  await expect(recibo).not.toContainText(`${pago.registradoPor.primerNombre} ${pago.registradoPor.primerApellido}`)
   await expect(recibo).toContainText(/versión \d+\.\d+\.\d+/)
 })
 
-test("T10 el recibo sale sin versión si /health falla y sin firmante si el pago no trae registradoPor", async ({ page, request }) => {
+test("T10 el recibo sale sin versión si /health falla, aunque el pago no traiga registradoPor", async ({ page, request }) => {
   await datosReales(request)
   await entrar(page)
   await page.route("**/health", route => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }))
@@ -497,7 +497,7 @@ test("T10 sello en el servidor: se carga, un rechazo del servidor se muestra tal
   expect(existe).toBe(false)
 })
 
-test("T10 el sello se monta sobre el nombre del firmante y Compartir ofrece alternativa sin compartir nativo", async ({ page, request }) => {
+test("T10 el sello se monta sobre el total y Compartir ofrece alternativa sin compartir nativo", async ({ page, request }) => {
   await datosReales(request)
   await entrar(page)
   const bytesPng = Buffer.from(await page.evaluate(() => {
@@ -516,11 +516,25 @@ test("T10 el sello se monta sobre el nombre del firmante y Compartir ofrece alte
   const recibo = page.getByRole("article", { name: "Recibo", exact: true })
   const sello = recibo.getByRole("img", { name: "Firma o sello de la junta" })
   await expect(sello).toBeVisible()
-  const firmante = recibo.locator("p.relative")
-  const [caja, texto] = [await sello.boundingBox(), await firmante.boundingBox()]
-  // Montado: el borde inferior del sello entra en el bloque del firmante, pero solo en su parte alta.
-  expect(caja!.y + caja!.height).toBeGreaterThan(texto!.y + 2)
-  expect(caja!.y + caja!.height).toBeLessThan(texto!.y + texto!.height / 2)
+  const total = recibo.getByText("Total cobrado", { exact: true }).locator("xpath=..")
+  const [caja, cuadro] = [await sello.boundingBox(), await total.boundingBox()]
+  // Montado en la esquina inferior derecha del total: parte de él cae dentro del recuadro, sobresale por abajo y por la derecha,
+  // y su centro queda en la mitad inferior derecha, no en medio.
+  expect(caja!.y).toBeLessThan(cuadro!.y + cuadro!.height)
+  expect(caja!.y + caja!.height).toBeGreaterThan(cuadro!.y + cuadro!.height)
+  expect(caja!.x + caja!.width).toBeGreaterThan(cuadro!.x + cuadro!.width)
+  expect(caja!.x + caja!.width).toBeLessThan(cuadro!.x + cuadro!.width + 48)
+  expect(caja!.x + caja!.width / 2).toBeGreaterThan(cuadro!.x + cuadro!.width / 2)
+  expect(caja!.y + caja!.height / 2).toBeGreaterThan(cuadro!.y + cuadro!.height / 2)
+  // Girado 25°.
+  await expect(sello).toHaveCSS("rotate", "25deg")
+  // Semitransparente y sin ocupar espacio: ni nombre ni rol bajo el sello.
+  await expect(sello).toHaveCSS("opacity", "0.6")
+  await expect(sello).toHaveCSS("position", "absolute")
+  // El recibo es blanco con tinta oscura aunque el tema sea oscuro.
+  await page.evaluate(() => document.documentElement.classList.add("dark"))
+  await expect(recibo).toHaveCSS("background-color", /^(rgb\(255, 255, 255\)|oklch\(1 0 0\))$/)
+  await expect(recibo.getByRole("heading", { level: 3 })).toHaveCSS("color", /^(rgb\(10, 10, 10\)|oklch\(0\.145 0 0\))$/)
   await page.getByRole("button", { name: "Compartir", exact: true }).click()
   const compartir = page.getByRole("dialog", { name: "Compartir recibo" })
   await expect(compartir.getByRole("button", { name: "WhatsApp" })).toBeVisible()
