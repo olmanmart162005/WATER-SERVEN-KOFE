@@ -34,6 +34,62 @@
 - Verificado: `tsc` y `oxlint` sin errores; E2E de cambio de junta (bitácora, calendario, seguridad): 6 aprobadas. No se corrió toda la suite ni se revisó en móvil con QA.
 - Pidió: responsable del proyecto.
 
+### 2026-11-23 · Frontend · Fichas móviles en la vista previa de reportes
+- Qué: en pantallas estrechas la vista previa presenta cada fila como una ficha con etiquetas y valores, sin desplazamiento horizontal. Escritorio y la copia impresa/PDF conservan la tabla.
+- Por qué / quién lo pidió: Fabio eligió priorizar legibilidad móvil sin cambiar el formato del documento.
+- Archivos: `Frontend/src/components/reportes/hoja-reporte.tsx`.
+- Verificación: build y lint pasan; en Miembros y Reclamos confirmé fichas móviles sin desbordamiento, y que en modo de impresión se ocultan las fichas y aparece la tabla.
+- Bloqueos / límites: E2E, diálogo PDF real y aceptación de QA pendientes.
+
+### 2026-11-23 · Frontend · Corrección visual de hojas de reportes
+- Qué: se evita partir palabras de forma prematura en escritorio para conservar el diseño compacto; en pantallas pequeñas se permite el corte de términos largos para que tablas amplias no excedan su contenedor.
+- Por qué / quién lo pidió: Fabio reportó que Miembros se veía cortado respecto a la vista anterior.
+- Archivos: `Frontend/src/components/reportes/hoja-reporte.tsx`.
+- Verificación: build y lint pasan; en Miembros comprobé las cuatro columnas del ejemplo, y en Reclamos/Bitácora la tabla coincide con el contenedor en móvil, ambas orientaciones y la copia de impresión.
+- Bloqueos / límites: E2E, diálogo PDF real y aceptación de QA pendientes.
+
+### 2026-11-23 · Frontend · Ajuste de ancho en hojas de reportes
+- Qué: las tablas de `HojaReporte` se distribuyen en el ancho disponible; encabezados y celdas envuelven primero entre palabras y solo parten un término largo si hace falta. Se elimina el desbordamiento horizontal en la vista previa y la impresión sin alterar la tabla compartida de la aplicación.
+- Por qué / quién lo pidió: Fabio, para que todas las hojas se ajusten al papel en orientación vertical y horizontal, según el ejemplo compartido.
+- Archivos: `Frontend/src/components/reportes/hoja-reporte.tsx`.
+- Verificación: `npm.cmd --prefix Frontend run build` y `git diff --check` pasaron. En el reporte local de Reclamos comprobé la vista móvil, ambas orientaciones y la copia de impresión: el ancho de la tabla coincide con el de su contenedor y no hay celdas con desbordamiento.
+- Bloqueos / límites: E2E y aceptación de QA pendientes.
+
+### 2026-11-23 · Frontend · Reportes de Reclamos en la banda de filtros
+- Qué: el botón «Reportes» se movió del encabezado de la página a la banda de filtros, como en Miembros. No cambian filtros, permiso `reclamos.ver` ni contenido del reporte.
+- Por qué / quién lo pidió: Fabio, para mantener el mismo patrón visual que el reporte de Miembros.
+- Archivos: `Frontend/src/pages/reclamos.tsx`, `Frontend/src/components/reclamos/lista-reclamos.tsx`.
+- Verificación: `npm.cmd --prefix Frontend run build` pasó; `npm.cmd --prefix Frontend run lint` terminó con código 0 y advertencias existentes; `git diff --check` pasó. En la vista local confirmé que hay un solo botón «Reportes» y está dentro de «Filtros de reclamos».
+- Bloqueos / límites: E2E no ejecutadas; sin revisión ni aceptación de QA.
+
+### 2026-11-23 · Frontend · Reporte de Bitácora
+- Qué: botón secundario «Reportes» y modal con persona, módulo, acción y fechas heredados de la pantalla; selección de columnas/cifras, orden, orientación, hoja compartida, CSV e impresión. Carga páginas de 100 hasta 2 000 eventos, con progreso, cancelación, reintento y aviso de truncamiento; usa el total real de actores de la API. Correo, tabla, ID e IP están apagados por defecto; no se agregan DNI ni teléfono.
+- Por qué / quién lo pidió: Fabio, siguiendo el modelo de Abonados y el reparto de reportes.
+- Archivos: `Frontend/src/lib/reportes/bitacora.ts`, `Frontend/src/components/reportes/reporte-bitacora.tsx`, `Frontend/src/pages/bitacora.tsx`, `Frontend/src/lib/bitacora-presentacion.ts`, `Frontend/e2e/reportes-bitacora.spec.ts`, `Frontend/scripts/reportes-mock-server.mjs`.
+- Verificación: `npm.cmd --prefix Frontend run build` pasó; `npm.cmd --prefix Frontend run lint` terminó con código 0 y advertencias existentes; `node --check` del mock y `git diff --check` pasaron. Vista local comprobada con eventos ficticios en escritorio, 390 px y modo de impresión CSS.
+- Bloqueos / límites: E2E no ejecutadas; Playwright no pudo cargar el Backend porque falta el paquete `fastify`, y el puerto 3101 está ocupado por el mock local. No se comprobó una descarga CSV ni el diálogo PDF real; sin revisión ni aceptación de QA.
+
+### 2026-11-23 · Frontend · Reporte de Roles y permisos
+- Qué: botón secundario «Reportes» junto a «Nuevo rol»; modal con búsqueda, estado, capacidad y orden heredados de la pantalla; campos y cifras configurables, hoja compartida, CSV e impresión. Usa los roles ya cargados por `RolesProvider`, respeta la junta seleccionada y no incluye códigos técnicos. Se agregó una cuenta superadmin ficticia y un rol inactivo sin permisos al mock de solo lectura para la vista local.
+- Por qué / quién lo pidió: Fabio, siguiendo el modelo de Abonados y el reparto de reportes.
+- Archivos: `Frontend/src/lib/reportes/roles.ts`, `Frontend/src/components/reportes/reporte-roles.tsx`, `Frontend/src/pages/roles-permisos.tsx`, `Frontend/e2e/roles-permisos.spec.ts`, `Frontend/scripts/reportes-mock-server.mjs`.
+- Verificación: `npm.cmd --prefix Frontend run build` pasó; `npm.cmd --prefix Frontend run lint` terminó con código 0 y advertencias existentes; `node --check` del mock y `git diff --check` pasaron. Vista local verificada con la cuenta ficticia: abre el reporte, filtra por nombre y no hay desborde horizontal a 390 px; el mock permite `/roles` al superadmin y responde 403 a la cuenta normal.
+- Bloqueos / límites: E2E añadidas para filtros heredados, CSV, impresión, móvil y reintento, pero no ejecutadas porque Playwright requiere un backend de prueba aislado en el puerto 3101, ocupado ahora por el mock de vista local. No se comprobó descarga en navegador ni el diálogo PDF real; no equivale a aceptación de QA.
+
+### 2026-11-23 · Frontend · Reporte de Invitaciones
+- Qué: botón secundario «Reportes» junto a «Invitar usuario»; modal con búsqueda por correo, estado heredado, campos, cifras, orden, orientación, hoja compartida, CSV e impresión. Usa `GET /juntas/:juntaId/invitaciones` con `invitaciones.ver`; no incluye mensajes personalizados ni enlaces. La vista previa local cuenta con cuatro filas ficticias de solo lectura y el permiso para abrirla.
+- Por qué / quién lo pidió: Fabio, siguiendo el modelo de Abonados y el reparto de reportes.
+- Archivos: `Frontend/src/lib/reportes/invitaciones.ts`, `Frontend/src/components/reportes/reporte-invitaciones.tsx`, `Frontend/src/components/invitaciones-panel.tsx`, `Frontend/e2e/invitaciones.spec.ts`, `Frontend/scripts/reportes-mock-server.mjs`.
+- Verificación: `npm run build` pasó; `npm run lint` terminó con código 0 y advertencias existentes; `node --check` del mock pasó. API mock con cuatro estados y vista manual comprobadas en escritorio/móvil, filtros, orientación y portal imprimible.
+- Bloqueos / límites: E2E añadidas pero no ejecutadas: el puerto 3101 ya estaba ocupado y faltan dependencias locales del Backend (Fastify y PGlite); no se instalaron dependencias. Sin diálogo de impresión real ni descarga CSV validada en navegador; requiere ejecución E2E/QA.
+
+### 2026-11-22 · Frontend · Reporte de Usuarios
+- Qué: se agregó el botón secundario «Reportes» a Miembros y el modal con filtros heredados (búsqueda, estado, rol y orden), campos y cifras configurables, hoja compartida, CSV e impresión/PDF. El DNI permanece enmascarado; el correo es opcional y está oculto por defecto. La carga pagina el endpoint de usuarios (arreglo sin total) hasta 2 000 filas, con cancelación por junta/cuenta, error y reintento.
+- Por qué / quién lo pidió: Fabio, siguiendo el piloto de Abonados y el reparto del módulo de Usuarios.
+- Archivos: `Frontend/src/lib/reportes/usuarios.ts`, `Frontend/src/components/reportes/reporte-usuarios.tsx`, `Frontend/src/pages/usuarios.tsx`, `Frontend/e2e/reportes-usuarios.spec.ts`.
+- Verificación: diagnósticos del editor sin errores en los cuatro archivos de código y `git diff --check` limpio. No se pudieron ejecutar `build`, `lint` ni E2E: faltan los ejecutables locales `tsc`, `oxlint` y `playwright`; no se instalaron dependencias.
+- Bloqueos / límites: solo Miembros en esta entrega; Invitaciones y Cuentas globales quedan fuera. Sin cambios en componentes compartidos del reporte ni dependencias nuevas. E2E añadidas para filtros, máscara de DNI, CSV, impresión, móvil y reintento; requieren ejecución local y revisión de QA.
+
 ### 2026-11-22 · Frontend · Conciliación: solicitudes al DBA y a Backend para dejarla funcional
 - Qué: dos solicitudes de traspaso con el plan completo del módulo. **DBA** (`dba/2026-11-22T22-10-00-conciliaciones-funcion-estado-y-reportes.md`): función `fn_generar_conciliacion` (continuidad, arrastre, Debe y Haber, errores con código), tabla `conciliaciones_cuentas` con saldo real y diferencia por cuenta, vista `vw_conciliaciones` con el estado (vigente, reemplazada, desactualizada), triggers de inmutabilidad, `fn_conciliacion_previa` y `fn_conciliacion_problemas` para el asistente, `vw_recaudacion_mensual` para «¿se cobra lo que se emite?», verificación bancaria por cobro (fase 2) y 8 decisiones. **Backend** (`backend/2026-11-22T22-12-00-api-conciliaciones.md`): historial, detalle, previa, generar (una transacción con auditoría `CREAR_CONCILIACION`, sin PATCH ni DELETE) y reportes, con dinero como texto, `bigint` a `::integer` (V67), permisos `finanzas.ver` y `finanzas.editar` y pruebas negativas. Ambas en `INDICE.md` como «pendiente». El orden es DBA, Backend y Frontend.
 - Verificado: las tablas 026 existen, pero la referencia del DBA no tiene función, vista ni trigger de conciliación; `movimientos.categoria_id` es obligatorio, por lo que la alerta «sin categoría» del asistente no puede ocurrir hoy.

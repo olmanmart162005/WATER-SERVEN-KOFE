@@ -8,6 +8,7 @@ import { EstadoVacio } from "@/components/estado-vacio"
 import { AccionesFila } from "@/components/acciones-fila"
 import { filaClicable, tarjetaClicable } from "@/lib/fila-clicable"
 import { RolDrawer } from "@/components/rol-drawer"
+import { ReporteRoles } from "@/components/reportes/reporte-roles"
 import { EncabezadoOrdenable, type SentidoOrden } from "@/components/tabla/encabezado-ordenable"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { ApiRole } from "@/lib/api"
+import type { ConfigRoles, OrdenRoles } from "@/lib/reportes/roles"
 
 type ClaveOrden = "name" | "active"
 const SIN_ADMIN = "Sin administración de usuarios"
@@ -27,6 +29,7 @@ export default function RolesPermisosPage(){
  const [juntaElegida,setJuntaElegida]=useState<number|null>(null)
  const juntaId=juntaElegida??auth.juntaId??auth.juntas.find(j=>j.active)?.id??null
  const [editor,setEditor]=useState<{role:ApiRole|null;juntaId:number|null}|null>(null)
+ const [reporteAbierto,setReporteAbierto]=useState(false)
  const setMessage=(texto:string|null)=>{if(texto)avisarExito(texto)}
  const [search,setSearch]=useState("")
  const [estado,setEstado]=useState<"todos"|"activos"|"inactivos">("todos")
@@ -55,7 +58,7 @@ export default function RolesPermisosPage(){
  return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
   <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">Roles y permisos</h1><p className="max-w-3xl text-sm text-muted-foreground">Los roles pertenecen a cada junta. Elige la junta cuyos roles quieres ver o editar; los permisos se asignan a cada rol.</p></div>
   <div className="flex max-w-xs flex-col gap-1.5"><label htmlFor="junta-roles" className="text-sm font-medium">Junta</label>
-   <Select value={juntaId?String(juntaId):""} onValueChange={v=>{setJuntaElegida(Number(v));setEditor(null)}}>
+   <Select value={juntaId?String(juntaId):""} onValueChange={v=>{setJuntaElegida(Number(v));setEditor(null);setReporteAbierto(false)}}>
     <SelectTrigger id="junta-roles" className="bg-background"><SelectValue placeholder="Elige una junta" /></SelectTrigger>
     <SelectContent>{auth.juntas.map(j=><SelectItem key={j.id} value={String(j.id)}>{j.name}{j.active?"":" (inactiva)"}</SelectItem>)}</SelectContent>
    </Select></div>
@@ -83,6 +86,7 @@ export default function RolesPermisosPage(){
       <ToggleGroupItem value="tarjetas" aria-label="Vista de tarjetas"><LayoutGridIcon /></ToggleGroupItem>
       <ToggleGroupItem value="filas" aria-label="Vista de filas"><ListIcon /></ToggleGroupItem>
      </ToggleGroup>
+     {manager&&auth.can("roles.ver")&&<Button variant="outline" disabled={!juntaId} onClick={()=>setReporteAbierto(true)}>Reportes</Button>}
      {manager&&<Button disabled={!juntaId||store.loading} onClick={()=>setEditor({role:null,juntaId})}><PlusIcon />Nuevo rol</Button>}
     </div>
    </div>
@@ -105,5 +109,21 @@ export default function RolesPermisosPage(){
      {visibles.map(role=><TableRow key={role.id} {...filaClicable(()=>abrirRol(role))}><TableCell><p className="font-medium">{role.name}</p><p className="text-sm text-muted-foreground">{role.description}</p></TableCell><TableCell><div className="flex flex-wrap gap-1">{capacidades(role)}</div></TableCell><TableCell>{estadoBadge(role)}</TableCell><TableCell>{editar(role)}</TableCell></TableRow>)}
     </TableBody></Table></div>}
   {editor&&editor.juntaId===juntaId&&juntaId&&<RolDrawer open onOpenChange={open=>{if(!open)setEditor(null)}} rol={editor.role} juntaId={juntaId} onSaved={()=>{setMessage("Rol guardado");store.reload()}} />}
+  {reporteAbierto&&juntaId&&<ReporteRoles
+   open
+   onOpenChange={setReporteAbierto}
+   inicial={{
+    busqueda:search,
+    estado,
+    capacidad,
+    orden:(orden?orden.clave==="active"?"active-desc":`name-${orden.sentido}`:"defecto") as OrdenRoles,
+   } satisfies Partial<ConfigRoles>}
+   juntaId={juntaId}
+   juntaNombre={auth.juntas.find(j=>j.id===juntaId)?.name??"Junta seleccionada"}
+   roles={roles}
+   cargando={store.loading}
+   error={store.error}
+   onReintentar={store.reload}
+  />}
  </div>
 }

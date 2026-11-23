@@ -1,5 +1,6 @@
 import { test,expect,type Page,type APIRequestContext } from '@playwright/test'
 import {randomUUID} from 'node:crypto'
+import {readFile} from 'node:fs/promises'
 import { demoPassword, aviso, irAAdministracion } from "./fixtures"
 const base='http://localhost:3101'
 async function token(request:APIRequestContext,user='demo.admin_a'){
@@ -138,4 +139,68 @@ test('administración general: el superadmin tiene su propio menú con tres pant
   await page.getByRole('button',{name:'Entrar a Demo Junta B',exact:true}).click()
   await expect(page).toHaveURL(/junta=2/)
   await expect(page.getByRole('link',{name:'Roles y permisos',exact:true})).toHaveCount(0)
+})
+
+test('reporte de roles hereda filtros y ofrece CSV, impresión y vista móvil',async({page},testInfo)=>{
+  const rolesDePrueba=[
+    {id:910001,code:'tecnico_inactivo_mock',name:'Reporte inactivo',description:'Sin capacidades para filtrar',permissions:[],juntaId:1,active:false},
+    {id:910002,code:'tecnico_activo_mock',name:'Reporte activo',description:'No debe aparecer en el filtro',permissions:['roles.ver','abonados.ver'],juntaId:1,active:true},
+  ]
+  await page.route(url=>url.pathname.endsWith('/roles')&&!url.pathname.includes('/juntas/'),route=>
+    route.request().method()==='GET'?route.fulfill({json:rolesDePrueba}):route.continue())
+  await enter(page)
+  await page.getByLabel('Buscar roles').fill('Reporte inactivo')
+  await page.getByRole('combobox',{name:'Estado',exact:true}).click()
+  await page.getByRole('option',{name:/Inactivos/}).click()
+  await page.getByRole('combobox',{name:'Capacidades',exact:true}).click()
+  await page.getByRole('option',{name:'Sin administración de usuarios',exact:true}).click()
+  await page.getByRole('combobox',{name:'Orden',exact:true}).click()
+  await page.getByRole('option',{name:'Nombre A–Z',exact:true}).click()
+  await expect(page.getByText('Reporte inactivo',{exact:true})).toBeVisible()
+  await expect(page.getByText('Reporte activo',{exact:true})).toHaveCount(0)
+  await page.getByRole('button',{name:'Reportes',exact:true}).click()
+
+  const dialog=page.getByRole('dialog',{name:'Reporte de roles y permisos'})
+  await expect(dialog.getByLabel('Buscar')).toHaveValue('Reporte inactivo')
+  await expect(dialog.getByRole('combobox',{name:'Estado',exact:true})).toContainText('Inactivos')
+  await expect(dialog.getByRole('combobox',{name:'Capacidades',exact:true})).toContainText('Sin administración de usuarios')
+  await expect(dialog.getByRole('combobox',{name:'Ordenar por',exact:true})).toContainText('Nombre A–Z')
+  await expect(dialog.getByText('Reporte inactivo',{exact:true})).toBeVisible()
+  await expect(dialog.getByText('Reporte activo',{exact:true})).toHaveCount(0)
+  await dialog.getByRole('checkbox',{name:'Permisos asignados'}).click()
+  const descarga=page.waitForEvent('download')
+  await dialog.getByRole('button',{name:'Descargar CSV'}).click()
+  const archivo=await descarga
+  expect(archivo.suggestedFilename()).toMatch(/^roles-y-permisos-\d{4}-\d{2}-\d{2}\.csv$/)
+  const ruta= testInfo.outputPath(archivo.suggestedFilename())
+  await archivo.saveAs(ruta)
+  expect(await readFile(ruta,'utf8')).toContain('Sin administración de usuarios')
+
+  await page.setViewportSize({width:390,height:844})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  await dialog.getByRole('button',{name:'Opciones',exact:true}).click()
+  await expect(dialog.getByLabel('Buscar')).toBeVisible()
+  await page.evaluate(()=>{
+    window.print=()=>{document.documentElement.dataset.printSolicitado='true';window.dispatchEvent(new Event('afterprint'))}
+  })
+  await dialog.getByRole('button',{name:'Imprimir'}).click()
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.dataset.printSolicitado)).toBe('true')
+})
+
+test('reporte de roles permite reintentar si falla la carga',async({page})=>{
+  let fallo=true
+  await page.route(url=>url.pathname.endsWith('/roles')&&!url.pathname.includes('/juntas/'),route=>{
+    if(route.request().method()==='GET'&&fallo){
+      fallo=false
+      return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'Fallo de prueba'}})})
+    }
+    return route.continue()
+  })
+  await enter(page)
+  await page.getByRole('button',{name:'Reportes',exact:true}).click()
+  const dialog=page.getByRole('dialog',{name:'Reporte de roles y permisos'})
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await dialog.getByRole('button',{name:'Reintentar'}).click()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await expect(dialog.getByRole('table')).toBeVisible()
 })

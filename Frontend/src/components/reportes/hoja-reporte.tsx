@@ -7,7 +7,7 @@ import { totalDeFilas, type ReporteTabla } from "@/lib/reportes/tipos"
 
 /**
  * Hoja de un reporte: documento impreso, siempre blanco con tinta oscura (también en modo oscuro), como el recibo.
- * La vista previa y la impresión usan esta misma hoja; `maxFilas` solo recorta la vista previa.
+ * En móvil, la vista previa presenta las mismas filas como fichas; `maxFilas` solo recorta la vista previa.
  */
 export function HojaReporte({ reporte, junta, emitido, version, maxFilas, truncadoDe }: {
   reporte: ReporteTabla
@@ -70,34 +70,62 @@ export function HojaReporte({ reporte, junta, emitido, version, maxFilas, trunca
           </dl>
         )}
 
-        <Table className="border-y border-foreground">
-          <TableHeader>
-            <TableRow className="bg-muted/60 hover:bg-muted/60">
-              {reporte.columnas.map((columna) => (
-                <TableHead key={columna.titulo} className={`text-[11px] tracking-wider uppercase ${columna.alinear === "right" ? "text-right" : ""}`}>{columna.titulo}</TableHead>
+        <div className="space-y-2 sm:hidden print:hidden">
+          {total === 0 && (
+            <p className="rounded-md border py-8 text-center text-muted-foreground">No hay datos con estos filtros.</p>
+          )}
+          {visibles.map((grupo, i) => (
+            <React.Fragment key={grupo.titulo ?? `grupo-${i}`}>
+              {grupo.titulo !== null && (
+                <p className="bg-muted/40 px-2 py-1.5 text-xs font-semibold">{grupo.titulo} <span className="font-normal text-muted-foreground">· {grupo.filas.length}</span></p>
+              )}
+              {grupo.filas.map((fila, j) => (
+                <dl key={`${i}-${j}`} className="rounded-md border px-3 py-2">
+                  {fila.map((valor, k) => {
+                    const columna = reporte.columnas[k]
+                    return (
+                      <div key={columna?.titulo ?? k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 border-b py-1.5 last:border-0">
+                        <dt className="min-w-0 text-xs font-medium text-muted-foreground">{columna?.titulo}</dt>
+                        <dd className={`min-w-0 break-words [overflow-wrap:anywhere] ${columna?.alinear === "right" ? "text-right tabular-nums" : ""}`}>{valor}</dd>
+                      </div>
+                    )
+                  })}
+                </dl>
               ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {total === 0 && (
-              <TableRow className="hover:bg-transparent"><TableCell colSpan={reporte.columnas.length} className="py-8 text-center text-muted-foreground">No hay datos con estos filtros.</TableCell></TableRow>
-            )}
-            {visibles.map((grupo, i) => (
-              <React.Fragment key={grupo.titulo ?? `grupo-${i}`}>
-                {grupo.titulo !== null && (
-                  <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={reporte.columnas.length} className="py-1.5 text-xs font-semibold">{grupo.titulo} <span className="font-normal text-muted-foreground">· {grupo.filas.length}</span></TableCell></TableRow>
-                )}
-                {grupo.filas.map((fila, j) => (
-                  <TableRow key={`${i}-${j}`} className="break-inside-avoid">
-                    {fila.map((valor, k) => (
-                      <TableCell key={k} className={`${reporte.columnas[k]?.alinear === "right" ? "text-right tabular-nums" : ""} whitespace-nowrap print:whitespace-normal`}>{valor}</TableCell>
-                    ))}
-                  </TableRow>
+            </React.Fragment>
+          ))}
+        </div>
+
+        <div className="hidden sm:block print:block">
+          <Table className="w-full table-auto border-y border-foreground">
+            <TableHeader>
+              <TableRow className="bg-muted/60 hover:bg-muted/60">
+                {reporte.columnas.map((columna) => (
+                  <TableHead key={columna.titulo} className={`h-auto whitespace-normal break-words text-[11px] tracking-wider uppercase ${columna.alinear === "right" ? "text-right" : ""}`}>{columna.titulo}</TableHead>
                 ))}
-              </React.Fragment>
-            ))}
-          </TableBody>
-        </Table>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {total === 0 && (
+                <TableRow className="hover:bg-transparent"><TableCell colSpan={reporte.columnas.length} className="py-8 text-center text-muted-foreground">No hay datos con estos filtros.</TableCell></TableRow>
+              )}
+              {visibles.map((grupo, i) => (
+                <React.Fragment key={grupo.titulo ?? `grupo-${i}`}>
+                  {grupo.titulo !== null && (
+                    <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={reporte.columnas.length} className="py-1.5 text-xs font-semibold">{grupo.titulo} <span className="font-normal text-muted-foreground">· {grupo.filas.length}</span></TableCell></TableRow>
+                  )}
+                  {grupo.filas.map((fila, j) => (
+                    <TableRow key={`${i}-${j}`} className="break-inside-avoid">
+                      {fila.map((valor, k) => (
+                        <TableCell key={k} className={`${reporte.columnas[k]?.alinear === "right" ? "text-right tabular-nums" : ""} whitespace-normal break-words`}>{valor}</TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </React.Fragment>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
 
         {mostradas < total && (
           <p role="status" className="text-xs text-muted-foreground">Vista previa: se muestran las primeras {mostradas} de {total} filas. Al imprimir o descargar se incluyen todas.</p>
