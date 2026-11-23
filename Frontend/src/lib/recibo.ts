@@ -351,7 +351,7 @@ function dibujar(
     ctx.globalCompositeOperation = "multiply";
     ctx.globalAlpha = 0.6;
     // Girado 25° alrededor de su centro.
-    ctx.translate(ANCHO - MARGEN + 16 - wS / 2, yCaja + 62 + 14 - hS / 2);
+    ctx.translate(ANCHO - MARGEN + 16 - wS / 2, yCaja + 62 + 60 - hS / 2);
     ctx.rotate((25 * Math.PI) / 180);
     ctx.drawImage(img.sello, -wS / 2, -hS / 2, wS, hS);
     ctx.restore();
