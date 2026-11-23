@@ -495,7 +495,7 @@ test("V14 cambio de junta oculta abonados mientras llega la siguiente respuesta"
   await page.route("**/juntas/2/abonados?*", async route => { await gate; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await expect(page.getByRole("status").filter({ hasText: "Cargando los abonados" })).toBeVisible()
     await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)

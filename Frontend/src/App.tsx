@@ -18,7 +18,7 @@ import ConciliacionPage from "@/pages/conciliacion"
 import FinanzasCategoriasPage from "@/pages/finanzas-categorias"
 import FinanzasCuentasPage from "@/pages/finanzas-cuentas"
 import FinanzasInformesPage from "@/pages/finanzas-informes"
-import FinanzasMovimientosPage from "@/pages/finanzas-movimientos"
+import FinanzasCuentaDetallePage from "@/pages/finanzas-cuenta-detalle"
 import FinanzasSaldosPage from "@/pages/finanzas-saldos"
 import TarifasConexionesPage from "@/pages/tarifas-conexiones"
 import ConexionPage from "@/pages/conexion"
@@ -88,7 +88,9 @@ export default function App() {
           <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="tarifas/conexiones" element={<TarifasConexionesPage />} /></Route>
           <Route element={<RequireAuth permission="finanzas.ver" />}>
             <Route path="finanzas/cuentas" element={<FinanzasCuentasPage />} />
-            <Route path="finanzas/movimientos" element={<FinanzasMovimientosPage />} />
+            <Route path="finanzas/cuentas/:cuentaId" element={<FinanzasCuentaDetallePage />} />
+            {/* El libro de movimientos ahora es el detalle de cada cuenta: la ruta vieja lleva a la lista de cuentas. */}
+            <Route path="finanzas/movimientos" element={<Navigate to="/finanzas/cuentas" replace />} />
             <Route path="finanzas/saldos" element={<FinanzasSaldosPage />} />
             <Route path="finanzas/categorias" element={<FinanzasCategoriasPage />} />
             <Route path="finanzas/conciliacion" element={<ConciliacionPage />} />

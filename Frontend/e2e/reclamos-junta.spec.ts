@@ -140,7 +140,7 @@ test("M-02 V14: cambiar de junta descarta la lista global antes de que llegue la
   await page.route("**/juntas/2/reclamos?*", async route => { retenida(); await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await interceptada
     await expect(page.getByText("Solo de la junta A", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)

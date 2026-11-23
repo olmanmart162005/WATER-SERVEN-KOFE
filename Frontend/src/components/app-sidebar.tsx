@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react"
 import { Link, useLocation } from "react-router"
 import {
   CalendarIcon, ChartColumnIcon, FileCheck2Icon, ChevronRightIcon, ClipboardCheckIcon,
-  FilePlus2Icon, HandCoinsIcon, HistoryIcon, LandmarkIcon, LayoutListIcon, ListIcon, ReceiptTextIcon, ScaleIcon,
+  FilePlus2Icon, HandCoinsIcon, HistoryIcon, LandmarkIcon, ListIcon, ReceiptTextIcon, ScaleIcon,
   TagsIcon, UserCogIcon, UsersIcon, MailPlusIcon, WalletIcon, BadgePercentIcon,
   MapPinIcon, SignpostIcon, TagIcon, CircleDollarSignIcon, UserPlusIcon, PlugIcon, PauseCircleIcon, MessageSquareIcon, SlidersHorizontalIcon, LayoutDashboardIcon,
 } from "lucide-react"
@@ -114,9 +114,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         {
           title: "Finanzas", icon: LandmarkIcon,
           hijos: [
-            { title: "Cuentas", url: "/finanzas/cuentas", icon: WalletIcon, allowed: finanzas },
+            { title: "Cuentas", url: "/finanzas/cuentas", icon: WalletIcon, allowed: finanzas, coincide: (p) => p.startsWith("/finanzas/cuentas") },
             { title: "Categorías y destino contable", url: "/finanzas/categorias", icon: TagsIcon, allowed: finanzas },
-            { title: "Libro de movimientos", url: "/finanzas/movimientos", icon: LayoutListIcon, allowed: finanzas },
             { title: "Cierre de cuentas", url: "/finanzas/saldos", icon: ScaleIcon, allowed: finanzas },
             { title: "Conciliación", url: "/finanzas/conciliacion", icon: FileCheck2Icon, allowed: finanzas, coincide: (p) => p.startsWith("/finanzas/conciliacion") },
             { title: "Informes", url: "/finanzas/informes", icon: ChartColumnIcon, allowed: finanzas },

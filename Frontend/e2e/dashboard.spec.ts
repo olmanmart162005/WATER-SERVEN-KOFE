@@ -156,7 +156,7 @@ test("V14 Dashboard: cambiar junta descarta tarjetas, gráfico y tabla antes de 
   await page.route("**/juntas/2/dashboard**", async route => { retenida(); await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await interceptada
     await expect(page.getByRole("status").filter({ hasText: "Cargando el dashboard" })).toBeVisible()
     await expect(page.getByText("DASH-1", { exact: true })).toHaveCount(0)

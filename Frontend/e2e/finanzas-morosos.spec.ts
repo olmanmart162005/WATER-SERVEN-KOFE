@@ -78,6 +78,12 @@ async function elegir(page: Page, etiqueta: string, valor: string) {
   await page.getByRole("option", { name: valor, exact: true }).click()
 }
 
+/** El libro de movimientos es el detalle de una cuenta: la prueba entra por la ruta de la cuenta sembrada. */
+async function rutaDeCuenta(alias: string) {
+  const cuentas = (await app.inject({ url: "/juntas/1/cuentas-bancarias", headers: { authorization: `Bearer ${access}` } })).json()
+  return `/finanzas/cuentas/${cuentas.find((c: { alias: string }) => c.alias === alias).cuentaId}?junta=1`
+}
+
 async function errorConserva(page: Page, endpoint: string, guardar: string, campo: string, valor: string) {
   const patron = `**/juntas/1/${endpoint}`
   await page.route(patron, route => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "Conflicto de prueba; conserva tus datos" } }) }) : route.fallback())
@@ -113,14 +119,17 @@ test("Finanzas cuentas: alta real, conflicto conserva datos y edición persistid
   await expect(page.getByText("Caja editada", { exact: true })).toBeVisible()
 })
 
-test("Finanzas movimientos: gasto, error recuperable y filtros de servidor", async ({ page }) => {
+test("Finanzas detalle de cuenta: gasto con cuenta fija, error recuperable y filtros de servidor", async ({ page }) => {
   const categoria = await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${(await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken}` }, payload: { nombre: "Reparaciones E2E", tipo: "egreso" } })
   expect(categoria.statusCode).toBe(201)
   await entrar(page)
-  await page.goto("/finanzas/movimientos?junta=1")
+  await page.goto(await rutaDeCuenta("Caja de prueba"))
+  await expect(page.getByRole("heading", { level: 1, name: "Caja de prueba", exact: true })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Cuenta", exact: true })).toHaveCount(0)
   await page.getByRole("button", { name: "Registrar gasto", exact: true }).first().click()
   await elegir(page, "Categoría", "Reparaciones E2E")
-  await elegir(page, "Cuenta de donde sale", "Caja de prueba")
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Cuenta de donde sale", exact: true })).toBeDisabled()
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Cuenta de donde sale", exact: true })).toContainText("Caja de prueba")
   await page.getByLabel("Monto", { exact: true }).fill("12.50")
   await page.getByLabel("Descripción", { exact: true }).fill("Gasto persistido E2E")
   await errorConserva(page, "movimientos", "Registrar gasto", "Descripción", "Gasto persistido E2E")
@@ -199,24 +208,25 @@ test("Mora en Abonados: consulta válida, filtros y suspensión real con formula
   await expect(aviso(page, "Conexión MORA-1 reconectada")).toBeVisible()
 })
 
-test("M-11 error de red en el Libro de movimientos: mensaje comprensible sin «API» y «Reintentar»", async ({ page }) => {
+test("M-11 error de red en los movimientos de una cuenta: mensaje comprensible sin «API» y «Reintentar»", async ({ page }) => {
   await entrar(page)
+  const ruta = await rutaDeCuenta("Caja de prueba")
   await page.route("**/juntas/1/movimientos*", route => route.abort())
-  await page.goto("/finanzas/movimientos?junta=1")
+  await page.goto(ruta)
   const alerta = page.getByRole("alert").first()
   await expect(alerta).toHaveText("No se pudo conectar. Revisa tu conexión a internet e inténtalo de nuevo.")
   await expect(page.locator("main")).not.toContainText(/\bAPI\b/)
   await page.unroute("**/juntas/1/movimientos*")
   await page.getByRole("button", { name: "Reintentar", exact: true }).click()
   await expect(page.getByRole("alert")).toHaveCount(0)
-  await expect(page.getByRole("heading", { level: 1, name: "Libro de movimientos", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Caja de prueba", exact: true })).toBeVisible()
 })
 
 test("V4 permisos negativos de Finanzas y Suspensiones no solicitan datos", async ({ page }) => {
   await entrar(page, "demo.tesorero")
   const peticiones: string[] = []
   page.on("request", r => { if (/\/juntas\/1\/(cuentas-bancarias|movimientos|saldos-bancarios|categorias-financieras|informes|morosos|suspensiones)/.test(r.url())) peticiones.push(r.url()) })
-  for (const path of ["finanzas/cuentas", "finanzas/movimientos", "finanzas/saldos", "finanzas/categorias", "finanzas/informes", "suspensiones"]) {
+  for (const path of ["finanzas/cuentas", "finanzas/cuentas/1", "finanzas/saldos", "finanzas/categorias", "finanzas/informes", "suspensiones"]) {
     await page.goto(`/${path}?junta=1`)
     await expect(page.getByRole("alert").first()).toContainText("No tienes permisos")
     await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
@@ -251,7 +261,6 @@ test("Finanzas informes: cifras reales por ejercicio y recuperación de error", 
 
 for (const [path, endpoint, dato, boton] of [
   ["finanzas/cuentas", "cuentas-bancarias", "Caja contexto", "Nueva cuenta"],
-  ["finanzas/movimientos", "movimientos", "Gasto contexto", "Registrar gasto"],
   ["finanzas/saldos", "saldos-bancarios", "Caja contexto", "Registrar saldo"],
   ["abonados?mora=mora", "morosos", "MORA-1", "Nuevo abonado"],
 ]) {
@@ -276,13 +285,27 @@ for (const [path, endpoint, dato, boton] of [
     await page.route(patron, async route => { retenida(); await pendiente; await route.fallback() })
     try {
       await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-      await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+      await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
       await interceptada
       await expect(page.getByText(dato, { exact: true })).toHaveCount(0)
       await expect(page.getByRole("status").filter({ hasText: /Cargando/ }).first()).toBeVisible()
     } finally { liberar() }
   })
 }
+
+test("V14 detalle de cuenta: cambio de junta descarta los movimientos de la cuenta anterior", async ({ page }) => {
+  const cuenta = await crear("/cuentas-bancarias", { tipo: "caja", alias: "Caja contexto", saldoInicial: "100.00" })
+  const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
+  const categoria = (await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Categoría contexto detalle", tipo: "egreso" } })).json()
+  await crear("/movimientos", { cuentaId: cuenta.cuentaId, categoriaId: categoria.categoriaId, monto: "10.00", descripcion: "Gasto contexto" })
+  await entrar(page, "demo.root")
+  await page.goto(`/finanzas/cuentas/${cuenta.cuentaId}?junta=1`)
+  await expect(page.getByText("Gasto contexto", { exact: true }).first()).toBeVisible()
+  await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
+  await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
+  await expect(page.getByText("Gasto contexto", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("No encontramos esta cuenta.", { exact: true })).toBeVisible()
+})
 
 test("Mora en Abonados: la búsqueda alcanza registros posteriores a cien sin barrer páginas", async ({ page }) => {
   for (let i = 0; i < 101; i++) await seedConexion(db, { juntaId: 1, codigo: `M-${String(i).padStart(3, "0")}`, mesesVencidos: 1 })
@@ -309,7 +332,7 @@ for (const [modulo, endpoint, campo, valor] of [
     const categoria = await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Categoría de reintento", tipo: "egreso" } })
     expect(categoria.statusCode).toBe(201)
     await entrar(page)
-    await page.goto(`/finanzas/${modulo}?junta=1`)
+    await page.goto(modulo === "movimientos" ? await rutaDeCuenta("Caja de prueba") : `/finanzas/${modulo}?junta=1`)
     await expect(page.getByRole("table")).toBeVisible()
     const patron = `**/juntas/1/${endpoint}?*`
     await page.route(patron, route => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "Opciones no disponibles temporalmente" } }) }))
@@ -322,7 +345,8 @@ for (const [modulo, endpoint, campo, valor] of [
     await expect(dialog.getByRole("alert")).toHaveCount(0)
     await expect(dialog.getByLabel(campo, { exact: true })).toHaveValue(valor)
     if (modulo === "movimientos") await elegir(page, "Categoría", "Categoría de reintento")
-    await elegir(page, modulo === "movimientos" ? "Cuenta de donde sale" : "Cuenta", "Caja de prueba")
+    if (modulo === "movimientos") await expect(dialog.getByRole("combobox", { name: "Cuenta de donde sale", exact: true })).toContainText("Caja de prueba")
+    else await elegir(page, "Cuenta", "Caja de prueba")
     await expect(dialog.getByLabel(campo, { exact: true })).toHaveValue(valor)
   })
 }

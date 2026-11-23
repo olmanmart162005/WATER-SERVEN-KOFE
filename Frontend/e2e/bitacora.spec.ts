@@ -189,7 +189,7 @@ test('T2: acción unificada por tipo, atajos de fechas y cambio de junta que des
   await page.route('**/juntas/2/bitacora*', async route => { await gate; await route.continue() })
   try {
     await page.getByRole('button', { name: 'Cambiar de junta', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Demo Junta B', exact: true }).click()
+    await page.getByRole('option', { name: 'Demo Junta B', exact: true }).click()
     await expect(page.getByLabel('Buscar persona por nombre o correo')).toHaveValue('')
     await expect(page.getByText('Cargando bitácora…', { exact: true })).toBeVisible()
   } finally { release() }

@@ -14,14 +14,17 @@ import { api, jsonBody } from "@/lib/api"
 import { aCentavos, aDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
-/** Registro de un gasto: solo con categorías de egreso y cuentas activas. Los ingresos nacen de los pagos. */
-export function GastoDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void;  }) {
+/**
+ * Registro de un gasto: solo con categorías de egreso y cuentas activas. Los ingresos nacen de los pagos.
+ * Con `cuentaIdFija` (el detalle de una cuenta) la cuenta ya viene elegida y no se puede cambiar.
+ */
+export function GastoDrawer({ open, onOpenChange, cuentaIdFija }: { open: boolean; onOpenChange: (open: boolean) => void; cuentaIdFija?: number }) {
   const ejecutar = useAccionJunta()
   const [hoy] = React.useState(hoyLocal)
   const categorias = useCategorias("egreso", "activo")
   const cuentas = useCuentas("activo")
   const [categoriaId, setCategoriaId] = React.useState("")
-  const [cuentaId, setCuentaId] = React.useState("")
+  const [cuentaId, setCuentaId] = React.useState(cuentaIdFija === undefined ? "" : String(cuentaIdFija))
   const [fecha, setFecha] = React.useState(hoy)
   const [monto, setMonto] = React.useState("")
   const [descripcion, setDescripcion] = React.useState("")
@@ -59,7 +62,7 @@ export function GastoDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
       <EstadoModulo origen={cuentas.origen} error={cuentas.error} nombre="las cuentas disponibles" onReintentar={cuentas.reload}>
       <Field>
         <FieldLabel htmlFor="cuenta-gasto">Cuenta de donde sale</FieldLabel>
-        <Select value={cuentaId} onValueChange={setCuentaId}>
+        <Select value={cuentaId} onValueChange={setCuentaId} disabled={cuentaIdFija !== undefined}>
           <SelectTrigger id="cuenta-gasto"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger>
           <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}</SelectContent>
         </Select>

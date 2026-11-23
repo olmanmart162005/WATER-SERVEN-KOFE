@@ -174,7 +174,7 @@ export default function ConciliacionNuevaPage() {
                     <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                       {ok ? <CheckCircle2Icon className="size-4 shrink-0 text-success" aria-hidden="true" /> : <AlertTriangleIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />}
                       <div className="min-w-0 flex-1 text-sm"><p className="font-medium">{a.concepto} · {moneda(a.monto)}</p><p className="text-muted-foreground">{a.fecha} · {a.cuenta} · {a.problema}</p></div>
-                      {a.bloquea && !ok && <div className="flex gap-2"><Button asChild size="sm" variant="outline"><Link to="/finanzas/movimientos" target="_blank">Corregir <ExternalLinkIcon /></Link></Button><Button size="sm" variant="outline" onClick={() => setCorregidas((c) => [...c, a.id])}>Ya lo corregí (ejemplo)</Button></div>}
+                      {a.bloquea && !ok && <div className="flex gap-2"><Button asChild size="sm" variant="outline"><Link to="/finanzas/cuentas" target="_blank">Corregir <ExternalLinkIcon /></Link></Button><Button size="sm" variant="outline" onClick={() => setCorregidas((c) => [...c, a.id])}>Ya lo corregí (ejemplo)</Button></div>}
                       {ok && <Badge variant="outline">{a.bloquea ? "Corregido" : "Se excluye"}</Badge>}
                     </li>
                   )

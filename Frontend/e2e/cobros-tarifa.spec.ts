@@ -359,7 +359,7 @@ test("V14 cambiar junta descarta la conexión, el formulario y los drawers", asy
   await page.route("**/juntas/2/cobros/conexiones?*", async route => { await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await expect(page.getByLabel("Monto", { exact: true })).toHaveCount(0)
     await expect(page.getByText("Real Abonado", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)

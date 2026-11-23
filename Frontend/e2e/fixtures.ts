@@ -19,6 +19,6 @@ export async function irA(page:import("@playwright/test").Page,grupo:string|null
 /** Administración general (solo superadmin): se entra por el selector de juntas y de ahí a la pantalla elegida. */
 export async function irAAdministracion(page:import("@playwright/test").Page,enlace:string){
  await page.getByRole("button",{name:"Cambiar de junta",exact:true}).click()
- await page.getByRole("menuitem",{name:"Administración general",exact:true}).click()
+ await page.getByRole("option",{name:"Administración general",exact:true}).click()
  await page.getByRole("link",{name:enlace,exact:true}).click()
 }

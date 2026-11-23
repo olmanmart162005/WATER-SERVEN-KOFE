@@ -101,7 +101,7 @@ export default function FinanzasSaldosPage() {
                   <TableCell className="text-right">
                     <AccionesFila nombre={`la cuenta ${f.alias ?? f.cuentaId}`} acciones={[
                       sinRegistrar(f) && { etiqueta: "Registrar saldo", icono: PlusIcon, onSelect: () => abrir(f.cuentaId) },
-                      { etiqueta: "Ver movimientos", icono: WalletIcon, onSelect: () => navigate(`/finanzas/movimientos?cuentaId=${f.cuentaId}`) },
+                      { etiqueta: "Ver movimientos", icono: WalletIcon, onSelect: () => navigate(`/finanzas/cuentas/${f.cuentaId}`) },
                     ]} />
                   </TableCell>
                 </TableRow>

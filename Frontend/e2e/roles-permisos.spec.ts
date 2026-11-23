@@ -116,7 +116,7 @@ test('administración general: solo el superadmin la ve, la abre por URL y las d
   await expect(page.getByRole('navigation',{name:'Administración general',exact:true})).toHaveCount(0)
   await page.getByRole('button',{name:'Entrar a Demo Junta A',exact:true}).click()
   await page.getByRole('button',{name:'Cambiar de junta',exact:true}).click()
-  await expect(page.getByRole('menuitem',{name:'Administración general',exact:true})).toHaveCount(0)
+  await expect(page.getByRole('option',{name:'Administración general',exact:true})).toHaveCount(0)
   await page.keyboard.press('Escape')
   for(const nombre of ['Roles y permisos','Solicitudes de registro','Todos los usuarios de las juntas','Todas las cuentas'])await expect(page.getByRole('link',{name:nombre,exact:true})).toHaveCount(0)
   await page.goto('/admin/roles-y-permisos?junta=1')
