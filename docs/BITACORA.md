@@ -1,5 +1,41 @@
 # Bitácora
 
+### 2026-11-23 · Backend · Pruebas compatibles con la inmutabilidad de conciliaciones (B62)
+- Pidió: responsable de Backend, tras 99 pruebas rojas al correr la suite con la referencia regenerada del 027.
+- Causa: triggers BEFORE TRUNCATE de `conciliaciones*` (027) disparaban CO009 por el `TRUNCATE … CASCADE` de reinicio en 6 suites.
+- Qué: helper `reiniciarDatosDePrueba` en `Backend/test/helpers.ts` (`SET LOCAL session_replication_role = replica` solo en esa transacción); usado en `security`, `sprint1-integration`, `servicio-integration`, `dashboard-integration`, `finanzas-saldos-informes` y `cobros-suspensiones-integration`. SPEC §B62. Sin cambios de producto, archivos generados ni Neon.
+- Verificación: 6 suites 99/99; `npm run typecheck` sin errores; suite completa 611 pasadas, 8 omitidas (`--maxWorkers=2`). Nota: en Windows ejecutar Vitest con la ruta `C:\` (mayúscula); desde `/c/...` falla con «failed to find the current suite» (problema de entorno, no de pruebas).
+- Límites: implementado y verificado localmente; CI pendiente. La referencia corresponde al 027; habrá que regenerarla cuando el DBA aplique el 028.
+
+### 2026-11-23 · Backend/Docs · Referencia 027 regenerada y traspaso de pendientes
+- Qué: el responsable ejecutó `npm run db:pull`; la referencia local ya incluye tablas, `fn_generar_conciliacion`, vistas y triggers del núcleo 027. D1 de la solicitud DBA reducido a confirmar que el 027 es definitivo y entregar su SQL. Traspaso en `docs/analisis/backend/2026-11-23T10-49-57-traspaso-ia-conciliaciones-pendientes.md` (P1–P6).
+- Verificación y límites: solo revisión de `git diff --stat` y nombres capturados; **fixtures y suite no ejecutados** con la nueva referencia (P1). Sin cambios de código, SPEC ni Neon.
+
+### 2026-11-23 · Backend/Docs · Plan de trabajo de Conciliaciones para Miguel y Astrid
+- Pidió: responsable de Backend, para repartir el trabajo al equipo.
+- Qué: documento único `docs/analisis/backend/2026-11-23T10-34-02-plan-trabajo-conciliaciones-miguel-astrid.md` con contexto, estado de BD por entorno, decisiones vigentes, pendientes DBA D1–D8 y qué bloquea cada uno, base común C0, tareas A1–A3 (Miguel) y B1–B3 (Astrid) con casillas, reglas comunes, entrega y definición de terminado. Deriva del plan de las 10:17; no cambia responsables ni decisiones.
+- Solicitud al DBA: `docs/solicitudes/dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md` (D1–D8, urgencia alta, pendiente). La del 22/11 pasa a «en curso» (núcleo 027 entregado en development); índice actualizado.
+- Verificación y límites: solo documentación; sin código, SPEC, Neon ni infraestructura. Bloqueados hasta respuesta DBA: C0 (D1), A2 (D2), A3 (D5), B2 (D3), B3 (D4).
+
+### 2026-11-23 · Backend/Docs · Cobertura histórica y por cobrar al cierre definidos
+- Decisiones del responsable: cobertura de todas las cuentas que existían en el mes, incluidas inactivas con saldo o actividad; por cobrar según la situación real en la fecha de cierre, y dato no disponible cuando no pueda reconstruirse.
+- Qué: incorporadas al plan `docs/analisis/backend/2026-11-23T10-17-24-plan-conciliaciones-backend-dos-personas.md`, a la tarea B3 y a las entregas solicitadas al DBA. Se mantienen los responsables y la división del trabajo; la fuente histórica es una dependencia técnica, no una decisión de negocio abierta.
+- Verificación y límites: revisión del Markdown y diff; solo documentación. Sin cambios de código, SPEC/invariantes, Neon ni infraestructura.
+
+### 2026-11-23 · Backend/Docs · Decisiones y reparto de Conciliaciones para dos personas
+- Pidió: responsable de Backend. Decisiones explícitas: superadmin no genera conciliaciones; regeneración con confirmación e ID de versión; cobrado por fecha de pago; cobertura incompleta visible y excluida de indicadores consolidados.
+- Qué: plan en `docs/analisis/backend/2026-11-23T10-17-24-plan-conciliaciones-backend-dos-personas.md`: propuesta de idempotencia persistente, locks compartidos y pruebas reales, base común de contrato; Persona A generación/idempotencia/escrituras y Persona B consultas/previa/reportes, integración humana y un PR final a develop. Dependencias DBA separadas de decisiones del responsable; fuente histórica de cobertura/por cobrar pendiente de definición técnica.
+- Verificación y límites: lectura del código y revisión del documento, sin implementación, cambios de SPEC/invariantes, infraestructura ni Neon. El plan distingue decisiones confirmadas de recomendaciones a aprobar y piezas DBA faltantes. No se crearon ramas, commits ni PR.
+
+### 2026-11-23 · Backend/Docs · Precisión de mes completo/parcial y conciliación desactualizada
+- Qué: ajustada la respuesta `docs/analisis/backend/2026-11-23T09-04-37-respuesta-tecnica-conciliaciones-script-027.md` por aclaración del responsable: mes completo al terminar el mes calendario, parcial si está en curso, fecha civil de Honduras y meses futuros no conciliables. Separado el estado de conciliación (vigente/desactualizada/reemplazada) de la situación del mes y de la cobertura real del rango y las cuentas.
+- Evidencia: revisión de `Frontend/src/pages/conciliacion-nueva.tsx`, `Frontend/src/lib/conciliacion-mock.ts` y respuesta del DBA del 22 de noviembre; Frontend todavía usa fechas y estados de ejemplo. Desactualizada: movimiento tardío, anulación/edición posterior o arrastre roto, según la propuesta del DBA. Se conserva el resto de las ediciones del responsable en el documento.
+- Verificación y límites: Markdown y diff revisados; sin pruebas de producto, cambios de código, SPEC, reglas o base de datos. La integración de fechas y estados reales queda pendiente del contrato y del script 027.
+
+### 2026-11-23 · Backend/Docs · Respuesta técnica sobre Conciliaciones y el script 027
+- Qué: respuesta general, sin primera persona, guardada en `docs/analisis/backend/2026-11-23T09-04-37-respuesta-tecnica-conciliaciones-script-027.md` por solicitud del responsable. Consolida el alcance acordado con Frontend, confirmaciones del código, consultas al DBA sobre saldos reales, pendientes/concurrencia, autor, contratos y reportes, y propuestas de IDs e idempotencia.
+- Verificación y límites: revisión del Markdown y del diff; solo documentación, sin pruebas de producto ni cambios de código, SPEC, infraestructura o base de datos. El documento está preparado para compartir; no se envió a terceros ni modifica el estado de las solicitudes.
+
 ### 2026-11-22 · Frontend · Conciliación: solicitudes al DBA y a Backend para dejarla funcional
 - Qué: dos solicitudes de traspaso con el plan completo del módulo. **DBA** (`dba/2026-11-22T22-10-00-conciliaciones-funcion-estado-y-reportes.md`): función `fn_generar_conciliacion` (continuidad, arrastre, Debe y Haber, errores con código), tabla `conciliaciones_cuentas` con saldo real y diferencia por cuenta, vista `vw_conciliaciones` con el estado (vigente, reemplazada, desactualizada), triggers de inmutabilidad, `fn_conciliacion_previa` y `fn_conciliacion_problemas` para el asistente, `vw_recaudacion_mensual` para «¿se cobra lo que se emite?», verificación bancaria por cobro (fase 2) y 8 decisiones. **Backend** (`backend/2026-11-22T22-12-00-api-conciliaciones.md`): historial, detalle, previa, generar (una transacción con auditoría `CREAR_CONCILIACION`, sin PATCH ni DELETE) y reportes, con dinero como texto, `bigint` a `::integer` (V67), permisos `finanzas.ver` y `finanzas.editar` y pruebas negativas. Ambas en `INDICE.md` como «pendiente». El orden es DBA, Backend y Frontend.
 - Verificado: las tablas 026 existen, pero la referencia del DBA no tiene función, vista ni trigger de conciliación; `movimientos.categoria_id` es obligatorio, por lo que la alerta «sin categoría» del asistente no puede ocurrir hoy.

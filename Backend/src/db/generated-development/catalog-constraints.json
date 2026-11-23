@@ -253,6 +253,34 @@
       ]
     },
     {
+      "name": "fk_conciliaciones_saldos_reales_cabecera",
+      "table_name": "conciliaciones_saldos_reales",
+      "target": "conciliaciones",
+      "definition": "FOREIGN KEY (conciliacion_id, junta_id) REFERENCES conciliaciones(conciliacion_id, junta_id) ON DELETE RESTRICT",
+      "columns_from": [
+        "conciliacion_id",
+        "junta_id"
+      ],
+      "columns_to": [
+        "conciliacion_id",
+        "junta_id"
+      ]
+    },
+    {
+      "name": "fk_conciliaciones_saldos_reales_cuenta",
+      "table_name": "conciliaciones_saldos_reales",
+      "target": "cuentas_bancarias",
+      "definition": "FOREIGN KEY (cuenta_id, junta_id) REFERENCES cuentas_bancarias(cuenta_id, junta_id)",
+      "columns_from": [
+        "cuenta_id",
+        "junta_id"
+      ],
+      "columns_to": [
+        "cuenta_id",
+        "junta_id"
+      ]
+    },
+    {
       "name": "conexiones_junta_id_fkey",
       "table_name": "conexiones",
       "target": "juntas",
@@ -1473,6 +1501,62 @@
       ]
     },
     {
+      "name": "ix_conciliaciones_detalle_cuenta_inicial",
+      "table_name": "conciliaciones_detalle",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_conciliaciones_detalle_cuenta_inicial ON public.conciliaciones_detalle USING btree (cuenta_id, conciliacion_id) WHERE ((tipo_linea)::text = 'saldo_inicial'::text)",
+      "predicate": "((tipo_linea)::text = 'saldo_inicial'::text)",
+      "expressions": [
+        "cuenta_id",
+        "conciliacion_id"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "cuenta_id",
+          "isExpression": false
+        },
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int8_ops",
+          "expression": "conciliacion_id",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ix_conciliaciones_detalle_movimiento",
+      "table_name": "conciliaciones_detalle",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_conciliaciones_detalle_movimiento ON public.conciliaciones_detalle USING btree (conciliacion_id, movimiento_id)",
+      "predicate": null,
+      "expressions": [
+        "conciliacion_id",
+        "movimiento_id"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int8_ops",
+          "expression": "conciliacion_id",
+          "isExpression": false
+        },
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int8_ops",
+          "expression": "movimiento_id",
+          "isExpression": false
+        }
+      ]
+    },
+    {
       "name": "ix_conciliaciones_junta_periodo",
       "table_name": "conciliaciones",
       "is_unique": false,
@@ -1504,6 +1588,26 @@
           "nulls": "last",
           "opclass": "date_ops",
           "expression": "fecha_hasta",
+          "isExpression": false
+        }
+      ]
+    },
+    {
+      "name": "ix_conciliaciones_saldos_reales_junta",
+      "table_name": "conciliaciones_saldos_reales",
+      "is_unique": false,
+      "method": "btree",
+      "definition": "CREATE INDEX ix_conciliaciones_saldos_reales_junta ON public.conciliaciones_saldos_reales USING btree (junta_id)",
+      "predicate": null,
+      "expressions": [
+        "junta_id"
+      ],
+      "snapshot_columns": [
+        {
+          "asc": true,
+          "nulls": "last",
+          "opclass": "int4_ops",
+          "expression": "junta_id",
           "isExpression": false
         }
       ]

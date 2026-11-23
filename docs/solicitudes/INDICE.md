@@ -1,6 +1,6 @@
 # Índice de solicitudes de traspaso
 
-Actualizado: 2026-11-22. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+Actualizado: 2026-11-23. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
 
 ## Para DBA
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -18,7 +18,8 @@ Actualizado: 2026-11-22. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-18T09-10-09-almacenamiento-firma-sello-junta.md` | 2026-11-18 | baja | pendiente | — |
 | `dba/2026-11-18T23-05-51-restricciones-unicas-y-tiempos-de-pago.md` | 2026-11-18 | media | atendida | 2026-11-18 — revisión de solo lectura del DBA, sin cambios. |
 | `dba/2026-11-19T13-26-20-bitacora-cambios-antes-y-despues.md` | 2026-11-19 | media | en curso | 2026-11-19 — el DBA respondió (script 025 para pagos, anulación, suspensión y reconexión; sin cambio en fn_registrar_pago; índices: no por ahora, volver a medir hacia 50 000 eventos). 2026-11-22 — comprobado en solo lectura: 025 aplicado en development; QA y production pendientes. Se cierra como atendida cuando esté en las tres ramas. |
-| `dba/2026-11-22T22-10-00-conciliaciones-funcion-estado-y-reportes.md` | 2026-11-22 | media | pendiente | — |
+| `dba/2026-11-22T22-10-00-conciliaciones-funcion-estado-y-reportes.md` | 2026-11-22 | media | en curso | 2026-11-23 — núcleo 027 aplicado en development; lo pendiente continúa en dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md. |
+| `dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md` | 2026-11-23 | alta | pendiente | — |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |

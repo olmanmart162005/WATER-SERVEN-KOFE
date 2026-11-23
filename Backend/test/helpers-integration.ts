@@ -1,7 +1,10 @@
 import { expect } from 'vitest';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
-import { seedDevelopmentFixture, type DevelopmentDatabase } from '../scripts/development-fixture.js';
-import { createIntegrationDatabase, type IntegrationDatabase, type IntegrationOptions } from './integration-database.js';
+import {
+  initializeDevelopmentFixture,
+  seedDevelopmentFixture,
+  type DevelopmentDatabase,
+} from '../scripts/development-fixture.js';import { createIntegrationDatabase, type IntegrationDatabase, type IntegrationOptions } from './integration-database.js';
 import { buildApp } from '../src/app.js';
 import { SecurityRepository } from '../src/security/repository.js';
 import { SecurityService } from '../src/security/service.js';
@@ -36,9 +39,29 @@ export async function startFixture(setup?: (app: FastifyInstance, service: Secur
     return {
       db, app: readyApp, mode,
       reset: async () => {
-        syntheticAbonadoSequence=0;
-        await db.exec('TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE');
+        // Protección adicional para PostgreSQL local.
+        if (mode === 'postgres') {
+          const result = await db.query<{ name: string }>(
+            'SELECT current_database() AS name'
+          );
+
+          const databaseName = result.rows[0]?.name ?? '';
+
+          if (!/^water7_test_[a-f0-9]{32}$/.test(databaseName)) {
+            throw new Error(
+              'Reinicio rechazado: la base no es una base de pruebas desechable'
+            );
+          }
+        }
+
+        // Reconstruir el esquema de la base de pruebas.
+        // Evita TRUNCATE CASCADE sobre el historial inmutable.
+        await db.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+
+        await initializeDevelopmentFixture(db);
         await seedDevelopmentFixture(db, hash);
+
+        syntheticAbonadoSequence = 0;
       },
       token: async (user = 'demo.admin_a') => {
         const response = await readyApp.inject({ method: 'POST', url: '/auth/login', payload: { login: user, password } });
@@ -58,7 +81,8 @@ export async function startFixture(setup?: (app: FastifyInstance, service: Secur
 export type SeedIds = { generalId: number; terceraEdadId: number; sectorId: number };
 
 export async function seedOperacion(db: DevelopmentDatabase): Promise<SeedIds> {
-  await db.exec(`TRUNCATE public.categorias_financieras, public.mapeo_cargo_categoria RESTART IDENTITY CASCADE;
+  await db.exec(`DELETE FROM public.mapeo_cargo_categoria;
+    DELETE FROM public.categorias_financieras;
     UPDATE public.juntas SET meses_suspension=2, dia_vencimiento_mes=10, costo_reconexion=200, costo_pegue=1000, edad_tercera_edad=60 WHERE junta_id=1;
     INSERT INTO public.tipos_tarifa(junta_id,codigo,nombre,requiere_tercera_edad,requiere_cisterna)
       VALUES (1,'GEN','General',false,false),(1,'TER','Tercera edad',true,false);
