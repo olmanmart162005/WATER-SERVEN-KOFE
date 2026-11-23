@@ -1,12 +1,13 @@
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
-import { ChevronRightIcon, MessageSquareIcon, PencilIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
+import { ChevronRightIcon, FileTextIcon, MessageSquareIcon, PencilIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { useAuth } from "@/components/auth-provider"
 import { FranjaResumen, MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { ReporteReclamos } from "@/components/reportes/reporte-reclamos"
 import { GestionarReclamoDrawer, NuevoReclamoDrawer } from "@/components/reclamo-drawers"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
@@ -36,12 +37,25 @@ const FILTROS_INICIALES = { categoria: "todos", tipo: "todos", desde: "", hasta:
  * Lista de reclamos de la junta. Sin `conexion` muestra los de toda la junta (con el resumen y los conteos del servidor);
  * con `conexion` filtra por ella y ofrece «Nuevo reclamo». La usan la pantalla «Reclamos» y la pestaña de la ficha.
  */
-export function ListaReclamos({ conexion }: { conexion?: { id: number; codigo: string } }) {
+export function ListaReclamos({ conexion, reporteAbierto, onReporteOpenChange }: {
+  conexion?: { id: number; codigo: string }
+  reporteAbierto?: boolean
+  onReporteOpenChange?: (abierto: boolean) => void
+}) {
   const auth = useAuth()
-  return <PanelReclamos key={`${auth.identityKey}:${auth.juntaId}:${conexion?.id ?? "junta"}`} conexion={conexion} />
+  return <PanelReclamos
+    key={`${auth.identityKey}:${auth.juntaId}:${conexion?.id ?? "junta"}`}
+    conexion={conexion}
+    reporteAbierto={reporteAbierto}
+    onReporteOpenChange={onReporteOpenChange}
+  />
 }
 
-function PanelReclamos({ conexion }: { conexion?: { id: number; codigo: string } }) {
+function PanelReclamos({ conexion, reporteAbierto, onReporteOpenChange }: {
+  conexion?: { id: number; codigo: string }
+  reporteAbierto?: boolean
+  onReporteOpenChange?: (abierto: boolean) => void
+}) {
   const auth = useAuth()
   const global = !conexion
   const [pagina, setPagina] = React.useState(0)
@@ -123,6 +137,11 @@ function PanelReclamos({ conexion }: { conexion?: { id: number; codigo: string }
           ))}
         </MasFiltros>
         {filtrosActivos && <Button variant="ghost" onClick={limpiar}>Limpiar</Button>}
+        {global && onReporteOpenChange && auth.can("reclamos.ver") && (
+          <Button variant="outline" onClick={() => onReporteOpenChange(true)}>
+            <FileTextIcon /> Reportes
+          </Button>
+        )}
         {conexion && puedeCrear && <Button className="ml-auto" onClick={() => void abrir("nuevo")}><PlusIcon /> Nuevo reclamo</Button>}
       </BandaFiltros>
 
@@ -218,6 +237,14 @@ function PanelReclamos({ conexion }: { conexion?: { id: number; codigo: string }
             key={seleccion.key} open={abierto} onOpenChange={setAbierto} base={base} onGuardado={lista.reload} reclamo={seleccion.item}
             conexionId={seleccion.item?.conexionId ?? conexion?.id ?? 0} conexionCodigo={seleccion.item?.conexionCodigo ?? conexion?.codigo ?? ""}
           />)}
+      {reporteAbierto && onReporteOpenChange && global && <ReporteReclamos open onOpenChange={onReporteOpenChange} inicial={{
+        busqueda: q,
+        estado,
+        categoria: filtros.categoria,
+        tipo: filtros.tipo,
+        desde: filtros.desde,
+        hasta: filtros.hasta,
+      }} />}
     </div>
   )
 }

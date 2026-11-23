@@ -1,6 +1,6 @@
 import * as React from "react"
 import { fechaHora12 } from "@/lib/hora-honduras"
-import { CalendarIcon, DownloadIcon, EyeIcon, Loader2Icon, ScrollTextIcon, SearchIcon, XIcon } from "lucide-react"
+import { CalendarIcon, DownloadIcon, EyeIcon, FileTextIcon, Loader2Icon, ScrollTextIcon, SearchIcon, XIcon } from "lucide-react"
 import { es } from "date-fns/locale"
 import type { DateRange } from "react-day-picker"
 
@@ -38,12 +38,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useAuth } from "@/components/auth-provider"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { Input } from "@/components/ui/input"
+import { ReporteBitacora } from "@/components/reportes/reporte-bitacora"
 import type { ApiEvento } from "@/lib/operaciones-api"
 import {
+  ACCIONES_POR_CATEGORIA,
   CATEGORIAS,
   MODULOS,
   PERIODOS,
-  categoriaDeAccion,
   describir,
   etiquetaAccion,
   etiquetaCampo,
@@ -81,28 +82,6 @@ const PAGINA = 15
 const dos = (n: number) => String(n).padStart(2, "0")
 const formatoFecha = (d: Date) => `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`
 const formatoFechaHora = (d: Date) => fechaHora12(d)
-
-const ACCIONES = [
-  "LOGIN", "LOGOUT", "REFRESH", "REFRESH_REUTILIZADO", "CAMBIO_PASSWORD", "SOLICITUD_RECUPERACION", "RESET_PASSWORD", "CREAR_USUARIO", "EDITAR_USUARIO",
-  "ESTADO_USUARIO", "ASIGNAR_ROLES", "CREAR_ROL", "EDITAR_ROL", "EDITAR_PERFIL", "CREAR_JUNTA", "EDITAR_JUNTA", "ESTADO_JUNTA", "CONFIGURAR_JUNTA",
-  "CREAR_SECTOR", "EDITAR_SECTOR", "ESTADO_SECTOR", "CREAR_CALLE", "EDITAR_CALLE", "ESTADO_CALLE", "CREAR_TIPO_TARIFA", "EDITAR_TIPO_TARIFA",
-  "ESTADO_TIPO_TARIFA", "CREAR_TARIFA", "EDITAR_TARIFA", "CONFIGURAR_DISTRIBUCION", "CREAR_TURNO", "EDITAR_TURNO", "CANCELAR_TURNO", "GENERAR_DISTRIBUCION",
-  "PAGO_REGISTRADO", "PAGO_ANULADO", "PAGO_VERIFICADO", "PAGO_RECHAZADO", "REGISTRAR_GASTO", "ANULAR_MOVIMIENTO", "REGISTRAR_SALDO_CORTE",
-  "GENERAR_MENSUALIDADES", "GENERAR_CARGOS_ANTICIPADOS", "CREAR_CARGO_PEGUE", "ANULAR_CARGO", "CONEXION_SUSPENDIDA", "CONEXION_RECONECTADA",
-  "INTENTAR_RECONEXION", "CREAR_ABONADO", "EDITAR_ABONADO", "ESTADO_ABONADO", "CREAR_CONEXION", "EDITAR_CONEXION", "ACTIVAR_CONEXION",
-  "CANCELAR_CONEXION", "EDITAR_EXCEPCION_TARIFA", "CANCELAR_TARIFA", "ASIGNAR_PERMISOS_ROL", "ESTADO_ROL", "RESET_PASSWORD_ADMIN",
-  "CREAR_CUENTA_BANCARIA", "EDITAR_CUENTA_BANCARIA", "ESTADO_CUENTA_BANCARIA", "CREAR_CATEGORIA_FINANCIERA", "EDITAR_CATEGORIA_FINANCIERA",
-  "ESTADO_CATEGORIA_FINANCIERA", "ACTUALIZAR_MAPEO_CARGO", "CREAR_RECLAMO", "EDITAR_RECLAMO", "RESPONDER_RECLAMO", "FOTO_RECLAMO", "CREAR_INVITACION",
-  "REENVIAR_INVITACION", "REVOCAR_INVITACION", "ACEPTAR_INVITACION", "CARGAR_SELLO_JUNTA", "QUITAR_SELLO_JUNTA", "FOTO_PERFIL_ACTUALIZAR",
-  "FOTO_PERFIL_ELIMINAR", "APROBAR_REGISTRO_JUNTA", "RECHAZAR_REGISTRO_JUNTA", "CREAR_INTERRUPCION", "EDITAR_INTERRUPCION", "CREAR_MANTENIMIENTO",
-  "EDITAR_MANTENIMIENTO", "SUBIR_FOTO_MANTENIMIENTO",
-]
-/** Las acciones agrupadas por tipo, en el orden del filtro; dentro de cada grupo van por nombre legible. */
-const ORDEN_CATEGORIAS: CategoriaAccion[] = ["creacion", "edicion", "anulacion", "sesion"]
-const ACCIONES_POR_CATEGORIA = ORDEN_CATEGORIAS.map((categoria) => ({
-  categoria,
-  acciones: ACCIONES.filter((a) => categoriaDeAccion(a) === categoria).sort((a, b) => etiquetaAccion(a).localeCompare(etiquetaAccion(b), "es")),
-}))
 
 type Persona = { nombre: string; correo: string; roles: string[] }
 type Evento = {
@@ -214,6 +193,7 @@ function BitacoraContenido() {
   const [fechasAbiertas, setFechasAbiertas] = React.useState(false)
   const [seleccionadoId, setSeleccionadoId] = React.useState<string | null>(null)
   const [drawerAbierto, setDrawerAbierto] = React.useState(false)
+  const [reporteAbierto, setReporteAbierto] = React.useState(false)
 
   const query = new URLSearchParams({ limit: String(PAGINA), offset: String(offset) })
   if (filtros.persona) query.set("persona", filtros.persona)
@@ -259,12 +239,20 @@ function BitacoraContenido() {
     return () => clearTimeout(espera)
   }, [personaTexto, filtros.persona])
   const abrirDetalle = (id: string) => { setSeleccionadoId(id); setDrawerAbierto(true) }
+  const fechaInput = (fecha: Date | undefined) => fecha
+    ? `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`
+    : ""
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-      <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Bitácora</h1>
-        <p className="text-sm text-muted-foreground">Eventos registrados en esta junta: quién hizo qué y cuándo.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Bitácora</h1>
+          <p className="text-sm text-muted-foreground">Eventos registrados en esta junta: quién hizo qué y cuándo.</p>
+        </div>
+        <Button variant="outline" disabled={!auth.juntaId || !auth.can("bitacora.ver")} onClick={() => setReporteAbierto(true)}>
+          <FileTextIcon /> Reportes
+        </Button>
       </div>
       {resource.error && (
         <>
@@ -499,6 +487,21 @@ function BitacoraContenido() {
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
+
+      {reporteAbierto && auth.juntaId && (
+        <ReporteBitacora
+          open
+          onOpenChange={setReporteAbierto}
+          juntaId={auth.juntaId}
+          inicial={{
+            persona: filtros.persona,
+            modulo: filtros.modulo,
+            accion: filtros.accion,
+            desde: fechaInput(filtros.rango?.from),
+            hasta: fechaInput(filtros.rango?.to ?? filtros.rango?.from),
+          }}
+        />
+      )}
     </div>
   )
 }
