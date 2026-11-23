@@ -145,7 +145,7 @@ test("M-04 V14: cambiar de junta descarta la configuración anterior antes de qu
   await page.route("**/juntas/2/configuracion", async route => { retenida(); await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await interceptada
     await expect(page.getByRole("status").filter({ hasText: "Cargando la configuración" })).toBeVisible()
     await expect(page.getByLabel("Nombre de la junta *", { exact: true })).toHaveCount(0)

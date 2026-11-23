@@ -217,7 +217,7 @@ test("V14 Reclamos: cambio de junta descarta lista y formulario con respuesta si
   await page.route("**/juntas/2/conexiones**", async route => { retenida(); await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await interceptada
     await expect(page.getByText("Solo de junta A", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)

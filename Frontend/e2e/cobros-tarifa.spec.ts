@@ -359,7 +359,7 @@ test("V14 cambiar junta descarta la conexión, el formulario y los drawers", asy
   await page.route("**/juntas/2/cobros/conexiones?*", async route => { await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await expect(page.getByLabel("Monto", { exact: true })).toHaveCount(0)
     await expect(page.getByText("Real Abonado", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)
@@ -548,8 +548,8 @@ test("T10 el sello se monta sobre el total y Compartir ofrece alternativa sin co
   // La ventana se abre en el clic y navega cuando termina la copia de la imagen.
   await (await popup).waitForURL(/whatsapp\.com|wa\.me/, { waitUntil: "commit" })
   // Antes de abrir la app se copió la imagen del recibo, y el aviso se ve por encima del diálogo.
-  await expect(page.locator("[data-sileo-toast]").filter({ hasText: "Imagen copiada" })).toBeVisible()
-  await expect(page.locator("[data-sileo-viewport]").first()).toHaveCSS("z-index", "100")
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Imagen copiada" })).toBeVisible()
+  await expect(page.locator("[data-sonner-toaster]").first()).toHaveCSS("z-index", "999999999")
   expect(await page.evaluate(async () => (await navigator.clipboard.read())[0]!.types)).toContain("image/png")
 })
 
