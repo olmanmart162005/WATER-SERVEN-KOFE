@@ -93,7 +93,7 @@ test("V14/V20: superadmin cambia junta sin mostrar registros del contexto anteri
   const nextRequest = page.waitForRequest((request) => request.method() === "GET" && new URL(request.url()).pathname === "/juntas/2/usuarios")
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await nextRequest
     await expect(page).toHaveURL(/junta=2/)
     // La URL puede cambiar antes del render. Verificamos la tabla mientras B sigue pendiente.

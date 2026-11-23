@@ -1,10 +1,11 @@
 import { CargandoInvitaciones, CargandoTabla } from "@/components/estados-carga"
 import { lazy, Suspense, useState } from "react"
 import { useLocation } from "react-router"
-import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, SearchIcon, PencilIcon, PowerIcon, ShieldCheckIcon, UserIcon } from "lucide-react"
+import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, SearchIcon, PencilIcon, PowerIcon, ShieldCheckIcon, UserIcon, FileTextIcon } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useRoles } from "@/components/roles-provider"
 import { UsuarioDrawer, type UserEditMode, type UserRow } from "@/components/usuario-drawer"
+import { ReporteUsuarios } from "@/components/reportes/reporte-usuarios"
 import { FotoUsuarioAvatar } from "@/components/foto-perfil"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -21,6 +22,7 @@ import { UsuarioDetalle } from "@/components/usuario-detalle"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { filaClicable, tarjetaClicable } from "@/lib/fila-clicable"
 import { api, jsonBody } from "@/lib/api"
+import type { OrdenUsuarios } from "@/lib/reportes/usuarios"
 
 const InvitacionesPanel = lazy(() => import("@/components/invitaciones-panel").then((m) => ({ default: m.InvitacionesPanel })))
 
@@ -43,6 +45,8 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
   const [estadoTab, setEstadoTab] = useState<EstadoTab>("todos")
   const [rolFiltro, setRolFiltro] = useState("todos")
   const [orden, setOrden] = useState<{ clave: ClaveOrden; sentido: SentidoOrden } | null>(null)
+  const [reporteAbierto, setReporteAbierto] = useState(false)
+  const [claveReporte, setClaveReporte] = useState(0)
   const setMessage = (texto: string | null) => { if (texto) avisarExito(texto) }
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -80,6 +84,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
   const [vistaLista, setVistaLista] = useState<"tarjetas" | "filas">(() => { try { return localStorage.getItem("vista-miembros") === "tarjetas" ? "tarjetas" : "filas" } catch { return "filas" } })
   const cambiarVista = (v: "tarjetas" | "filas") => { setVistaLista(v); try { localStorage.setItem("vista-miembros", v) } catch { /* sin almacenamiento: solo en esta sesión */ } }
   const limpiarFiltros = () => { setSearch(""); setEstadoTab("todos"); setRolFiltro("todos") }
+  const abrirReporte = () => { setClaveReporte((actual) => actual + 1); setReporteAbierto(true) }
   const rolesDe = (row: UserRow) => globalView ? <Badge variant="outline" className="gap-1">{row.superadmin ? <ShieldCheckIcon aria-hidden="true" /> : <UserIcon aria-hidden="true" />}{row.superadmin ? "Superadministrador" : "Usuario"}</Badge> : row.roleIds?.map((id) => <Badge key={id} variant="outline">{roles.roles.find((role) => role.id === id)?.name ?? `Rol #${id}`}</Badge>)
   /** Acciones disponibles para una cuenta según quién consulta; las usan el menú de la fila y la ficha de detalle. */
   const accionesDe = (row: UserRow): AccionFila[] => {
@@ -118,6 +123,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
             <SelectTrigger id="rol-miembros" className="w-44 bg-background"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="todos">Todos los roles</SelectItem>{roles.allowedRoles.map((role) => <SelectItem key={role.id} value={String(role.id)}>{role.name}</SelectItem>)}</SelectContent>
           </Select></>}
+        {!globalView && auth.can("usuarios.ver") && <Button variant="outline" onClick={abrirReporte}><FileTextIcon />Reportes</Button>}
         {auth.can("usuarios.crear") && canAssign && <Button disabled={busy || roles.loading} onClick={() => open("create")}><PlusIcon />Nuevo usuario</Button>}
         <ToggleGroup type="single" variant="outline" value={vistaLista} onValueChange={(v) => { if (v) cambiarVista(v as "tarjetas" | "filas") }} aria-label="Tipo de vista" className="ml-auto bg-background">
           <ToggleGroupItem value="tarjetas" aria-label="Vista de tarjetas"><LayoutGridIcon /></ToggleGroupItem>
@@ -161,6 +167,12 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
       else await api(globalView ? `/usuarios/${editor.row!.id}` : `/juntas/${editor.juntaId}/usuarios/${editor.row!.id}`, { method: "PATCH", body: jsonBody({ ...(value.dni ? {dni:value.dni} : {}), firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, active: value.active }) })
       setMessage(editor.mode === "create" ? "Usuario registrado. Deberá cambiar su contraseña en el primer ingreso." : "Cambios guardados")
       reload()
+    }} />}
+    {reporteAbierto && !globalView && !invitaciones && <ReporteUsuarios key={claveReporte} open onOpenChange={setReporteAbierto} inicial={{
+      busqueda: search,
+      estado: estadoTab,
+      rolId: rolFiltro,
+      orden: orden ? `${orden.clave}-${orden.sentido}` as OrdenUsuarios : "defecto",
     }} />}
   </div>
 }

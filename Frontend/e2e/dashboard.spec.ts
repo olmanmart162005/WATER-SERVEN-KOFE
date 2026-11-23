@@ -128,7 +128,8 @@ test("M-01 menú y títulos: nombres comprensibles (Generar mensualidades, Cierr
   await expect(page.getByRole("heading", { level: 1, name: "Cierre de cuentas", exact: true })).toBeVisible()
   await irA(page, "Finanzas", "Categorías y destino contable")
   await expect(page.getByRole("heading", { level: 1, name: "Categorías y destino contable", exact: true })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Destino contable de los cargos", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Destino de los cargos", exact: true }).click()
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Destino contable de los cargos", exact: true })).toBeVisible()
   // Los nombres técnicos anteriores ya no aparecen en el menú.
   for (const viejo of ["Emisión masiva", "Saldos de corte", "Categorías y mapeo"]) await expect(page.getByRole("link", { name: viejo, exact: true })).toHaveCount(0)
 })
@@ -156,7 +157,7 @@ test("V14 Dashboard: cambiar junta descarta tarjetas, gráfico y tabla antes de 
   await page.route("**/juntas/2/dashboard**", async route => { retenida(); await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await interceptada
     await expect(page.getByRole("status").filter({ hasText: "Cargando el dashboard" })).toBeVisible()
     await expect(page.getByText("DASH-1", { exact: true })).toHaveCount(0)

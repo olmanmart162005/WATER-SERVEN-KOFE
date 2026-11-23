@@ -229,7 +229,7 @@ test("V14/V29: cambiar junta descarta catalogos previos mientras espera la respu
   await page.route("**/juntas/2/sectores", async route => { await gate; await route.continue() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await expect(page.getByText("Cargando catálogos…", { exact: true })).toBeVisible()
     await expect(page.getByRole("row").filter({ hasText: nombreA })).toHaveCount(0)
     release()

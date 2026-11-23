@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ReporteInvitaciones } from "@/components/reportes/reporte-invitaciones"
 import type { ApiRole } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -152,6 +153,7 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
   const [rolF, setRolF] = useState("todos")
   const [soloPendientes, setSoloPendientes] = useState(false)
   const [search, setSearch] = useState("")
+  const [reporteAbierto, setReporteAbierto] = useState(false)
 
   const [seleccionId, setSeleccionId] = useState<number | null>(null)
   const [abierto, setAbierto] = useState(false)
@@ -203,7 +205,10 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
   </>
   const encabezadoLista = <div className="flex items-center gap-3 p-3 pb-0">
     <h2 className="text-xl font-bold">{titulo}</h2>
-    <Button size="sm" className="ml-auto" disabled={!auth.can("invitaciones.crear")} onClick={() => setAbierto(true)}><MailPlusIcon />Invitar usuario</Button>
+    <div className="ml-auto flex items-center gap-2">
+      {auth.can("invitaciones.ver") && <Button variant="outline" size="sm" onClick={() => setReporteAbierto(true)}>Reportes</Button>}
+      <Button size="sm" disabled={!auth.can("invitaciones.crear")} onClick={() => setAbierto(true)}><MailPlusIcon />Invitar usuario</Button>
+    </div>
   </div>
   const pestanas = <div className="px-3">
     <Tabs value={soloPendientes ? "pendientes" : "todas"} onValueChange={(v) => { setSoloPendientes(v === "pendientes"); setEstadoF("todas"); setPagina(0) }}><TabsList className="bg-muted/60"><TabsTrigger value="todas" className="font-normal">Todas</TabsTrigger><TabsTrigger value="pendientes" className="font-normal">Sin responder{pendientes > 0 ? ` (${pendientes})` : ""}</TabsTrigger></TabsList></Tabs>
@@ -224,5 +229,11 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
         setEstadoF("todas"); setSoloPendientes(false); setPagina(0); setSeleccionId(envio.invitacionId); setMovil("detalle"); recurso.reload()
         setAviso(envio.correoEnviado ? "Invitación enviada" : "Invitación guardada; correo pendiente", envio.correoEnviado ? `Para ${email}.` : "La invitación quedó guardada. Reenvía después de la espera mínima."); setAbierto(false)
       }} /></DrawerContent></Drawer>}
+    {reporteAbierto && <ReporteInvitaciones
+      open
+      onOpenChange={setReporteAbierto}
+      inicial={{ busqueda: search, estado: soloPendientes ? "pendiente" : estadoF }}
+      nombreRol={nombreRol}
+    />}
   </div>
 }

@@ -44,7 +44,7 @@ test('solicitud pública conserva datos ante error y aprobación exige DNI, crea
   await page.route('**/registro-juntas',route=>route.fulfill({status:413,contentType:'application/json',body:JSON.stringify({error:{code:'PAYLOAD_TOO_LARGE',message:'Solicitud demasiado grande'}})}))
   await page.getByRole('button',{name:'Enviar solicitud',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Solicitud demasiado grande');await expect(page.getByLabel('Primer nombre *',{exact:true})).toHaveValue('Ana')
   await page.unroute('**/registro-juntas');await page.getByRole('button',{name:'Enviar solicitud',exact:true}).click();await expect(page).toHaveURL(/\/registro\/enviada$/);await expect(page.getByRole('heading',{name:'¡Gracias! Recibimos tu solicitud',exact:true})).toBeVisible();await expect(page.getByText('registro1@example.test',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Ir al inicio',exact:true})).toHaveAttribute('href','/')
-  await signIn(page);await irAAdministracion(page,'Solicitudes de registro');await page.getByRole('button',{name:'Ver solicitud #1',exact:true}).click();await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click()
+  await signIn(page);await irAAdministracion(page,'Solicitudes de registro');await page.getByRole('row').filter({hasText:'Junta Registro 1'}).click();await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click()
   const confirm=page.getByRole('button',{name:'Confirmar aprobación',exact:true});await expect(confirm).toBeDisabled();await page.getByLabel('DNI del administrador',{exact:true}).fill('123');await expect(confirm).toBeDisabled();await page.getByLabel('DNI del administrador',{exact:true}).fill('0801199900998');await confirm.click()
   await expect(aviso(page,'Junta aprobada')).toBeVisible();expect(delivered).toHaveLength(1)
   const mail=delivered[0]!,login=await request.post(`${apiBase}/auth/login`,{data:{login:mail.usuario,password:mail.passwordTemporal}});expect(login.status()).toBe(200)
@@ -54,15 +54,29 @@ test('solicitud pública conserva datos ante error y aprobación exige DNI, crea
 })
 test('rechazo con motivo, correo fallido mantiene aprobación y no ofrece repetirla',async({page,request})=>{
   for(const n of [1,2])expect((await request.post(`${apiBase}/registro-juntas`,{data:body(n)})).status()).toBe(202)
-  await signIn(page);await page.goto('/solicitudes-registro');await page.getByRole('button',{name:'Ver solicitud #1',exact:true}).click();await page.getByRole('button',{name:'Rechazar solicitud',exact:true}).click();await page.getByLabel('Motivo del rechazo').fill('Datos incompletos');await page.getByRole('button',{name:'Confirmar rechazo',exact:true}).click();await expect(aviso(page,'Solicitud rechazada')).toBeVisible()
-  mailFails=true;await page.getByRole('button',{name:'Ver solicitud #2',exact:true}).click();await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click();await page.getByLabel('DNI del administrador').fill('0801199900997');await page.getByRole('button',{name:'Confirmar aprobación',exact:true}).click();await expect(aviso(page,'Correo pendiente')).toBeVisible()
-  await page.getByRole('button',{name:'Ver solicitud #2',exact:true}).click();await expect(page.getByRole('dialog').getByText('Aprobada',{exact:true}).first()).toBeVisible();await expect(page.getByRole('button',{name:'Aprobar solicitud',exact:true})).toHaveCount(0)
+  await signIn(page);await page.goto('/solicitudes-registro');await page.getByRole('row').filter({hasText:'Junta Registro 1'}).click();await page.getByRole('button',{name:'Rechazar solicitud',exact:true}).click();await page.getByLabel('Motivo del rechazo').fill('Datos incompletos');await page.getByRole('button',{name:'Confirmar rechazo',exact:true}).click();await expect(aviso(page,'Solicitud rechazada')).toBeVisible()
+  mailFails=true;await page.getByRole('row').filter({hasText:'Junta Registro 2'}).click();await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click();await page.getByLabel('DNI del administrador').fill('0801199900997');await page.getByRole('button',{name:'Confirmar aprobación',exact:true}).click();await expect(aviso(page,'Correo pendiente')).toBeVisible()
+  await page.getByRole('row').filter({hasText:'Junta Registro 2'}).click();await expect(page.getByRole('dialog').getByText('Aprobada',{exact:true}).first()).toBeVisible();await expect(page.getByRole('button',{name:'Aprobar solicitud',exact:true})).toHaveCount(0)
+})
+test('contador de pendientes en el selector y el menú, y aviso en vivo al llegar una solicitud',async({page,request})=>{
+  expect((await request.post(`${apiBase}/registro-juntas`,{data:body(1)})).status()).toBe(202)
+  await signIn(page)
+  await expect(page.getByRole('button',{name:'Cambiar de junta',exact:true})).toHaveAccessibleDescription('1 solicitud de registro pendiente')
+  expect((await request.post(`${apiBase}/registro-juntas`,{data:body(2)})).status()).toBe(202)
+  // La consulta es cada 30 s; al volver a la pestaña se consulta de inmediato (se simula ese evento para no esperar).
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+  await expect(aviso(page,'Nueva solicitud de registro')).toBeVisible()
+  await expect(page.getByRole('button',{name:'Cambiar de junta',exact:true})).toHaveAccessibleDescription('2 solicitudes de registro pendientes')
+  await irAAdministracion(page,'Solicitudes de registro')
+  await expect(page.getByRole('link',{name:'Solicitudes de registro',exact:true})).toHaveAccessibleDescription('2 solicitudes pendientes')
+  await page.getByRole('row').filter({hasText:'Junta Registro 1'}).click();await page.getByRole('button',{name:'Rechazar solicitud',exact:true}).click();await page.getByLabel('Motivo del rechazo').fill('Datos incompletos');await page.getByRole('button',{name:'Confirmar rechazo',exact:true}).click();await expect(aviso(page,'Solicitud rechazada')).toBeVisible()
+  await expect(page.getByRole('link',{name:'Solicitudes de registro',exact:true})).toHaveAccessibleDescription('1 solicitud pendiente')
 })
 test('duplicados genéricos, cuarta petición 429 y no superadmin sin acceso',async({page,request})=>{
   const responses=[];for(let i=0;i<4;i++)responses.push(await request.post(`${apiBase}/registro-juntas`,{data:body()}))
   expect(responses.map(r=>r.status())).toEqual([202,202,202,429]);expect(await responses[0]!.text()).toBe(await responses[1]!.text())
   const token=await access(request,'demo.admin_a');expect((await request.get(`${apiBase}/solicitudes-registro`,{headers:{Authorization:`Bearer ${token}`}})).status()).toBe(403)
-  await signIn(page,'demo.admin_a');await expect(page.getByRole('link',{name:'Solicitudes de registro',exact:true})).toHaveCount(0);await page.goto('/solicitudes-registro');await expect(page.getByRole('alert')).toContainText('Solo el superadministrador')
+  await signIn(page,'demo.admin_a');await expect(page.getByRole('link',{name:'Solicitudes de registro',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Cambiar de junta',exact:true})).toBeVisible();await page.goto('/solicitudes-registro');await expect(page.getByRole('alert')).toContainText('Solo el superadministrador')
 })
 test('si el servidor no publica el módulo, se muestra no disponible y enlace a iniciar sesión',async({page})=>{
   await page.route('**/registro-juntas/disponibilidad',route=>route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:'NOT_FOUND',message:'Ruta no encontrada: GET /registro-juntas/disponibilidad'}})}))
@@ -75,6 +89,6 @@ test('registro público con teclado y ocho vistas',async({page},testInfo)=>{
 // Segunda mitad de la prueba anterior, separada para que cada recorrido quepa en el tiempo del CI (Argon2 + 8 vistas).
 test('revisión del superadmin con DNI obligatorio y ocho vistas',async({page,request},testInfo)=>{
   await page.emulateMedia({reducedMotion:'reduce'})
-  expect((await request.post(`${apiBase}/registro-juntas`,{data:body()})).status()).toBe(202);await page.setViewportSize({width:1440,height:900});await signIn(page);await page.goto('/solicitudes-registro');await page.getByRole('button',{name:'Ver solicitud #1',exact:true}).click();await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click()
+  expect((await request.post(`${apiBase}/registro-juntas`,{data:body()})).status()).toBe(202);await page.setViewportSize({width:1440,height:900});await signIn(page);await page.goto('/solicitudes-registro');await page.getByRole('row').filter({hasText:'Junta Registro 1'}).click();await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click()
   for(const theme of ['light','dark'])for(const width of [375,768,1024,1440]){await page.setViewportSize({width,height:900});await page.evaluate(t=>document.documentElement.classList.toggle('dark',t==='dark'),theme);await expect(page.getByLabel('DNI del administrador')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath(`revision-${theme}-${width}.png`),animations:'disabled'})}
 })

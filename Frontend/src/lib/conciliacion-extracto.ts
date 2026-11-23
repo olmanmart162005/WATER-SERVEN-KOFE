@@ -121,18 +121,18 @@ export function opcionesDeCuadre(f: FilaVerificacion): OpcionCuadre[] {
   if (f.resultado === "Solo en el banco" && (f.banco ?? 0) > 0)
     return [
       { valor: "registrar-cobro", etiqueta: "Es un cobro: registrarlo en el sistema", enlace: "/cobros/caja" },
-      { valor: "registrar-ingreso", etiqueta: "No es un cobro (intereses, otro ingreso): registrar movimiento", enlace: "/finanzas/movimientos" },
+      { valor: "registrar-ingreso", etiqueta: "No es un cobro (intereses, otro ingreso): registrar movimiento", enlace: "/finanzas/cuentas" },
       { valor: "nota", etiqueta: "Lo investigo después: dejar anotado" },
     ]
   if (f.resultado === "Solo en el banco")
     return [
-      { valor: "registrar-gasto", etiqueta: "Registrar como gasto en Movimientos", enlace: "/finanzas/movimientos" },
+      { valor: "registrar-gasto", etiqueta: "Registrar como gasto en la cuenta", enlace: "/finanzas/cuentas" },
       { valor: "nota", etiqueta: "Lo investigo después: dejar anotado" },
     ]
   if (f.resultado === "Monto distinto")
     return [
       { valor: "corregir-pago", etiqueta: "El sistema está mal: anular el pago y registrarlo con el monto del banco", enlace: "/cobros/caja" },
-      { valor: "banco-descuenta", etiqueta: "El banco descontó una comisión: registrar el gasto por la diferencia", enlace: "/finanzas/movimientos" },
+      { valor: "banco-descuenta", etiqueta: "El banco descontó una comisión: registrar el gasto por la diferencia", enlace: "/finanzas/cuentas" },
       { valor: "nota", etiqueta: "Dejar la diferencia anotada" },
     ]
   if (f.resultado === "No aparece en el banco")

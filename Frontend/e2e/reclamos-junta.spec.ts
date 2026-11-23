@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test"
 import { createRequire } from "node:module"
+import { readFile } from "node:fs/promises"
 import { demoPassword } from "./fixtures"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
@@ -105,6 +106,135 @@ test("M-02 lista global: toda la junta con resumen, búsqueda en servidor, respu
   await expect(page).toHaveURL(/\/abonados\/conexiones\/REC-2/)
 })
 
+test("M-02 reporte: hereda filtros, aplica fechas y categoría, y exporta e imprime los mismos resultados", async ({ page }) => {
+  const fuga = await crearEn({ categoria: "reclamo", tipo: "fuga", descripcion: "Reporte fuga Alfa", conexionId })
+  await crearEn({ categoria: "reclamo", tipo: "sin_agua", descripcion: "Reporte sin agua Beta", conexionId })
+  await crearEn({ categoria: "consulta", tipo: "otro", descripcion: "Reporte consulta Gamma" })
+  await entrar(page)
+
+  const busquedaLista = page.waitForResponse(r => /\/reclamos\?/.test(r.url()) && new URL(r.url()).searchParams.get("q") === "Reporte")
+  await page.getByLabel("Buscar reclamos", { exact: true }).fill("Reporte")
+  await busquedaLista
+  await page.getByRole("tab", { name: "Abiertos (3)", exact: true }).click()
+  await page.getByRole("button", { name: "Reportes", exact: true }).click()
+
+  const dialogo = page.getByRole("dialog", { name: "Reporte de reclamos" })
+  const hoja = dialogo.getByRole("article", { name: "Reporte" })
+  await expect(dialogo.getByLabel("Buscar", { exact: true })).toHaveValue("Reporte")
+  await expect(dialogo.getByRole("combobox", { name: "Estado" })).toContainText("Abierto")
+  await expect(hoja).toContainText("Reporte fuga Alfa")
+  await expect(hoja).toContainText("Reporte sin agua Beta")
+  await expect(hoja).toContainText("Reporte consulta Gamma")
+
+  await dialogo.getByRole("combobox", { name: "Categoría" }).click()
+  await page.getByRole("option", { name: "Reclamo", exact: true }).click()
+  await expect(hoja).toContainText("Reporte fuga Alfa")
+  await expect(hoja).toContainText("Reporte sin agua Beta")
+  await expect(hoja).not.toContainText("Reporte consulta Gamma")
+
+  const busquedaReporte = page.waitForResponse(r => /\/reclamos\?/.test(r.url()) && new URL(r.url()).searchParams.get("q") === "Beta")
+  await dialogo.getByLabel("Buscar", { exact: true }).fill("Beta")
+  await busquedaReporte
+  await expect(hoja).toContainText("Reporte sin agua Beta")
+  await expect(hoja).not.toContainText("Reporte fuga Alfa")
+
+  const restaurarBusqueda = page.waitForResponse(r => /\/reclamos\?/.test(r.url()) && new URL(r.url()).searchParams.get("q") === "Reporte")
+  await dialogo.getByLabel("Buscar", { exact: true }).fill("Reporte")
+  await restaurarBusqueda
+
+  const dia = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Tegucigalpa",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(fuga.fecha))
+  const rangoFecha = page.waitForResponse(r => {
+    const url = new URL(r.url())
+    return /\/reclamos\?/.test(r.url()) && url.searchParams.get("hasta") === dia
+  })
+  await dialogo.getByLabel("Desde", { exact: true }).fill(dia)
+  await dialogo.getByLabel("Hasta", { exact: true }).fill(dia)
+  await rangoFecha
+  await expect(hoja).toContainText("Reporte fuga Alfa")
+  await expect(hoja).toContainText("Reporte sin agua Beta")
+
+  await dialogo.getByRole("combobox", { name: "Tipo de problema" }).click()
+  await page.getByRole("option", { name: "Fuga", exact: true }).click()
+  await expect(hoja).toContainText("Reporte fuga Alfa")
+  await expect(hoja).not.toContainText("Reporte sin agua Beta")
+
+  const mostrarFiltros = dialogo.getByRole("switch", { name: "Mostrar filtros en la hoja" })
+  await mostrarFiltros.click()
+  await expect(hoja).not.toContainText("Filtros:")
+  await expect(hoja).toContainText("Reporte fuga Alfa")
+  await mostrarFiltros.click()
+  await expect(hoja).toContainText("Categoría: Reclamo")
+
+  await dialogo.getByLabel("Respuesta", { exact: true }).click()
+  await expect(hoja.getByRole("columnheader", { name: "Respuesta" })).toBeVisible()
+  const descarga = page.waitForEvent("download")
+  await dialogo.getByRole("button", { name: "Descargar CSV", exact: true }).click()
+  const archivo = await descarga
+  const csv = await readFile((await archivo.path())!, "utf8")
+  expect(csv.startsWith("﻿")).toBe(true)
+  expect(csv).toContain("Reporte fuga Alfa")
+  expect(csv).not.toContain("Reporte sin agua Beta")
+  expect(csv).not.toContain("Reporte consulta Gamma")
+
+  await page.evaluate(() => { window.print = () => {} })
+  await dialogo.getByRole("button", { name: "Imprimir", exact: true }).click()
+  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte" })).toContainText("Reporte fuga Alfa")
+  await page.emulateMedia({ media: "print" })
+  await expect(page.locator("[data-reporte-impresion]")).toContainText("Categoría: Reclamo")
+  await page.emulateMedia({ media: "screen" })
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+  await expect(page.locator("[data-reporte-impresion]")).toHaveCount(0)
+})
+
+test("M-02 reporte: opciones móviles y orientación cambian la vista previa", async ({ page }) => {
+  await crearEn({ categoria: "reclamo", tipo: "fuga", descripcion: "Reporte móvil", conexionId })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await entrar(page)
+  await page.getByRole("button", { name: "Reportes", exact: true }).click()
+  const dialogo = page.getByRole("dialog", { name: "Reporte de reclamos" })
+  const hoja = dialogo.getByRole("article", { name: "Reporte" })
+  await expect(hoja).toBeVisible()
+  await expect(dialogo.getByRole("combobox", { name: "Estado" })).toBeHidden()
+  expect(await dialogo.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await dialogo.getByRole("radio", { name: "Opciones", exact: true }).click()
+  await expect(hoja).toBeHidden()
+  await expect(dialogo.getByRole("combobox", { name: "Estado" })).toBeVisible()
+  await dialogo.getByRole("radio", { name: "Vista previa", exact: true }).click()
+  await expect(hoja).toBeVisible()
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const vertical = (await hoja.boundingBox())!.width
+  await dialogo.getByRole("radio", { name: "Horizontal", exact: true }).click()
+  await expect.poll(async () => (await hoja.boundingBox())!.width).toBeGreaterThan(vertical + 40)
+  await dialogo.getByRole("radio", { name: "Vertical", exact: true }).click()
+  await expect.poll(async () => (await hoja.boundingBox())!.width).toBe(vertical)
+})
+
+test("M-02 reporte: muestra el error de carga y permite reintentar", async ({ page }) => {
+  await crearEn({ categoria: "reclamo", tipo: "fuga", descripcion: "Reporte reintento", conexionId })
+  await entrar(page)
+  let falla = true
+  await page.route("**/juntas/1/reclamos?**", (route) => {
+    const url = new URL(route.request().url())
+    if (falla && url.searchParams.get("limit") === "100") {
+      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL", message: "No se pudo cargar el reporte" } }) })
+    }
+    return route.fallback()
+  })
+  await page.getByRole("button", { name: "Reportes", exact: true }).click()
+  const dialogo = page.getByRole("dialog", { name: "Reporte de reclamos" })
+  await expect(dialogo.getByRole("alert").filter({ hasText: "No se pudo cargar el reporte" })).toBeVisible()
+  await expect(dialogo.getByRole("button", { name: "Imprimir", exact: true })).toBeDisabled()
+  falla = false
+  await dialogo.getByRole("button", { name: "Reintentar", exact: true }).click()
+  await expect(dialogo.getByRole("article", { name: "Reporte" })).toContainText("Reporte reintento")
+})
+
 test("M-02 acceso: el menú ofrece «Reclamos» con reclamos.ver y la ficha enlaza a la lista de la junta", async ({ page }) => {
   await crear("Fuga para el menú")
   await entrar(page)
@@ -140,7 +270,7 @@ test("M-02 V14: cambiar de junta descarta la lista global antes de que llegue la
   await page.route("**/juntas/2/reclamos?*", async route => { retenida(); await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await interceptada
     await expect(page.getByText("Solo de la junta A", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)

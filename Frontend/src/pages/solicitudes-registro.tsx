@@ -5,6 +5,7 @@ import { useAuth } from "@/components/auth-provider"
 import { AccionesFila } from "@/components/acciones-fila"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { CargandoTabla } from "@/components/estados-carga"
+import { refrescarSolicitudesPendientes } from "@/hooks/use-solicitudes-pendientes"
 import { EstadoSolicitud, ETIQUETA_SOLICITUD, SolicitudDetalle, nombreSolicitante } from "@/components/solicitud-detalle"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
@@ -84,7 +85,7 @@ export default function SolicitudesRegistroPage() {
           <Button variant="outline" disabled={resource.loading || offset + POR_PAGINA >= total} onClick={() => setOffset((v) => v + POR_PAGINA)}>Siguiente<ChevronRightIcon /></Button>
         </div>
       </div>
-      {detalle !== null && <SolicitudDetalle key={detalle} id={detalle} onClose={() => setDetalle(null)} onSaved={(texto) => { avisarExito(texto); resource.reload() }} />}
+      {detalle !== null && <SolicitudDetalle key={detalle} id={detalle} onClose={() => setDetalle(null)} onSaved={(texto) => { avisarExito(texto); resource.reload(); refrescarSolicitudesPendientes() }} />}
     </div>
   )
 }

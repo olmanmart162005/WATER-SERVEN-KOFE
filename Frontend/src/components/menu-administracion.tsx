@@ -2,8 +2,10 @@ import { ClipboardCheckIcon, ShieldCheckIcon, ShieldIcon, UserCogIcon } from "lu
 import { Link, useLocation } from "react-router"
 
 import { useAuth } from "@/components/auth-provider"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useRegistroDisponible } from "@/hooks/use-registro-disponible"
+import { useSolicitudesPendientes } from "@/hooks/use-solicitudes-pendientes"
 
 /**
  * Menú lateral de la administración general, con la estética de «Mis juntas» (barra superior, bordes finos y fondo
@@ -15,9 +17,10 @@ export function MenuAdministracion() {
   const { pathname } = useLocation()
   const superadmin = Boolean(auth.session?.user.superadmin)
   const registro = useRegistroDisponible(superadmin)
+  const pendientes = useSolicitudesPendientes()
   if (!superadmin) return null
   const entradas = [
-    { title: "Solicitudes de registro", url: "/admin/solicitudes-registro", icon: ClipboardCheckIcon, allowed: registro.state === "available" },
+    { title: "Solicitudes de registro", url: "/admin/solicitudes-registro", icon: ClipboardCheckIcon, allowed: registro.state === "available", pendientes },
     { title: "Roles y permisos", url: "/admin/roles-y-permisos", icon: ShieldIcon, allowed: true },
     { title: "Todos los usuarios de las juntas", url: "/admin/cuentas", icon: UserCogIcon, allowed: true },
   ].filter((e) => e.allowed)
@@ -30,8 +33,12 @@ export function MenuAdministracion() {
           return (
             <li key={e.url} className="shrink-0">
               <Button asChild variant={activa ? "secondary" : "ghost"} className="h-auto w-full justify-start py-2 text-left whitespace-normal">
-                <Link to={e.url} aria-current={activa ? "page" : undefined}><e.icon aria-hidden="true" />{e.title}</Link>
+                <Link to={e.url} aria-current={activa ? "page" : undefined} aria-describedby={e.pendientes ? "pendientes-solicitudes" : undefined}>
+                  <e.icon aria-hidden="true" />{e.title}
+                  {e.pendientes ? <Badge className="ml-auto" aria-hidden="true">{e.pendientes > 99 ? "99+" : e.pendientes}</Badge> : null}
+                </Link>
               </Button>
+              {e.pendientes ? <span id="pendientes-solicitudes" className="sr-only">{e.pendientes} {e.pendientes === 1 ? "solicitud pendiente" : "solicitudes pendientes"}</span> : null}
             </li>
           )
         })}

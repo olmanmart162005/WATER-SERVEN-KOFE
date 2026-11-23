@@ -42,6 +42,16 @@ async function entrar(page: Page, user = "demo.admin_a") {
   await page.goto("/usuarios/invitaciones?junta=1")
 }
 
+async function invitar(page: Page, email: string) {
+  await page.getByRole("button", { name: "Invitar usuario", exact: true }).first().click()
+  const dialogo = page.getByRole("dialog")
+  await dialogo.getByLabel("Correo de la persona", { exact: true }).fill(email)
+  await dialogo.getByRole("checkbox").first().check()
+  await dialogo.getByRole("button", { name: "Enviar invitación", exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(page.getByText(email, { exact: true }).first()).toBeVisible()
+}
+
 test("Invitaciones: invitar, correo local, aceptar sin sesión y entrar con cuenta nueva", async ({ page, browser }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Invitar usuario", exact: true }).first().click()
@@ -137,4 +147,104 @@ test("Invitaciones: error de roles ofrece reintento y conserva correo y mensaje"
   await dialog.getByRole("button", { name: "Enviar invitación", exact: true }).click()
   await expect(dialog).toBeHidden()
   expect((await db.query("SELECT correo FROM invitaciones")).rows).toEqual([{ correo: "recuperable@example.test" }])
+})
+
+test("Reporte de invitaciones: hereda filtros y exporta e imprime los mismos resultados", async ({ page }) => {
+  await entrar(page)
+  await invitar(page, "reporte.alpha@example.test")
+  await invitar(page, "reporte.beta@example.test")
+
+  const filtroLista = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith("/juntas/1/invitaciones") && url.searchParams.get("q") === "reporte.alpha"
+  })
+  await page.getByLabel("Buscar invitaciones por correo", { exact: true }).fill("reporte.alpha")
+  await filtroLista
+  await page.getByRole("tab", { name: /^Sin responder/ }).click()
+  const cargaInicial = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith("/juntas/1/invitaciones") && url.searchParams.get("limit") === "100" && url.searchParams.get("q") === "reporte.alpha"
+  })
+  await page.getByRole("button", { name: "Reportes", exact: true }).click()
+  const dialogo = page.getByRole("dialog", { name: "Reporte de invitaciones" })
+  await cargaInicial
+  const hoja = dialogo.getByRole("article", { name: "Reporte" })
+  await expect(dialogo.getByLabel("Buscar por correo", { exact: true })).toHaveValue("reporte.alpha")
+  await expect(dialogo.getByRole("combobox", { name: "Estado" })).toContainText("Pendiente")
+  await expect(hoja).toContainText("reporte.alpha@example.test")
+  await expect(hoja).not.toContainText("reporte.beta@example.test")
+
+  const busquedaReporte = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith("/juntas/1/invitaciones") && url.searchParams.get("limit") === "100" && url.searchParams.get("q") === "reporte.beta"
+  })
+  await dialogo.getByLabel("Buscar por correo", { exact: true }).fill("reporte.beta")
+  await busquedaReporte
+  await expect(hoja).toContainText("reporte.beta@example.test")
+  await expect(hoja).not.toContainText("reporte.alpha@example.test")
+
+  await dialogo.getByLabel("Invitada por", { exact: true }).click()
+  await expect(hoja.getByRole("columnheader", { name: "Invitada por" })).toBeVisible()
+  const descarga = page.waitForEvent("download")
+  await dialogo.getByRole("button", { name: "Descargar CSV", exact: true }).click()
+  const archivo = await descarga
+  const csv = await readFile((await archivo.path())!, "utf8")
+  expect(csv.startsWith("﻿")).toBe(true)
+  expect(csv).toContain("reporte.beta@example.test")
+  expect(csv).not.toContain("reporte.alpha@example.test")
+  expect(csv).toContain("Invitada por")
+
+  await page.evaluate(() => { window.print = () => {} })
+  await dialogo.getByRole("button", { name: "Imprimir", exact: true }).click()
+  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte" })).toContainText("reporte.beta@example.test")
+  await page.emulateMedia({ media: "print" })
+  await expect(page.locator("[data-reporte-impresion]")).toContainText("Estado: Pendiente")
+  await page.emulateMedia({ media: "screen" })
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+  await expect(page.locator("[data-reporte-impresion]")).toHaveCount(0)
+})
+
+test("Reporte de invitaciones: opciones móviles y orientación de la hoja", async ({ page }) => {
+  await entrar(page)
+  await invitar(page, "reporte.movil@example.test")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole("button", { name: "Reportes", exact: true }).click()
+  const dialogo = page.getByRole("dialog", { name: "Reporte de invitaciones" })
+  const hoja = dialogo.getByRole("article", { name: "Reporte" })
+  await expect(hoja).toBeVisible()
+  await expect(dialogo.getByRole("combobox", { name: "Estado" })).toBeHidden()
+  expect(await dialogo.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await dialogo.getByRole("radio", { name: "Opciones", exact: true }).click()
+  await expect(hoja).toBeHidden()
+  await expect(dialogo.getByRole("combobox", { name: "Estado" })).toBeVisible()
+  expect(await dialogo.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await dialogo.getByRole("radio", { name: "Vista previa", exact: true }).click()
+  await expect(hoja).toBeVisible()
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const vertical = (await hoja.boundingBox())!.width
+  await dialogo.getByRole("radio", { name: "Horizontal", exact: true }).click()
+  await expect.poll(async () => (await hoja.boundingBox())!.width).toBeGreaterThan(vertical + 40)
+  await dialogo.getByRole("radio", { name: "Vertical", exact: true }).click()
+  await expect.poll(async () => (await hoja.boundingBox())!.width).toBe(vertical)
+})
+
+test("Reporte de invitaciones: muestra error de carga y permite reintentar", async ({ page }) => {
+  await entrar(page)
+  await invitar(page, "reporte.reintento@example.test")
+  let falla = true
+  await page.route("**/juntas/1/invitaciones?**", route => {
+    const url = new URL(route.request().url())
+    if (falla && url.searchParams.get("limit") === "100") {
+      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL", message: "No se pudo cargar el reporte" } }) })
+    }
+    return route.fallback()
+  })
+  await page.getByRole("button", { name: "Reportes", exact: true }).click()
+  const dialogo = page.getByRole("dialog", { name: "Reporte de invitaciones" })
+  await expect(dialogo.getByRole("alert").filter({ hasText: "No se pudo cargar el reporte" })).toBeVisible()
+  await expect(dialogo.getByRole("button", { name: "Imprimir", exact: true })).toBeDisabled()
+  falla = false
+  await dialogo.getByRole("button", { name: "Reintentar", exact: true }).click()
+  await expect(dialogo.getByRole("article", { name: "Reporte" })).toContainText("reporte.reintento@example.test")
 })
