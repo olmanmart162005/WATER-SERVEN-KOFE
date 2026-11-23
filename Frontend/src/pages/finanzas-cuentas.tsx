@@ -10,6 +10,7 @@ import { FranjaResumen } from "@/components/cobros/bloques"
 import { CuentaDrawer } from "@/components/finanzas/cuenta-drawer"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
+import { TextoConPopover } from "@/components/texto-con-popover"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -83,7 +84,7 @@ export default function FinanzasCuentasPage() {
           />
         ) : (
           /* Tarjetas con el mismo estilo que la vista de tarjetas de Administración (Usuarios, Roles). */
-          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cuentas de la junta">
+          <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cuentas de la junta">
             {lista.map((c) => {
               const activa = c.estado === "activo"
               const Icono = c.tipo === "caja" ? BanknoteIcon : LandmarkIcon
@@ -104,8 +105,8 @@ export default function FinanzasCuentasPage() {
                         ]} />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm text-muted-foreground">{c.banco ?? "Efectivo en la junta"}</p>
-                        <h2 className="truncate text-lg leading-tight font-semibold tracking-tight">{c.alias ?? ETIQUETA_TIPO_CUENTA[c.tipo]}</h2>
+                        <TextoConPopover texto={c.banco ?? "Efectivo en la junta"} className="text-sm text-muted-foreground" />
+                        <h2 className="text-lg leading-tight font-semibold tracking-tight"><TextoConPopover texto={c.alias ?? ETIQUETA_TIPO_CUENTA[c.tipo]} /></h2>
                         {c.tipo !== "caja" && <p className="truncate font-mono text-xs text-muted-foreground">Cuenta {enmascarar(c.numeroCuenta)}</p>}
                       </div>
                       <div className="flex items-end justify-between gap-3 border-t pt-3">

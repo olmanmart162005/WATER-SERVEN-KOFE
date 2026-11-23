@@ -548,8 +548,8 @@ test("T10 el sello se monta sobre el total y Compartir ofrece alternativa sin co
   // La ventana se abre en el clic y navega cuando termina la copia de la imagen.
   await (await popup).waitForURL(/whatsapp\.com|wa\.me/, { waitUntil: "commit" })
   // Antes de abrir la app se copió la imagen del recibo, y el aviso se ve por encima del diálogo.
-  await expect(page.locator("[data-sileo-toast]").filter({ hasText: "Imagen copiada" })).toBeVisible()
-  await expect(page.locator("[data-sileo-viewport]").first()).toHaveCSS("z-index", "100")
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Imagen copiada" })).toBeVisible()
+  await expect(page.locator("[data-sonner-toaster]").first()).toHaveCSS("z-index", "999999999")
   expect(await page.evaluate(async () => (await navigator.clipboard.read())[0]!.types)).toContain("image/png")
 })
 

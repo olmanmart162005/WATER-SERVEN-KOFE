@@ -128,7 +128,8 @@ test("M-01 menú y títulos: nombres comprensibles (Generar mensualidades, Cierr
   await expect(page.getByRole("heading", { level: 1, name: "Cierre de cuentas", exact: true })).toBeVisible()
   await irA(page, "Finanzas", "Categorías y destino contable")
   await expect(page.getByRole("heading", { level: 1, name: "Categorías y destino contable", exact: true })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Destino contable de los cargos", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Destino de los cargos", exact: true }).click()
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Destino contable de los cargos", exact: true })).toBeVisible()
   // Los nombres técnicos anteriores ya no aparecen en el menú.
   for (const viejo of ["Emisión masiva", "Saldos de corte", "Categorías y mapeo"]) await expect(page.getByRole("link", { name: viejo, exact: true })).toHaveCount(0)
 })

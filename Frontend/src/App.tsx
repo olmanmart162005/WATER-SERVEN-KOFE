@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 import { CatalogosProvider } from "@/components/catalogos-provider"
 import { AuthProvider, RequireAuth, RequireSuperadmin, useAuth } from "@/components/auth-provider"
 import { RolesProvider } from "@/components/roles-provider"
+import { AvisoSolicitudes } from "@/components/aviso-solicitudes"
 import { Notificaciones } from "@/components/notificaciones"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -57,6 +58,7 @@ function ScopedAdminLayout() {
 
 export default function App() {
   return <ThemeProvider><Notificaciones /><TooltipProvider><BrowserRouter><AuthProvider>
+    <AvisoSolicitudes />
     <Routes>
       <Route element={<RequireAuth />}>
         <Route element={<ScopedAppLayout />}>

@@ -1,4 +1,4 @@
-import { sileo } from "sileo"
+import { toast } from "sonner"
 
 /**
  * Avisos al usuario: dicen si una acción se ejecutó o no. Las pantallas usan estas funciones y no la librería
@@ -21,16 +21,16 @@ function normalizar(titulo: string, descripcion: string | undefined, respaldo: s
 }
 
 export const avisar = {
-  exito: (titulo: string, descripcion?: string) => sileo.success(normalizar(titulo, descripcion, "Listo")),
-  error: (titulo: string, descripcion?: string) => sileo.error({ ...normalizar(titulo, descripcion, "No se pudo completar"), duration: 9000 }),
-  aviso: (titulo: string, descripcion?: string) => sileo.warning(normalizar(titulo, descripcion, "Atención")),
-  info: (titulo: string, descripcion?: string) => sileo.info(normalizar(titulo, descripcion, "Información")),
+  exito: (titulo: string, descripcion?: string) => { const { title, description } = normalizar(titulo, descripcion, "Listo"); return toast.success(title, { description }) },
+  error: (titulo: string, descripcion?: string) => { const { title, description } = normalizar(titulo, descripcion, "No se pudo completar"); return toast.error(title, { description, duration: 9000 }) },
+  aviso: (titulo: string, descripcion?: string) => { const { title, description } = normalizar(titulo, descripcion, "Atención"); return toast.warning(title, { description }) },
+  info: (titulo: string, descripcion?: string) => { const { title, description } = normalizar(titulo, descripcion, "Información"); return toast.info(title, { description }) },
   /** Aviso de «cargando» que pasa a éxito o error cuando la promesa termina. */
   promesa: <T,>(promesa: Promise<T> | (() => Promise<T>), textos: { cargando: string; exito: string | ((dato: T) => string); error: string }) =>
-    sileo.promise(promesa, {
-      loading: { title: textos.cargando },
-      success: (dato) => ({ title: typeof textos.exito === "function" ? textos.exito(dato) : textos.exito }),
-      error: (motivo) => ({ title: textos.error, description: motivo instanceof Error ? motivo.message : undefined }),
+    toast.promise(promesa, {
+      loading: textos.cargando,
+      success: (dato) => (typeof textos.exito === "function" ? textos.exito(dato) : textos.exito),
+      error: (motivo) => ({ message: textos.error, description: motivo instanceof Error ? motivo.message : undefined }),
     }),
 }
 

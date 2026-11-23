@@ -12,6 +12,7 @@ import { AccionesFila } from "@/components/acciones-fila"
 import { filaClicable } from "@/lib/fila-clicable"
 import { GastoDrawer } from "@/components/finanzas/gasto-drawer"
 import { MovimientoDrawer } from "@/components/finanzas/movimiento-drawer"
+import { TextoConPopover } from "@/components/texto-con-popover"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
@@ -87,7 +88,7 @@ export default function FinanzasCuentaDetallePage() {
         <div className="space-y-1">
           {volver}
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{nombre}</h1>
+            <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{nombre}</h1>
             {cuenta && <Badge variant={activa ? "default" : "secondary"}>{activa ? "Activa" : "Inactiva"}</Badge>}
             {cuenta && <Badge variant="outline">{ETIQUETA_TIPO_CUENTA[cuenta.tipo]}</Badge>}
           </div>
@@ -153,9 +154,9 @@ export default function FinanzasCuentaDetallePage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Fecha</TableHead><TableHead>Categoría</TableHead><TableHead>Descripción</TableHead>
-                    <TableHead>Comprobante</TableHead><TableHead className="text-right">Monto</TableHead><TableHead>Estado</TableHead>
-                    <TableHead className="text-right">Acciones</TableHead>
+                    <TableHead>Fecha</TableHead><TableHead className="hidden @2xl/main:table-cell">Categoría</TableHead><TableHead>Descripción</TableHead>
+                    <TableHead className="hidden @4xl/main:table-cell">Comprobante</TableHead><TableHead className="text-right">Monto</TableHead><TableHead className="hidden @4xl/main:table-cell">Estado</TableHead>
+                    <TableHead className="text-right"><span className="sr-only @xl/main:not-sr-only">Acciones</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -172,13 +173,13 @@ export default function FinanzasCuentaDetallePage() {
                   {datos.items.map((m) => (
                     <TableRow key={m.movimientoId} {...filaClicable(() => abrir(m.movimientoId))} className={`${filaClicable(() => undefined).className} ${m.estado === "anulado" ? "text-muted-foreground line-through" : ""}`}>
                       <TableCell className="tabular-nums">{fechaCorta(m.fecha)}</TableCell>
-                      <TableCell><Badge variant={m.tipoMovimiento === "ingreso" ? "default" : "secondary"}>{m.categoria}</Badge></TableCell>
-                      <TableCell className="max-w-72 truncate" title={m.descripcion}>{m.descripcion}</TableCell>
-                      <TableCell className="font-mono text-sm">{m.comprobanteRef ?? "—"}</TableCell>
+                      <TableCell className="hidden @2xl/main:table-cell"><Badge variant={m.tipoMovimiento === "ingreso" ? "default" : "secondary"}><TextoConPopover texto={m.categoria} className="max-w-36" /></Badge></TableCell>
+                      <TableCell className="w-full max-w-0"><TextoConPopover texto={m.descripcion} /></TableCell>
+                      <TableCell className="hidden font-mono text-sm @4xl/main:table-cell">{m.comprobanteRef ? <TextoConPopover texto={m.comprobanteRef} className="max-w-32" /> : "—"}</TableCell>
                       <TableCell className={`text-right tabular-nums ${m.tipoMovimiento === "ingreso" ? "text-success" : ""}`}>
                         {m.tipoMovimiento === "ingreso" ? "+" : "−"} {lempiras(m.monto)}
                       </TableCell>
-                      <TableCell>{m.estado === "anulado" ? <Badge variant="destructive">Anulado</Badge> : <Badge variant="outline">Registrado</Badge>}</TableCell>
+                      <TableCell className="hidden @4xl/main:table-cell">{m.estado === "anulado" ? <Badge variant="destructive">Anulado</Badge> : <Badge variant="outline">Registrado</Badge>}</TableCell>
                       <TableCell className="text-right">
                         <AccionesFila nombre={`el movimiento ${m.movimientoId}`} acciones={[{ etiqueta: "Ver movimiento", icono: EyeIcon, onSelect: () => abrir(m.movimientoId) }]} />
                       </TableCell>

@@ -9,6 +9,7 @@ import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { TextoConPopover } from "@/components/texto-con-popover"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useCuentas } from "@/hooks/use-finanzas"
@@ -128,7 +129,7 @@ export default function FinanzasInformesPage() {
                 <p className="text-xs text-muted-foreground">Del mes más reciente al más antiguo, con el total del ejercicio al pie.</p>
               </div>
               <Table>
-                <TableHeader><TableRow><TableHead>Mes</TableHead><TableHead className="text-right">Ingresos</TableHead><TableHead className="text-right">Egresos</TableHead><TableHead className="text-right">Resultado neto</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Mes</TableHead><TableHead className="text-right">Ingresos</TableHead><TableHead className="text-right">Egresos</TableHead><TableHead className="text-right whitespace-normal">Resultado neto</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {meses.length === 0 && (
                     <TableRow className="hover:bg-transparent">
@@ -162,9 +163,9 @@ export default function FinanzasInformesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Trimestre</TableHead><TableHead className="text-right">Saldo inicial</TableHead><TableHead className="text-right">Mensualidades</TableHead>
-                    <TableHead className="text-right">Otros ingresos</TableHead><TableHead className="text-right">Gastos</TableHead><TableHead className="text-right">Saldo calculado</TableHead>
-                    <TableHead className="text-right">Saldo registrado</TableHead><TableHead>Diferencia</TableHead>
+                    <TableHead>Trimestre</TableHead><TableHead className="hidden text-right @4xl/main:table-cell">Saldo inicial</TableHead><TableHead className="hidden text-right @3xl/main:table-cell">Mensualidades</TableHead>
+                    <TableHead className="hidden text-right @4xl/main:table-cell">Otros ingresos</TableHead><TableHead className="text-right">Gastos</TableHead><TableHead className="text-right">Saldo calculado</TableHead>
+                    <TableHead className="hidden text-right @4xl/main:table-cell">Saldo registrado</TableHead><TableHead className="hidden @xl/main:table-cell">Diferencia</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -177,14 +178,16 @@ export default function FinanzasInformesPage() {
                   )}
                   {(trimestral.data ?? []).map((t) => (
                     <TableRow key={`${t.anio}-${t.trimestre}`}>
-                      <TableCell className="font-medium">T{t.trimestre} {t.anio}<br /><span className="text-xs text-muted-foreground">{fechaCorta(t.inicio)} – {fechaCorta(t.fin)}</span></TableCell>
-                      <TableCell className="text-right tabular-nums">{lempiras(t.saldoInicial)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{lempiras(t.ingresosMensualidades)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{lempiras(t.otrosIngresos)}</TableCell>
+                      <TableCell className="font-medium whitespace-normal">T{t.trimestre} {t.anio}<br /><span className="text-xs text-muted-foreground">{fechaCorta(t.inicio)} – {fechaCorta(t.fin)}</span>
+                        <span className="mt-1 flex @xl/main:hidden">{t.diferencia === null ? <Badge variant="secondary">Sin cierre</Badge> : aCentavos(t.diferencia) === 0n ? <Badge>Conciliado</Badge> : <Badge variant="destructive">{lempiras(t.diferencia)}</Badge>}</span>
+                      </TableCell>
+                      <TableCell className="hidden text-right tabular-nums @4xl/main:table-cell">{lempiras(t.saldoInicial)}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums @3xl/main:table-cell">{lempiras(t.ingresosMensualidades)}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums @4xl/main:table-cell">{lempiras(t.otrosIngresos)}</TableCell>
                       <TableCell className="text-right tabular-nums">{lempiras(t.gastos)}</TableCell>
                       <TableCell className="text-right tabular-nums">{lempiras(t.saldoCalculado)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{t.saldoRegistrado ? lempiras(t.saldoRegistrado) : "—"}</TableCell>
-                      <TableCell>{t.diferencia === null ? <Badge variant="secondary">Sin cierre</Badge> : aCentavos(t.diferencia) === 0n ? <Badge>Conciliado</Badge> : <Badge variant="destructive">{lempiras(t.diferencia)}</Badge>}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums @4xl/main:table-cell">{t.saldoRegistrado ? lempiras(t.saldoRegistrado) : "—"}</TableCell>
+                      <TableCell className="hidden @xl/main:table-cell">{t.diferencia === null ? <Badge variant="secondary">Sin cierre</Badge> : aCentavos(t.diferencia) === 0n ? <Badge>Conciliado</Badge> : <Badge variant="destructive">{lempiras(t.diferencia)}</Badge>}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -201,7 +204,7 @@ export default function FinanzasInformesPage() {
                 <p className="text-xs text-muted-foreground">De la categoría con más gasto a la de menos.</p>
               </div>
               <Table>
-                <TableHeader><TableRow><TableHead>Categoría</TableHead><TableHead className="text-right">Movimientos</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Parte del gasto</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Categoría</TableHead><TableHead className="hidden text-right @xl/main:table-cell">Movimientos</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="hidden text-right @2xl/main:table-cell">Parte del gasto</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {porCategoria.length === 0 && (
                     <TableRow className="hover:bg-transparent">
@@ -212,14 +215,14 @@ export default function FinanzasInformesPage() {
                   )}
                   {porCategoria.map((g) => (
                     <TableRow key={g.categoria}>
-                      <TableCell className="font-medium">{g.categoria}</TableCell>
-                      <TableCell className="text-right tabular-nums">{g.movimientos}</TableCell>
+                      <TableCell className="w-full max-w-0 font-medium"><TextoConPopover texto={g.categoria} /></TableCell>
+                      <TableCell className="hidden text-right tabular-nums @xl/main:table-cell">{g.movimientos}</TableCell>
                       <TableCell className="text-right tabular-nums">{dinero(g.total)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{totalGastos > 0 ? `${porcentajeDinero(g.total, totalGastos, 1)}%` : "—"}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums @2xl/main:table-cell">{totalGastos > 0 ? `${porcentajeDinero(g.total, totalGastos, 1)}%` : "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
-                {porCategoria.length > 0 && <TableFooter><TableRow><TableCell>Total</TableCell><TableCell className="text-right tabular-nums">{porCategoria.reduce((a, g) => a + g.movimientos, 0)}</TableCell><TableCell className="text-right tabular-nums">{dinero(totalGastos)}</TableCell><TableCell /></TableRow></TableFooter>}
+                {porCategoria.length > 0 && <TableFooter><TableRow><TableCell>Total</TableCell><TableCell className="hidden text-right tabular-nums @xl/main:table-cell">{porCategoria.reduce((a, g) => a + g.movimientos, 0)}</TableCell><TableCell className="text-right tabular-nums">{dinero(totalGastos)}</TableCell><TableCell className="hidden @2xl/main:table-cell" /></TableRow></TableFooter>}
               </Table>
             </div>
           </EstadoModulo>

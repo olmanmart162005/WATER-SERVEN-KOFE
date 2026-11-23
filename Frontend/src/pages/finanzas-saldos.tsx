@@ -10,6 +10,7 @@ import { SaldoDrawer } from "@/components/finanzas/saldo-categoria-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
+import { TextoConPopover } from "@/components/texto-con-popover"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -73,8 +74,8 @@ export default function FinanzasSaldosPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Cuenta</TableHead><TableHead>Fecha de corte</TableHead><TableHead className="text-right">Saldo registrado</TableHead>
-                <TableHead className="text-right">Saldo en libros</TableHead><TableHead>Diferencia</TableHead>
+                <TableHead>Cuenta</TableHead><TableHead className="hidden @4xl/main:table-cell">Fecha de corte</TableHead><TableHead className="hidden text-right @2xl/main:table-cell">Saldo registrado</TableHead>
+                <TableHead className="hidden text-right @2xl/main:table-cell">Saldo en libros</TableHead><TableHead>Diferencia</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -89,10 +90,13 @@ export default function FinanzasSaldosPage() {
               )}
               {filas.map((f) => (
                 <TableRow key={f.cuentaId} {...(sinRegistrar(f) ? filaClicable(() => abrir(f.cuentaId)) : {})} className={sinRegistrar(f) ? filaClicable(() => undefined).className : ""}>
-                  <TableCell className="font-medium">{f.alias ?? `Cuenta ${f.cuentaId}`}</TableCell>
-                  <TableCell className="tabular-nums">{fechaCorta(corte)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{f.saldoRegistrado ? lempiras(f.saldoRegistrado) : "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{lempiras(f.saldoCalculado)}</TableCell>
+                  <TableCell className="w-full max-w-0 font-medium">
+                    <TextoConPopover texto={f.alias ?? `Cuenta ${f.cuentaId}`} />
+                    <span className="block text-xs font-normal text-muted-foreground tabular-nums @2xl/main:hidden">Libros {lempiras(f.saldoCalculado)} · Registrado {f.saldoRegistrado ? lempiras(f.saldoRegistrado) : "—"}</span>
+                  </TableCell>
+                  <TableCell className="hidden tabular-nums @4xl/main:table-cell">{fechaCorta(corte)}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums @2xl/main:table-cell">{f.saldoRegistrado ? lempiras(f.saldoRegistrado) : "—"}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums @2xl/main:table-cell">{lempiras(f.saldoCalculado)}</TableCell>
                   <TableCell>
                     {f.diferencia === null ? <Badge variant="secondary">Sin registrar</Badge>
                       : aCentavos(f.diferencia) === 0n ? <Badge variant="default"><CheckCircle2Icon /> Conciliado</Badge>

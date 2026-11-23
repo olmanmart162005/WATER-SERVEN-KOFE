@@ -158,6 +158,25 @@ test("Finanzas saldos: corte real, conflicto conserva importe y filtro de fecha"
   await expect(page.getByRole("row").filter({ hasText: "Caja de prueba" })).toContainText("55.25")
 })
 
+test("Finanzas destino de los cargos: el superadmin lo cambia en el modal y queda guardado", async ({ page }) => {
+  const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
+  const categoria = await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Ingreso destino E2E", tipo: "ingreso" } })
+  expect(categoria.statusCode).toBe(201)
+  await entrar(page, "demo.root")
+  await page.goto("/finanzas/categorias?junta=1")
+  await expect(page.getByRole("heading", { name: "Destino contable de los cargos" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Destino de los cargos", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("button", { name: "Guardar destino contable", exact: true })).toBeDisabled()
+  await elegir(page, "Mensualidad", "Ingreso destino E2E")
+  const guardado = page.waitForResponse(r => r.url().endsWith("/juntas/1/mapeo-cargo-categoria/mensualidad") && r.request().method() === "PUT")
+  await dialog.getByRole("button", { name: "Guardar destino contable", exact: true }).click()
+  expect((await guardado).status()).toBe(200)
+  await expect(dialog.getByRole("button", { name: "Guardar destino contable", exact: true })).toBeDisabled()
+  const mapeo = (await app.inject({ url: "/juntas/1/mapeo-cargo-categoria", headers: { authorization: `Bearer ${root}` } })).json()
+  expect(mapeo.find((m: { tipoCargo: string }) => m.tipoCargo === "mensualidad")).toMatchObject({ categoria: "Ingreso destino E2E" })
+})
+
 test("Finanzas categorías: superadmin crea, conserva conflicto y filtra el catálogo real", async ({ page }) => {
   await entrar(page, "demo.root")
   await page.goto("/finanzas/categorias?junta=1")
@@ -320,6 +339,33 @@ test("Mora en Abonados: la búsqueda alcanza registros posteriores a cien sin ba
   await expect(page.getByRole("row").filter({ hasText: "M-100" })).toBeVisible()
   // La franja de resumen usa su propia consulta (limit=1); las de la lista siempre piden la primera página de 8.
   expect(consultas.filter(q => q.searchParams.get("limit") !== "1").every(q => q.searchParams.get("offset") === "0" && q.searchParams.get("limit") === "8")).toBe(true)
+})
+
+test("Finanzas responsivo: sin scroll horizontal a 360 y 768 px, y el texto largo se lee completo en un popover", async ({ page }) => {
+  const cuenta = await crear("/cuentas-bancarias", { tipo: "ahorro", banco: "Banco Atlántida de Honduras Sociedad Anónima", alias: "Cuenta de ahorro para el mantenimiento de la red principal", numeroCuenta: "123456789012", saldoInicial: "100.00" })
+  const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
+  const categoria = (await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Categoría con un nombre bastante largo de reparaciones", tipo: "egreso" } })).json()
+  const descripcion = "Compra de tubería, accesorios y pegamento para la reparación de la línea principal del sector norte"
+  await crear("/movimientos", { cuentaId: cuenta.cuentaId, categoriaId: categoria.categoriaId, monto: "10.00", descripcion })
+  await entrar(page, "demo.root")
+  const desborde = () => page.evaluate(() => {
+    const doc = document.documentElement
+    const anchos = [...document.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && ["auto", "scroll"].includes(getComputedStyle(e).overflowX)).length
+    return { pagina: doc.scrollWidth > doc.clientWidth + 1, contenedores: anchos }
+  })
+  for (const ancho of [360, 768]) {
+    await page.setViewportSize({ width: ancho, height: 800 })
+    for (const ruta of ["/finanzas/cuentas", `/finanzas/cuentas/${cuenta.cuentaId}`, "/finanzas/categorias", "/finanzas/saldos", "/finanzas/informes"]) {
+      await page.goto(`${ruta}?junta=1`)
+      await page.waitForLoadState("networkidle")
+      expect(await desborde(), `${ruta} a ${ancho} px`).toEqual({ pagina: false, contenedores: 0 })
+    }
+  }
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(`/finanzas/cuentas/${cuenta.cuentaId}?junta=1`)
+  await page.getByRole("button", { name: `Ver completo: ${descripcion}`, exact: true }).click()
+  await expect(page.getByRole("dialog")).toContainText(descripcion)
+  await expect(page.getByRole("dialog", { name: "Movimiento" })).toHaveCount(0)
 })
 
 for (const [modulo, endpoint, campo, valor] of [
