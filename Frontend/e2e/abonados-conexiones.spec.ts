@@ -328,6 +328,9 @@ test("V29 cuenta real: el cobro va a Caja con la conexión buscada y la cuenta r
   await page.getByRole("link", { name: "Cobrar en Caja", exact: true }).click()
   await expect(page).toHaveURL(new RegExp("/cobros/caja\\?q=CUENTA01"))
   await expect(page.getByLabel("Buscar conexión o abonado")).toHaveValue("CUENTA01")
+  // M-22: la búsqueda coincide con una sola conexión, así que el cobro se abre solo (un clic menos).
+  await expect(page.getByRole("dialog")).toContainText("Cobro a Cuenta Real")
+  await page.keyboard.press("Escape")
   await expect(page.getByRole("list", { name: "Resultados de la búsqueda" })).toContainText("CUENTA01")
   await crear(request, "/pagos", { conexionId: conexion.conexionId, monto: "25.50", metodo: "efectivo" })
   await page.goto("/abonados/conexiones/CUENTA01?junta=1&tab=cuenta")

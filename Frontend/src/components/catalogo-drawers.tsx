@@ -3,8 +3,9 @@ import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { hoyLocal } from "@/lib/operaciones-api"
-import { CheckIcon } from "lucide-react"
+import { AlertTriangleIcon, CheckIcon } from "lucide-react"
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -18,6 +19,7 @@ import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
@@ -37,6 +39,7 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { nombreRepetido } from "@/lib/nombres"
 import {
   SIN_SECTOR,
   type Calle,
@@ -56,6 +59,7 @@ export function FormDrawer({
   valido,
   onSubmit,
   ancho = "md",
+  confirmar,
   children,
 }: {
   open: boolean
@@ -66,16 +70,41 @@ export function FormDrawer({
   valido: boolean
   onSubmit: () => unknown
   ancho?: "md" | "3xl"
+  /** Acción permanente: en vez de guardar al enviar, abre un modal de peligro que pide escribir la palabra indicada. */
+  confirmar?: ConfirmacionPeligro
   children: React.ReactNode
 }) {
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [confirmando, setConfirmando] = React.useState(false)
+  const [palabra, setPalabra] = React.useState("")
+  const [errorConfirmacion, setErrorConfirmacion] = React.useState<string | null>(null)
   const submitting = React.useRef(false)
+  const confirmandoRef = React.useRef(false)
+  React.useEffect(() => { confirmandoRef.current = confirmando }, [confirmando])
   // Cerrar sin guardar (clic fuera, Esc, X o «Cancelar») pregunta si hay cambios; tras guardar se cierra directo.
   const descarte = useConfirmarDescarte(onOpenChange)
   const servidor = useErrorServidor()
+  const palabraOk = confirmar ? palabra.trim().toUpperCase() === confirmar.palabra.toUpperCase() : false
+
+  /** Envía el formulario; con confirmación, un error de un campo cierra el modal (se corrige en el formulario) y otro se muestra dentro del modal. */
+  async function enviar() {
+    if (submitting.current) return
+    submitting.current = true
+    setBusy(true)
+    setError(null)
+    setErrorConfirmacion(null)
+    servidor.limpiar()
+    try { await onSubmit(); setConfirmando(false); onOpenChange(false) }
+    catch (reason) {
+      if (servidor.tratar(reason)) setConfirmando(false)
+      else if (confirmar) setErrorConfirmacion((reason as Error).message)
+      else setError((reason as Error).message)
+    }
+    finally { submitting.current = false; setBusy(false) }
+  }
   return (
-    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current) descarte.onOpenChange(value) }} direction="right">
+    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current && !confirmandoRef.current) descarte.onOpenChange(value) }} direction="right">
       {descarte.dialogo}
       <DrawerContent
         {...descarte.propsContenido}
@@ -96,13 +125,8 @@ export function FormDrawer({
           onSubmit={async (e) => {
             e.preventDefault()
             if (!valido || submitting.current) return
-            submitting.current = true
-            setBusy(true)
-            setError(null)
-            servidor.limpiar()
-            try { await onSubmit(); onOpenChange(false) }
-            catch (reason) { if (!servidor.tratar(reason)) setError((reason as Error).message) }
-            finally { submitting.current = false; setBusy(false) }
+            if (confirmar) { setPalabra(""); setErrorConfirmacion(null); setConfirmando(true); return }
+            await enviar()
           }}
         >
           <div className="flex-1 overflow-y-auto px-4 pb-4">
@@ -118,8 +142,44 @@ export function FormDrawer({
           </DrawerFooter>
         </form>
       </DrawerContent>
+      {confirmar && (
+        <AlertDialog open={confirmando} onOpenChange={(abierto) => { if (busy) return; setConfirmando(abierto); if (!abierto) { setPalabra(""); setErrorConfirmacion(null) } }}>
+          <AlertDialogContent className="sm:max-w-lg">
+            <AlertDialogHeader>
+              <AlertDialogMedia className="bg-destructive/10 text-destructive"><AlertTriangleIcon /></AlertDialogMedia>
+              <AlertDialogTitle>{confirmar.titulo}</AlertDialogTitle>
+              <AlertDialogDescription>{confirmar.descripcion}</AlertDialogDescription>
+            </AlertDialogHeader>
+            {confirmar.resumen && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">{confirmar.resumen.map(([t, v]) => <React.Fragment key={t}><dt className="text-muted-foreground">{t}</dt><dd className="text-right font-medium tabular-nums">{v}</dd></React.Fragment>)}</dl>}
+            <form className="contents" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (palabraOk && !busy) void enviar() }}>
+              <Field data-invalid={Boolean(errorConfirmacion)}>
+                <FieldLabel htmlFor="confirmar-palabra">Para confirmar, escribe <strong className="font-mono">{confirmar.palabra}</strong></FieldLabel>
+                <Input id="confirmar-palabra" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={palabra} disabled={busy} aria-invalid={Boolean(errorConfirmacion)} aria-describedby={errorConfirmacion ? "confirmar-palabra-error" : undefined} onChange={(e) => { setPalabra(e.target.value); setErrorConfirmacion(null) }} />
+                {errorConfirmacion && <FieldError id="confirmar-palabra-error">{errorConfirmacion}</FieldError>}
+              </Field>
+              <button type="submit" hidden />
+            </form>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={!palabraOk || busy} onClick={(e) => { e.preventDefault(); void enviar() }}>{busy ? "Guardando…" : confirmar.etiqueta}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </Drawer>
   )
+}
+
+/** Textos del modal de peligro de un `FormDrawer` (acciones permanentes). */
+export type ConfirmacionPeligro = {
+  titulo: string
+  descripcion: React.ReactNode
+  /** Palabra que la persona debe escribir (sin distinguir mayúsculas). */
+  palabra: string
+  /** Texto del botón que confirma. */
+  etiqueta: string
+  /** Pares «dato / valor» que resumen lo que se va a guardar. */
+  resumen?: [string, React.ReactNode][]
 }
 
 type DrawerBase<T> = {
@@ -161,10 +221,13 @@ export function SectorDrawer({
   open,
   onOpenChange,
   item,
+  sectores,
   onGuardar,
-}: DrawerBase<Sector> & { onGuardar: (sector: Sector) => void | Promise<void> }) {
+}: DrawerBase<Sector> & { sectores: Sector[]; onGuardar: (sector: Sector) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
   const [activo, setActivo] = React.useState(item?.activo ?? true)
+  // Un sector se repite aunque cambien las mayúsculas, los acentos o los espacios («Brisas» y « brisas »).
+  const repetido = nombreRepetido(sectores, nombre, (x) => x.nombre, item?.id)
 
   return (
     <FormDrawer
@@ -173,7 +236,7 @@ export function SectorDrawer({
       titulo={item ? "Editar sector" : "Nuevo sector"}
       descripcion="Los sectores agrupan las calles de la junta."
       etiquetaGuardar={item ? "Guardar cambios" : "Crear sector"}
-      valido={nombre.trim() !== ""}
+      valido={nombre.trim() !== "" && !repetido}
       onSubmit={() =>
         onGuardar({
           id: item?.id ?? crypto.randomUUID(),
@@ -186,7 +249,8 @@ export function SectorDrawer({
     >
       <Field>
         <FieldLabel htmlFor="sector-nombre">Nombre del sector *</FieldLabel>
-        <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "sector-nombre-error" : undefined} />
+        {repetido && <FieldError id="sector-nombre-error">Ya existe un sector con ese nombre en la junta</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <CampoEstado id="sector-activo" etiqueta="Sector activo" checked={activo} onChange={setActivo} />
@@ -202,11 +266,14 @@ export function CalleDrawer({
   onOpenChange,
   item,
   sectores,
+  calles,
   onGuardar,
-}: DrawerBase<Calle> & { sectores: Sector[]; onGuardar: (calle: Calle) => void | Promise<void> }) {
+}: DrawerBase<Calle> & { sectores: Sector[]; calles: Calle[]; onGuardar: (calle: Calle) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
   const [sectorId, setSectorId] = React.useState(item?.sectorId ?? SIN_SECTOR)
   const [activa, setActiva] = React.useState(item?.activa ?? true)
+  // Dos sectores pueden tener una calle con el mismo nombre; dentro de un mismo sector, no.
+  const repetido = sectorId !== SIN_SECTOR && nombreRepetido(calles.filter((c) => c.sectorId === sectorId), nombre, (x) => x.nombre, item?.id)
 
   return (
     <FormDrawer
@@ -215,7 +282,7 @@ export function CalleDrawer({
       titulo={item ? "Editar calle" : "Nueva calle"}
       descripcion="Cada calle pertenece a un sector de esta junta."
       etiquetaGuardar={item ? "Guardar cambios" : "Crear calle"}
-      valido={nombre.trim() !== "" && sectorId !== SIN_SECTOR}
+      valido={nombre.trim() !== "" && sectorId !== SIN_SECTOR && !repetido}
       onSubmit={() =>
         onGuardar({
           id: item?.id ?? crypto.randomUUID(),
@@ -228,7 +295,8 @@ export function CalleDrawer({
     >
       <Field>
         <FieldLabel htmlFor="calle-nombre">Nombre de la calle *</FieldLabel>
-        <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "calle-nombre-error" : undefined} />
+        {repetido && <FieldError id="calle-nombre-error">Ya existe una calle con ese nombre en este sector</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <Field>
@@ -238,7 +306,7 @@ export function CalleDrawer({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={SIN_SECTOR} disabled>Seleccion? un sector</SelectItem>
+            <SelectItem value={SIN_SECTOR} disabled>Selecciona un sector</SelectItem>
             {sectores.map((s) => (
               <SelectItem key={s.id} value={s.id}>
                 {s.nombre}
@@ -261,9 +329,11 @@ export function TipoDrawer({
   open,
   onOpenChange,
   item,
+  tipos,
   onGuardar,
-}: DrawerBase<TipoTarifa> & { onGuardar: (resultado: NuevoTipo) => void | Promise<void> }) {
+}: DrawerBase<TipoTarifa> & { tipos: TipoTarifa[]; onGuardar: (resultado: NuevoTipo) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
+  const repetido = nombreRepetido(tipos, nombre, (x) => x.nombre, item?.id)
   const [descripcion, setDescripcion] = React.useState(item?.descripcion ?? "")
   const [activo, setActivo] = React.useState(item?.activo ?? true)
   const [requiereTerceraEdad, setRequiereTerceraEdad] = React.useState(item?.requiereTerceraEdad ?? false)
@@ -273,6 +343,7 @@ export function TipoDrawer({
 
   const esNuevo = item === null
   const montoValido = Number.isFinite(aNumero(monto)) && aNumero(monto) > 0
+  const errorMonto = monto.trim() === "" || montoValido ? null : "Escribe un monto mayor que 0, solo con números y punto decimal (ej. 150.00)."
 
   return (
     <FormDrawer
@@ -285,7 +356,7 @@ export function TipoDrawer({
           : "Define el tipo y su tarifa mensual inicial."
       }
       etiquetaGuardar={item ? "Guardar cambios" : "Crear tipo"}
-      valido={nombre.trim() !== "" && (!esNuevo || (montoValido && desde !== ""))}
+      valido={nombre.trim() !== "" && !repetido && (!esNuevo || (montoValido && desde !== ""))}
       onSubmit={() => {
         const id = item?.id ?? crypto.randomUUID()
         return onGuardar({
@@ -306,7 +377,8 @@ export function TipoDrawer({
     >
       <Field>
         <FieldLabel htmlFor="tipo-nombre">Nombre *</FieldLabel>
-        <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "tipo-nombre-error" : undefined} />
+        {repetido && <FieldError id="tipo-nombre-error">Ya existe un tipo de tarifa con ese nombre en la junta</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <Field>
@@ -330,9 +402,12 @@ export function TipoDrawer({
                 id="tipo-monto"
                 inputMode="decimal"
                 value={monto}
+                aria-invalid={Boolean(errorMonto)}
+                aria-describedby={errorMonto ? "tipo-monto-error" : undefined}
                 onChange={(e) => setMonto(e.target.value)}
               />
             </InputGroup>
+            {errorMonto && <FieldError id="tipo-monto-error">{errorMonto}</FieldError>}
           </Field>
           <Field>
             <FieldLabel htmlFor="tipo-desde">Vigente desde *</FieldLabel>
@@ -377,6 +452,7 @@ export function TarifaDrawer({
   const [hasta, setHasta] = React.useState(item?.hasta ?? "")
 
   const montoValido = Number.isFinite(aNumero(monto)) && aNumero(monto) > 0
+  const errorMonto = monto.trim() === "" || montoValido ? null : "Escribe un monto mayor que 0, solo con números y punto decimal (ej. 150.00)."
   const rangoValido = hasta === "" || hasta >= desde
   const cambio = !item || aNumero(monto) !== item.monto || desde !== item.desde || hasta !== (item.hasta ?? "")
 
@@ -415,9 +491,12 @@ export function TarifaDrawer({
             id="tarifa-monto"
             inputMode="decimal"
             value={monto}
+            aria-invalid={Boolean(errorMonto)}
+            aria-describedby={errorMonto ? "tarifa-monto-error" : undefined}
             onChange={(e) => setMonto(e.target.value)}
           />
         </InputGroup>
+        {errorMonto && <FieldError id="tarifa-monto-error">{errorMonto}</FieldError>}
       </Field>
       <Field>
         <FieldLabel htmlFor="tarifa-desde">Vigente desde *</FieldLabel>
@@ -432,9 +511,9 @@ export function TarifaDrawer({
         <Field>
           <FieldLabel htmlFor="tarifa-hasta">Vigente hasta</FieldLabel>
           <CampoFecha id="tarifa-hasta" value={hasta} aria-invalid={!rangoValido} onChange={setHasta} />
-          <FieldDescription>
-            {rangoValido ? "Déjalo vacío si la tarifa no tiene fecha final." : "La fecha final no puede ser anterior al inicio."}
-          </FieldDescription>
+          {rangoValido
+            ? <FieldDescription>Déjalo vacío si la tarifa no tiene fecha final.</FieldDescription>
+            : <FieldError>La fecha final no puede ser anterior al inicio.</FieldError>}
         </Field>
       )}
     </FormDrawer>

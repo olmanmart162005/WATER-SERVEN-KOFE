@@ -253,8 +253,32 @@ test("V29 cargos reales, pago desde Caja, recibo y excepción de tarifa persisti
   expect(tarifa.request().postDataJSON()).toEqual({ tipoTarifaId: datos.excepcionId })
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("75.00")
-  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("EXC")
+  // La tarifa se muestra con su nombre, no con su código interno (DEF-016).
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("Especial real")
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).not.toContainText(/EXC/)
   expect((await db.query("SELECT tipo_tarifa_id AS id FROM conexiones WHERE conexion_id=$1", [datos.conexionId])).rows).toEqual([{ id: datos.excepcionId }])
+})
+
+test("Fase 5 QA (DEF-016): la tarifa se muestra con su nombre y no con su código en tabla, resumen, ficha, Caja, emisión y reporte", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/tarifas/conexiones?junta=1")
+  const fila = page.getByRole("row").filter({ hasText: "C-REAL" })
+  await expect(fila).toContainText("General real")
+  await expect(fila).not.toContainText(/GEN/)
+  const resumen = page.getByRole("complementary", { name: "Resumen tarifario" })
+  await expect(resumen).toContainText("General real")
+  await expect(resumen).not.toContainText(/GEN/)
+  await fila.click()
+  await expect(page.getByRole("dialog")).toContainText("General real")
+  await expect(page.getByRole("dialog")).not.toContainText(/GEN/)
+  await page.keyboard.press("Escape")
+  await page.goto("/cobros/emision?junta=1")
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("General real")
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).not.toContainText(/GEN/)
+  await elegirEnCaja(page)
+  await expect(page.getByRole("dialog")).toContainText("Tarifa General real")
+  await expect(page.getByRole("dialog")).not.toContainText(/GEN/)
 })
 
 test("M-14 emisión: el selector de períodos incluye diciembre y muestra las mensualidades registradas", async ({ page, request }) => {
@@ -497,7 +521,7 @@ test("T10 sello en el servidor: se carga, un rechazo del servidor se muestra tal
   expect(existe).toBe(false)
 })
 
-test("T10 el sello se monta sobre el total y Compartir ofrece alternativa sin compartir nativo", async ({ page, request }) => {
+test("T10 el sello se monta a la izquierda, sobre el valor en letras y el estado, sin cubrir el total, y Compartir ofrece alternativa sin compartir nativo", async ({ page, request }) => {
   await datosReales(request)
   await entrar(page)
   const bytesPng = Buffer.from(await page.evaluate(() => {
@@ -516,21 +540,25 @@ test("T10 el sello se monta sobre el total y Compartir ofrece alternativa sin co
   const recibo = page.getByRole("article", { name: "Recibo", exact: true })
   const sello = recibo.getByRole("img", { name: "Firma o sello de la junta" })
   await expect(sello).toBeVisible()
-  const total = recibo.getByText("Total cobrado", { exact: true }).locator("xpath=..")
-  const [caja, cuadro] = [await sello.boundingBox(), await total.boundingBox()]
-  // Montado en la esquina inferior derecha del total: parte de él cae dentro del recuadro, sobresale por abajo y por la derecha,
-  // y su centro queda en la mitad inferior derecha, no en medio.
-  expect(caja!.y).toBeLessThan(cuadro!.y + cuadro!.height)
-  expect(caja!.y + caja!.height).toBeGreaterThan(cuadro!.y + cuadro!.height)
-  expect(caja!.x + caja!.width).toBeGreaterThan(cuadro!.x + cuadro!.width)
-  expect(caja!.x + caja!.width).toBeLessThan(cuadro!.x + cuadro!.width + 48)
-  expect(caja!.x + caja!.width / 2).toBeGreaterThan(cuadro!.x + cuadro!.width / 2)
-  expect(caja!.y + caja!.height / 2).toBeGreaterThan(cuadro!.y + cuadro!.height / 2)
-  // Girado 25°.
+  const caja = (await sello.boundingBox())!
+  const total = (await recibo.getByText("Total cobrado", { exact: true }).locator("xpath=..").boundingBox())!
+  const letras = (await recibo.getByText(/lempiras con/).boundingBox())!
+  const tabla = (await recibo.getByRole("table").boundingBox())!
+  const pie = (await recibo.locator("footer").boundingBox())!
+  const hoja = (await recibo.boundingBox())!
+  // Montado a la izquierda, sobre el valor en letras y el estado; nunca sobre el recuadro del total, que queda a su derecha.
+  expect(caja.x + caja.width).toBeLessThanOrEqual(total.x)
+  expect(caja.x + caja.width / 2).toBeLessThan(hoja.x + hoja.width / 2)
+  expect(caja.y).toBeLessThan(letras.y + letras.height)
+  expect(caja.y + caja.height).toBeGreaterThan(letras.y)
+  // Sin llegar al texto de la tabla ni al del pie.
+  expect(caja.y).toBeGreaterThanOrEqual(tabla.y + tabla.height - 24)
+  expect(caja.y + caja.height).toBeLessThanOrEqual(pie.y + 16)
+  // Tamaño doble del original (112 px de alto), fuera del flujo, girado 25° y bastante tenue.
+  expect(await sello.evaluate((e) => (e as HTMLImageElement).offsetHeight)).toBeGreaterThanOrEqual(110)
+  await expect(sello.locator("xpath=..")).toHaveCSS("position", "absolute")
   await expect(sello).toHaveCSS("rotate", "25deg")
-  // Semitransparente y sin ocupar espacio: ni nombre ni rol bajo el sello.
-  await expect(sello).toHaveCSS("opacity", "0.6")
-  await expect(sello).toHaveCSS("position", "absolute")
+  await expect(sello).toHaveCSS("opacity", "0.3")
   // El recibo es blanco con tinta oscura aunque el tema sea oscuro.
   await page.evaluate(() => document.documentElement.classList.add("dark"))
   await expect(recibo).toHaveCSS("background-color", /^(rgb\(255, 255, 255\)|oklch\(1 0 0\))$/)
@@ -569,4 +597,48 @@ test("T10 con compartir nativo el botón abre la hoja del sistema con la imagen 
   await page.getByRole("button", { name: "Compartir", exact: true }).click()
   await expect.poll(() => page.evaluate(() => (window as unknown as { __compartido?: unknown }).__compartido)).toMatchObject({ archivos: 1, tipo: "image/png", nombre: expect.stringMatching(/^recibo-SIS-\d+\.png$/) })
   await expect(page.getByRole("dialog", { name: "Compartir recibo" })).toHaveCount(0)
+})
+
+test("Fase 6 QA (M-22, M-23, M-32): Caja abre el cobro de una sola coincidencia, vuelve a la ficha y los ⋮ se leen bien", async ({ page, request }) => {
+  const datos = await datosReales(request)
+  await entrar(page)
+  // M-22: con ?q= que coincide con una sola conexión, el cobro se abre solo.
+  await page.goto("/cobros/caja?junta=1&q=C-REAL")
+  await expect(page.getByRole("dialog")).toContainText("Cobro a Real Abonado")
+  await expect(page.getByLabel("Monto", { exact: true })).not.toHaveValue("")
+  // Sin coincidencia única no se abre nada por su cuenta.
+  await page.goto("/cobros/caja?junta=1&q=sin-coincidencia-alguna")
+  await expect(page.getByText("Ninguna conexión coincide con la búsqueda.")).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  // M-23: tras cobrar, el recibo ofrece volver a la ficha de la conexión.
+  await page.goto("/cobros/caja?junta=1&q=C-REAL")
+  await expect(page.getByLabel("Monto", { exact: true })).not.toHaveValue("")
+  await page.getByLabel("Monto", { exact: true }).fill("10.00")
+  const pagado = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  expect((await pagado).status()).toBe(201)
+  const volver = page.getByRole("link", { name: "Volver a la ficha de la conexión C-REAL" })
+  await expect(volver).toBeVisible()
+  await volver.click()
+  await expect(page).toHaveURL(new RegExp("/abonados/conexiones/C-REAL"))
+  // M-32: el ⋮ de un recibo se anuncia «Acciones del recibo…», no «Acciones de el recibo…».
+  await page.goto("/cobros/caja?junta=1")
+  await page.getByRole("tab", { name: /Recibos/ }).click()
+  await expect(page.getByRole("button", { name: /^Acciones del recibo / }).first()).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Acciones de el / })).toHaveCount(0)
+  expect(datos.conexionId).toBeGreaterThan(0)
+})
+
+test("Fase 6 QA (M-31): la fila enfocada con el teclado lleva un contorno visible de 2 px", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/cobros/cargos?junta=1")
+  const fila = page.getByRole("row").filter({ hasText: "C-REAL" })
+  await expect(fila).toBeVisible()
+  // El teclado activa :focus-visible: se enfoca la fila con Tab desde el campo de búsqueda anterior.
+  await page.getByRole("textbox").first().focus()
+  for (let i = 0; i < 40 && !(await fila.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab")
+  await expect(fila).toBeFocused()
+  await expect(fila).toHaveCSS("outline-style", "solid")
+  await expect(fila).toHaveCSS("outline-width", "2px")
 })

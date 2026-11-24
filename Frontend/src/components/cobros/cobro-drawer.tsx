@@ -5,6 +5,8 @@ import {
   ArrowLeftRightIcon, BanknoteIcon, CircleCheckIcon, CircleDashedIcon, CircleIcon, FileTextIcon, LandmarkIcon, ReceiptTextIcon,
 } from "lucide-react"
 
+import { Link } from "react-router"
+import { useAuth } from "@/components/auth-provider"
 import { CampoEstado } from "@/components/catalogo-drawers"
 import { AccionesRecibo } from "@/components/cobros/acciones-recibo"
 import { ReciboDocumento } from "@/components/cobros/recibo-drawer"
@@ -22,6 +24,7 @@ import { useJuntaRecibo } from "@/hooks/use-junta-recibo"
 import { useSelloRecibo } from "@/hooks/use-sello-recibo"
 import { useVersionSistema } from "@/hooks/use-version-sistema"
 import { useModuloJunta } from "@/hooks/use-modulo"
+import { useNombreDeTarifa } from "@/hooks/use-nombre-tarifa"
 import { cargosRespuestaSchema, type Cargo, type ConexionCobro, type MetodoPago, type PagoDetalle } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CONEXION, ETIQUETA_METODO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
 import { aCentavos, aDinero, centavosATexto, fechaCorta, lempiras, periodoCorto, sumarDinero } from "@/lib/modulos/formato"
@@ -63,6 +66,8 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
   onOtraConexion: () => void
 }) {
   const [hoy] = React.useState(hoyLocal)
+  const nombreTarifa = useNombreDeTarifa()
+  const auth = useAuth()
   const intento = useIntentoCobro()
   const pendientes = useModuloJunta({
     permiso: "cobros.ver", sub: "/cargos",
@@ -162,7 +167,10 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
               )}
             </div>
             <DrawerFooter className="flex-row flex-wrap justify-between border-t">
-              <Button type="button" variant="outline" onClick={onOtraConexion}>Cobrar a otra conexión</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={onOtraConexion}>Cobrar a otra conexión</Button>
+                {auth.can("abonados.ver") && <Button asChild variant="outline"><Link to={`/abonados/conexiones/${encodeURIComponent(conexion.codigo)}?junta=${auth.juntaId}`}>Volver a la ficha de la conexión {conexion.codigo}</Link></Button>}
+              </div>
               <Button type="button" onClick={() => onOpenChange(false)}>Cerrar</Button>
             </DrawerFooter>
           </>
@@ -175,7 +183,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
               </div>
               <DrawerTitle className="text-xl break-words">Cobro a {conexion.abonadoNombre}</DrawerTitle>
               <DrawerDescription className="break-words">
-                {conexion.direccion} · Tarifa {conexion.tarifa ?? "—"}{conexion.montoMensual && ` (${lempiras(conexion.montoMensual)} al mes)`} · DNI {enmascararDni(conexion.dni)}
+                {conexion.direccion} · Tarifa {nombreTarifa(conexion.tarifa) ?? "—"}{conexion.montoMensual && ` (${lempiras(conexion.montoMensual)} al mes)`} · DNI {enmascararDni(conexion.dni)}
               </DrawerDescription>
             </DrawerHeader>
 

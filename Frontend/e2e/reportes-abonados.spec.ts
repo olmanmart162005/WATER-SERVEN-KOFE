@@ -1,5 +1,5 @@
 // Excepción de carril anotada (RULES §5): prueba escrita por Frontend junto con el piloto de reportes de Abonados; QA la revisa y la hace suya.
-import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
+import { test, expect, type Page, type APIRequestContext, type Locator } from "@playwright/test"
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { demoPassword, syntheticAbonado, reiniciarDatos } from "./fixtures"
@@ -264,4 +264,95 @@ test("un error al cargar se muestra en el reporte y se puede reintentar", async 
   falla = false
   await dialogo.getByRole("button", { name: "Reintentar", exact: true }).click()
   await expect(dialogo.getByRole("article", { name: "Reporte" })).toContainText("Ana Alvarez")
+})
+
+/** Doce morosos con datos largos en todas las columnas, para que la tabla sea lo más ancha posible. */
+const morososLargos = () => Array.from({ length: 12 }, (_, i) => ({
+  ...moroso(i + 1, i % 2 === 0 ? "Sector Centro Histórico" : "Sector Norte", `${(i + 1) * 1234}.56`, 3 + i, i % 2 === 0),
+  nombreCompleto: `Abonado con un nombre bastante largo número ${i + 1}`, calle: "Avenida Principal de la Colonia Las Delicias", bloque: "B", numeroCasa: `${100 + i}`,
+  deudaMensualidades: `${(i + 1) * 1000}.00`, deudaOtros: `${(i + 1) * 234}.56`,
+}))
+const mockMorosos = (page: Page, items: object[]) => page.route("**/juntas/1/morosos**", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items, total: items.length, resumen: { conexiones: items.length, deudaTotal: "0.00", candidatas: 6 } }) }))
+const marcarTodosLosCampos = async (dialogo: Locator) => {
+  for (const nombre of ["Calle", "Bloque", "Casa", "Desde", "Hasta", "Mensualidades", "Otros cargos"]) {
+    const campo = dialogo.getByRole("checkbox", { name: nombre, exact: true })
+    if (await campo.count() && !(await campo.isChecked())) await campo.click()
+  }
+}
+
+test("Fase 4 QA (DEF-014): el reporte En mora con todos los campos cabe en la hoja, en pantalla y en el papel", async ({ page }) => {
+  await mockMorosos(page, morososLargos())
+  await page.addInitScript(() => { window.print = () => undefined })
+  await entrar(page)
+  const dialogo = await abrirReporte(page)
+  await dialogo.getByRole("radio", { name: "En mora", exact: true }).click()
+  await marcarTodosLosCampos(dialogo)
+  await dialogo.getByRole("radio", { name: "Horizontal", exact: true }).click()
+  const hoja = dialogo.getByRole("article", { name: "Reporte" })
+  await expect(hoja.getByRole("columnheader", { name: "A suspender" })).toBeVisible()
+  // Vista previa: la tabla cabe en su contenedor y la última columna queda dentro de él.
+  const cabe = (contenedor: Locator) => contenedor.evaluate((el) => {
+    const tabla = el.querySelector("table")!
+    const ultima = [...tabla.querySelectorAll("th")].at(-1)!.getBoundingClientRect()
+    return { sinCorte: el.scrollWidth <= el.clientWidth + 1, ultimaDentro: ultima.right <= el.getBoundingClientRect().right + 1 }
+  })
+  expect(await cabe(hoja.locator("[data-slot=table-container]"))).toEqual({ sinCorte: true, ultimaDentro: true })
+  for (const titulo of ["Deuda total", "A suspender", "Otros cargos"]) await expect(hoja.getByRole("columnheader", { name: titulo })).toBeVisible()
+  // Papel carta horizontal: 11 in menos los márgenes de 14 mm dejan unos 950 px útiles.
+  await page.setViewportSize({ width: 950, height: 700 })
+  await dialogo.getByRole("button", { name: "Imprimir", exact: true }).click()
+  await page.emulateMedia({ media: "print" })
+  const copia = page.locator("[data-reporte-impresion]")
+  await expect(copia).toBeVisible()
+  expect(await cabe(copia.locator("[data-slot=table-container]").first())).toEqual({ sinCorte: true, ultimaDentro: true })
+  await expect(copia.getByRole("columnheader", { name: "A suspender" })).toBeVisible()
+})
+
+test("Fase 4 QA (DEF-015): agrupar por sector exporta una sola columna Sector en el CSV", async ({ page }) => {
+  await mockMorosos(page, morososLargos())
+  await entrar(page)
+  const dialogo = await abrirReporte(page)
+  await dialogo.getByRole("radio", { name: "En mora", exact: true }).click()
+  await dialogo.getByLabel("Agrupar por sector").click()
+  const descarga = page.waitForEvent("download")
+  await dialogo.getByRole("button", { name: "Descargar CSV", exact: true }).click()
+  const texto = await readFile((await (await descarga).path())!, "utf8")
+  const [encabezado, primera] = texto.slice(1).split("\r\n")
+  expect(encabezado!.split(",").filter((c) => c === "Sector")).toHaveLength(1)
+  expect(encabezado!.startsWith("Sector,Abonado")).toBe(true)
+  expect(primera!.startsWith("Sector ")).toBe(true)
+})
+
+test("Fase 4 QA (M-24): En mora marca la cifra «Abonados» y aclara que cada fila es una conexión", async ({ page }) => {
+  // Dos conexiones del mismo abonado: la cifra cuenta personas, no filas.
+  const items = [moroso(1, "Centro", "450.00", 3, true), { ...moroso(2, "Centro", "300.00", 2, true), abonadoId: 1 }, moroso(3, "Norte", "150.00", 1, false)]
+  await mockMorosos(page, items)
+  await entrar(page)
+  const dialogo = await abrirReporte(page)
+  await dialogo.getByRole("radio", { name: "En mora", exact: true }).click()
+  const hoja = dialogo.getByRole("article", { name: "Reporte" })
+  const cifras = hoja.getByLabel("Resumen del reporte")
+  await expect(cifras.locator("div").filter({ hasText: /^Conexiones en mora/ })).toContainText("3")
+  await expect(cifras.locator("div").filter({ hasText: /^Abonados/ })).toContainText("2")
+  await expect(hoja).toContainText("Una fila por conexión")
+  await dialogo.getByRole("radio", { name: "A suspender", exact: true }).click()
+  await expect(hoja).toContainText("Una fila por conexión")
+})
+
+test("Fase 4 QA (M-30): el teléfono completo se exporta sin el «+» ni la comilla de protección", async ({ page, request }) => {
+  await crear(request, "/abonados", { primerNombre: "Telma", primerApellido: "Telefonista", dni: "0801199012399", telefono: "+504 9988-7766", tipoTarifaId: tipoId })
+  await entrar(page)
+  const dialogo = await abrirReporte(page)
+  await dialogo.getByLabel("Mostrar el teléfono completo").click()
+  const descarga = page.waitForEvent("download")
+  await dialogo.getByRole("button", { name: "Descargar CSV", exact: true }).click()
+  const texto = await readFile((await (await descarga).path())!, "utf8")
+  const fila = texto.split("\r\n").find((f) => f.includes("Telma"))!
+  expect(fila).toContain("504 9988-7766")
+  expect(fila).not.toContain("+504")
+  expect(fila).not.toContain("'504")
+  // El teléfono enmascarado (por defecto) no cambia.
+  await dialogo.getByLabel("Mostrar el teléfono completo").click()
+  const hoja = dialogo.getByRole("article", { name: "Reporte" })
+  await expect(hoja).toContainText("••••-••66")
 })

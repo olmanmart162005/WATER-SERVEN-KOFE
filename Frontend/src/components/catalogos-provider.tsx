@@ -31,7 +31,7 @@ export function CatalogosProvider({children}:{children:React.ReactNode}) {
  const error=sectors.error||streets.error||types.error||prices.error
  const calles:Calle[]=(streets.data??[]).map(c=>({id:String(c.calleId),nombre:c.nombre,sectorId:String(c.sectorId),activa:c.activa,conexiones:0}))
  const sectores:Sector[]=(sectors.data??[]).map(s=>({id:String(s.sectorId),nombre:s.nombre,activo:s.activo,calles:calles.filter(c=>c.sectorId===String(s.sectorId)).length,conexiones:0}))
- const tipos:TipoTarifa[]=(types.data??[]).map(t=>({id:String(t.tipoTarifaId),nombre:t.nombre,descripcion:t.descripcion??"",activo:t.activo,requiereTerceraEdad:t.requiereTerceraEdad,requiereCisterna:t.requiereCisterna,conexiones:0}))
+ const tipos:TipoTarifa[]=(types.data??[]).map(t=>({id:String(t.tipoTarifaId),codigo:t.codigo,nombre:t.nombre,descripcion:t.descripcion??"",activo:t.activo,requiereTerceraEdad:t.requiereTerceraEdad,requiereCisterna:t.requiereCisterna,conexiones:0}))
  const tarifas:Tarifa[]=(prices.data??[]).map(t=>({id:String(t.tarifaId),tipoId:String(t.tipoTarifaId),monto:t.montoMensual,desde:t.vigenteDesde,hasta:t.vigenteHasta,estado:t.estado??"activa",motivoCancelacion:t.motivoCancelacion??null}))
  async function save(recurso:string,body:object,id?:string) {
   if(!path || !auth.can("catalogos.editar"))throw new Error("No tienes permisos para modificar este catálogo")

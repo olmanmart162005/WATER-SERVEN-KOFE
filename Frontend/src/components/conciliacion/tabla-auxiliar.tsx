@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { fechaCorta } from "@/lib/catalogos"
 import { aCentavos, centavosATexto, lempiras, sumarDinero } from "@/lib/modulos/dinero"
 import type { LineaDetalle } from "@/lib/modulos/contratos-conciliaciones"
-import { bancoTexto, cuentaTexto } from "@/lib/conciliaciones"
+import { bancoTexto, cuentaEnmascarada, cuentaTexto } from "@/lib/conciliaciones"
 
 const cifra = (valor: string) => (aCentavos(valor) === 0n ? "—" : lempiras(valor))
 
@@ -36,7 +36,7 @@ export function TablaAuxiliar({ filas }: { filas: LineaDetalle[] }) {
                 {delaCuenta.map((f) => (
                   <TableRow key={f.linea} className={f.tipoLinea === "saldo_inicial" ? "bg-muted/40" : undefined}>
                     <TableCell>{bancoTexto(f.banco)}</TableCell>
-                    <TableCell className="tabular-nums">{f.cuenta}</TableCell>
+                    <TableCell className="tabular-nums">{cuentaEnmascarada(f.cuenta)}</TableCell>
                     <TableCell className="tabular-nums">{fechaCorta(f.fecha)}</TableCell>
                     <TableCell className={f.tipoLinea === "saldo_inicial" ? "font-medium" : undefined}>{f.concepto}</TableCell>
                     <TableCell className="text-right tabular-nums">{cifra(f.debe)}</TableCell>

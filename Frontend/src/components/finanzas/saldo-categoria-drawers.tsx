@@ -5,13 +5,15 @@ import { avisarExito } from "@/lib/avisar"
 
 import { FormDrawer } from "@/components/catalogo-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useCuentas } from "@/hooks/use-finanzas"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
 import type { Categoria } from "@/lib/modulos/contratos"
+import { etiquetaDeCuenta } from "@/lib/finanzas-cuentas"
+import { fechaCorta, lempiras } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 /** Registro de un saldo de corte: el saldo real de una cuenta en una fecha (extracto o arqueo). Uno por cuenta y fecha. */
@@ -28,6 +30,10 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
   const [fecha, setFecha] = React.useState(fechaInicial ?? hoy)
   const [saldo, setSaldo] = React.useState("")
   const saldoValido = /^-?\d{1,11}(\.\d{1,2})?$/.test(saldo.trim())
+  const nombreCuenta = (() => { const c = cuentas.data?.find((x) => String(x.cuentaId) === cuentaId); return c ? etiquetaDeCuenta(c) : "la cuenta" })()
+  // Errores junto a su campo: aparecen cuando el dato escrito ya es inválido.
+  const errorFecha = fecha === "" ? "Elige la fecha de corte." : fecha > hoy ? "La fecha de corte no puede ser futura." : null
+  const errorSaldo = saldo !== "" && !saldoValido ? "Escribe un monto válido, por ejemplo 1234.50 (máximo 2 decimales)." : null
   return (
     <FormDrawer
       open={open}
@@ -36,6 +42,13 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
       descripcion="El saldo real de una cuenta en una fecha, según el extracto del banco o el arqueo de la caja."
       etiquetaGuardar="Registrar saldo"
       valido={cuentas.origen === "api" && cuentaId !== "" && fecha !== "" && fecha <= hoy && saldoValido}
+      confirmar={{
+        titulo: "Vas a cerrar esta cuenta a la fecha de corte: no se puede deshacer",
+        descripcion: <>El saldo real de {nombreCuenta} al {fecha ? fechaCorta(fecha) : "—"} quedará registrado de forma permanente. Después no se puede editar ni borrar desde la aplicación: para corregirlo hay que pedir ayuda al equipo de Backend y al DBA.</>,
+        palabra: "CERRAR",
+        etiqueta: "Cerrar cuenta",
+        resumen: [["Cuenta", nombreCuenta], ["Fecha de corte", fecha ? fechaCorta(fecha) : "—"], ["Saldo real", saldoValido ? lempiras(saldo.trim()) : "—"]],
+      }}
       onSubmit={async () => {
         const [enteros, decimales = ""] = saldo.trim().split(".")
         const valor = `${enteros}.${decimales.padEnd(2, "0")}`
@@ -50,7 +63,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
         <FieldLabel htmlFor="cuenta-saldo">Cuenta</FieldLabel>
         <Select value={cuentaId} onValueChange={setCuentaId}>
           <SelectTrigger id="cuenta-saldo"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger>
-          <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}</SelectContent>
+          <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{etiquetaDeCuenta(c)}</SelectItem>)}</SelectContent>
         </Select>
         {cuentas.data?.length === 0 && <FieldDescription>No hay cuentas activas en esta junta.</FieldDescription>}
       </Field>
@@ -58,13 +71,14 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
       <Field>
         <FieldLabel htmlFor="fecha-saldo">Fecha de corte</FieldLabel>
         <CampoFecha id="fecha-saldo" required max={hoy} value={fecha} onChange={setFecha} />
+        {errorFecha && <FieldError>{errorFecha}</FieldError>}
         <ErrorCampo campo="fechaCorte" />
         <FieldDescription>No puede ser futura. Si ya hay un saldo para esa cuenta y fecha, se rechaza.</FieldDescription>
       </Field>
       <Field>
         <FieldLabel htmlFor="monto-saldo">Saldo real</FieldLabel>
-        <Input id="monto-saldo" inputMode="decimal" placeholder="0.00" value={saldo} onChange={(e) => setSaldo(e.target.value)} aria-invalid={saldo !== "" && !saldoValido} />
-        <FieldDescription>Puede ser negativo (sobregiro).</FieldDescription>
+        <Input id="monto-saldo" inputMode="decimal" placeholder="0.00" value={saldo} onChange={(e) => setSaldo(e.target.value)} aria-invalid={Boolean(errorSaldo)} aria-describedby={errorSaldo ? "monto-saldo-error" : undefined} />
+        {errorSaldo ? <FieldError id="monto-saldo-error">{errorSaldo}</FieldError> : <FieldDescription>Puede ser negativo (sobregiro).</FieldDescription>}
       </Field>
     </FormDrawer>
   )

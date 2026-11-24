@@ -1,7 +1,6 @@
 import { CargandoFormulario } from "@/components/estados-carga"
 import * as React from "react"
-import { CalendarIcon, SaveIcon } from "lucide-react"
-import { Link } from "react-router"
+import { SaveIcon } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { Button } from "@/components/ui/button"
@@ -11,6 +10,7 @@ import { useApiResource } from "@/hooks/use-api-resource"
 import { api, jsonBody } from "@/lib/api"
 import { avisarExito } from "@/lib/avisar"
 import type { ApiConfiguracion, ApiJunta } from "@/lib/operaciones-api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 /** Sección de la página: título y explicación a la izquierda, campos a la derecha; separadas por una línea, sin tarjeta. */
 function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion: string; children: React.ReactNode }) {
@@ -147,7 +147,7 @@ export default function ConfiguracionPage() {
   return (
     <div className="flex flex-1 flex-col gap-2 px-4 lg:px-6">
       <div className="space-y-1 pt-1 pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Configuración de la junta</h1>
+        <TituloModulo modulo="configuracion">Configuración de la junta</TituloModulo>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Los datos que se imprimen en los recibos y las reglas que gobiernan los cobros, la mora y las suspensiones.
           {!editable && " Tu cuenta puede consultarlos, pero no cambiarlos."}
@@ -169,11 +169,6 @@ export default function ConfiguracionPage() {
           <Seccion titulo="Cobros y mora" descripcion="Reglas que se aplican a todas las conexiones de la junta.">
             <ReglasCobro key={JSON.stringify(config.data)} inicial={config.data} juntaId={junta.data.id} editable={editable} alGuardar={recargar} />
           </Seccion>
-          {auth.can("catalogos.ver") && (
-            <Seccion titulo="Distribución del agua" descripcion="El ciclo de turnos de distribución se configura en el Calendario.">
-              <Button asChild variant="outline"><Link to={`/calendario?junta=${auth.juntaId}`}><CalendarIcon /> Ir al Calendario de distribución</Link></Button>
-            </Seccion>
-          )}
         </>
       )}
     </div>

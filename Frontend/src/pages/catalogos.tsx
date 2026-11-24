@@ -3,7 +3,7 @@ import { filaClicable } from "@/lib/fila-clicable"
 import { CargandoTabla } from "@/components/estados-carga"
 import * as React from "react"
 import { useLocation } from "react-router"
-import { BanIcon, CalendarIcon, CircleCheckIcon, CircleDollarSignIcon, CircleOffIcon, FileTextIcon, MapPinIcon, PencilIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, SignpostIcon, TagIcon, type LucideIcon } from "lucide-react"
+import { BanIcon, CalendarIcon, CircleCheckIcon, CircleDollarSignIcon, CircleOffIcon, FileTextIcon, MapPinIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, SignpostIcon, TagIcon, type LucideIcon } from "lucide-react"
 
 import {
   CalleDrawer,
@@ -49,6 +49,7 @@ import {
   fechaCorta,
   moneda,
 } from "@/lib/catalogos"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 type Pestana = "sectores" | "calles" | "tipos" | "tarifas"
 
@@ -59,23 +60,21 @@ const BOTON_NUEVO: Record<Pestana, string> = {
   tarifas: "Nueva tarifa",
 }
 
+/** Menú ⋮ de una fila: editar se hace con el clic en la fila; aquí solo va lo secundario. */
 function Acciones({
   etiqueta,
   activo,
-  onEditar,
   onAlternar,
   disabled = false,
 }: {
   etiqueta: string
   activo: boolean
-  onEditar: () => void
   onAlternar: () => void
   disabled?: boolean
 }) {
   return (
     <AccionesFila nombre={etiqueta} deshabilitado={disabled} acciones={[
-      { etiqueta: "Editar", icono: PencilIcon, onSelect: onEditar },
-      { etiqueta: activo ? "Desactivar" : "Activar", icono: PowerIcon, onSelect: onAlternar, separada: true },
+      { etiqueta: activo ? "Desactivar" : "Activar", icono: PowerIcon, onSelect: onAlternar },
     ]} />
   )
 }
@@ -126,6 +125,8 @@ const TITULOS: Record<Pestana, { titulo: string; texto: string }> = {
   tarifas: { titulo: "Tarifas", texto: "Montos y vigencias de cada tipo de tarifa." },
 }
 
+const MODULO_TUTORIAL = { sectores: "sectores", calles: "calles", tipos: "tipos-tarifa", tarifas: "tarifas" } as const
+
 function CatalogosVista({ pestana }: { pestana: Pestana }) {
   const auth = useAuth()
   const [today] = React.useState(hoyLocal)
@@ -141,7 +142,8 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
     catch(reason) { avisarError("No se pudo cambiar el estado", reason) }
     finally { setBusy(false) }
   }
-  async function saved(work: () => Promise<void>) { setMessage(null); await work(); setMessage("Cambios guardados") }
+  // El aviso dice qué pasó: «… creado» al crear y «Cambios guardados» solo al editar.
+  async function saved(work: () => Promise<void>, creado: string) { setMessage(null); await work(); setMessage(drawer?.id === null ? creado : "Cambios guardados") }
 
   // Drawer abierto: cuál, qué elemento edita y una clave para remontar el formulario
   const [drawer, setDrawer] = React.useState<{
@@ -237,7 +239,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-      <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{TITULOS[pestana].titulo}</h1><p className="text-sm text-muted-foreground">{TITULOS[pestana].texto}</p></div>
+      <div className="space-y-1 pt-1"><TituloModulo modulo={MODULO_TUTORIAL[pestana]}>{TITULOS[pestana].titulo}</TituloModulo><p className="text-sm text-muted-foreground">{TITULOS[pestana].texto}</p></div>
       {(error || mutationError) && <p role="alert" className="text-destructive">{error || mutationError}</p>}
       {error && <Button variant="outline" onClick={reload}>Reintentar catálogos</Button>}
       {loading && <CargandoTabla nombre="catálogos" />}
@@ -269,7 +271,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                     <TableCell className="text-right">{s.calles}</TableCell>
                     <TableCell>{estadoBadge(s.activo, "o")}</TableCell>
                     <TableCell>
-                      <Acciones disabled={!canEdit || busy} etiqueta={s.nombre} activo={s.activo} onEditar={() => abrir("sectores", s.id)} onAlternar={() => void changeState("sectores", s.id, !s.activo)} />
+                      <Acciones disabled={!canEdit || busy} etiqueta={s.nombre} activo={s.activo} onAlternar={() => void changeState("sectores", s.id, !s.activo)} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -312,7 +314,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                     <TableCell><Badge variant={c.sectorId ? "outline" : "secondary"}>{nombreSector(c.sectorId) ?? "Sin sector"}</Badge></TableCell>
                     <TableCell>{estadoBadge(c.activa, "a")}</TableCell>
                     <TableCell>
-                      <Acciones disabled={!canEdit || busy} etiqueta={c.nombre} activo={c.activa} onEditar={() => abrir("calles", c.id)} onAlternar={() => void changeState("calles", c.id, !c.activa)} />
+                      <Acciones disabled={!canEdit || busy} etiqueta={c.nombre} activo={c.activa} onAlternar={() => void changeState("calles", c.id, !c.activa)} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -350,7 +352,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                       <TableCell>{f ? moneda(f.monto) : "—"}</TableCell>
                       <TableCell>{estadoBadge(t.activo, "o")}</TableCell>
                       <TableCell>
-                        <Acciones disabled={!canEdit || busy} etiqueta={t.nombre} activo={t.activo} onEditar={() => abrir("tipos", t.id)} onAlternar={() => void changeState("tipos-tarifa", t.id, !t.activo)} />
+                        <Acciones disabled={!canEdit || busy} etiqueta={t.nombre} activo={t.activo} onAlternar={() => void changeState("tipos-tarifa", t.id, !t.activo)} />
                       </TableCell>
                     </TableRow>
                   )
@@ -440,8 +442,8 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                           </TableCell>
                           {canEdit && <TableCell className="pe-4 lg:pe-6">
                             {activa(f) && <AccionesFila nombre={`la tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}`} deshabilitado={busy} acciones={[
-                              { etiqueta: "Corregir tarifa", icono: PencilIcon, onSelect: () => abrir("tarifas", f.id) },
-                              { etiqueta: "Cancelar tarifa", icono: BanIcon, destructiva: true, separada: true, onSelect: () => { setCancelando((c) => ({ id: f.id, clave: (c?.clave ?? 0) + 1, descripcion: `Tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}` })); setCancelacionAbierta(true) } },
+                              // Una tarifa cerrada ya cumplió su vigencia: solo se puede cancelar la vigente o la programada.
+                              (vigenteEn(f.desde, f.hasta, today) || f.desde > today) && { etiqueta: "Cancelar tarifa", icono: BanIcon, destructiva: true, onSelect: () => { setCancelando((c) => ({ id: f.id, clave: (c?.clave ?? 0) + 1, descripcion: `Tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}` })); setCancelacionAbierta(true) } },
                             ]} />}
                           </TableCell>}
                         </TableRow>
@@ -471,7 +473,8 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
             open={drawerAbierto && drawer.tipo === "sectores"}
             onOpenChange={setDrawerAbierto}
             item={editando.sector}
-            onGuardar={(s) => saved(() => guardarSector(s, drawer.id !== null))}
+            sectores={sectores}
+            onGuardar={(s) => saved(() => guardarSector(s, drawer.id !== null), "Sector creado")}
           />
           <CalleDrawer
             key={`calle-${drawer.clave}`}
@@ -479,14 +482,16 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
             onOpenChange={setDrawerAbierto}
             item={editando.calle}
             sectores={sectores}
-            onGuardar={(c) => saved(() => guardarCalle(c, drawer.id !== null))}
+            calles={calles}
+            onGuardar={(c) => saved(() => guardarCalle(c, drawer.id !== null), "Calle creada")}
           />
           <TipoDrawer
             key={`tipo-${drawer.clave}`}
             open={drawerAbierto && drawer.tipo === "tipos"}
             onOpenChange={setDrawerAbierto}
             item={editando.tipo}
-            onGuardar={(value) => saved(() => guardarTipo(value, drawer.id !== null))}
+            tipos={tipos}
+            onGuardar={(value) => saved(() => guardarTipo(value, drawer.id !== null), "Tipo de tarifa creado")}
           />
           <TarifaDrawer
             key={`tarifa-${drawer.clave}`}
@@ -508,7 +513,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                 await guardarTarifa(value)
                 setTipoElegidoId(value.tipoId)
               }
-            })}
+            }, "Tarifa creada")}
           />
         </>
       )}

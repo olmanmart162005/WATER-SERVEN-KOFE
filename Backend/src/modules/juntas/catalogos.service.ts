@@ -1,4 +1,5 @@
 import { AppError } from '../../errors/app-error.js';
+import { hayNombreRepetido, nombreRepetidoError } from '../../errors/nombres.js';
 import type {
   SectorInput,
   UpdateSectorInput,
@@ -110,7 +111,16 @@ export class CatalogosService {
     return sector;
   }
 
+  /** Sectores y tipos: nombre único por junta; calles: único dentro del sector (sin distinguir mayúsculas, acentos ni espacios; cuentan también los inactivos). */
+  private async verificarSectorLibre(juntaId: number, nombre: string | undefined, excluirId?: number) {
+    if (nombre === undefined) return;
+    if (hayNombreRepetido(await this.repository.listarSectores(juntaId), nombre, (s) => s.nombre, (s) => s.sectorId, excluirId)) {
+      throw nombreRepetidoError('Ya existe un sector con ese nombre en la junta', 'nombre');
+    }
+  }
+
   async crearSector(juntaId: number, data: SectorInput): Promise<SectorRecord> {
+    await this.verificarSectorLibre(juntaId, data.nombre);
     return this.repository.crearSector(juntaId, data);
   }
 
@@ -124,6 +134,7 @@ export class CatalogosService {
       throw new AppError('BAD_REQUEST', 'Debe indicar al menos un campo para actualizar');
     }
     await this.getSector(juntaId, sectorId);
+    await this.verificarSectorLibre(juntaId, data.nombre, sectorId);
     return this.repository.actualizarSector(juntaId, sectorId, data);
   }
 
@@ -149,11 +160,19 @@ export class CatalogosService {
     return calle;
   }
 
+  private async verificarCalleLibre(juntaId: number, sectorId: number | null | undefined, nombre: string | undefined, excluirId?: number) {
+    if (nombre === undefined || sectorId === null || sectorId === undefined) return;
+    if (hayNombreRepetido(await this.repository.listarCalles(juntaId, sectorId), nombre, (c) => c.nombre, (c) => c.calleId, excluirId)) {
+      throw nombreRepetidoError('Ya existe una calle con ese nombre en el sector', 'nombre');
+    }
+  }
+
   async crearCalle(juntaId: number, data: CalleInput): Promise<CalleRecord> {
     if (data.sectorId) {
       // Validar que el sector exista y pertenezca a la misma junta
       await this.getSector(juntaId, data.sectorId);
     }
+    await this.verificarCalleLibre(juntaId, data.sectorId, data.nombre);
     return this.repository.crearCalle(juntaId, data);
   }
 
@@ -166,9 +185,13 @@ export class CatalogosService {
     if (cleaned.length === 0) {
       throw new AppError('BAD_REQUEST', 'Debe indicar al menos un campo para actualizar');
     }
-    await this.getCalle(juntaId, calleId);
+    const actual = await this.getCalle(juntaId, calleId);
     if (data.sectorId !== undefined && data.sectorId !== null) {
       await this.getSector(juntaId, data.sectorId);
+    }
+    // El nombre y el sector que quedarán: solo se comprueba si cambia alguno de los dos.
+    if (data.nombre !== undefined || data.sectorId !== undefined) {
+      await this.verificarCalleLibre(juntaId, data.sectorId ?? actual.sectorId, data.nombre ?? actual.nombre, calleId);
     }
     return this.repository.actualizarCalle(juntaId, calleId, data);
   }
@@ -195,7 +218,15 @@ export class CatalogosService {
     return tipo;
   }
 
+  private async verificarTipoLibre(juntaId: number, nombre: string | undefined, excluirId?: number) {
+    if (nombre === undefined) return;
+    if (hayNombreRepetido(await this.repository.listarTiposTarifa(juntaId), nombre, (t) => t.nombre, (t) => t.tipoTarifaId, excluirId)) {
+      throw nombreRepetidoError('Ya existe un tipo de tarifa con ese nombre en la junta', 'nombre');
+    }
+  }
+
   async crearTipoTarifa(juntaId: number, data: TipoTarifaInput): Promise<TipoTarifaRecord> {
+    await this.verificarTipoLibre(juntaId, data.nombre);
     return this.repository.crearTipoTarifa(juntaId, data);
   }
 
@@ -209,6 +240,7 @@ export class CatalogosService {
       throw new AppError('BAD_REQUEST', 'Debe indicar al menos un campo para actualizar');
     }
     await this.getTipoTarifa(juntaId, tipoTarifaId);
+    await this.verificarTipoLibre(juntaId, data.nombre, tipoTarifaId);
     return this.repository.actualizarTipoTarifa(juntaId, tipoTarifaId, data);
   }
 

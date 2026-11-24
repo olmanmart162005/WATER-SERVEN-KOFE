@@ -34,7 +34,7 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
   return (
     // Un recibo es un documento impreso: siempre se ve blanco, con tinta oscura, sea cual sea el tema. Se fijan aquí los valores del tema claro
     // para que todo lo de adentro (texto, líneas, tabla) los herede y no se oscurezca en modo oscuro.
-    <article aria-label="Recibo" className="relative overflow-hidden rounded-lg border bg-background text-sm break-words text-foreground [color-scheme:light] [--background:oklch(1_0_0)] [--border:oklch(0.922_0_0)] [--destructive:oklch(0.577_0.245_27.325)] [--foreground:oklch(0.145_0_0)] [--muted-foreground:oklch(0.556_0_0)] [--muted:oklch(0.97_0_0)]">
+    <article aria-label="Recibo" className="@container/recibo relative shrink-0 overflow-hidden rounded-lg border bg-background text-sm break-words text-foreground [color-scheme:light] [--background:oklch(1_0_0)] [--border:oklch(0.922_0_0)] [--destructive:oklch(0.577_0.245_27.325)] [--foreground:oklch(0.145_0_0)] [--muted-foreground:oklch(0.556_0_0)] [--muted:oklch(0.97_0_0)]">
       <div className="h-2 bg-primary" aria-hidden="true" />
       <div className="flex flex-col gap-5 p-5">
         <header className="flex items-start justify-between gap-4">
@@ -90,25 +90,33 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
           </TableBody>
         </Table>
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-48 flex-1">
-            <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Son</p>
-            <p className="italic">{modelo.enLetras}</p>
+        {/* El valor en letras y el estado. Con sello, este se monta a la izquierda sobre esas dos líneas, semitransparente y fuera del flujo:
+            no suma altura y nunca cubre el recuadro del total, que queda a la derecha. */}
+        <div className={modelo.sello ? "relative flex flex-col gap-5" : "contents"}>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-48 flex-1">
+              <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Son</p>
+              <p className="italic">{modelo.enLetras}</p>
+            </div>
+            <div className="relative min-w-44 border-[1.5px] border-foreground px-4 py-2 text-right">
+              <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Total cobrado</p>
+              <p className="font-mono text-2xl leading-tight font-bold tabular-nums">{modelo.total}</p>
+            </div>
           </div>
-          <div className="relative min-w-44 border-[1.5px] border-foreground px-4 py-2 text-right">
-            <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Total cobrado</p>
-            <p className="font-mono text-2xl leading-tight font-bold tabular-nums">{modelo.total}</p>
-            {/* El sello va montado en la esquina inferior derecha del total, semitransparente y fuera del flujo: no ocupa espacio ni deja huecos. */}
-            {modelo.sello && <img src={modelo.sello} alt="Firma o sello de la junta" className="pointer-events-none absolute -right-4 -bottom-8 z-10 h-20 max-w-56 rotate-25 object-contain opacity-60 mix-blend-multiply" />}
-          </div>
-        </div>
 
-        <div className="space-y-1 text-xs">
-          <p className={modelo.anulado ? "font-medium text-destructive" : "text-muted-foreground"}>
-            Estado: {modelo.anulado ? "Anulado" : "Registrado"} · Verificación: {modelo.verificacion}
-          </p>
-          {modelo.anulado && <p className="text-destructive">Anulado el {modelo.anulado.fecha}. Motivo: {modelo.anulado.motivo}</p>}
-          {modelo.nota && <p className="text-muted-foreground">Nota: {modelo.nota}</p>}
+          <div className="space-y-1 text-xs">
+            <p className={modelo.anulado ? "font-medium text-destructive" : "text-muted-foreground"}>
+              Estado: {modelo.anulado ? "Anulado" : "Registrado"} · Verificación: {modelo.verificacion}
+            </p>
+            {modelo.anulado && <p className="text-destructive">Anulado el {modelo.anulado.fecha}. Motivo: {modelo.anulado.motivo}</p>}
+            {modelo.nota && <p className="text-muted-foreground">Nota: {modelo.nota}</p>}
+          </div>
+
+          {modelo.sello && (
+            <div className="pointer-events-none absolute top-1/2 left-0 flex h-28 w-32 -translate-y-1/2 items-center justify-center @sm/recibo:h-44 @sm/recibo:w-44">
+              <img src={modelo.sello} alt="Firma o sello de la junta" className="h-20 w-28 rotate-25 object-contain opacity-30 mix-blend-multiply @sm/recibo:h-28 @sm/recibo:w-40" />
+            </div>
+          )}
         </div>
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">

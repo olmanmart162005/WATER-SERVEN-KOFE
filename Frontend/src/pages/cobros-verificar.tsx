@@ -19,6 +19,7 @@ import { moduloAusente, useRevisionModulos } from "@/lib/modulos/fuente"
 import { ETIQUETA_METODO } from "@/lib/modulos/etiquetas"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 type Pestana = "todos" | "deposito" | "transferencia"
 
@@ -79,7 +80,7 @@ function VerificarPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Pagos por verificar</h1>
+        <TituloModulo modulo="pagos-por-verificar">Pagos por verificar</TituloModulo>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Depósitos y transferencias registrados que esperan comprobación antes de darse por cobrados.
         </p>

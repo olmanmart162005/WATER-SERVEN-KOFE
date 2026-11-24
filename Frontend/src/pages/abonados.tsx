@@ -26,6 +26,7 @@ import { enmascararDni, enmascararTelefono } from "@/lib/abonados"
 import { abonadoSchema, abonadosListaSchema, type AbonadoApi, type AbonadoInput, type AbonadoUpdate } from "@/lib/modulos/contratos-operacion"
 import { morososRespuestaSchema, type Moroso } from "@/lib/modulos/contratos"
 import { lempiras } from "@/lib/modulos/formato"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 /** Atajos de mora. «En mora» y «A suspender» consultan el reporte de morosos (la lista de abonados no trae deuda). */
 const MORA = { todos: "Todos", mora: "En mora", suspender: "A suspender" } as const
@@ -101,7 +102,7 @@ export default function AbonadosPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Abonados</h1>
+          <TituloModulo modulo="abonados">Abonados</TituloModulo>
           <p className="max-w-3xl text-sm text-muted-foreground">
             Personas registradas en la junta, con su estado y sus conexiones. Para ver quiénes deben, usa el filtro «En mora».
           </p>

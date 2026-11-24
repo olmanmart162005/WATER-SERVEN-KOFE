@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { ApiRole } from "@/lib/api"
 import type { ConfigRoles, OrdenRoles } from "@/lib/reportes/roles"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 type ClaveOrden = "name" | "active"
 const SIN_ADMIN = "Sin administración de usuarios"
@@ -55,7 +56,7 @@ export default function RolesPermisosPage(){
  const editar=(role:ApiRole)=><AccionesFila nombre={`el rol ${role.name}`} acciones={[{etiqueta:"Editar rol",icono:PencilIcon,onSelect:()=>setEditor({role,juntaId})}]} />
  const abrirRol=(role:ApiRole)=>setEditor({role,juntaId})
  return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-  <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">Roles y permisos</h1><p className="max-w-3xl text-sm text-muted-foreground">Cada junta tiene sus propios roles y permisos. Los permisos se asignan a cada rol.</p></div>
+  <div className="space-y-1 pt-1"><TituloModulo modulo="roles">Roles y permisos</TituloModulo><p className="max-w-3xl text-sm text-muted-foreground">Cada junta tiene sus propios roles y permisos. Los permisos se asignan a cada rol.</p></div>
   {/* Banda de filtrado con rayado, igual que en juntas y miembros. */}
   <div role="search" aria-label="Filtrar roles" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 lg:px-6">

@@ -15,10 +15,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
+import { useNombreDeTarifa } from "@/hooks/use-nombre-tarifa"
 import { previaRespuestaSchema } from "@/lib/modulos/contratos"
 import { usePeriodosEmision } from "@/hooks/use-periodos-emision"
 import { lempiras, periodoCorto } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const ETIQUETA_VALIDACION = { lista: "Lista para emitir", ya_emitida: "Ya emitida", sin_tarifa: "Sin tarifa" } as const
 const VARIANTE_VALIDACION = { lista: "default", ya_emitida: "secondary", sin_tarifa: "destructive" } as const
@@ -26,6 +28,7 @@ const VARIANTE_VALIDACION = { lista: "default", ya_emitida: "secondary", sin_tar
 export default function CobrosEmisionPage() {
   const auth = useAuth()
   const [hoy] = React.useState(hoyLocal)
+  const nombreTarifa = useNombreDeTarifa()
   const periodos = usePeriodosEmision(hoy)
   const [periodo, setPeriodo] = React.useState(`${hoy.slice(0, 7)}-01`)
   const [busqueda, setBusqueda] = React.useState("")
@@ -49,7 +52,7 @@ export default function CobrosEmisionPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-col gap-3 pt-1 md:flex-row md:items-start md:justify-between">
         <div className="max-w-2xl space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Generar mensualidades</h1>
+          <TituloModulo modulo="generar-mensualidades">Generar mensualidades</TituloModulo>
           <p className="text-sm text-muted-foreground">
             Genera la mensualidad de un período para todas las conexiones activas. Antes de confirmar se muestra qué se generará y qué se omite.
           </p>
@@ -135,7 +138,7 @@ export default function CobrosEmisionPage() {
                         <p className="font-medium"><span className="mr-2 font-mono text-sm font-normal text-muted-foreground">{f.codigo}</span>{f.abonado}</p>
                         <p className="text-xs text-muted-foreground">{f.ubicacion}</p>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell">{f.tarifa ? <Badge variant="outline">{f.tarifa}</Badge> : "—"}</TableCell>
+                      <TableCell className="hidden md:table-cell">{f.tarifa ? <Badge variant="outline">{nombreTarifa(f.tarifa)}</Badge> : "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{f.monto ? lempiras(f.monto) : "—"}</TableCell>
                       <TableCell><Badge variant={VARIANTE_VALIDACION[f.validacion]}>{ETIQUETA_VALIDACION[f.validacion]}</Badge></TableCell>
                     </TableRow>

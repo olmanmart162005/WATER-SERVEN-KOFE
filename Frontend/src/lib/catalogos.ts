@@ -16,6 +16,8 @@ export type Calle = {
 }
 
 export type TipoTarifa = {
+  /** Código interno del tipo (p. ej. «TT_11ff…»): las listas de otros módulos lo traen en lugar del nombre. */
+  codigo?: string
   requiereTerceraEdad?: boolean
   requiereCisterna?: boolean
   id: string

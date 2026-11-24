@@ -19,7 +19,7 @@ export async function seedCategorias(db: PGlite): Promise<void> {
 /** Cuenta de tipo caja (no exige banco ni número de cuenta). */
 export async function crearCuenta(db: PGlite, o: { juntaId: number; alias?: string | null; saldoInicial?: string; estado?: 'activo' | 'inactivo' }): Promise<number> {
   return (await db.query<{ id: number }>(
-    `INSERT INTO cuentas_bancarias(junta_id,tipo,alias,saldo_inicial,estado) VALUES($1,'caja',$2,$3::numeric,$4) RETURNING cuenta_id AS id`,
+    `INSERT INTO cuentas_bancarias(junta_id,tipo,alias,saldo_inicial,estado,fecha_apertura) VALUES($1,'caja',$2,$3::numeric,$4,'2000-01-01') RETURNING cuenta_id AS id`,
     [o.juntaId, o.alias === undefined ? 'Caja de prueba' : o.alias, o.saldoInicial ?? '0', o.estado ?? 'activo'])).rows[0]!.id;
 }
 

@@ -17,6 +17,7 @@ import { JuntasNavbar } from "@/components/juntas-navbar"
 import { MenuAdministracion } from "@/components/menu-administracion"
 import { JuntaDrawer } from "@/components/junta-drawer"
 import { api, jsonBody } from "@/lib/api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 export default function JuntasPage() {
   const auth = useAuth()
@@ -64,7 +65,7 @@ export default function JuntasPage() {
       {/* Líneas verticales que se desvanecen hacia abajo. */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 -z-10 w-px bg-border [mask-image:linear-gradient(to_bottom,transparent_0%,black_22%,black_55%,transparent_95%)]" />
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-px bg-border [mask-image:linear-gradient(to_bottom,transparent_0%,black_22%,black_55%,transparent_95%)]" />
-      <div className="space-y-2"><h1 className="text-3xl font-semibold tracking-tight">Mis juntas</h1><p className="text-muted-foreground">Selecciona la junta con la que vas a trabajar.</p></div>
+      <div className="space-y-2">{root ? <TituloModulo modulo="nueva-junta" className="text-3xl font-semibold tracking-tight">Mis juntas</TituloModulo> : <h1 className="text-3xl font-semibold tracking-tight">Mis juntas</h1>}<p className="text-muted-foreground">{root ? "Administra todas las juntas de la plataforma: créalas, edítalas, configúralas, desactívalas o entra a una para ver su administración (usuarios, invitaciones, roles, configuración, catálogos, calendario y bitácora)." : "Selecciona la junta con la que vas a trabajar."}</p></div>
       {/* Banda de filtrado: rayado diagonal, bordes superior e inferior a todo el ancho y laterales del contenido. */}
       <div role="search" aria-label="Filtrar juntas" className="relative left-1/2 w-screen -translate-x-1/2 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)]">
         <div className="mx-auto flex w-[min(100%,calc(30vw+44.8rem))] flex-wrap items-center gap-x-3 gap-y-2 px-[0.84rem] py-3">

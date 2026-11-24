@@ -56,7 +56,7 @@ export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conex
         {d === null ? <p role="alert">No se encontró la conexión en esta junta.</p> : (
           <>
             <dl className="grid grid-cols-2 gap-4">
-              <Dato titulo="Tarifa que aplica">{d.tarifa ? <Badge variant="outline">{d.tarifa}</Badge> : "Sin tarifa"}</Dato>
+              <Dato titulo="Tarifa que aplica">{d.tarifa ? <Badge variant="outline">{d.tipoTarifaNombre ?? d.tarifa}</Badge> : "Sin tarifa"}</Dato>
               <Dato titulo="Monto mensual vigente">{d.montoVigente ? lempiras(d.montoVigente) : "—"}</Dato>
               <Dato titulo="Origen">{d.origen === "excepcion" ? "Excepción de la conexión" : "Tarifa del abonado"}</Dato>
               <Dato titulo="Vigente desde">{d.vigenteDesde ? fechaCorta(d.vigenteDesde) : "—"}</Dato>

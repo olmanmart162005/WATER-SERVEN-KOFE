@@ -20,6 +20,7 @@ import {
 import { ETIQUETA_TIPO_CARGO } from "@/lib/modulos/etiquetas"
 import { aCentavos, centavosATexto, fechaCorta, lempiras, periodoCorto, sumarDinero, porcentajeDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const configuracion = {
   ingresos: { label: "Ingresos", color: "var(--chart-1)" },
@@ -70,7 +71,7 @@ export default function FinanzasInformesPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Informes</h1>
+        <TituloModulo modulo="informes">Informes</TituloModulo>
         <p className="max-w-3xl text-sm text-muted-foreground">Consolidado de ingresos, gastos y saldos de la junta por mes, trimestre, categoría y concepto de cobro.</p>
       </div>
 

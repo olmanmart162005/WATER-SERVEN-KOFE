@@ -5,10 +5,11 @@ import { Link, useNavigate, useSearchParams } from "react-router"
 import { useAuth } from "@/components/auth-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Stepper, StepperContent, StepperIndicator, StepperItem, StepperNav, StepperPanel, StepperSeparator, StepperTitle, StepperTrigger } from "@/components/reui/stepper"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -17,11 +18,14 @@ import { useGenerarConciliacion } from "@/hooks/use-conciliaciones"
 import { useCuentas } from "@/hooks/use-finanzas"
 import { useModuloJunta } from "@/hooks/use-modulo"
 import { ApiError } from "@/lib/api"
+import { numeroEnmascarado } from "@/lib/finanzas-cuentas"
 import { avisarExito } from "@/lib/avisar"
 import { fechaCorta } from "@/lib/catalogos"
-import { cuentaTexto, dineroConciliacion as dinero, diferenciaDinero, hoyHonduras, textoSaldoReal } from "@/lib/conciliaciones"
+import { cuentaEnmascarada, cuentaTexto, diaAnterior, dineroConciliacion as dinero, diferenciaDinero, explicarMotivoPeriodo, hoyHonduras, textoSaldoReal } from "@/lib/conciliaciones"
+import { movimientosRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, centavosATexto, lempiras, sumarDinero } from "@/lib/modulos/dinero"
 import { bigIntTextoSchema, previaConciliacionRespuestaSchema, type PreviaCuenta } from "@/lib/modulos/contratos-conciliaciones"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const PASOS = [
   { titulo: "Qué conciliar", corto: "Qué conciliar" },
@@ -39,9 +43,11 @@ const PROBLEMAS = {
   cuenta_inactiva_con_saldo: "Cuenta inactiva con saldo",
 } as const
 
+/** Palabra que la persona debe escribir para confirmar el cierre (el modal se la indica). */
+const PALABRA_CONFIRMAR = "CONCILIAR"
 const primeroDelMes = (fecha: string) => `${fecha.slice(0, 8)}01`
 const nombreCuenta = (c: { banco: string | null; alias: string | null; numeroCuenta: string | null; tipo: string }) =>
-  c.tipo === "caja" ? `Caja${c.alias ? ` · ${c.alias}` : ""}` : `${c.banco ?? "Banco"} · ${c.alias ?? c.numeroCuenta ?? ""}`
+  c.tipo === "caja" ? `Caja${c.alias ? ` · ${cuentaEnmascarada(c.alias)}` : ""}` : `${c.banco ?? "Banco"} · ${c.alias ? cuentaEnmascarada(c.alias) : numeroEnmascarado(c.numeroCuenta) ?? ""}`
 const cuadra = (valor: string) => aCentavos(valor) === 0n
 
 /**
@@ -66,7 +72,11 @@ export default function ConciliacionNuevaPage() {
   const [notas, setNotas] = React.useState<Record<number, string>>({})
   const [reemplazar, setReemplazar] = React.useState<string | null>(reemplazaPedido)
   const [guardando, setGuardando] = React.useState(false)
-  const [errorGenerar, setErrorGenerar] = React.useState<string | null>(null)
+  // Cada error se muestra junto al campo al que pertenece; «confirmacion» va dentro del modal de peligro.
+  type Errores = { periodo?: string; pagos?: string; saldos?: string; reemplazo?: string; confirmacion?: string }
+  const [errores, setErrores] = React.useState<Errores>({})
+  const [confirmando, setConfirmando] = React.useState(false)
+  const [palabra, setPalabra] = React.useState("")
   const { generar } = useGenerarConciliacion()
 
   const cuentas = useCuentas("activo")
@@ -87,19 +97,41 @@ export default function ConciliacionNuevaPage() {
   const reemplazable = activas.map((c) => c.reemplazableId).find((id) => id !== null) ?? null
   const bloqueantes = p?.problemas.filter((x) => x.bloquea) ?? []
   const informativos = p?.problemas.filter((x) => !x.bloquea) ?? []
+  // Primer cierre de una cuenta con movimientos anteriores a «desde»: se busca su primer movimiento para indicar desde cuándo empezar.
+  const cuentaConPrevios = activas.find((c) => c.motivo === "movimientos_previos")
+  const consultaPrevios = { cuentaId: cuentaConPrevios?.cuentaId, estado: "registrado", hasta: diaAnterior(desde), limit: 1 }
+  const totalPrevios = useModuloJunta({ permiso: cuentaConPrevios ? "finanzas.ver" : "conciliaciones.sin_previos", sub: "/movimientos", consulta: consultaPrevios, schema: movimientosRespuestaSchema })
+  const primerMov = useModuloJunta({
+    permiso: cuentaConPrevios && totalPrevios.data && totalPrevios.data.total > 0 ? "finanzas.ver" : "conciliaciones.sin_previos",
+    sub: "/movimientos", consulta: { ...consultaPrevios, offset: Math.max(0, (totalPrevios.data?.total ?? 1) - 1) }, schema: movimientosRespuestaSchema,
+  })
+  const primerMovimiento = cuentaConPrevios ? primerMov.data?.items[0]?.fecha ?? null : null
+  const motivoPeriodo = p && !p.periodo.valido ? p.periodo.motivo ?? activas.find((c) => c.motivo)?.motivo ?? null : null
+  const textoPeriodo = explicarMotivoPeriodo(motivoPeriodo, { desde, hasta, primerMovimiento, siguienteDesde: activas[0]?.siguienteDesde }, fechaCorta)
+  // Fecha sugerida para empezar: el primer movimiento (primer cierre) o el día siguiente a la última conciliación.
+  const inicioSugerido = primerMovimiento ?? activas[0]?.siguienteDesde ?? null
   const realDe = (c: PreviaCuenta) => textoSaldoReal(saldoReal[c.cuentaId] ?? "")
 
-  const cambiarOrigen = () => { setPaso(1); setMaxPaso(1); setSaldoReal({}); setNotas({}); setErrorGenerar(null); if (!reemplazaPedido) setReemplazar(null) }
+  const cambiarOrigen = () => { setPaso(1); setMaxPaso(1); setSaldoReal({}); setNotas({}); setErrores({}); if (!reemplazaPedido) setReemplazar(null) }
 
   /** Qué falta para avanzar desde cada paso (texto vacío = se puede avanzar). */
   const bloqueo = [
-    !origenListo ? "Elige la cuenta, la caja o el banco." : !fechasValidas ? "Revisa las fechas: «desde» no puede ser posterior a «hasta» ni a hoy." : !p ? "Cargando la revisión del periodo…" : !p.periodo.valido ? (p.periodo.motivo ?? "El periodo no continúa la última conciliación.") : activas.length === 0 ? "El origen no tiene cuentas activas." : "",
+    !origenListo || !fechasValidas || !p || !p.periodo.valido || activas.length === 0 ? "pendiente" : "",
     activas.some((c) => c.arrastreOk === false) ? "El saldo inicial no coincide con el cierre anterior. Revisa la conciliación anterior antes de seguir." : "",
     (p?.pagosPorVerificar.length ?? 0) > 0 ? "Verifica los pagos pendientes y vuelve a revisar." : "",
     bloqueantes.length > 0 ? "Hay movimientos que bloquean la conciliación." : "",
-    activas.some((c) => realDe(c) === null) ? "Escribe el saldo real de cada cuenta (o el efectivo contado de la caja)." : "",
-    reemplazable && reemplazar !== reemplazable ? "Confirma que esta conciliación reemplaza a la vigente." : "",
+    activas.some((c) => realDe(c) === null) ? "pendiente" : "",
+    reemplazable && reemplazar !== reemplazable ? "pendiente" : "",
   ][paso - 1]!
+  /** Texto del aviso de abajo: solo en los pasos que no tienen un campo donde marcar el error (2, 3 y 4). */
+  const avisoAbajo = paso >= 2 && paso <= 4 ? bloqueo : ""
+
+  // Errores de las fechas, junto a «Desde» y «Hasta».
+  const formatoFecha = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
+  const errorDesde = !formatoFecha(desde) ? "Elige una fecha de inicio válida." : formatoFecha(hasta) && desde > hasta ? "«Desde» no puede ser posterior a «Hasta»." : desde > hoy ? "«Desde» no puede ser posterior a hoy." : null
+  const errorHasta = !formatoFecha(hasta) ? "Elige una fecha final válida." : hasta > hoy ? "«Hasta» no puede ser posterior a hoy." : null
+  const errorPeriodo = !errorDesde && !errorHasta && origenListo && p && !p.periodo.valido ? textoPeriodo : errores.periodo ?? null
+  const palabraOk = palabra.trim().toUpperCase() === PALABRA_CONFIRMAR
 
   const ir = (siguiente: number) => { setPaso(siguiente); setMaxPaso((m) => Math.max(m, siguiente)) }
   const suma = (f: (c: PreviaCuenta) => string | null) => centavosATexto(sumarDinero(activas.map(f).filter((v): v is string => v !== null)))
@@ -107,7 +139,7 @@ export default function ConciliacionNuevaPage() {
 
   async function conciliar() {
     if (!p) return
-    setGuardando(true); setErrorGenerar(null)
+    setGuardando(true); setErrores({})
     try {
       const resultado = await generar({
         desde, hasta,
@@ -116,23 +148,31 @@ export default function ConciliacionNuevaPage() {
         reemplazaId: reemplazar,
       })
       avisarExito("Conciliación generada")
+      setConfirmando(false)
       navigate(`/finanzas/conciliacion/${resultado.conciliacionId}`)
     } catch (error) {
       const e = error instanceof ApiError ? error : null
       const detalles = (e?.details ?? {}) as { vigenteId?: string }
+      // Cada fallo se lleva al paso y al campo donde se corrige; el modal se cierra salvo que el error sea de la propia confirmación.
+      const volver = (nuevoPaso: number, err: Errores) => { setConfirmando(false); setPalabra(""); setErrores(err); setPaso(nuevoPaso) }
       if (e?.code === "CONCILIACION_REQUIERE_REEMPLAZO") {
-        setErrorGenerar(`Mientras revisabas, se generó una conciliación vigente${detalles.vigenteId ? ` (n.º ${detalles.vigenteId})` : ""} para este origen y fecha. Revísala y confirma si quieres reemplazarla.`)
+        volver(6, { reemplazo: `Mientras revisabas, se generó una conciliación vigente${detalles.vigenteId ? ` (n.º ${detalles.vigenteId})` : ""} para este origen y fecha. Revísala y marca si quieres reemplazarla.` })
         setReemplazar(null); previa.reload()
       } else if (e?.code === "CONCILIACION_REEMPLAZO_INVALIDO") {
-        setErrorGenerar("La conciliación que ibas a reemplazar ya no es la vigente (otra persona la reemplazó). Revisa el historial antes de volver a generar.")
+        volver(6, { reemplazo: "La conciliación que ibas a reemplazar ya no es la vigente (otra persona la reemplazó). Revisa el historial antes de volver a generar." })
         setReemplazar(null); previa.reload()
       } else if (e?.code === "CONCILIACION_PAGOS_PENDIENTES") {
-        setErrorGenerar("Aparecieron pagos pendientes de verificar en el periodo. Verifícalos y vuelve a revisar.")
-        previa.reload(); setPaso(3)
+        volver(3, { pagos: "Aparecieron pagos pendientes de verificar en el periodo. Verifícalos y vuelve a revisar." })
+        previa.reload()
+      } else if (e?.code === "CONCILIACION_SALDOS_INVALIDOS") {
+        volver(5, { saldos: "Los saldos reales no corresponden a las cuentas de este origen. Revisa que cada cuenta tenga su saldo y vuelve a intentarlo." })
+      } else if (e?.code === "CONCILIACION_PERIODO_INVALIDO" || e?.code === "CONCILIACION_SIN_CONTINUIDAD") {
+        volver(1, { periodo: e.code === "CONCILIACION_PERIODO_INVALIDO" ? "El periodo ya no es válido. Revisa las fechas." : "El periodo ya no continúa la última conciliación de la cuenta. Revisa las fechas." })
+        previa.reload()
       } else if (!e || e.status === 0 || e.status >= 500) {
-        setErrorGenerar("No sabemos si la conciliación se guardó. Pulsa «Conciliar» otra vez: se reintenta la misma solicitud sin duplicarla.")
+        setErrores({ confirmacion: "No sabemos si la conciliación se guardó. Pulsa «Cerrar y conciliar» otra vez: se reintenta la misma solicitud sin duplicarla." })
       } else {
-        setErrorGenerar(e.message)
+        setErrores({ confirmacion: e.message })
       }
     } finally {
       setGuardando(false)
@@ -147,8 +187,8 @@ export default function ConciliacionNuevaPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <Button asChild variant="ghost" size="sm" className="w-fit -ml-2"><Link to="/finanzas/conciliacion"><ArrowLeftIcon /> Historial de conciliaciones</Link></Button>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Nueva conciliación</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">Un paso a la vez. Al final queda una fotografía del periodo que no se puede borrar; si algo cambia después, se vuelve a generar.</p>
+        <TituloModulo modulo="conciliacion">Nueva conciliación</TituloModulo>
+        <p className="text-sm text-muted-foreground">Un paso a la vez. Al final queda una fotografía del periodo que no se puede borrar; si algo cambia después, se vuelve a generar.</p>
       </div>
 
       <Stepper value={paso} onValueChange={(n) => { if (n <= maxPaso) setPaso(n) }} indicators={{ completed: <CheckIcon className="size-4" aria-hidden="true" /> }} className="flex flex-col gap-6">
@@ -166,8 +206,8 @@ export default function ConciliacionNuevaPage() {
 
         <p className="text-sm text-muted-foreground xl:hidden" aria-live="polite">Paso {paso} de {PASOS.length} · <strong className="font-medium text-foreground">{PASOS[paso - 1]!.titulo}</strong></p>
 
-        <StepperPanel className="max-w-4xl">
-          <StepperContent value={1} className="flex flex-col gap-6">
+        <StepperPanel>
+          <StepperContent value={1} className="flex flex-col gap-5">
             <header><h2 className="text-lg font-semibold">¿Qué vas a conciliar?</h2><p className="text-sm text-muted-foreground">Una cuenta (también la caja, con el conteo del efectivo) o todas las cuentas de un banco. Si el mes sigue en curso, se concilia hasta hoy.</p></header>
             <EstadoModulo origen={cuentas.origen} error={cuentas.error} nombre="las cuentas" onReintentar={cuentas.reload}>
               <RadioGroup value={tipo} onValueChange={(v) => { setTipo(v as "cuenta" | "banco"); cambiarOrigen() }} className="flex flex-wrap gap-4" aria-label="Tipo de origen">
@@ -175,20 +215,25 @@ export default function ConciliacionNuevaPage() {
                 <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="banco" disabled={bancos.length === 0} />Todas las cuentas de un banco</label>
               </RadioGroup>
               {tipo === "cuenta"
-                ? <Field className="max-w-sm"><FieldLabel htmlFor="cuenta-origen">Cuenta</FieldLabel><Select value={cuentaId} onValueChange={(v) => { setCuentaId(v); cambiarOrigen() }}><SelectTrigger id="cuenta-origen"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger><SelectContent>{lista.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{nombreCuenta(c)}</SelectItem>)}</SelectContent></Select></Field>
-                : <Field className="max-w-sm"><FieldLabel htmlFor="banco-origen">Banco</FieldLabel><Select value={banco} onValueChange={(v) => { setBanco(v); cambiarOrigen() }}><SelectTrigger id="banco-origen"><SelectValue placeholder="Elige un banco" /></SelectTrigger><SelectContent>{bancos.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select><FieldDescription>Incluye todas las cuentas activas de ese banco; la caja nunca entra aquí.</FieldDescription></Field>}
+                ? <Field className="w-full"><FieldLabel htmlFor="cuenta-origen">Cuenta</FieldLabel><Select value={cuentaId} onValueChange={(v) => { setCuentaId(v); cambiarOrigen() }}><SelectTrigger id="cuenta-origen"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger><SelectContent>{lista.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{nombreCuenta(c)}</SelectItem>)}</SelectContent></Select></Field>
+                : <Field className="w-full"><FieldLabel htmlFor="banco-origen">Banco</FieldLabel><Select value={banco} onValueChange={(v) => { setBanco(v); cambiarOrigen() }}><SelectTrigger id="banco-origen"><SelectValue placeholder="Elige un banco" /></SelectTrigger><SelectContent>{bancos.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select><FieldDescription>Incluye todas las cuentas activas de ese banco; la caja nunca entra aquí.</FieldDescription></Field>}
             </EstadoModulo>
-            <div className="flex flex-wrap gap-3">
-              <Field className="w-44"><FieldLabel htmlFor="conc-n-desde">Desde</FieldLabel><Input id="conc-n-desde" type="date" max={hoy} value={desde} onChange={(e) => { setDesde(e.target.value); cambiarOrigen() }} /></Field>
-              <Field className="w-44"><FieldLabel htmlFor="conc-n-hasta">Hasta</FieldLabel><Input id="conc-n-hasta" type="date" max={hoy} value={hasta} onChange={(e) => { setHasta(e.target.value); cambiarOrigen() }} /></Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field data-invalid={Boolean(errorDesde || errorPeriodo)}>
+                <FieldLabel htmlFor="conc-n-desde">Desde</FieldLabel>
+                <Input id="conc-n-desde" type="date" max={hoy} value={desde} aria-invalid={Boolean(errorDesde || errorPeriodo)} aria-describedby={errorDesde || errorPeriodo ? "conc-n-desde-error" : undefined} onChange={(e) => { setDesde(e.target.value); cambiarOrigen() }} />
+                {(errorDesde || errorPeriodo) && <FieldError id="conc-n-desde-error">{errorDesde ?? errorPeriodo}</FieldError>}
+                {!errorDesde && errorPeriodo && inicioSugerido && inicioSugerido !== desde && <Button type="button" size="sm" variant="outline" className="w-fit" onClick={() => { setDesde(inicioSugerido); cambiarOrigen() }}>Empezar el {fechaCorta(inicioSugerido)}</Button>}
+              </Field>
+              <Field data-invalid={Boolean(errorHasta)}>
+                <FieldLabel htmlFor="conc-n-hasta">Hasta</FieldLabel>
+                <Input id="conc-n-hasta" type="date" max={hoy} value={hasta} aria-invalid={Boolean(errorHasta)} aria-describedby={errorHasta ? "conc-n-hasta-error" : undefined} onChange={(e) => { setHasta(e.target.value); cambiarOrigen() }} />
+                {errorHasta && <FieldError id="conc-n-hasta-error">{errorHasta}</FieldError>}
+              </Field>
             </div>
+            {!origenListo && <p className="text-sm text-muted-foreground">{tipo === "cuenta" ? "Elige la cuenta o la caja para revisar el periodo." : "Elige el banco para revisar el periodo."}</p>}
             {origenListo && fechasValidas && <EstadoModulo origen={previa.origen} error={previa.error} nombre="la revisión del periodo" onReintentar={previa.reload}>
-              {p && (p.periodo.valido
-                ? <p className="flex items-center gap-2 text-sm text-success"><CheckCircle2Icon className="size-4" aria-hidden="true" />El periodo del {fechaCorta(desde)} al {fechaCorta(hasta)} continúa la última conciliación sin huecos.</p>
-                : <div role="note" className="flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm">
-                  <p className="flex items-start gap-2"><AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />{p.periodo.motivo ?? "El periodo no continúa la última conciliación."}</p>
-                  {activas[0]?.siguienteDesde && activas[0].siguienteDesde !== desde && <Button size="sm" variant="outline" className="w-fit" onClick={() => setDesde(activas[0]!.siguienteDesde!)}>Empezar el {fechaCorta(activas[0].siguienteDesde)}</Button>}
-                </div>)}
+              {p && p.periodo.valido && <p className="flex items-center gap-2 text-sm text-success"><CheckCircle2Icon className="size-4" aria-hidden="true" />El periodo del {fechaCorta(desde)} al {fechaCorta(hasta)} continúa la última conciliación sin huecos.</p>}
               {reemplazable && <p role="note" className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"><AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />Ya existe una conciliación vigente (n.º {reemplazable}) que empieza el {fechaCorta(desde)}. Si continúas, al final tendrás que confirmar que la reemplazas; la anterior no se borra.</p>}
               {hasta === hoy && <p role="note" className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"><AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />Concilias hasta hoy: si el mes no ha terminado, será una conciliación parcial. El cierre del mes se hace cuando termine.</p>}
             </EstadoModulo>}
@@ -212,6 +257,7 @@ export default function ConciliacionNuevaPage() {
 
           <StepperContent value={3} className="flex flex-col gap-4">
             <header><h2 className="text-lg font-semibold">Pagos pendientes de verificar</h2><p className="text-sm text-muted-foreground">No se puede conciliar mientras haya pagos sin verificar en estas cuentas y fechas: primero se verifican o se rechazan.</p></header>
+            {errores.pagos && <FieldError>{errores.pagos}</FieldError>}
             {(p?.pagosPorVerificar.length ?? 0) === 0
               ? <p className="flex items-center gap-2 text-sm text-success"><CheckCircle2Icon className="size-4" aria-hidden="true" />No hay pagos pendientes de verificar en el periodo.</p>
               : <>
@@ -237,7 +283,7 @@ export default function ConciliacionNuevaPage() {
               : <ul className="divide-y border-y">{[...bloqueantes, ...informativos].map((x, i) => (
                 <li key={`${x.problema}-${x.movimientoId ?? x.pagoId ?? x.cuentaId}-${i}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                   {x.bloquea ? <AlertTriangleIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" /> : <CheckCircle2Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                  <div className="min-w-0 flex-1 text-sm"><p className="font-medium">{x.concepto} · {lempiras(x.monto)}</p><p className="text-muted-foreground">{x.fecha ? `${fechaCorta(x.fecha)} · ` : ""}{x.cuenta} · {PROBLEMAS[x.problema]}</p></div>
+                  <div className="min-w-0 flex-1 text-sm"><p className="font-medium">{x.concepto} · {lempiras(x.monto)}</p><p className="text-muted-foreground">{x.fecha ? `${fechaCorta(x.fecha)} · ` : ""}{cuentaEnmascarada(x.cuenta)} · {PROBLEMAS[x.problema]}</p></div>
                   <Badge variant={x.bloquea ? "destructive" : "outline"}>{x.bloquea ? "Bloquea" : "Aviso"}</Badge>
                 </li>
               ))}</ul>}
@@ -246,23 +292,33 @@ export default function ConciliacionNuevaPage() {
 
           <StepperContent value={5} className="flex flex-col gap-4">
             <header><h2 className="text-lg font-semibold">¿Cuánto hay de verdad?</h2><p className="text-sm text-muted-foreground">Escribe el saldo del extracto del banco o, en la caja, el efectivo contado (arqueo) al {fechaCorta(hasta)}. El sistema calcula la diferencia con el libro.</p></header>
-            <div className="overflow-hidden rounded-xl border bg-card"><Table>
-              <TableHeader><TableRow><TableHead>Cuenta</TableHead><TableHead className="text-right">Saldo según el libro</TableHead><TableHead className="w-48 text-right">Saldo real</TableHead><TableHead className="text-right">Diferencia</TableHead><TableHead className="w-56">Nota (opcional)</TableHead></TableRow></TableHeader>
-              <TableBody>{activas.map((c) => {
+            {errores.saldos && <FieldError>{errores.saldos}</FieldError>}
+            <ul className="divide-y border-y">
+              <li aria-hidden="true" className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.3fr)] gap-4 py-2 text-xs font-medium text-muted-foreground lg:grid">
+                <span>Cuenta</span><span className="text-right">Saldo según el libro</span><span className="text-right">Saldo real</span><span className="text-right">Diferencia</span><span>Nota (opcional)</span>
+              </li>
+              {activas.map((c) => {
                 const real = realDe(c)
+                const escrito = (saldoReal[c.cuentaId] ?? "").trim()
                 const dif = real === null ? null : diferenciaDinero(real, c.saldoFinal)
-                const etiqueta = esCaja(c) ? `Efectivo contado (arqueo) de ${c.cuenta}` : `Saldo real de ${cuentaTexto(c)}`
+                const etiqueta = esCaja(c) ? `Efectivo contado (arqueo) de ${cuentaEnmascarada(c.cuenta)}` : `Saldo real de ${cuentaTexto(c)}`
+                const errorSaldo = escrito !== "" && real === null ? "Escribe un monto válido, por ejemplo 1234.50 (máximo 2 decimales)." : escrito === "" ? "Escribe el saldo para continuar." : null
+                const idError = `saldo-real-error-${c.cuentaId}`
                 return (
-                  <TableRow key={c.cuentaId}>
-                    <TableCell>{cuentaTexto(c)}{esCaja(c) && <span className="block text-xs text-muted-foreground">Arqueo de efectivo</span>}</TableCell>
-                    <TableCell className="text-right tabular-nums">{lempiras(c.saldoFinal)}</TableCell>
-                    <TableCell><Input aria-label={etiqueta} inputMode="decimal" className="text-right tabular-nums" placeholder="0.00" value={saldoReal[c.cuentaId] ?? ""} onChange={(e) => setSaldoReal((s) => ({ ...s, [c.cuentaId]: e.target.value }))} aria-invalid={(saldoReal[c.cuentaId] ?? "") !== "" && real === null} /></TableCell>
-                    <TableCell className={`text-right font-medium tabular-nums ${dif && !cuadra(dif) ? "text-destructive" : "text-success"}`}>{dif === null ? "—" : cuadra(dif) ? "Cuadra" : lempiras(dif)}</TableCell>
-                    <TableCell><Input aria-label={`Nota de ${c.cuenta}`} maxLength={200} value={notas[c.cuentaId] ?? ""} onChange={(e) => setNotas((n) => ({ ...n, [c.cuentaId]: e.target.value }))} /></TableCell>
-                  </TableRow>
+                  <li key={c.cuentaId} className="grid items-start gap-x-4 gap-y-3 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.3fr)]">
+                    <div className="min-w-0 text-sm"><p className="font-medium">{cuentaTexto(c)}</p>{esCaja(c) && <p className="text-xs text-muted-foreground">Arqueo de efectivo</p>}</div>
+                    <div className="flex items-baseline justify-between gap-2 text-sm sm:flex-col sm:items-start lg:items-end"><span className="text-xs text-muted-foreground lg:sr-only">Saldo según el libro</span><span className="tabular-nums">{lempiras(c.saldoFinal)}</span></div>
+                    <Field data-invalid={escrito !== "" ? real === null : false}>
+                      <span className="text-xs text-muted-foreground lg:sr-only" aria-hidden="true">{esCaja(c) ? "Efectivo contado" : "Saldo real"}</span>
+                      <Input aria-label={etiqueta} inputMode="decimal" className="text-right tabular-nums" placeholder="0.00" value={saldoReal[c.cuentaId] ?? ""} aria-invalid={escrito !== "" && real === null} aria-describedby={errorSaldo ? idError : undefined} onChange={(e) => { setSaldoReal((x) => ({ ...x, [c.cuentaId]: e.target.value })); setErrores((er) => ({ ...er, saldos: undefined })) }} />
+                      {errorSaldo && <FieldError id={idError} className={escrito === "" ? "text-muted-foreground" : undefined}>{errorSaldo}</FieldError>}
+                    </Field>
+                    <div className={`flex items-baseline justify-between gap-2 text-sm font-medium tabular-nums sm:flex-col sm:items-start lg:items-end ${dif && !cuadra(dif) ? "text-destructive" : "text-success"}`}><span className="text-xs font-normal text-muted-foreground lg:sr-only">Diferencia</span><span>{dif === null ? "—" : cuadra(dif) ? "Cuadra" : lempiras(dif)}</span></div>
+                    <Field className="sm:col-span-2 lg:col-span-1"><span className="text-xs text-muted-foreground lg:sr-only" aria-hidden="true">Nota (opcional)</span><Input aria-label={`Nota de ${cuentaEnmascarada(c.cuenta)}`} maxLength={200} value={notas[c.cuentaId] ?? ""} onChange={(e) => setNotas((n) => ({ ...n, [c.cuentaId]: e.target.value }))} /></Field>
+                  </li>
                 )
-              })}</TableBody>
-            </Table></div>
+              })}
+            </ul>
             {diferenciaTotal && !cuadra(diferenciaTotal) && <p role="note" className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"><AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />Hay una diferencia de {lempiras(diferenciaTotal)}. Puedes continuar, pero conviene anotar el motivo: un cobro sin registrar, una comisión, un error de digitación.</p>}
           </StepperContent>
 
@@ -273,7 +329,12 @@ export default function ConciliacionNuevaPage() {
                 <div key={x.t} className="flex flex-col gap-1 py-3 sm:px-4 sm:first:pl-0"><dt className="text-xs text-muted-foreground">{x.t}</dt><dd className="text-xl font-semibold tabular-nums">{x.v}</dd></div>
               ))}
             </dl>
-            {reemplazable && <label className="flex items-start gap-3 rounded-lg border px-3 py-2 text-sm"><Checkbox checked={reemplazar === reemplazable} onCheckedChange={(v) => setReemplazar(v === true ? reemplazable : null)} className="mt-0.5" />Reemplazar la conciliación vigente n.º {reemplazable}. La anterior queda como «reemplazada» en el historial; no se borra.</label>}
+            {reemplazable && (
+              <Field data-invalid={reemplazar !== reemplazable}>
+                <label className="flex items-start gap-3 rounded-lg border px-3 py-2 text-sm"><Checkbox checked={reemplazar === reemplazable} aria-invalid={reemplazar !== reemplazable} aria-describedby="reemplazo-error" onCheckedChange={(v) => { setReemplazar(v === true ? reemplazable : null); setErrores((er) => ({ ...er, reemplazo: undefined })) }} className="mt-0.5" />Reemplazar la conciliación vigente n.º {reemplazable}. La anterior queda como «reemplazada» en el historial; no se borra.</label>
+                {reemplazar !== reemplazable && <FieldError id="reemplazo-error">{errores.reemplazo ?? "Marca esta casilla para confirmar que reemplazas la conciliación vigente."}</FieldError>}
+              </Field>
+            )}
             <ul className="divide-y border-y text-sm">
               {[
                 ["Cuentas", "El saldo final de cada cuenta pasa a ser el saldo inicial de su siguiente conciliación."],
@@ -281,12 +342,11 @@ export default function ConciliacionNuevaPage() {
                 ["Libro", "Los movimientos y pagos no se modifican. Si después se anula uno, esta conciliación quedará «desactualizada» hasta volver a generarla."],
               ].map(([t, d]) => <li key={t} className="grid gap-1 py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)]"><strong className="font-medium">{t}</strong><span className="text-muted-foreground">{d}</span></li>)}
             </ul>
-            {errorGenerar && <p role="alert" className="rounded-lg border border-destructive/40 px-3 py-2 text-sm">{errorGenerar}</p>}
           </StepperContent>
         </StepperPanel>
 
-        <div className="flex max-w-4xl flex-col gap-2 border-t pt-4">
-          {bloqueo && <p role="status" className="text-sm text-destructive">{bloqueo}</p>}
+        <div className="flex flex-col gap-2 border-t pt-4">
+          {avisoAbajo && <p role="status" className="text-sm text-destructive">{avisoAbajo}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2">
               <Button variant="outline" disabled={paso === 1 || guardando} onClick={() => setPaso((n) => n - 1)}><ArrowLeftIcon /> Atrás</Button>
@@ -294,10 +354,39 @@ export default function ConciliacionNuevaPage() {
             </div>
             {paso < PASOS.length
               ? <Button disabled={Boolean(bloqueo) || previa.actualizando} onClick={() => ir(paso + 1)}>Siguiente <ArrowRightIcon /></Button>
-              : <Button disabled={Boolean(bloqueo) || guardando} onClick={() => void conciliar()}><CheckIcon /> {guardando ? "Conciliando…" : "Conciliar"}</Button>}
+              : <Button variant="destructive" disabled={Boolean(bloqueo) || guardando} onClick={() => { setPalabra(""); setErrores((er) => ({ ...er, confirmacion: undefined })); setConfirmando(true) }}><AlertTriangleIcon /> Conciliar…</Button>}
           </div>
         </div>
       </Stepper>
+
+      <AlertDialog open={confirmando} onOpenChange={(abierto) => { if (guardando) return; setConfirmando(abierto); if (!abierto) { setPalabra(""); setErrores((er) => ({ ...er, confirmacion: undefined })) } }}>
+        <AlertDialogContent className="sm:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive"><AlertTriangleIcon /></AlertDialogMedia>
+            <AlertDialogTitle>Vas a cerrar este periodo: no se puede deshacer</AlertDialogTitle>
+            <AlertDialogDescription>
+              La conciliación del {fechaCorta(desde)} al {fechaCorta(hasta)} de {tipo === "cuenta" ? (lista.find((c) => String(c.cuentaId) === cuentaId) ? nombreCuenta(lista.find((c) => String(c.cuentaId) === cuentaId)!) : "la cuenta") : `todas las cuentas de ${banco}`} quedará guardada de forma permanente.
+              Después no se puede editar ni borrar desde la aplicación. Si hay un error, la forma de corregirlo es generar otra que la reemplace (la anterior queda en el historial) o pedir ayuda al equipo de Backend y al DBA.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+            <dt className="text-muted-foreground">Diferencia con el saldo real</dt><dd className="text-right font-medium tabular-nums">{diferenciaTotal === null ? "—" : cuadra(diferenciaTotal) ? "Cuadra" : lempiras(diferenciaTotal)}</dd>
+            {reemplazable && <><dt className="text-muted-foreground">Reemplaza a</dt><dd className="text-right font-medium">n.º {reemplazable}</dd></>}
+          </dl>
+          <form className="contents" onSubmit={(e) => { e.preventDefault(); if (palabraOk && !guardando) void conciliar() }}>
+            <Field data-invalid={Boolean(errores.confirmacion)}>
+              <FieldLabel htmlFor="conc-confirmar">Para confirmar, escribe <strong className="font-mono">{PALABRA_CONFIRMAR}</strong></FieldLabel>
+              <Input id="conc-confirmar" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={palabra} disabled={guardando} aria-invalid={Boolean(errores.confirmacion)} aria-describedby={errores.confirmacion ? "conc-confirmar-error" : undefined} onChange={(e) => { setPalabra(e.target.value); setErrores((er) => ({ ...er, confirmacion: undefined })) }} />
+              {errores.confirmacion && <FieldError id="conc-confirmar-error">{errores.confirmacion}</FieldError>}
+            </Field>
+            <button type="submit" hidden />
+          </form>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={guardando}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={!palabraOk || guardando} onClick={(e) => { e.preventDefault(); void conciliar() }}>{guardando ? "Conciliando…" : "Cerrar y conciliar"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

@@ -56,7 +56,7 @@ export const ENLACE_PLATAFORMA = "water-7.site";
 const mayuscula = (texto: string) =>
   texto.charAt(0).toUpperCase() + texto.slice(1);
 
-/** Arma el modelo del recibo. El sello o firma (si hay) va montado en la esquina del total, sin ocupar espacio. */
+/** Arma el modelo del recibo. El sello o firma (si hay) se monta a la izquierda, sobre el valor en letras y el estado; nunca sobre el recuadro del total. */
 export function armarRecibo(
   pago: PagoDetalle,
   junta: DatosJunta,
@@ -339,26 +339,23 @@ function dibujar(
   letras.forEach((l, i) =>
     texto(l, MARGEN, y + 44 + i * 20, `italic 400 15px ${SANS}`),
   );
-  // Sello montado en la esquina inferior derecha del total y semitransparente. No suma altura: no ocupa espacio ni deja huecos.
+  y += Math.max(62, 44 + letras.length * 20) + 24;
+
+  // --- Estado y nota
   if (img.sello) {
-    const k = Math.min(
-      200 / img.sello.naturalWidth,
-      92 / img.sello.naturalHeight,
-    );
+    // Sello a la izquierda, sobre el valor en letras y el estado (nunca sobre el recuadro del total, a la derecha),
+    // semitransparente y girado 25° alrededor de su centro.
+    const k = Math.min(224 / img.sello.naturalWidth, 160 / img.sello.naturalHeight);
     const wS = img.sello.naturalWidth * k,
       hS = img.sello.naturalHeight * k;
     ctx.save();
     ctx.globalCompositeOperation = "multiply";
-    ctx.globalAlpha = 0.6;
-    // Girado 25° alrededor de su centro.
-    ctx.translate(ANCHO - MARGEN + 16 - wS / 2, yCaja + 62 + 60 - hS / 2);
+    ctx.globalAlpha = 0.3;
+    ctx.translate(MARGEN + 110, (yCaja + y) / 2);
     ctx.rotate((25 * Math.PI) / 180);
     ctx.drawImage(img.sello, -wS / 2, -hS / 2, wS, hS);
     ctx.restore();
   }
-  y += Math.max(62, 44 + letras.length * 20) + 24;
-
-  // --- Estado y nota
   const estado = m.anulado ? "Anulado" : "Registrado";
   texto(
     `Estado: ${estado}  ·  Verificación: ${m.verificacion}`,

@@ -33,7 +33,8 @@ type Opciones = { telefonoCompleto: boolean }
 type Columna<F> = { id: string; titulo: string; alinear?: "right"; obligatoria?: boolean; defecto: boolean; valor: (fila: F, opciones: Opciones) => string }
 type Cifra<F> = { id: string; titulo: string; defecto: boolean; valor: (filas: F[]) => string }
 
-const telefono = (valor: string | null, completo: boolean) => (valor ? (completo ? valor : enmascararTelefono(valor)) : "—")
+// Completo y sin el «+» inicial: un valor que empieza con «+» se lee como fórmula en Excel y la protección le antepone una comilla visible.
+const telefono = (valor: string | null, completo: boolean) => (valor ? (completo ? valor.replace(/^\+/, "") : enmascararTelefono(valor)) : "—")
 
 export const COLUMNAS_PADRON: Columna<ItemPadron>[] = [
   { id: "nombre", titulo: "Abonado", obligatoria: true, defecto: true, valor: (f) => f.nombreCompleto },
@@ -76,7 +77,7 @@ export const CIFRAS_PADRON: Cifra<ItemPadron>[] = [
 
 export const CIFRAS_MORA: Cifra<Moroso>[] = [
   { id: "conexiones", titulo: "Conexiones en mora", defecto: true, valor: (f) => String(f.length) },
-  { id: "abonados", titulo: "Abonados", defecto: false, valor: (f) => String(new Set(f.map((x) => x.abonadoId)).size) },
+  { id: "abonados", titulo: "Abonados", defecto: true, valor: (f) => String(new Set(f.map((x) => x.abonadoId)).size) },
   { id: "deuda", titulo: "Deuda total", defecto: true, valor: total },
   { id: "suspender", titulo: "A suspender", defecto: true, valor: (f) => String(f.filter((x) => x.candidataSuspension).length) },
 ]
@@ -172,7 +173,8 @@ export function armarReporteAbonados(cfg: ConfigAbonados, padron: ItemPadron[] |
     }
   }
   const filas = ordenarMora(mora ?? [], cfg)
-  const columnas = COLUMNAS_MORA.filter((c) => c.obligatoria || cfg.columnas.mora.includes(c.id))
+  // Agrupado por sector, el grupo aporta la columna «Sector» (en la hoja y en el CSV): no se repite como columna.
+  const columnas = COLUMNAS_MORA.filter((c) => (c.obligatoria || cfg.columnas.mora.includes(c.id)) && !(cfg.agruparPorSector && c.id === "sector"))
   const aTexto = (f: Moroso) => columnas.map((c) => c.valor(f, opciones))
   const porSector = new Map<string, Moroso[]>()
   for (const f of filas) porSector.set(f.sector, [...(porSector.get(f.sector) ?? []), f])
@@ -181,6 +183,8 @@ export function armarReporteAbonados(cfg: ConfigAbonados, padron: ItemPadron[] |
     : [{ titulo: null, filas: filas.map(aTexto) }]
   return {
     titulo: TITULOS[cfg.contenido], filtros, grupos, etiquetaGrupo: cfg.agruparPorSector ? "Sector" : undefined,
+    // Cada fila es una conexión: un abonado con dos conexiones en mora aparece dos veces (la cifra «Abonados» cuenta personas distintas).
+    nota: "Una fila por conexión: un abonado con más de una conexión en mora aparece más de una vez.",
     columnas: columnas.map((c) => ({ titulo: c.titulo, alinear: c.alinear ?? "left" })),
     cifras: CIFRAS_MORA.filter((c) => cfg.cifras.mora.includes(c.id)).map((c) => ({ titulo: c.titulo, valor: c.valor(filas) })),
   }
