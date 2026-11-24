@@ -1,20 +1,20 @@
 import { test,expect,type Page,type APIRequestContext } from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
-import { demoPassword, aviso, irAAdministracion } from "./fixtures"
+import { demoPassword, aviso, irAAdministracion, irARoles } from "./fixtures"
 const base='http://localhost:3101'
 async function token(request:APIRequestContext,user='demo.admin_a'){
   const result=await request.post(`${base}/auth/login`,{data:{login:user,password:await demoPassword()}})
   expect(result.ok()).toBeTruthy();return (await result.json()).accessToken as string
 }
-// Roles y permisos vive en la administración general (solo superadmin): se entra por el selector de juntas.
+// Roles y permisos es una pantalla de cada junta: se entra con la junta activa.
 async function enter(page:Page,user='demo.root'){
   await page.goto('/login');await page.getByLabel('Usuario o correo').fill(user)
   await page.getByLabel('Contraseña',{exact:true}).fill(await demoPassword())
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click()
   await page.getByRole('button',{name:'Entrar a Demo Junta A',exact:true}).click()
   
-  await irAAdministracion(page,'Roles y permisos')
+  await irARoles(page)
   await expect(page.getByText('Cargando roles…')).toHaveCount(0)
 }
 test('matriz real conserva edición ante fallo y concede acceso parcial después de iniciar sesión',async({page,request,browser})=>{
@@ -80,9 +80,9 @@ test('cambio de junta descarta matriz y drawer accesible en cuatro anchos y ambo
   await page.getByLabel('Nombre del rol',{exact:true}).fill('No conservar entre juntas')
   await page.getByRole('button',{name:'Cancelar',exact:true}).click()
   await page.getByRole('alertdialog').getByRole('button',{name:'Descartar cambios',exact:true}).click()
-  await page.getByRole('combobox',{name:'Junta',exact:true}).click()
+  await page.getByRole('button',{name:'Cambiar de junta',exact:true}).click()
   await page.getByRole('option',{name:'Demo Junta B',exact:true}).click()
-  await expect(page.getByRole('combobox',{name:'Junta',exact:true})).toContainText('Demo Junta B')
+  await expect(page).toHaveURL(/junta=2/)
   await expect(page.getByText('Cargando roles…')).toHaveCount(0)
   await page.getByRole('button',{name:'Nuevo rol',exact:true}).click()
   await expect(page.getByLabel('Nombre del rol',{exact:true})).toHaveValue('')
@@ -108,8 +108,8 @@ test('permisos no poseídos deshabilitados y rechazo real del servidor al forzar
   }finally{expect((await request.put(`${base}/roles/${admin.id}/permisos`,{headers,data:{permisos:original}})).ok()).toBeTruthy()}
 })
 
-test('administración general: solo el superadmin la ve, la abre por URL y las direcciones antiguas redirigen',async({page})=>{
-  // Administrador de junta: ni entrada en el selector, ni enlaces, ni acceso directo.
+test('administración general: solo el superadmin la ve y Roles y permisos queda dentro de cada junta',async({page})=>{
+  // Administrador de junta: sin menú de administración general, pero con Roles y permisos dentro de su junta.
   await page.goto('/login');await page.getByLabel('Usuario o correo').fill('demo.admin_a')
   await page.getByLabel('Contraseña',{exact:true}).fill(await demoPassword())
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click()
@@ -119,26 +119,46 @@ test('administración general: solo el superadmin la ve, la abre por URL y las d
   await page.getByRole('button',{name:'Cambiar de junta',exact:true}).click()
   await expect(page.getByRole('option',{name:'Administración general',exact:true})).toHaveCount(0)
   await page.keyboard.press('Escape')
-  for(const nombre of ['Roles y permisos','Solicitudes de registro','Todos los usuarios de las juntas','Todas las cuentas'])await expect(page.getByRole('link',{name:nombre,exact:true})).toHaveCount(0)
-  await page.goto('/admin/roles-y-permisos?junta=1')
-  await expect(page.getByRole('alert')).toContainText('Solo el superadministrador')
-  await page.goto('/roles-y-permisos?junta=1')
-  await expect(page).toHaveURL(/\/admin\/roles-y-permisos/)
+  for(const nombre of ['Solicitudes de registro','Todos los usuarios de las juntas','Todas las cuentas'])await expect(page.getByRole('link',{name:nombre,exact:true})).toHaveCount(0)
+  await irARoles(page)
+  await expect(page.getByRole('heading',{name:'Roles y permisos',exact:true})).toBeVisible()
+  await expect(page.getByRole('combobox',{name:'Junta',exact:true})).toHaveCount(0)
+  // El rol superadmin no se lista dentro de una junta.
+  await expect(page.getByText('superadmin',{exact:true})).toHaveCount(0)
+  // La administración general sigue siendo solo del superadmin.
+  await page.goto('/admin/cuentas?junta=1')
   await expect(page.getByRole('alert')).toContainText('Solo el superadministrador')
 })
-test('administración general: el superadmin tiene su propio menú con tres pantallas y vuelve a una junta desde el selector',async({page})=>{
+test('administración general: el superadmin tiene su propio menú con dos pantallas y Roles y permisos solo aparece al entrar a una junta',async({page})=>{
   await enter(page)
-  for(const nombre of ['Solicitudes de registro','Roles y permisos','Todos los usuarios de las juntas'])await expect(page.getByRole('link',{name:nombre,exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Cambiar de junta',exact:true}).click()
+  await page.getByRole('option',{name:'Administración general',exact:true}).click()
+  for(const nombre of ['Solicitudes de registro','Todos los usuarios de las juntas'])await expect(page.getByRole('link',{name:nombre,exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:'Roles y permisos',exact:true})).toHaveCount(0)
   await expect(page.getByRole('link',{name:'Dashboard',exact:true})).toHaveCount(0)
   await page.goto('/usuarios/cuentas?junta=1')
   await expect(page).toHaveURL(/\/admin\/cuentas/)
   await expect(page.getByRole('heading',{name:'Todas las cuentas',exact:true})).toBeVisible()
-  // La administración usa la barra de «Mis juntas»: de ahí se vuelve a una junta.
-  await page.getByRole('link',{name:'Mis juntas',exact:true}).click()
-  await expect(page.getByRole('link',{name:'Roles y permisos',exact:true})).toBeVisible()
-  await page.getByRole('button',{name:'Entrar a Demo Junta B',exact:true}).click()
-  await expect(page).toHaveURL(/junta=2/)
-  await expect(page.getByRole('link',{name:'Roles y permisos',exact:true})).toHaveCount(0)
+  // La dirección anterior de administración redirige a la pantalla de la junta.
+  await page.goto('/admin/roles-y-permisos?junta=1')
+  await expect(page).toHaveURL(/\/roles-y-permisos/)
+  await expect(page.getByRole('heading',{name:'Roles y permisos',exact:true})).toBeVisible()
+})
+test('el superadmin nombra y retira a otro superadministrador desde Todas las cuentas, sin tocar sus otros roles',async({page})=>{
+  await enter(page)
+  await page.goto('/admin/cuentas?junta=1')
+  const fila=page.getByRole('row').filter({hasText:'demo.admin_a@example.test'})
+  await expect(fila).toBeVisible()
+  page.once('dialog',d=>d.accept())
+  await fila.getByRole('button').last().click()
+  await page.getByRole('menuitem',{name:'Hacer superadministrador',exact:true}).click()
+  await expect(aviso(page,'Superadministración otorgada')).toContainText('otorgada')
+  await expect(fila).toContainText('Superadministrador')
+  page.once('dialog',d=>d.accept())
+  await fila.getByRole('button').last().click()
+  await page.getByRole('menuitem',{name:'Quitar superadministración',exact:true}).click()
+  await expect(aviso(page,'Superadministración retirada')).toContainText('retirada')
+  await expect(fila).not.toContainText('Superadministrador')
 })
 
 test('reporte de roles hereda filtros y ofrece CSV, impresión y vista móvil',async({page},testInfo)=>{
@@ -165,8 +185,8 @@ test('reporte de roles hereda filtros y ofrece CSV, impresión y vista móvil',a
   await expect(dialog.getByRole('combobox',{name:'Estado',exact:true})).toContainText('Inactivos')
   await expect(dialog.getByRole('combobox',{name:'Capacidades',exact:true})).toContainText('Sin administración de usuarios')
   await expect(dialog.getByRole('combobox',{name:'Ordenar por',exact:true})).toContainText('Nombre A–Z')
-  await expect(dialog.getByText('Reporte inactivo',{exact:true})).toBeVisible()
-  await expect(dialog.getByText('Reporte activo',{exact:true})).toHaveCount(0)
+  await expect(dialog.getByRole('cell',{name:'Reporte inactivo',exact:true})).toBeVisible()
+  await expect(dialog.getByRole('cell',{name:'Reporte activo',exact:true})).toHaveCount(0)
   await dialog.getByRole('checkbox',{name:'Permisos asignados'}).click()
   const descarga=page.waitForEvent('download')
   await dialog.getByRole('button',{name:'Descargar CSV'}).click()
@@ -178,7 +198,7 @@ test('reporte de roles hereda filtros y ofrece CSV, impresión y vista móvil',a
 
   await page.setViewportSize({width:390,height:844})
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
-  await dialog.getByRole('button',{name:'Opciones',exact:true}).click()
+  await dialog.getByRole('radio',{name:'Opciones',exact:true}).click()
   await expect(dialog.getByLabel('Buscar')).toBeVisible()
   await page.evaluate(()=>{
     window.print=()=>{document.documentElement.dataset.printSolicitado='true';window.dispatchEvent(new Event('afterprint'))}
@@ -188,18 +208,21 @@ test('reporte de roles hereda filtros y ofrece CSV, impresión y vista móvil',a
 })
 
 test('reporte de roles permite reintentar si falla la carga',async({page})=>{
-  let fallo=true
+  let fallo=false
   await page.route(url=>url.pathname.endsWith('/roles')&&!url.pathname.includes('/juntas/'),route=>{
     if(route.request().method()==='GET'&&fallo){
-      fallo=false
       return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'Fallo de prueba'}})})
     }
     return route.continue()
   })
   await enter(page)
+  // Los roles fallan al cargar esta pantalla y se recuperan al reintentar.
+  fallo=true
+  await page.reload()
   await page.getByRole('button',{name:'Reportes',exact:true}).click()
   const dialog=page.getByRole('dialog',{name:'Reporte de roles y permisos'})
   await expect(dialog.getByRole('alert')).toBeVisible()
+  fallo=false
   await dialog.getByRole('button',{name:'Reintentar'}).click()
   await expect(dialog.getByRole('alert')).toHaveCount(0)
   await expect(dialog.getByRole('table')).toBeVisible()

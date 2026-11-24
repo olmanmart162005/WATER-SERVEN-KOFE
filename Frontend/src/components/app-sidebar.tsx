@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router"
 import {
   CalendarIcon, ChartColumnIcon, FileCheck2Icon, ChevronRightIcon, ClipboardCheckIcon,
   FilePlus2Icon, HandCoinsIcon, HistoryIcon, LandmarkIcon, ListIcon, ReceiptTextIcon, ScaleIcon,
-  TagsIcon, UserCogIcon, UsersIcon, MailPlusIcon, WalletIcon, BadgePercentIcon,
+  ShieldIcon, TagsIcon, UserCogIcon, UsersIcon, MailPlusIcon, WalletIcon, BadgePercentIcon,
   MapPinIcon, SignpostIcon, TagIcon, CircleDollarSignIcon, UserPlusIcon, PlugIcon, PauseCircleIcon, MessageSquareIcon, SlidersHorizontalIcon, LayoutDashboardIcon,
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
@@ -71,6 +71,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           hijos: [
             { title: "Miembros de la junta", url: "/usuarios", icon: UsersIcon, allowed: auth.can("usuarios.ver") },
             { title: "Invitaciones", url: "/usuarios/invitaciones", icon: MailPlusIcon, allowed: auth.can("invitaciones.ver") || auth.can("invitaciones.crear") },
+            { title: "Roles y permisos", url: "/roles-y-permisos", icon: ShieldIcon, allowed: auth.can("roles.ver") },
           ],
         },
         { title: "Configuración de la junta", url: "/configuracion", icon: SlidersHorizontalIcon, allowed: auth.can("juntas.ver") },

@@ -109,14 +109,14 @@ export default function App() {
           <Route path="usuarios/invitaciones" element={<UsuariosPage />} />
           {/* Direcciones anteriores: esas pantallas ahora viven en la administración general. */}
           <Route path="solicitudes-registro" element={<Navigate to="/admin/solicitudes-registro" replace />} />
-          <Route path="roles-y-permisos" element={<Navigate to="/admin/roles-y-permisos" replace />} />
+          <Route element={<RequireAuth permission="roles.ver" />}><Route path="roles-y-permisos" element={<RolesPermisosPage />} /></Route>
           <Route path="usuarios/cuentas" element={<Navigate to="/admin/cuentas" replace />} />
         </Route>
         {/* Administración general: flujos de toda la plataforma, solo superadministradores, con su propio menú lateral. */}
         <Route element={<RequireSuperadmin />}>
           <Route element={<ScopedAdminLayout />}>
             <Route path="admin/solicitudes-registro" element={<SolicitudesRegistroPage />} />
-            <Route path="admin/roles-y-permisos" element={<RolesPermisosPage />} />
+            <Route path="admin/roles-y-permisos" element={<Navigate to="/roles-y-permisos" replace />} />
             <Route path="admin/cuentas" element={<UsuariosPage />} />
           </Route>
         </Route>
