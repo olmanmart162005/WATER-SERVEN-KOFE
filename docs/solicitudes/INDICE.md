@@ -35,6 +35,7 @@ Actualizado: 2026-11-23. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `backend/2026-11-18T09-27-39-cobrador-en-recibos.md` | 2026-11-18 | baja | atendida | 2026-11-19 — implementada localmente: `registradoPor {primerNombre, primerApellido, rol\|null}` en alta, detalle y lista de pagos, con el rol vigente activo en la junta del pago (decisión del responsable: rol vigente por ahora, sin DBA). La instantánea del rol al cobrar queda diferida (columnas en `pagos`, solicitud al DBA para después). Contrato publicado en `frontend/2026-11-19T03-45-00-contrato-registrado-por-en-recibos.md`. |
 | `backend/2026-11-22T21-45-00-dni-completo-en-reportes-de-abonados.md` | 2026-11-22 | baja | pendiente | — |
 | `backend/2026-11-22T22-12-00-api-conciliaciones.md` | 2026-11-22 | media | atendida | 2026-11-23 — API (PR #50/#51, SQL 028) y Frontend conectados; implementado localmente, CI y QA pendientes. |
+| `backend/2026-11-23T23-40-00-fixture-vistas-conciliaciones-y-truncate-en-e2e.md` | 2026-11-23 | alta | pendiente | — |
 
 ## Para Frontend
 | Archivo | Fecha | Urgencia | Estado | Resolución |

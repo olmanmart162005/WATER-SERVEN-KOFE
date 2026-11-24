@@ -443,6 +443,12 @@ html { scroll-behavior: smooth; }
     html { scroll-behavior: auto; }
 }
 
+/* ---------------------------- Notificaciones (sonner) ---------------------------- */
+/* Los avisos no interceptan clics: nunca tapan botones de la página ni se quedan abiertos por tener el cursor encima.
+   Solo su botón de acción («Ver») y el de cerrar reciben clics. */
+[data-sonner-toaster] [data-sonner-toast] { pointer-events: none !important; }
+[data-sonner-toaster] [data-sonner-toast] :is([data-button], [data-close-button], [data-cancel]) { pointer-events: auto !important; }
+
 /* ------------------------------ Barras de desplazamiento ------------------------------ */
 /* Siguen el tema de la app (claro/oscuro y color elegido) porque usan los mismos tokens. */
 :root { color-scheme: light; }
