@@ -6,6 +6,9 @@ function grupo(prueba: string, origen: CoberturaAuditoria['origen'], filas: [str
   for (const [ruta, acciones, tabla, condicion] of filas) coberturaAuditoria.push({ ruta, acciones: acciones ? acciones.split(',') : [], tabla, origen, prueba, ...(condicion ? { condicion } : {}) });
 }
 const j = '/juntas/{juntaId}';
+grupo('conciliaciones-sql-integration.test.ts', 'API', [
+  [`POST ${j}/conciliaciones`, 'CREAR_CONCILIACION', 'conciliaciones', 'Solo al generar; replay no agrega evento'],
+]);
 grupo('security.test.ts', 'API', [
   ['POST /auth/login','LOGIN','auth_sesiones','Solo credencial válida'],
   ['POST /auth/refresh','REFRESH,REFRESH_REUTILIZADO','auth_sesiones','Reutilización revoca; token inventado no audita actor ajeno'],

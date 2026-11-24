@@ -54,8 +54,10 @@ export class SecurityTx {
       expira_en AS "expiresAt", ultimo_uso AS "lastUsed", revocada_en AS "revokedAt"
       FROM public.auth_sesiones WHERE sesion_id=$1 FOR UPDATE`, [id]))[0];
   }
-  async audit(userId: number, juntaId: number | null, action: string, table: string, recordId: number | null = null,
+  /** `recordId` en texto: bigint positivo en decimal (p. ej. conciliaciones); nunca se convierte a Number. */
+  async audit(userId: number, juntaId: number | null, action: string, table: string, recordId: number | string | null = null,
     detail: AuditDetail = {}, module = 'security', ip: string | null = this.auditIp) {
+    if (typeof recordId === 'string' && !esBigIntPositivo(recordId)) throw new Error('registroId de auditoría inválido: se espera bigint positivo en texto');
     await writeAudit(this.connection, { userId, juntaId, action, table, recordId, detail, module, ip });
   }
   async memberships(userId: number) {
@@ -122,13 +124,38 @@ export class SecurityTx {
   }
 }
 
+const BIGINT_MAX = 9223372036854775807n;
+function esBigIntPositivo(valor: string) {
+  return /^[1-9]\d{0,18}$/.test(valor) && BigInt(valor) <= BIGINT_MAX;
+}
+
+/** Niveles admitidos: lista fija, nunca texto libre en el SQL. */
+const inicioPorAislamiento = {
+  read_committed: 'BEGIN',
+  repeatable_read: 'BEGIN ISOLATION LEVEL REPEATABLE READ',
+} as const;
+const LOCK_TIMEOUT_MAX_MS = 60000;
+
+export type TransactionOptions = {
+  /** Solo lo activa withActor (operaciones autenticadas); las rutas públicas quedan genéricas (B2). */
+  detalleDuplicado?: boolean;
+  isolation?: keyof typeof inicioPorAislamiento;
+  /** Entero 1–60000; vale solo dentro de la transacción. */
+  lockTimeoutMs?: number;
+};
+
 export class SecurityRepository {
   constructor(readonly pool: SqlPool) {}
-  /** `detalleDuplicado` solo lo activa withActor (operaciones autenticadas); las rutas públicas quedan genéricas (B2). */
-  async transaction<T>(work: (tx: SecurityTx) => Promise<T>, opciones: { detalleDuplicado?: boolean } = {}): Promise<T> {
+  async transaction<T>(work: (tx: SecurityTx) => Promise<T>, opciones: TransactionOptions = {}): Promise<T> {
+    const { lockTimeoutMs } = opciones;
+    if (lockTimeoutMs !== undefined && !(Number.isInteger(lockTimeoutMs) && lockTimeoutMs >= 1 && lockTimeoutMs <= LOCK_TIMEOUT_MAX_MS)) {
+      throw new Error(`lockTimeoutMs inválido: se espera un entero entre 1 y ${LOCK_TIMEOUT_MAX_MS}`);
+    }
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
+      await client.query(inicioPorAislamiento[opciones.isolation ?? 'read_committed']);
+      // set_config(..., true) equivale a SET LOCAL y admite parámetro.
+      if (lockTimeoutMs !== undefined) await client.query("SELECT set_config('lock_timeout', $1, true)", [`${lockTimeoutMs}ms`]);
       const result = await work(new SecurityTx(client));
       await client.query('COMMIT');
       return result;

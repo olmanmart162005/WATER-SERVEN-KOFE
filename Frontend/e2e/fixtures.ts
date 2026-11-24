@@ -22,3 +22,7 @@ export async function irAAdministracion(page:import("@playwright/test").Page,enl
  await page.getByRole("option",{name:"Administración general",exact:true}).click()
  await page.getByRole("link",{name:enlace,exact:true}).click()
 }
+/** Reinicio entre pruebas: el historial de conciliaciones es inmutable (triggers BEFORE TRUNCATE); se omiten solo en esta transacción (B62). */
+export const reiniciarDatos=(db:{exec(sql:string):Promise<unknown>})=>db.exec("BEGIN; SET LOCAL session_replication_role = replica; TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE; COMMIT;")
+/** Vacía tablas en cascada sin disparar la inmutabilidad de conciliaciones (mismo motivo que reiniciarDatos). Solo nombres fijos del código de prueba. */
+export const vaciarTablas=(db:{exec(sql:string):Promise<unknown>},tablas:string)=>db.exec(`BEGIN; SET LOCAL session_replication_role = replica; TRUNCATE ${tablas} RESTART IDENTITY CASCADE; COMMIT;`)

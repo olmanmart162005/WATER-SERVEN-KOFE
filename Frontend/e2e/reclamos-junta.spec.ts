@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test"
 import { createRequire } from "node:module"
 import { readFile } from "node:fs/promises"
-import { demoPassword } from "./fixtures"
+import { demoPassword, reiniciarDatos } from "./fixtures"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
 import { SecurityRepository } from "../../Backend/src/security/repository"
@@ -31,7 +31,7 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => { try { app?.server.closeAllConnections(); await app?.close() } finally { await db?.close() } })
 test.beforeEach(async ({ page }) => {
-  await db.exec("TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE")
+  await reiniciarDatos(db)
   await seedDevelopmentFixture(db, hash)
   conexionId = (await seedConexion(db, { juntaId: 1, codigo: "REC-1", mesesVencidos: 0 })).conexionId
   await seedConexion(db, { juntaId: 2, codigo: "REC-1", mesesVencidos: 0 })

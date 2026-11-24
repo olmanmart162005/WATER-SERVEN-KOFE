@@ -64,6 +64,251 @@ CREATE OR REPLACE FUNCTION public.fn_cargo_recalcular_estado(p_cargo bigint)
 AS $function$ DECLARE v_monto numeric(12,2); v_estado varchar(10); v_pagado numeric(12,2); v_nuevo varchar(10); BEGIN SELECT monto, estado INTO v_monto, v_estado FROM cargos WHERE cargo_id = p_cargo; IF NOT FOUND OR v_estado = 'anulado' THEN RETURN; END IF; SELECT COALESCE(sum(pd.monto_aplicado), 0) INTO v_pagado FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado = 'registrado' AND p.estado_verificacion <> 'rechazado' WHERE pd.cargo_id = p_cargo; v_nuevo := CASE WHEN v_pagado >= v_monto THEN 'pagado' WHEN v_pagado > 0 THEN 'parcial' ELSE 'pendiente' END; IF v_nuevo <> v_estado THEN UPDATE cargos SET estado = v_nuevo WHERE cargo_id = p_cargo; END IF; END $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.fn_cargos_marcar_anulacion()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF NEW.estado = 'anulado'
+     AND (TG_OP = 'INSERT' OR OLD.estado IS DISTINCT FROM 'anulado')
+     AND NEW.anulado_en IS NULL THEN
+    NEW.anulado_en := now();
+  END IF;
+  RETURN NEW;
+END $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_conciliacion_continuidad(p_cuenta_id integer, p_origen text, p_desde date, p_hasta date)
+ RETURNS TABLE(ultima_id bigint, ultima_hasta date, vigente_mismo_inicio_id bigint, vigente_mismo_inicio_origen text, anterior_id bigint, saldo_inicial numeric, primera boolean, motivo text, siguiente_desde date)
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+#variable_conflict use_column
+DECLARE
+  u record; m record; a record;
+  v_saldo   numeric(14,2);
+  v_primera boolean := false;
+  v_motivo  text;
+BEGIN
+  -- Último cierre vigente que incluye la cuenta (de cualquier origen)
+  SELECT c.conciliacion_id, c.fecha_desde, c.fecha_hasta INTO u
+    FROM conciliaciones_detalle d
+    JOIN conciliaciones c ON c.conciliacion_id = d.conciliacion_id
+    JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id
+   WHERE d.cuenta_id = p_cuenta_id AND d.tipo_linea = 'saldo_inicial'
+     AND v.reemplazada_por IS NULL
+   ORDER BY c.fecha_hasta DESC, c.conciliacion_id DESC
+   LIMIT 1;
+
+  -- Vigente que incluye la cuenta y empieza el mismo día
+  SELECT c.conciliacion_id, c.fecha_hasta, v.origen INTO m
+    FROM conciliaciones_detalle d
+    JOIN conciliaciones c ON c.conciliacion_id = d.conciliacion_id
+    JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id
+   WHERE d.cuenta_id = p_cuenta_id AND d.tipo_linea = 'saldo_inicial'
+     AND v.reemplazada_por IS NULL AND c.fecha_desde = p_desde
+   LIMIT 1;
+
+  IF m.conciliacion_id IS NOT NULL THEN
+    IF m.origen <> p_origen THEN
+      v_motivo := 'otro_origen';
+    ELSIF m.conciliacion_id <> u.conciliacion_id AND m.fecha_hasta <> p_hasta THEN
+      v_motivo := 'traslape_reemplazo';
+    END IF;
+  ELSIF u.conciliacion_id IS NOT NULL THEN
+    IF u.fecha_hasta >= p_desde THEN
+      v_motivo := 'traslape';
+    ELSIF u.fecha_hasta < p_desde - 1 THEN
+      v_motivo := 'hueco';
+    END IF;
+  END IF;
+
+  -- Saldo inicial: cierre vigente que termina el día anterior
+  SELECT p.conciliacion_id, p.saldo_final INTO a
+    FROM vw_conciliaciones_por_cuenta p
+    JOIN conciliaciones c ON c.conciliacion_id = p.conciliacion_id
+    JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id
+   WHERE p.cuenta_id = p_cuenta_id AND c.fecha_hasta = p_desde - 1
+     AND v.reemplazada_por IS NULL
+   LIMIT 1;
+
+  IF a.conciliacion_id IS NOT NULL THEN
+    v_saldo := a.saldo_final;
+  ELSE
+    v_primera := true;
+    SELECT cb.saldo_inicial INTO v_saldo FROM cuentas_bancarias cb WHERE cb.cuenta_id = p_cuenta_id;
+    IF v_motivo IS NULL AND EXISTS (
+         SELECT 1 FROM movimientos mv
+          WHERE mv.cuenta_id = p_cuenta_id AND mv.estado = 'registrado' AND mv.fecha < p_desde) THEN
+      v_motivo := 'movimientos_previos';
+    END IF;
+  END IF;
+
+  RETURN QUERY SELECT u.conciliacion_id, u.fecha_hasta, m.conciliacion_id, m.origen,
+                      a.conciliacion_id, v_saldo, v_primera, v_motivo,
+                      CASE WHEN u.conciliacion_id IS NULL THEN NULL ELSE u.fecha_hasta + 1 END;
+END $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_conciliacion_cuentas_origen(p_junta_id integer, p_cuenta_id integer, p_banco character varying)
+ RETURNS TABLE(id_cuenta integer)
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+DECLARE
+  v_banco varchar := nullif(btrim(p_banco), '');
+BEGIN
+  IF (p_cuenta_id IS NULL) = (v_banco IS NULL) THEN
+    RAISE EXCEPTION 'Indique una cuenta o un banco (solo uno de los dos).' USING ERRCODE = 'CO007';
+  END IF;
+
+  RETURN QUERY
+    SELECT c.cuenta_id
+      FROM cuentas_bancarias c
+     WHERE c.junta_id = p_junta_id AND c.estado = 'activo'
+       AND (c.cuenta_id = p_cuenta_id
+            OR (p_cuenta_id IS NULL AND c.banco = v_banco AND c.tipo <> 'caja'))
+     ORDER BY c.cuenta_id;
+
+  IF NOT FOUND THEN
+    IF p_cuenta_id IS NOT NULL THEN
+      RAISE EXCEPTION 'Cuenta ajena, inexistente o inactiva.'
+        USING ERRCODE = 'CO003', DETAIL = json_build_object('cuentaId', p_cuenta_id)::text;
+    ELSE
+      RAISE EXCEPTION 'El banco % no tiene cuentas activas en esta junta.', v_banco
+        USING ERRCODE = 'CO003', DETAIL = json_build_object('banco', v_banco)::text;
+    END IF;
+  END IF;
+END $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_conciliacion_previa(p_junta_id integer, p_desde date, p_hasta date, p_cuenta_id integer, p_banco character varying)
+ RETURNS TABLE(cuenta_id integer, banco character varying, cuenta character varying, activa boolean, saldo_inicial numeric, primera boolean, arrastre_ok boolean, motivo text, ultima_conciliacion_id bigint, ultima_hasta date, siguiente_desde date, reemplazable_id bigint, ingresos numeric, egresos numeric, saldo_final numeric, num_movimientos integer, pagos_pendientes integer, alerta_inactiva_con_saldo boolean)
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+#variable_conflict use_column
+DECLARE
+  v_banco  varchar := nullif(btrim(p_banco), '');
+  v_origen text;
+BEGIN
+  IF p_desde IS NULL OR p_hasta IS NULL OR p_desde > p_hasta THEN
+    RAISE EXCEPTION 'Periodo inválido: la fecha inicial debe ser menor o igual a la final.' USING ERRCODE = 'CO001';
+  END IF;
+  IF p_hasta > fn_hoy() THEN
+    RAISE EXCEPTION 'Periodo inválido: no se puede conciliar una fecha futura (%).', p_hasta USING ERRCODE = 'CO001';
+  END IF;
+  v_origen := CASE WHEN p_cuenta_id IS NOT NULL THEN 'cuenta:' || p_cuenta_id ELSE 'banco:' || v_banco END;
+
+  RETURN QUERY
+  WITH o AS (
+    SELECT x.id_cuenta FROM fn_conciliacion_cuentas_origen(p_junta_id, p_cuenta_id, v_banco) x
+  ), mv AS (
+    SELECT m.cuenta_id,
+           coalesce(sum(m.monto) FILTER (WHERE cf.tipo = 'ingreso' AND coalesce(pg.estado_verificacion, '') NOT IN ('pendiente','rechazado')), 0) AS ing,
+           coalesce(sum(m.monto) FILTER (WHERE cf.tipo = 'egreso'  AND coalesce(pg.estado_verificacion, '') NOT IN ('pendiente','rechazado')), 0) AS egr,
+           count(*) FILTER (WHERE coalesce(pg.estado_verificacion, '') NOT IN ('pendiente','rechazado'))::int AS n,
+           count(DISTINCT m.pago_id) FILTER (WHERE pg.estado_verificacion = 'pendiente')::int AS pend
+      FROM movimientos m
+      JOIN categorias_financieras cf ON cf.categoria_id = m.categoria_id
+      LEFT JOIN pagos pg ON pg.pago_id = m.pago_id
+     WHERE m.cuenta_id IN (SELECT id_cuenta FROM o) AND m.estado = 'registrado'
+       AND m.fecha BETWEEN p_desde AND p_hasta
+     GROUP BY m.cuenta_id
+  )
+  SELECT cb.cuenta_id, cb.banco, coalesce(cb.numero_cuenta, cb.alias), true,
+         k.saldo_inicial, k.primera, (k.motivo IS NULL), k.motivo,
+         k.ultima_id, k.ultima_hasta, k.siguiente_desde,
+         CASE WHEN k.vigente_mismo_inicio_origen = v_origen THEN k.vigente_mismo_inicio_id END,
+         coalesce(mv.ing, 0), coalesce(mv.egr, 0),
+         k.saldo_inicial + coalesce(mv.ing, 0) - coalesce(mv.egr, 0),
+         coalesce(mv.n, 0), coalesce(mv.pend, 0), false
+    FROM o
+    JOIN cuentas_bancarias cb ON cb.cuenta_id = o.id_cuenta
+    CROSS JOIN LATERAL fn_conciliacion_continuidad(o.id_cuenta, v_origen, p_desde, p_hasta) k
+    LEFT JOIN mv ON mv.cuenta_id = o.id_cuenta
+  UNION ALL
+  -- Inactivas del banco con saldo: se avisan, no se omiten en silencio
+  SELECT cb.cuenta_id, cb.banco, coalesce(cb.numero_cuenta, cb.alias), false,
+         NULL, NULL, NULL, 'cuenta_inactiva', NULL, NULL, NULL, NULL,
+         NULL, NULL, s.saldo, NULL, NULL, true
+    FROM cuentas_bancarias cb
+    CROSS JOIN LATERAL (
+      SELECT cb.saldo_inicial
+             + coalesce(sum(CASE WHEN cf.tipo = 'ingreso' THEN m.monto ELSE -m.monto END), 0) AS saldo
+        FROM movimientos m JOIN categorias_financieras cf ON cf.categoria_id = m.categoria_id
+       WHERE m.cuenta_id = cb.cuenta_id AND m.estado = 'registrado' AND m.fecha <= p_hasta
+    ) s
+   WHERE v_banco IS NOT NULL AND p_cuenta_id IS NULL
+     AND cb.junta_id = p_junta_id AND cb.banco = v_banco AND cb.tipo <> 'caja'
+     AND cb.estado = 'inactivo' AND s.saldo <> 0
+   ORDER BY 4 DESC, 1;
+END $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_conciliacion_problemas(p_junta_id integer, p_desde date, p_hasta date, p_cuenta_id integer, p_banco character varying)
+ RETURNS TABLE(movimiento_id bigint, pago_id bigint, fecha date, concepto character varying, cuenta_id integer, monto numeric, problema character varying, bloquea boolean)
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+#variable_conflict use_column
+DECLARE
+  v_banco varchar := nullif(btrim(p_banco), '');
+BEGIN
+  IF p_desde IS NULL OR p_hasta IS NULL OR p_desde > p_hasta THEN
+    RAISE EXCEPTION 'Periodo inválido: la fecha inicial debe ser menor o igual a la final.' USING ERRCODE = 'CO001';
+  END IF;
+
+  RETURN QUERY
+  WITH o AS (
+    SELECT x.id_cuenta FROM fn_conciliacion_cuentas_origen(p_junta_id, p_cuenta_id, v_banco) x
+  )
+  SELECT m.movimiento_id, m.pago_id, m.fecha, m.descripcion, m.cuenta_id, m.monto,
+         CASE WHEN m.estado = 'registrado' THEN 'pago_pendiente'
+              WHEN pg.estado_verificacion = 'rechazado' THEN 'pago_rechazado'
+              ELSE 'movimiento_anulado' END::varchar,
+         (m.estado = 'registrado')
+    FROM movimientos m
+    LEFT JOIN pagos pg ON pg.pago_id = m.pago_id
+   WHERE m.cuenta_id IN (SELECT id_cuenta FROM o)
+     AND m.fecha BETWEEN p_desde AND p_hasta
+     AND (m.estado = 'anulado'
+          OR (m.estado = 'registrado' AND pg.estado_verificacion = 'pendiente'))
+  UNION ALL
+  SELECT NULL, NULL, NULL, ('Cuenta inactiva con saldo: ' || coalesce(cb.numero_cuenta, cb.alias, ''))::varchar,
+         cb.cuenta_id, s.saldo, 'cuenta_inactiva_con_saldo'::varchar, false
+    FROM cuentas_bancarias cb
+    CROSS JOIN LATERAL (
+      SELECT cb.saldo_inicial
+             + coalesce(sum(CASE WHEN cf.tipo = 'ingreso' THEN m.monto ELSE -m.monto END), 0) AS saldo
+        FROM movimientos m JOIN categorias_financieras cf ON cf.categoria_id = m.categoria_id
+       WHERE m.cuenta_id = cb.cuenta_id AND m.estado = 'registrado' AND m.fecha <= p_hasta
+    ) s
+   WHERE v_banco IS NOT NULL AND p_cuenta_id IS NULL
+     AND cb.junta_id = p_junta_id AND cb.banco = v_banco AND cb.tipo <> 'caja'
+     AND cb.estado = 'inactivo' AND s.saldo <> 0
+   ORDER BY 8 DESC, 3, 1;
+END $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_conciliacion_vigente(p_junta_id integer, p_cuenta_id integer, p_banco character varying, p_desde date)
+ RETURNS bigint
+ LANGUAGE sql
+ STABLE
+AS $function$
+  SELECT v.conciliacion_id
+    FROM vw_conciliaciones_vigencia v
+    JOIN conciliaciones c ON c.conciliacion_id = v.conciliacion_id
+   WHERE v.junta_id = p_junta_id
+     AND c.fecha_desde = p_desde
+     AND v.reemplazada_por IS NULL
+     AND v.origen = CASE WHEN p_cuenta_id IS NOT NULL THEN 'cuenta:' || p_cuenta_id
+                         ELSE 'banco:' || nullif(btrim(p_banco), '') END
+   ORDER BY v.conciliacion_id DESC
+   LIMIT 1
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.fn_conciliaciones_inmutable()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -125,6 +370,88 @@ END
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.fn_cuentas_bancarias_control()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.fecha_apertura := coalesce(NEW.fecha_apertura, fn_hoy());
+    IF NEW.estado = 'inactivo' THEN
+      NEW.fecha_cierre := coalesce(NEW.fecha_cierre, fn_hoy());
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  -- D6: el banco forma parte del origen de las conciliaciones
+  IF NEW.banco IS DISTINCT FROM OLD.banco
+     AND EXISTS (SELECT 1 FROM conciliaciones_detalle d
+                  WHERE d.cuenta_id = OLD.cuenta_id AND d.tipo_linea = 'saldo_inicial') THEN
+    RAISE EXCEPTION 'La cuenta % ya tiene conciliaciones: no se puede cambiar su banco.', OLD.cuenta_id
+      USING ERRCODE = 'CO012',
+            HINT = 'Cree una cuenta nueva en el otro banco e inactive esta.';
+  END IF;
+
+  IF OLD.estado = 'activo' AND NEW.estado = 'inactivo' THEN
+    NEW.fecha_cierre := coalesce(NEW.fecha_cierre, fn_hoy());
+  ELSIF OLD.estado = 'inactivo' AND NEW.estado = 'activo' THEN
+    NEW.fecha_cierre := NULL;
+  END IF;
+  RETURN NEW;
+END $function$
+;
+
+CREATE OR REPLACE FUNCTION public.fn_cuentas_del_mes(p_junta_id integer, p_mes date)
+ RETURNS TABLE(cuenta_id integer, banco character varying, cuenta character varying, estado_actual character varying, fecha_apertura date, fecha_cierre date, existencia character varying, motivo character varying)
+ LANGUAGE sql
+ STABLE
+AS $function$
+  WITH r AS (
+    SELECT date_trunc('month', p_mes)::date AS m0,
+           (date_trunc('month', p_mes) + interval '1 month - 1 day')::date AS m1
+  ), x AS (
+    SELECT cb.*, r.m0, r.m1,
+           EXISTS (SELECT 1 FROM movimientos m WHERE m.cuenta_id = cb.cuenta_id
+                    AND m.fecha BETWEEN r.m0 AND r.m1) AS actividad,
+           EXISTS (SELECT 1 FROM movimientos m WHERE m.cuenta_id = cb.cuenta_id
+                    AND m.fecha <= r.m1) AS actividad_previa,
+           cb.saldo_inicial + coalesce((SELECT sum(CASE WHEN cf.tipo = 'ingreso' THEN m.monto ELSE -m.monto END)
+                                          FROM movimientos m JOIN categorias_financieras cf ON cf.categoria_id = m.categoria_id
+                                         WHERE m.cuenta_id = cb.cuenta_id AND m.estado = 'registrado'
+                                           AND m.fecha < r.m0), 0) AS saldo_al_inicio
+      FROM cuentas_bancarias cb CROSS JOIN r
+     WHERE cb.junta_id = p_junta_id
+  )
+  SELECT x.cuenta_id, x.banco, coalesce(x.numero_cuenta, x.alias), x.estado,
+         x.fecha_apertura, x.fecha_cierre,
+         CASE
+           WHEN x.actividad                                                   THEN 'existia'
+           WHEN x.fecha_apertura IS NOT NULL AND x.fecha_apertura > x.m1      THEN 'no_existia'
+           WHEN x.fecha_cierre IS NOT NULL AND x.fecha_cierre < x.m0
+                AND x.saldo_al_inicio <> 0                                    THEN 'existia'
+           WHEN x.fecha_cierre IS NOT NULL AND x.fecha_cierre < x.m0          THEN 'no_existia'
+           WHEN x.fecha_apertura IS NOT NULL
+                AND (x.fecha_cierre IS NOT NULL OR x.estado = 'activo')       THEN 'existia'
+           WHEN x.estado = 'activo' AND x.actividad_previa                    THEN 'existia'
+           ELSE 'desconocida'
+         END::varchar,
+         CASE
+           WHEN x.actividad                                                   THEN 'actividad_en_el_mes'
+           WHEN x.fecha_apertura IS NOT NULL AND x.fecha_apertura > x.m1      THEN 'abierta_despues'
+           WHEN x.fecha_cierre IS NOT NULL AND x.fecha_cierre < x.m0
+                AND x.saldo_al_inicio <> 0                                    THEN 'inactiva_con_saldo'
+           WHEN x.fecha_cierre IS NOT NULL AND x.fecha_cierre < x.m0          THEN 'cerrada_antes'
+           WHEN x.fecha_apertura IS NOT NULL
+                AND (x.fecha_cierre IS NOT NULL OR x.estado = 'activo')       THEN 'fechas_registradas'
+           WHEN x.estado = 'activo' AND x.actividad_previa                    THEN 'actividad_anterior'
+           WHEN x.fecha_apertura IS NULL                                      THEN 'apertura_sin_fecha'
+           ELSE 'cierre_sin_fecha'
+         END::varchar
+    FROM x
+   ORDER BY x.cuenta_id
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.fn_edad(p_nacimiento date, p_ref date DEFAULT NULL::date)
  RETURNS integer
  LANGUAGE sql
@@ -132,35 +459,26 @@ CREATE OR REPLACE FUNCTION public.fn_edad(p_nacimiento date, p_ref date DEFAULT 
 AS $function$ SELECT date_part('year', age(COALESCE(p_ref, fn_hoy()), p_nacimiento))::int $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.fn_generar_conciliacion(p_junta_id integer, p_usuario_id integer, p_desde date, p_hasta date, p_cuenta_id integer, p_banco character varying, p_saldos_reales jsonb)
- RETURNS bigint
+CREATE OR REPLACE FUNCTION public.fn_generar_conciliacion(p_junta_id integer, p_usuario_id integer, p_desde date, p_hasta date, p_cuenta_id integer, p_banco character varying, p_saldos_reales jsonb, p_reemplaza_id bigint DEFAULT NULL::bigint, p_clave uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(conciliacion_id_generada bigint, repetida boolean)
  LANGUAGE plpgsql
 AS $function$
+#variable_conflict use_column
 DECLARE
-  v_banco        varchar(80) := nullif(btrim(p_banco), '');
-  v_origen       text;
-  v_cuenta       record;
-  v_cab          record;
-  v_ultima       record;
-  v_misma        record;
-  v_anterior     record;
-  v_saldo_ini    numeric(14,2);
-  v_ing          numeric(14,2);
-  v_egr          numeric(14,2);
-  v_ids          int[]           := '{}';
-  v_ini          numeric(14,2)[] := '{}';
-  v_debe         numeric(14,2)[] := '{}';
-  v_haber        numeric(14,2)[] := '{}';
-  v_final        numeric(14,2)[] := '{}';
-  v_reales       numeric(14,2)[] := '{}';
-  v_notas        varchar(200)[]  := '{}';
-  v_real_txt     text;
-  v_pendientes   bigint[];
-  v_reemplaza    bigint;
-  v_faltan       int[];
-  v_conc_id      bigint;
+  v_banco      varchar(80) := nullif(btrim(p_banco), '');
+  v_origen     text;
+  v_huella     text;
+  v_ids        int[];
+  v_c          int;
+  v_cont       record;
+  v_rep        record;
+  v_idem       record;
+  v_cab        record;
+  v_conc_id    bigint;
+  v_pendientes bigint[];
+  v_faltan     int[];
 BEGIN
-  -- Periodo (decisión 3: solo se bloquea lo futuro; cierre parcial permitido)
+  -- Periodo (decisión 3: solo se bloquea lo futuro)
   IF p_desde IS NULL OR p_hasta IS NULL OR p_desde > p_hasta THEN
     RAISE EXCEPTION 'Periodo inválido: la fecha inicial debe ser menor o igual a la final.'
       USING ERRCODE = 'CO001';
@@ -170,159 +488,152 @@ BEGIN
       USING ERRCODE = 'CO001', DETAIL = json_build_object('hasta', p_hasta, 'hoy', fn_hoy())::text;
   END IF;
 
-  -- Origen: una cuenta o un banco
+  -- Origen
   IF (p_cuenta_id IS NULL) = (v_banco IS NULL) THEN
     RAISE EXCEPTION 'Indique una cuenta o un banco (solo uno de los dos).' USING ERRCODE = 'CO007';
   END IF;
+  v_origen := CASE WHEN p_cuenta_id IS NOT NULL THEN 'cuenta:' || p_cuenta_id ELSE 'banco:' || v_banco END;
 
-  -- Saldos reales: forma general (el detalle por cuenta se revisa en el ciclo)
+  -- Saldos reales: forma completa antes de tocar nada
   IF p_saldos_reales IS NULL OR jsonb_typeof(p_saldos_reales) <> 'array'
      OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_saldos_reales) e
-                 WHERE jsonb_typeof(e) <> 'object' OR NOT coalesce(e->>'cuentaId', '') ~ '^\d{1,9}$')
+                 WHERE jsonb_typeof(e) <> 'object'
+                    OR NOT coalesce(e->>'cuentaId', '') ~ '^\d{1,9}$'
+                    OR NOT coalesce(e->>'saldoReal', '') ~ '^-?\d{1,12}(\.\d{1,2})?$'
+                    OR length(btrim(coalesce(e->>'nota', ''))) > 200)
      OR (SELECT count(*) FROM jsonb_array_elements(p_saldos_reales))
         <> (SELECT count(DISTINCT e->>'cuentaId') FROM jsonb_array_elements(p_saldos_reales) e) THEN
-    RAISE EXCEPTION 'Saldos reales inválidos: debe ser una lista con un saldo por cuenta, sin repetir.'
+    RAISE EXCEPTION 'Saldos reales inválidos: una lista con un saldo por cuenta, sin repetir, con hasta 2 decimales.'
       USING ERRCODE = 'CO004';
   END IF;
 
-  -- Una generación a la vez por junta (se libera al terminar la transacción)
-  PERFORM pg_advisory_xact_lock(hashtext('water7.conciliaciones'), p_junta_id);
-
-  IF p_cuenta_id IS NOT NULL THEN
-    IF NOT EXISTS (SELECT 1 FROM cuentas_bancarias c
-                    WHERE c.cuenta_id = p_cuenta_id AND c.junta_id = p_junta_id AND c.estado = 'activo') THEN
-      RAISE EXCEPTION 'Cuenta ajena, inexistente o inactiva.'
-        USING ERRCODE = 'CO003', DETAIL = json_build_object('cuentaId', p_cuenta_id)::text;
-    END IF;
-    v_origen := 'cuenta:' || p_cuenta_id;
-  ELSE
-    IF NOT EXISTS (SELECT 1 FROM cuentas_bancarias c
-                    WHERE c.junta_id = p_junta_id AND c.banco = v_banco
-                      AND c.tipo <> 'caja' AND c.estado = 'activo') THEN
-      RAISE EXCEPTION 'El banco % no tiene cuentas activas en esta junta.', v_banco
-        USING ERRCODE = 'CO003', DETAIL = json_build_object('banco', v_banco)::text;
-    END IF;
-    v_origen := 'banco:' || v_banco;
+  -- D7: superadmin no genera ni regenera
+  IF EXISTS (SELECT 1 FROM usuarios_roles ur JOIN roles r ON r.rol_id = ur.rol_id
+              WHERE ur.usuario_id = p_usuario_id AND r.codigo = 'superadmin') THEN
+    RAISE EXCEPTION 'El superadmin no puede generar ni regenerar conciliaciones.' USING ERRCODE = 'CO008';
   END IF;
 
-  FOR v_cuenta IN
-    SELECT c.* FROM cuentas_bancarias c
-     WHERE c.junta_id = p_junta_id AND c.estado = 'activo'
-       AND (c.cuenta_id = p_cuenta_id
-            OR (p_cuenta_id IS NULL AND c.banco = v_banco AND c.tipo <> 'caja'))
-     ORDER BY c.cuenta_id
-     FOR SHARE
-  LOOP
-    -- Último cierre vigente que incluye esta cuenta (de cualquier origen)
-    SELECT c.conciliacion_id, c.fecha_desde, c.fecha_hasta, v.origen INTO v_ultima
-      FROM conciliaciones_detalle d
-      JOIN conciliaciones c ON c.conciliacion_id = d.conciliacion_id
-      JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id
-     WHERE d.cuenta_id = v_cuenta.cuenta_id AND d.tipo_linea = 'saldo_inicial'
-       AND v.reemplazada_por IS NULL
-     ORDER BY c.fecha_hasta DESC, c.conciliacion_id DESC
-     LIMIT 1;
+  -- Huella de la petición normalizada (D2)
+  v_huella := encode(sha256(convert_to(jsonb_build_object(
+      'usuario', p_usuario_id, 'desde', p_desde, 'hasta', p_hasta,
+      'origen', v_origen, 'reemplaza', p_reemplaza_id,
+      'saldos', (SELECT jsonb_agg(jsonb_build_object(
+                          'cuenta', (e->>'cuentaId')::int,
+                          'real',   (e->>'saldoReal')::numeric(14,2),
+                          'nota',   nullif(btrim(e->>'nota'), ''))
+                        ORDER BY (e->>'cuentaId')::int)
+                   FROM jsonb_array_elements(p_saldos_reales) e))::text, 'UTF8')), 'hex');
 
-    -- Vigente que incluye la cuenta y empieza el mismo día
-    SELECT c.conciliacion_id, c.fecha_desde, c.fecha_hasta, v.origen INTO v_misma
-      FROM conciliaciones_detalle d
-      JOIN conciliaciones c ON c.conciliacion_id = d.conciliacion_id
-      JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id
-     WHERE d.cuenta_id = v_cuenta.cuenta_id AND d.tipo_linea = 'saldo_inicial'
-       AND v.reemplazada_por IS NULL AND c.fecha_desde = p_desde
-     LIMIT 1;
+  -- Candado de la junta (D5): desde aquí todo se valida contra la versión actual
+  PERFORM pg_advisory_xact_lock(hashtext('water7.conciliaciones'), p_junta_id);
 
-    IF v_misma.conciliacion_id IS NOT NULL THEN
-      IF v_misma.origen <> v_origen THEN
-        RAISE EXCEPTION 'Traslape: la cuenta % ya está conciliada desde % en otra conciliación (%).',
-                        v_cuenta.cuenta_id, v_misma.fecha_desde, v_misma.origen
-          USING ERRCODE = 'CO002',
-                DETAIL = json_build_object('cuentaId', v_cuenta.cuenta_id, 'motivo', 'otro_origen',
-                                           'conciliacionId', v_misma.conciliacion_id)::text;
+  -- D2: misma clave → misma respuesta; clave reusada con otra petición → error
+  IF p_clave IS NOT NULL THEN
+    SELECT i.conciliacion_id, i.huella INTO v_idem
+      FROM conciliaciones_idempotencia i
+     WHERE i.junta_id = p_junta_id AND i.clave = p_clave;
+    IF FOUND THEN
+      IF v_idem.huella = v_huella THEN
+        RETURN QUERY SELECT v_idem.conciliacion_id, true;
+        RETURN;
       END IF;
-      IF v_misma.conciliacion_id <> v_ultima.conciliacion_id AND v_misma.fecha_hasta <> p_hasta THEN
-        RAISE EXCEPTION 'Traslape: para reemplazar un cierre que no es el último, el periodo debe ser el mismo (% a %).',
-                        v_misma.fecha_desde, v_misma.fecha_hasta
-          USING ERRCODE = 'CO002',
-                DETAIL = json_build_object('cuentaId', v_cuenta.cuenta_id, 'motivo', 'traslape',
-                                           'desdeEsperado', v_misma.fecha_desde,
-                                           'hastaEsperado', v_misma.fecha_hasta)::text;
-      END IF;
-      v_reemplaza := v_misma.conciliacion_id;
-    ELSIF v_ultima.conciliacion_id IS NOT NULL THEN
-      IF v_ultima.fecha_hasta >= p_desde THEN
-        RAISE EXCEPTION 'Traslape: la cuenta % ya está conciliada hasta %.', v_cuenta.cuenta_id, v_ultima.fecha_hasta
-          USING ERRCODE = 'CO002',
-                DETAIL = json_build_object('cuentaId', v_cuenta.cuenta_id, 'motivo', 'traslape',
-                                           'siguienteDesde', v_ultima.fecha_hasta + 1)::text;
-      ELSIF v_ultima.fecha_hasta < p_desde - 1 THEN
-        RAISE EXCEPTION 'Hueco: la cuenta % está conciliada hasta %; el periodo debe empezar el %.',
-                        v_cuenta.cuenta_id, v_ultima.fecha_hasta, v_ultima.fecha_hasta + 1
-          USING ERRCODE = 'CO002',
-                DETAIL = json_build_object('cuentaId', v_cuenta.cuenta_id, 'motivo', 'hueco',
-                                           'siguienteDesde', v_ultima.fecha_hasta + 1)::text;
+      RAISE EXCEPTION 'La clave de idempotencia ya se usó con otra petición.'
+        USING ERRCODE = 'CO013', DETAIL = json_build_object('conciliacionId', v_idem.conciliacion_id)::text;
+    END IF;
+  END IF;
+
+  -- Cuentas del origen (valida CO003/CO007) y se bloquean para lectura
+  SELECT array_agg(o.id_cuenta ORDER BY o.id_cuenta) INTO v_ids
+    FROM fn_conciliacion_cuentas_origen(p_junta_id, p_cuenta_id, v_banco) o;
+  PERFORM 1 FROM cuentas_bancarias c WHERE c.cuenta_id = ANY (v_ids) ORDER BY c.cuenta_id FOR SHARE;
+
+  -- D6: reemplazaId explícito, validado contra la versión vigente
+  IF p_reemplaza_id IS NOT NULL THEN
+    SELECT c.conciliacion_id, c.fecha_desde, v.origen, v.reemplazada_por INTO v_rep
+      FROM conciliaciones c JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id
+     WHERE c.conciliacion_id = p_reemplaza_id AND c.junta_id = p_junta_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'La conciliación % no existe en esta junta.', p_reemplaza_id
+        USING ERRCODE = 'CO011', DETAIL = json_build_object('motivo', 'no_existe')::text;
+    END IF;
+    IF v_rep.reemplazada_por IS NOT NULL THEN
+      RAISE EXCEPTION 'La conciliación % ya fue reemplazada por la %.', p_reemplaza_id, v_rep.reemplazada_por
+        USING ERRCODE = 'CO011',
+              DETAIL = json_build_object('motivo', 'ya_reemplazada',
+                                         'vigenteId', fn_conciliacion_vigente(p_junta_id, p_cuenta_id, v_banco, p_desde))::text;
+    END IF;
+    IF v_rep.origen <> v_origen OR v_rep.fecha_desde <> p_desde THEN
+      RAISE EXCEPTION 'La conciliación % no es del mismo origen y fecha inicial.', p_reemplaza_id
+        USING ERRCODE = 'CO011', DETAIL = json_build_object('motivo', 'otro_origen_o_fecha')::text;
+    END IF;
+  END IF;
+
+  -- Datos de trabajo (se borran al terminar la transacción)
+  CREATE TEMP TABLE IF NOT EXISTS _concil_cuentas (
+    cuenta_id     integer PRIMARY KEY,
+    saldo_inicial numeric(14,2) NOT NULL,
+    saldo_real    numeric(14,2) NOT NULL,
+    nota          varchar(200),
+    ingresos      numeric(14,2) NOT NULL DEFAULT 0,
+    egresos       numeric(14,2) NOT NULL DEFAULT 0
+  ) ON COMMIT DROP;
+  CREATE TEMP TABLE IF NOT EXISTS _concil_lineas (
+    movimiento_id       bigint PRIMARY KEY,
+    cuenta_id           integer NOT NULL,
+    fecha               date NOT NULL,
+    concepto            varchar(250) NOT NULL,
+    categoria_id        integer NOT NULL,
+    tipo                varchar(10) NOT NULL,
+    monto               numeric(12,2) NOT NULL,
+    pago_id             bigint,
+    estado_verificacion varchar(12)
+  ) ON COMMIT DROP;
+  DELETE FROM _concil_cuentas;
+  DELETE FROM _concil_lineas;
+
+  -- Continuidad y saldo real por cuenta
+  FOREACH v_c IN ARRAY v_ids LOOP
+    SELECT * INTO v_cont FROM fn_conciliacion_continuidad(v_c, v_origen, p_desde, p_hasta);
+
+    IF v_cont.motivo IS NOT NULL THEN
+      RAISE EXCEPTION '%',
+        CASE v_cont.motivo
+          WHEN 'otro_origen'         THEN format('Traslape: la cuenta %s ya está conciliada desde %s en otra conciliación (%s).', v_c, p_desde, v_cont.vigente_mismo_inicio_origen)
+          WHEN 'traslape_reemplazo'  THEN format('Traslape: para reemplazar un cierre que no es el último de la cuenta %s, el periodo debe ser el mismo.', v_c)
+          WHEN 'traslape'            THEN format('Traslape: la cuenta %s ya está conciliada hasta %s.', v_c, v_cont.ultima_hasta)
+          WHEN 'hueco'               THEN format('Hueco: la cuenta %s está conciliada hasta %s; el periodo debe empezar el %s.', v_c, v_cont.ultima_hasta, v_cont.siguiente_desde)
+          ELSE                            format('La cuenta %s tiene movimientos antes del %s: la primera conciliación debe empezar desde el primer movimiento.', v_c, p_desde)
+        END
+        USING ERRCODE = 'CO002',
+              DETAIL = json_build_object('cuentaId', v_c, 'motivo', v_cont.motivo,
+                                         'siguienteDesde', v_cont.siguiente_desde)::text;
+    END IF;
+
+    IF v_cont.vigente_mismo_inicio_id IS NOT NULL THEN
+      IF p_reemplaza_id IS NULL THEN
+        RAISE EXCEPTION 'Ya existe la conciliación % de este origen desde %: envíe reemplazaId para rehacerla.',
+                        v_cont.vigente_mismo_inicio_id, p_desde
+          USING ERRCODE = 'CO010',
+                DETAIL = json_build_object('vigenteId', v_cont.vigente_mismo_inicio_id)::text;
+      ELSIF v_cont.vigente_mismo_inicio_id <> p_reemplaza_id THEN
+        RAISE EXCEPTION 'La versión vigente de la cuenta % es la conciliación %, no la %.',
+                        v_c, v_cont.vigente_mismo_inicio_id, p_reemplaza_id
+          USING ERRCODE = 'CO011',
+                DETAIL = json_build_object('motivo', 'no_vigente', 'vigenteId', v_cont.vigente_mismo_inicio_id)::text;
       END IF;
     END IF;
 
-    -- Saldo inicial: saldo final de la cuenta en el cierre vigente que termina el día anterior
-    v_anterior := NULL;
-    SELECT p.saldo_final INTO v_anterior
-      FROM vw_conciliaciones_por_cuenta p
-      JOIN conciliaciones c ON c.conciliacion_id = p.conciliacion_id
-      JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id
-     WHERE p.cuenta_id = v_cuenta.cuenta_id AND c.fecha_hasta = p_desde - 1
-       AND v.reemplazada_por IS NULL
-     LIMIT 1;
-
-    IF v_anterior.saldo_final IS NOT NULL THEN
-      v_saldo_ini := v_anterior.saldo_final;
-    ELSE
-      -- Primera conciliación de la cuenta
-      IF EXISTS (SELECT 1 FROM movimientos m
-                  WHERE m.cuenta_id = v_cuenta.cuenta_id AND m.estado = 'registrado'
-                    AND m.fecha < p_desde) THEN
-        RAISE EXCEPTION 'La cuenta % tiene movimientos antes del %: la primera conciliación debe empezar desde el primer movimiento.',
-                        v_cuenta.cuenta_id, p_desde
-          USING ERRCODE = 'CO002',
-                DETAIL = json_build_object('cuentaId', v_cuenta.cuenta_id, 'motivo', 'movimientos_previos',
-                  'primerMovimiento', (SELECT min(fecha) FROM movimientos m
-                                        WHERE m.cuenta_id = v_cuenta.cuenta_id AND m.estado = 'registrado'))::text;
-      END IF;
-      v_saldo_ini := v_cuenta.saldo_inicial;
-    END IF;
-
-    -- Ingresos y egresos del periodo ('registrado', sin pagos rechazados; punto 2)
-    SELECT coalesce(sum(m.monto) FILTER (WHERE cf.tipo = 'ingreso'), 0),
-           coalesce(sum(m.monto) FILTER (WHERE cf.tipo = 'egreso'), 0)
-      INTO v_ing, v_egr
-      FROM movimientos m JOIN categorias_financieras cf USING (categoria_id)
-      LEFT JOIN pagos pg ON pg.pago_id = m.pago_id
-     WHERE m.cuenta_id = v_cuenta.cuenta_id AND m.estado = 'registrado'
-       AND m.fecha BETWEEN p_desde AND p_hasta
-       AND coalesce(pg.estado_verificacion, '') <> 'rechazado';
-
-    -- Saldo real de esta cuenta (decisión 4)
-    SELECT e->>'saldoReal' INTO v_real_txt
+    INSERT INTO _concil_cuentas (cuenta_id, saldo_inicial, saldo_real, nota)
+    SELECT v_c, v_cont.saldo_inicial, (e->>'saldoReal')::numeric(14,2), nullif(btrim(e->>'nota'), '')
       FROM jsonb_array_elements(p_saldos_reales) e
-     WHERE (e->>'cuentaId')::int = v_cuenta.cuenta_id;
-    IF v_real_txt IS NULL OR v_real_txt !~ '^-?\d{1,12}(\.\d{1,2})?$' THEN
-      RAISE EXCEPTION 'Falta o es inválido el saldo real de la cuenta %.', v_cuenta.cuenta_id
-        USING ERRCODE = 'CO004', DETAIL = json_build_object('cuentaId', v_cuenta.cuenta_id)::text;
+     WHERE (e->>'cuentaId')::int = v_c;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Falta el saldo real de la cuenta %.', v_c
+        USING ERRCODE = 'CO004', DETAIL = json_build_object('cuentaId', v_c)::text;
     END IF;
-
-    v_ids   := v_ids   || v_cuenta.cuenta_id;
-    v_ini   := v_ini   || v_saldo_ini;
-    v_debe  := v_debe  || (greatest(v_saldo_ini, 0) + v_ing);
-    v_haber := v_haber || (greatest(-v_saldo_ini, 0) + v_egr);
-    v_final := v_final || (v_saldo_ini + v_ing - v_egr);
-    v_reales := v_reales || v_real_txt::numeric(14,2);
-    v_notas  := v_notas  || (SELECT nullif(btrim(e->>'nota'), '')::varchar(200)
-                               FROM jsonb_array_elements(p_saldos_reales) e
-                              WHERE (e->>'cuentaId')::int = v_cuenta.cuenta_id);
-    v_misma := NULL;
   END LOOP;
 
-  -- Saldos reales de cuentas que no son de este origen
+  -- Saldos reales de cuentas que no son del origen
   SELECT array_agg((e->>'cuentaId')::int) INTO v_faltan
     FROM jsonb_array_elements(p_saldos_reales) e
    WHERE NOT ((e->>'cuentaId')::int = ANY (v_ids));
@@ -331,34 +642,52 @@ BEGIN
       USING ERRCODE = 'CO004', DETAIL = json_build_object('cuentaIds', v_faltan)::text;
   END IF;
 
-  -- Opción A (punto 2): no se cierra con pagos pendientes de verificar
-  SELECT array_agg(DISTINCT pg.pago_id ORDER BY pg.pago_id) INTO v_pendientes
-    FROM movimientos m JOIN pagos pg ON pg.pago_id = m.pago_id
+  -- Reemplazo: deben entrar todas las cuentas de la conciliación reemplazada
+  IF p_reemplaza_id IS NOT NULL THEN
+    SELECT array_agg(p.cuenta_id ORDER BY p.cuenta_id) INTO v_faltan
+      FROM vw_conciliaciones_por_cuenta p
+     WHERE p.conciliacion_id = p_reemplaza_id AND NOT (p.cuenta_id = ANY (v_ids));
+    IF v_faltan IS NOT NULL THEN
+      RAISE EXCEPTION 'Para reemplazar la conciliación % deben incluirse todas sus cuentas.', p_reemplaza_id
+        USING ERRCODE = 'CO002',
+              DETAIL = json_build_object('motivo', 'reemplazo_incompleto', 'cuentaIdsFaltantes', v_faltan)::text;
+    END IF;
+  END IF;
+
+  -- UNA sola lectura de movimientos: totales y detalle salen de aquí
+  INSERT INTO _concil_lineas
+  SELECT m.movimiento_id, m.cuenta_id, m.fecha, m.descripcion, m.categoria_id, cf.tipo, m.monto,
+         m.pago_id, pg.estado_verificacion
+    FROM movimientos m
+    JOIN categorias_financieras cf ON cf.categoria_id = m.categoria_id
+    LEFT JOIN pagos pg ON pg.pago_id = m.pago_id
    WHERE m.cuenta_id = ANY (v_ids) AND m.estado = 'registrado'
-     AND m.fecha BETWEEN p_desde AND p_hasta
-     AND pg.estado = 'registrado' AND pg.estado_verificacion = 'pendiente';
+     AND m.fecha BETWEEN p_desde AND p_hasta;
+
+  -- Opción A: pagos pendientes del origen y periodo bloquean
+  SELECT array_agg(DISTINCT l.pago_id ORDER BY l.pago_id) INTO v_pendientes
+    FROM _concil_lineas l WHERE l.estado_verificacion = 'pendiente';
   IF v_pendientes IS NOT NULL THEN
     RAISE EXCEPTION 'Hay % pago(s) pendiente(s) de verificar en el periodo: verifíquelos antes de conciliar.',
                     array_length(v_pendientes, 1)
       USING ERRCODE = 'CO006', DETAIL = json_build_object('pagoIds', v_pendientes)::text;
   END IF;
 
-  -- Al reemplazar, deben entrar todas las cuentas de la conciliación reemplazada
-  IF v_reemplaza IS NOT NULL THEN
-    SELECT array_agg(p.cuenta_id ORDER BY p.cuenta_id) INTO v_faltan
-      FROM vw_conciliaciones_por_cuenta p
-     WHERE p.conciliacion_id = v_reemplaza AND NOT (p.cuenta_id = ANY (v_ids));
-    IF v_faltan IS NOT NULL THEN
-      RAISE EXCEPTION 'Para reemplazar la conciliación % deben incluirse todas sus cuentas (alguna está inactiva o cambió de banco).', v_reemplaza
-        USING ERRCODE = 'CO002',
-              DETAIL = json_build_object('motivo', 'reemplazo_incompleto', 'cuentaIdsFaltantes', v_faltan)::text;
-    END IF;
-  END IF;
+  -- Rechazados no cuentan (sp_pago_verificar ya anula su movimiento; doble seguro)
+  DELETE FROM _concil_lineas l WHERE l.estado_verificacion = 'rechazado';
 
-  -- Cabecera: copia de banco/cuenta como estaban al conciliar
+  UPDATE _concil_cuentas cc
+     SET ingresos = t.ing, egresos = t.egr
+    FROM (SELECT l.cuenta_id,
+                 coalesce(sum(l.monto) FILTER (WHERE l.tipo = 'ingreso'), 0) AS ing,
+                 coalesce(sum(l.monto) FILTER (WHERE l.tipo = 'egreso'), 0)  AS egr
+            FROM _concil_lineas l GROUP BY l.cuenta_id) t
+   WHERE t.cuenta_id = cc.cuenta_id;
+
+  -- Cabecera (copia de banco/cuenta como estaban al conciliar)
   IF p_cuenta_id IS NOT NULL THEN
-    SELECT banco, coalesce(numero_cuenta, alias) AS cuenta INTO v_cab
-      FROM cuentas_bancarias WHERE cuenta_id = p_cuenta_id;
+    SELECT cb.banco, coalesce(cb.numero_cuenta, cb.alias) AS cuenta INTO v_cab
+      FROM cuentas_bancarias cb WHERE cb.cuenta_id = p_cuenta_id;
   ELSE
     SELECT v_banco AS banco, NULL::varchar AS cuenta INTO v_cab;
   END IF;
@@ -366,55 +695,57 @@ BEGIN
   INSERT INTO conciliaciones (junta_id, cuenta_id, banco, cuenta, fecha_desde, fecha_hasta,
                               saldo_inicial, total_debe, total_haber, saldo_final,
                               generado_por, generado_en)
-  VALUES (p_junta_id, p_cuenta_id, v_cab.banco, v_cab.cuenta, p_desde, p_hasta,
-          (SELECT sum(x) FROM unnest(v_ini) x),
-          (SELECT sum(x) FROM unnest(v_debe) x),
-          (SELECT sum(x) FROM unnest(v_haber) x),
-          (SELECT sum(x) FROM unnest(v_final) x),
-          p_usuario_id, now())
-  RETURNING conciliacion_id INTO v_conc_id;
+  SELECT p_junta_id, p_cuenta_id, v_cab.banco, v_cab.cuenta, p_desde, p_hasta,
+         sum(cc.saldo_inicial),
+         sum(greatest(cc.saldo_inicial, 0) + cc.ingresos),
+         sum(greatest(-cc.saldo_inicial, 0) + cc.egresos),
+         sum(cc.saldo_inicial + cc.ingresos - cc.egresos),
+         p_usuario_id, now()
+    FROM _concil_cuentas cc
+  RETURNING conciliaciones.conciliacion_id INTO v_conc_id;
 
-  -- Saldo real y diferencia por cuenta (decisión 4)
+  -- Saldo real y diferencia por cuenta
   INSERT INTO conciliaciones_saldos_reales (conciliacion_id, junta_id, cuenta_id, saldo_libro, saldo_real, nota)
-  SELECT v_conc_id, p_junta_id, u.cuenta_id, u.fin, u.real, u.nota
-    FROM unnest(v_ids, v_final, v_reales, v_notas) AS u(cuenta_id, fin, real, nota);
+  SELECT v_conc_id, p_junta_id, cc.cuenta_id, cc.saldo_inicial + cc.ingresos - cc.egresos, cc.saldo_real, cc.nota
+    FROM _concil_cuentas cc;
 
-  -- Detalle tipo «auxiliar de bancos»: saldo inicial + movimientos, saldo corrido por cuenta
+  -- Detalle tipo «auxiliar de bancos»
   INSERT INTO conciliaciones_detalle (conciliacion_id, junta_id, linea, tipo_linea, cuenta_id,
                                       banco, cuenta, fecha, concepto, debe, haber, saldo,
                                       movimiento_id, categoria_id)
-  WITH ini AS (
-    SELECT u.cuenta_id, u.ini FROM unnest(v_ids, v_ini) AS u(cuenta_id, ini)
-  ), lineas AS (
-    SELECT i.cuenta_id, 0 AS orden, p_desde AS fecha, NULL::bigint AS movimiento_id,
+  WITH lineas AS (
+    SELECT cc.cuenta_id, 0 AS orden, p_desde AS fecha, NULL::bigint AS movimiento_id,
            'saldo_inicial'::varchar AS tipo_linea, 'Saldo inicial'::varchar AS concepto,
-           greatest(i.ini, 0) AS debe, greatest(-i.ini, 0) AS haber, NULL::int AS categoria_id
-      FROM ini i
+           greatest(cc.saldo_inicial, 0) AS debe, greatest(-cc.saldo_inicial, 0) AS haber,
+           NULL::int AS categoria_id
+      FROM _concil_cuentas cc
     UNION ALL
-    SELECT m.cuenta_id, 1, m.fecha, m.movimiento_id, 'movimiento', m.descripcion,
-           CASE WHEN cf.tipo = 'ingreso' THEN m.monto ELSE 0 END,
-           CASE WHEN cf.tipo = 'egreso'  THEN m.monto ELSE 0 END,
-           m.categoria_id
-      FROM movimientos m JOIN categorias_financieras cf USING (categoria_id)
-      LEFT JOIN pagos pg ON pg.pago_id = m.pago_id
-     WHERE m.cuenta_id = ANY (v_ids) AND m.estado = 'registrado'
-       AND m.fecha BETWEEN p_desde AND p_hasta
-       AND coalesce(pg.estado_verificacion, '') <> 'rechazado'
+    SELECT l.cuenta_id, 1, l.fecha, l.movimiento_id, 'movimiento', l.concepto,
+           CASE WHEN l.tipo = 'ingreso' THEN l.monto ELSE 0 END,
+           CASE WHEN l.tipo = 'egreso'  THEN l.monto ELSE 0 END,
+           l.categoria_id
+      FROM _concil_lineas l
   )
   SELECT v_conc_id, p_junta_id,
-         row_number() OVER (ORDER BY l.cuenta_id, l.orden, l.fecha, l.movimiento_id)::int,
-         l.tipo_linea, l.cuenta_id,
+         row_number() OVER (ORDER BY ln.cuenta_id, ln.orden, ln.fecha, ln.movimiento_id)::int,
+         ln.tipo_linea, ln.cuenta_id,
          coalesce(cb.banco, 'Caja'),
          coalesce(cb.numero_cuenta, cb.alias, 'Caja'),
-         l.fecha, l.concepto, l.debe, l.haber,
-         sum(l.debe - l.haber) OVER (PARTITION BY l.cuenta_id
-                                     ORDER BY l.orden, l.fecha, l.movimiento_id
-                                     ROWS UNBOUNDED PRECEDING),
-         l.movimiento_id, l.categoria_id
-    FROM lineas l JOIN cuentas_bancarias cb ON cb.cuenta_id = l.cuenta_id;
+         ln.fecha, ln.concepto, ln.debe, ln.haber,
+         sum(ln.debe - ln.haber) OVER (PARTITION BY ln.cuenta_id
+                                       ORDER BY ln.orden, ln.fecha, ln.movimiento_id
+                                       ROWS UNBOUNDED PRECEDING),
+         ln.movimiento_id, ln.categoria_id
+    FROM lineas ln JOIN cuentas_bancarias cb ON cb.cuenta_id = ln.cuenta_id;
 
-  -- Decisión 8: sin fn_bitacora; Backend audita CREAR_CONCILIACION en la misma transacción.
-  RETURN v_conc_id;
+  -- D2: registrar la clave en la misma transacción
+  IF p_clave IS NOT NULL THEN
+    INSERT INTO conciliaciones_idempotencia (junta_id, clave, usuario_id, huella, conciliacion_id)
+    VALUES (p_junta_id, p_clave, p_usuario_id, v_huella, v_conc_id);
+  END IF;
+
+  -- Decisión 8: sin fn_bitacora; Backend audita CREAR_CONCILIACION (no en las repetidas).
+  RETURN QUERY SELECT v_conc_id, false;
 END $function$
 ;
 
@@ -1455,13 +1786,17 @@ END;
 $procedure$
 ;
 CREATE TRIGGER trg_abonado_tarifa_edad BEFORE INSERT OR UPDATE OF fecha_nacimiento, tipo_tarifa_id ON abonados FOR EACH ROW EXECUTE FUNCTION fn_abonado_tarifa_edad();
+CREATE TRIGGER trg_cargos_marcar_anulacion BEFORE INSERT OR UPDATE OF estado ON cargos FOR EACH ROW EXECUTE FUNCTION fn_cargos_marcar_anulacion();
 CREATE TRIGGER trg_conciliaciones_detalle_inmutable BEFORE DELETE OR UPDATE ON conciliaciones_detalle FOR EACH ROW EXECUTE FUNCTION fn_conciliaciones_inmutable();
 CREATE TRIGGER trg_conciliaciones_detalle_inmutable_truncate BEFORE TRUNCATE ON conciliaciones_detalle FOR EACH STATEMENT EXECUTE FUNCTION fn_conciliaciones_inmutable();
+CREATE TRIGGER trg_conciliaciones_idempotencia_inmutable BEFORE DELETE OR UPDATE ON conciliaciones_idempotencia FOR EACH ROW EXECUTE FUNCTION fn_conciliaciones_inmutable();
+CREATE TRIGGER trg_conciliaciones_idempotencia_inmutable_truncate BEFORE TRUNCATE ON conciliaciones_idempotencia FOR EACH STATEMENT EXECUTE FUNCTION fn_conciliaciones_inmutable();
 CREATE TRIGGER trg_conciliaciones_inmutable BEFORE DELETE OR UPDATE ON conciliaciones FOR EACH ROW EXECUTE FUNCTION fn_conciliaciones_inmutable();
 CREATE TRIGGER trg_conciliaciones_inmutable_truncate BEFORE TRUNCATE ON conciliaciones FOR EACH STATEMENT EXECUTE FUNCTION fn_conciliaciones_inmutable();
 CREATE TRIGGER trg_conciliaciones_saldos_reales_inmutable BEFORE DELETE OR UPDATE ON conciliaciones_saldos_reales FOR EACH ROW EXECUTE FUNCTION fn_conciliaciones_inmutable();
 CREATE TRIGGER trg_conciliaciones_saldos_reales_inmutable_truncate BEFORE TRUNCATE ON conciliaciones_saldos_reales FOR EACH STATEMENT EXECUTE FUNCTION fn_conciliaciones_inmutable();
 CREATE TRIGGER trg_conexion_valida_tarifa BEFORE INSERT OR UPDATE OF tiene_cisterna, tipo_tarifa_id, abonado_id ON conexiones FOR EACH ROW EXECUTE FUNCTION fn_conexion_valida_tarifa();
+CREATE TRIGGER trg_cuentas_bancarias_control BEFORE INSERT OR UPDATE ON cuentas_bancarias FOR EACH ROW EXECUTE FUNCTION fn_cuentas_bancarias_control();
 CREATE TRIGGER trg_invitaciones_alta BEFORE INSERT ON invitaciones FOR EACH ROW EXECUTE FUNCTION fn_invitaciones_alta();
 CREATE TRIGGER trg_invitaciones_borrado BEFORE DELETE ON invitaciones FOR EACH ROW EXECUTE FUNCTION fn_invitaciones_borrado();
 CREATE TRIGGER trg_invitaciones_guarda BEFORE UPDATE ON invitaciones FOR EACH ROW EXECUTE FUNCTION fn_invitaciones_guarda();
