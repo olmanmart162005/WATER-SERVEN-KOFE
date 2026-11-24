@@ -103,6 +103,18 @@
 - Archivos: `lib/conciliaciones.ts` (`explicarMotivoPeriodo`, `diaAnterior`), `pages/conciliacion-nueva.tsx`. Excepción QA anotada: `e2e/conciliacion.spec.ts` (prueba nueva con un movimiento anterior en la caja).
 - Verificado: `tsc` y `oxlint` sin errores; conciliacion.spec: 4 de 4 (se corrió con el Chromium completo mediante una configuración temporal, ya borrada). No se probó con un banco de varias cuentas donde solo una tenga movimientos previos.
 - Pidió: responsable del proyecto.
+### 2026-11-24 · Backend/Docs · Develop integrado y bases de los tres entornos comprobadas
+- Pidió: responsable de Backend, antes de subir.
+- Qué: merge de origin/develop (11 commits de Frontend: roles y permisos por junta, reportes de catálogos, conexiones y suspensiones, carga con logo, documentación semitécnica); único conflicto en esta bitácora, conservando ambas entradas. Solicitud `backend/2026-11-23T23-40-00-fixture-vistas-conciliaciones-y-truncate-en-e2e.md` marcada atendida (ya resuelta por el PR #53 con B62 y B64).
+- Bases (solo lectura, `BEGIN READ ONLY` + `ROLLBACK`): development, qa y production tienen 42 tablas, 20 vistas, 62 rutinas, 35 triggers, 397 columnas y 35 permisos, iguales a la referencia local; 1270 definiciones comparadas, solo difiere la escritura de casts de `ck_conciliaciones_detalle_tipo` (equivalente). Con eso: 018, 019, 022, `juntas_sellos` y 026–028 están en los tres entornos.
+- Actualizado: SPEC I.db, T33, T36, T37, T41 y T42; README raíz; solicitud al DBA (D8 atendido, queda D5) e índice.
+- Verificación y límites: typecheck de Backend y Frontend limpios tras el merge; sin datos personales ni credenciales impresos; sin DDL/DML. Siguen pendientes: aceptación QA, CI, bucket `sellos-juntas` por servicio, D5 y los 9 E2E de reportes de Frontend.
+
+### 2026-11-24 · Backend · Correo de invitación con la plantilla HTML común
+- Pidió: responsable de Backend. Aprobación de junta y recuperación ya usaban HTML desde el 15 de noviembre (697d5a5); la invitación salía solo en texto plano.
+- Qué: `correoInvitacion` en `src/modules/correo/plantillas.ts` (junta, quién invita, vencimiento en hora de Honduras, mensaje opcional escapado, botón «Aceptar invitación», enlace de respaldo y aviso de no compartirlo); `invitaciones.mailer.ts` envía HTML y texto y, en desarrollo sin SMTP, guarda `.txt` y `.html` en `.local/mail/`; referencia `docs/plantillas-correo/invitacion.html` con marcadores; README de Backend actualizado.
+- Verificación: `correo-plantillas.test.ts` 5/5 (token solo en botón y respaldo, sin rótulo vacío, escape de actor, junta, mensaje y enlace) e `invitaciones-integration.test.ts` verdes (18/18 en total); typecheck limpio. Sin dependencias, Neon ni variables nuevas.
+- Límites: el envío real por SMTP no se probó aquí; falta revisarlo en un cliente de correo (Gmail/Outlook) en development.
 
 ### 2026-11-24 · Frontend · Roles y permisos vuelve a cada junta, sin el rol superadmin, y cómo nombrar a otro superadministrador
 - Qué: «Roles y permisos» deja la administración general y vuelve al menú de cada junta (Usuarios → Roles y permisos, con el permiso `roles.ver`), con la junta activa y sin selector de junta. `/admin/roles-y-permisos` redirige a `/roles-y-permisos`. El menú de administración general queda con dos pantallas: Solicitudes de registro y Todos los usuarios de las juntas.
