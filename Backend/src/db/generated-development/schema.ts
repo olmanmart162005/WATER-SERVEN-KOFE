@@ -670,58 +670,6 @@ export const solicitudesRegistroJunta = pgTable("solicitudes_registro_junta", {
 	check("solicitudes_registro_junta_primer_nombre_check", sql`length(btrim((primer_nombre)::text)) > 0`),
 ]);
 
-export const movimientos = pgTable("movimientos", {
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	movimientoId: bigint("movimiento_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "movimientos_movimiento_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
-	categoriaId: integer("categoria_id").notNull(),
-	cuentaId: integer("cuenta_id").notNull(),
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	pagoId: bigint("pago_id", { mode: "number" }),
-	fecha: date().default(sql`CURRENT_DATE`).notNull(),
-	monto: numeric({ precision: 12, scale:  2 }).notNull(),
-	descripcion: varchar({ length: 250 }).notNull(),
-	comprobanteRef: varchar("comprobante_ref", { length: 60 }),
-	estado: varchar({ length: 10 }).default('registrado').notNull(),
-	usuarioId: integer("usuario_id").notNull(),
-	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	anuladoPor: integer("anulado_por"),
-	anuladoEn: timestamp("anulado_en", { withTimezone: true, mode: 'string' }),
-	motivoAnulacion: varchar("motivo_anulacion", { length: 200 }),
-}, (table) => [
-	index("ix_movimientos_anulado_por").using("btree", sql.raw("anulado_por")),
-	index("ix_movimientos_categoria").using("btree", sql.raw("categoria_id")),
-	index("ix_movimientos_cuenta_fecha").using("btree", sql.raw("cuenta_id"), sql.raw("fecha")),
-	index("ix_movimientos_usuario_id").using("btree", sql.raw("usuario_id")),
-	uniqueIndex("ux_movimiento_pago_categoria").using("btree", sql.raw("pago_id"), sql.raw("categoria_id")).where(sql.raw("((pago_id IS NOT NULL) AND ((estado)::text = 'registrado'::text))")),
-	foreignKey({
-			columns: [table.anuladoPor],
-			foreignColumns: [usuarios.usuarioId],
-			name: "movimientos_anulado_por_fkey"
-		}),
-	foreignKey({
-			columns: [table.categoriaId],
-			foreignColumns: [categoriasFinancieras.categoriaId],
-			name: "movimientos_categoria_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.cuentaId],
-			foreignColumns: [cuentasBancarias.cuentaId],
-			name: "movimientos_cuenta_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.pagoId],
-			foreignColumns: [pagos.pagoId],
-			name: "movimientos_pago_id_fkey"
-		}),
-	foreignKey({
-			columns: [table.usuarioId],
-			foreignColumns: [usuarios.usuarioId],
-			name: "movimientos_usuario_id_fkey"
-		}),
-	check("movimientos_estado_check", sql`(estado)::text = ANY ((ARRAY['registrado'::character varying, 'anulado'::character varying])::text[])`),
-	check("movimientos_monto_check", sql`monto > (0)::numeric`),
-]);
-
 export const mapeoCargoCategoria = pgTable("mapeo_cargo_categoria", {
 	tipoCargo: varchar("tipo_cargo", { length: 25 }).primaryKey().notNull(),
 	categoriaId: integer("categoria_id").notNull(),
@@ -830,6 +778,59 @@ export const pagos = pgTable("pagos", {
 	check("pagos_estado_check", sql`(estado)::text = ANY ((ARRAY['registrado'::character varying, 'anulado'::character varying])::text[])`),
 	check("pagos_metodo_check", sql`(metodo)::text = ANY ((ARRAY['efectivo'::character varying, 'transferencia'::character varying, 'deposito'::character varying, 'cheque'::character varying])::text[])`),
 	check("pagos_total_check", sql`total > (0)::numeric`),
+]);
+
+export const movimientos = pgTable("movimientos", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	movimientoId: bigint("movimiento_id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "movimientos_movimiento_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	categoriaId: integer("categoria_id").notNull(),
+	cuentaId: integer("cuenta_id").notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	pagoId: bigint("pago_id", { mode: "number" }),
+	fecha: date().default(sql`CURRENT_DATE`).notNull(),
+	monto: numeric({ precision: 12, scale:  2 }).notNull(),
+	descripcion: varchar({ length: 250 }).notNull(),
+	comprobanteRef: varchar("comprobante_ref", { length: 60 }),
+	estado: varchar({ length: 10 }).default('registrado').notNull(),
+	usuarioId: integer("usuario_id").notNull(),
+	fechaRegistro: timestamp("fecha_registro", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	anuladoPor: integer("anulado_por"),
+	anuladoEn: timestamp("anulado_en", { withTimezone: true, mode: 'string' }),
+	motivoAnulacion: varchar("motivo_anulacion", { length: 200 }),
+	actualizadoEn: timestamp("actualizado_en", { withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("ix_movimientos_anulado_por").using("btree", sql.raw("anulado_por")),
+	index("ix_movimientos_categoria").using("btree", sql.raw("categoria_id")),
+	index("ix_movimientos_cuenta_fecha").using("btree", sql.raw("cuenta_id"), sql.raw("fecha")),
+	index("ix_movimientos_usuario_id").using("btree", sql.raw("usuario_id")),
+	uniqueIndex("ux_movimiento_pago_categoria").using("btree", sql.raw("pago_id"), sql.raw("categoria_id")).where(sql.raw("((pago_id IS NOT NULL) AND ((estado)::text = 'registrado'::text))")),
+	foreignKey({
+			columns: [table.anuladoPor],
+			foreignColumns: [usuarios.usuarioId],
+			name: "movimientos_anulado_por_fkey"
+		}),
+	foreignKey({
+			columns: [table.categoriaId],
+			foreignColumns: [categoriasFinancieras.categoriaId],
+			name: "movimientos_categoria_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.cuentaId],
+			foreignColumns: [cuentasBancarias.cuentaId],
+			name: "movimientos_cuenta_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.pagoId],
+			foreignColumns: [pagos.pagoId],
+			name: "movimientos_pago_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.usuarioId],
+			foreignColumns: [usuarios.usuarioId],
+			name: "movimientos_usuario_id_fkey"
+		}),
+	check("movimientos_estado_check", sql`(estado)::text = ANY ((ARRAY['registrado'::character varying, 'anulado'::character varying])::text[])`),
+	check("movimientos_monto_check", sql`monto > (0)::numeric`),
 ]);
 
 export const permisos = pgTable("permisos", {
@@ -1022,6 +1023,8 @@ export const conciliacionesDetalle = pgTable("conciliaciones_detalle", {
 	movimientoId: bigint("movimiento_id", { mode: "number" }),
 	categoriaId: integer("categoria_id"),
 }, (table) => [
+	index("ix_conciliaciones_detalle_cuenta_inicial").using("btree", sql.raw("cuenta_id"), sql.raw("conciliacion_id")).where(sql.raw("((tipo_linea)::text = 'saldo_inicial'::text)")),
+	index("ix_conciliaciones_detalle_movimiento").using("btree", sql.raw("conciliacion_id"), sql.raw("movimiento_id")),
 	foreignKey({
 			columns: [table.conciliacionId, table.juntaId],
 			foreignColumns: [conciliaciones.conciliacionId, conciliaciones.juntaId],
@@ -1233,6 +1236,31 @@ export const contadoresRecibo = pgTable("contadores_recibo", {
 	primaryKey({ columns: [table.juntaId, table.serie], name: "contadores_recibo_pkey"}),
 	check("contadores_recibo_ultimo_check", sql`ultimo >= 0`),
 ]);
+
+export const conciliacionesSaldosReales = pgTable("conciliaciones_saldos_reales", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	conciliacionId: bigint("conciliacion_id", { mode: "number" }).notNull(),
+	juntaId: integer("junta_id").notNull(),
+	cuentaId: integer("cuenta_id").notNull(),
+	saldoLibro: numeric("saldo_libro", { precision: 14, scale:  2 }).notNull(),
+	saldoReal: numeric("saldo_real", { precision: 14, scale:  2 }).notNull(),
+	diferencia: numeric({ precision: 14, scale:  2 }).generatedAlwaysAs(sql`(saldo_real - saldo_libro)`),
+	nota: varchar({ length: 200 }),
+}, (table) => [
+	index("ix_conciliaciones_saldos_reales_junta").using("btree", sql.raw("junta_id")),
+	foreignKey({
+			columns: [table.conciliacionId, table.juntaId],
+			foreignColumns: [conciliaciones.conciliacionId, conciliaciones.juntaId],
+			name: "fk_conciliaciones_saldos_reales_cabecera"
+		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.cuentaId, table.juntaId],
+			foreignColumns: [cuentasBancarias.cuentaId, cuentasBancarias.juntaId],
+			name: "fk_conciliaciones_saldos_reales_cuenta"
+		}),
+	primaryKey({ columns: [table.conciliacionId, table.cuentaId], name: "pk_conciliaciones_saldos_reales"}),
+	check("ck_conciliaciones_saldos_reales_nota", sql`(nota IS NULL) OR ((length(btrim((nota)::text)) >= 1) AND (length(btrim((nota)::text)) <= 200))`),
+]);
 export const vwImportacionRechazos = pgView("vw_importacion_rechazos", {	lote: varchar({ length: 40 }),
 	juntaId: integer("junta_id"),
 	fila: integer(),
@@ -1368,6 +1396,21 @@ export const vwConexionesCandidatasSuspension = pgView("vw_conexiones_candidatas
 	deudaMensualidades: numeric("deuda_mensualidades"),
 }).as(sql`WITH pagos_validos AS ( SELECT pd.cargo_id, sum(pd.monto_aplicado) AS pagado FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id AND p.estado::text = 'registrado'::text AND p.estado_verificacion::text <> 'rechazado'::text GROUP BY pd.cargo_id ), pendientes AS ( SELECT c.junta_id, c.conexion_id, date_trunc('month'::text, c.periodo::timestamp with time zone)::date AS periodo, c.monto - COALESCE(pv.pagado, 0::numeric) AS saldo FROM cargos c LEFT JOIN pagos_validos pv ON pv.cargo_id = c.cargo_id WHERE c.tipo::text = 'mensualidad'::text AND c.estado::text <> 'anulado'::text AND c.periodo IS NOT NULL AND c.fecha_vencimiento < fn_hoy() AND (c.monto - COALESCE(pv.pagado, 0::numeric)) > 0::numeric ), numerados AS ( SELECT pendientes.junta_id, pendientes.conexion_id, pendientes.periodo, pendientes.saldo, row_number() OVER (PARTITION BY pendientes.conexion_id ORDER BY pendientes.periodo) AS rn FROM pendientes ), grupos AS ( SELECT numerados.junta_id, numerados.conexion_id, numerados.periodo, numerados.saldo, (numerados.periodo - numerados.rn::double precision * '1 mon'::interval)::date AS grupo FROM numerados ), rachas AS ( SELECT grupos.junta_id, grupos.conexion_id, grupos.grupo, count(*) AS meses_consecutivos, min(grupos.periodo) AS desde_periodo, max(grupos.periodo) AS hasta_periodo FROM grupos GROUP BY grupos.junta_id, grupos.conexion_id, grupos.grupo ), mejor_racha AS ( SELECT rachas.junta_id, rachas.conexion_id, rachas.meses_consecutivos, rachas.desde_periodo, rachas.hasta_periodo, row_number() OVER (PARTITION BY rachas.conexion_id ORDER BY rachas.meses_consecutivos DESC, rachas.hasta_periodo DESC) AS orden FROM rachas ), totales AS ( SELECT pendientes.junta_id, pendientes.conexion_id, count(*) AS mensualidades_vencidas, count(DISTINCT pendientes.periodo) AS meses_adeudados, sum(pendientes.saldo) AS deuda_mensualidades FROM pendientes GROUP BY pendientes.junta_id, pendientes.conexion_id ) SELECT co.junta_id, co.conexion_id, co.codigo, co.abonado_id, j.meses_suspension AS umbral_meses, b.meses_consecutivos, b.desde_periodo, b.hasta_periodo, t.mensualidades_vencidas, t.deuda_mensualidades FROM conexiones co JOIN juntas j ON j.junta_id = co.junta_id JOIN mejor_racha b ON b.conexion_id = co.conexion_id AND b.junta_id = co.junta_id AND b.orden = 1 JOIN totales t ON t.conexion_id = co.conexion_id AND t.junta_id = co.junta_id WHERE co.estado::text = 'activa'::text AND t.meses_adeudados >= j.meses_suspension`);
 
+export const vwConciliacionesPorCuenta = pgView("vw_conciliaciones_por_cuenta", {	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	conciliacionId: bigint("conciliacion_id", { mode: "number" }),
+	juntaId: integer("junta_id"),
+	cuentaId: integer("cuenta_id"),
+	saldoInicial: numeric("saldo_inicial"),
+	totalDebe: numeric("total_debe"),
+	totalHaber: numeric("total_haber"),
+	saldoFinal: numeric("saldo_final"),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	numMovimientos: bigint("num_movimientos", { mode: "number" }),
+	saldoReal: numeric("saldo_real", { precision: 14, scale:  2 }),
+	diferencia: numeric({ precision: 14, scale:  2 }),
+	nota: varchar({ length: 200 }),
+}).as(sql`SELECT t.conciliacion_id, t.junta_id, t.cuenta_id, t.saldo_inicial, t.total_debe, t.total_haber, t.saldo_final, t.num_movimientos, sr.saldo_real, sr.diferencia, sr.nota FROM ( SELECT d.conciliacion_id, d.junta_id, d.cuenta_id, max(d.saldo) FILTER (WHERE d.tipo_linea::text = 'saldo_inicial'::text) AS saldo_inicial, sum(d.debe) AS total_debe, sum(d.haber) AS total_haber, (array_agg(d.saldo ORDER BY d.linea DESC))[1] AS saldo_final, count(*) FILTER (WHERE d.tipo_linea::text = 'movimiento'::text) AS num_movimientos FROM conciliaciones_detalle d GROUP BY d.conciliacion_id, d.junta_id, d.cuenta_id) t LEFT JOIN conciliaciones_saldos_reales sr ON sr.conciliacion_id = t.conciliacion_id AND sr.cuenta_id = t.cuenta_id`);
+
 export const vwUsuariosRoles = pgView("vw_usuarios_roles", {	juntaId: integer("junta_id"),
 	juntaNombre: varchar("junta_nombre", { length: 150 }),
 	usuarioId: integer("usuario_id"),
@@ -1422,3 +1465,37 @@ export const vwResumenFinancieroMensual = pgView("vw_resumen_financiero_mensual"
 	egresos: numeric(),
 	resultadoNeto: numeric("resultado_neto"),
 }).as(sql`SELECT junta_id, date_trunc('month'::text, fecha::timestamp with time zone)::date AS mes, sum( CASE WHEN tipo_movimiento::text = 'ingreso'::text THEN monto ELSE 0::numeric END) AS ingresos, sum( CASE WHEN tipo_movimiento::text = 'egreso'::text THEN monto ELSE 0::numeric END) AS egresos, sum( CASE WHEN tipo_movimiento::text = 'ingreso'::text THEN monto ELSE - monto END) AS resultado_neto FROM vw_movimientos_financieros GROUP BY junta_id, (date_trunc('month'::text, fecha::timestamp with time zone)::date)`);
+
+export const vwConciliacionesVigencia = pgView("vw_conciliaciones_vigencia", {	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	conciliacionId: bigint("conciliacion_id", { mode: "number" }),
+	juntaId: integer("junta_id"),
+	origen: text(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	reemplazadaPor: bigint("reemplazada_por", { mode: "number" }),
+}).as(sql`SELECT conciliacion_id, junta_id, CASE WHEN cuenta_id IS NOT NULL THEN 'cuenta:'::text || cuenta_id ELSE 'banco:'::text || banco::text END AS origen, ( SELECT min(n.conciliacion_id) AS min FROM conciliaciones n WHERE n.junta_id = c.junta_id AND n.fecha_desde = c.fecha_desde AND n.conciliacion_id > c.conciliacion_id AND NOT n.cuenta_id IS DISTINCT FROM c.cuenta_id AND (c.cuenta_id IS NOT NULL OR n.banco::text = c.banco::text)) AS reemplazada_por FROM conciliaciones c`);
+
+export const vwConciliaciones = pgView("vw_conciliaciones", {	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	conciliacionId: bigint("conciliacion_id", { mode: "number" }),
+	juntaId: integer("junta_id"),
+	origen: text(),
+	cuentaId: integer("cuenta_id"),
+	banco: varchar({ length: 80 }),
+	cuenta: varchar({ length: 60 }),
+	fechaDesde: date("fecha_desde"),
+	fechaHasta: date("fecha_hasta"),
+	saldoInicial: numeric("saldo_inicial", { precision: 14, scale:  2 }),
+	totalDebe: numeric("total_debe", { precision: 14, scale:  2 }),
+	totalHaber: numeric("total_haber", { precision: 14, scale:  2 }),
+	saldoFinal: numeric("saldo_final", { precision: 14, scale:  2 }),
+	generadoPor: integer("generado_por"),
+	generadoEn: timestamp("generado_en", { withTimezone: true, mode: 'string' }),
+	cuentaIds: integer("cuenta_ids"),
+	numMovimientos: integer("num_movimientos"),
+	diferenciaTotal: numeric("diferencia_total"),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	reemplazadaPor: bigint("reemplazada_por", { mode: "number" }),
+	cambiosCantidad: integer("cambios_cantidad"),
+	cambiosUltimoEn: timestamp("cambios_ultimo_en", { withTimezone: true, mode: 'string' }),
+	arrastreRoto: boolean("arrastre_roto"),
+	estado: text(),
+}).as(sql`SELECT c.conciliacion_id, c.junta_id, v.origen, c.cuenta_id, c.banco, c.cuenta, c.fecha_desde, c.fecha_hasta, c.saldo_inicial, c.total_debe, c.total_haber, c.saldo_final, c.generado_por, c.generado_en, pc.cuenta_ids, pc.num_movimientos, pc.diferencia_total, v.reemplazada_por, COALESCE(ch.cantidad, 0::bigint)::integer AS cambios_cantidad, ch.ultimo_en AS cambios_ultimo_en, COALESCE(ar.roto, false) AS arrastre_roto, CASE WHEN v.reemplazada_por IS NOT NULL THEN 'reemplazada'::text WHEN COALESCE(ch.cantidad, 0::bigint) > 0 OR COALESCE(ar.roto, false) THEN 'desactualizada'::text ELSE 'vigente'::text END AS estado FROM conciliaciones c JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id LEFT JOIN LATERAL ( SELECT array_agg(p.cuenta_id ORDER BY p.cuenta_id) AS cuenta_ids, sum(p.num_movimientos)::integer AS num_movimientos, sum(p.diferencia) AS diferencia_total FROM vw_conciliaciones_por_cuenta p WHERE p.conciliacion_id = c.conciliacion_id) pc ON true LEFT JOIN LATERAL ( SELECT bool_or(p.saldo_inicial IS DISTINCT FROM COALESCE(( SELECT a.saldo_final FROM vw_conciliaciones_por_cuenta a JOIN conciliaciones ca ON ca.conciliacion_id = a.conciliacion_id JOIN vw_conciliaciones_vigencia va ON va.conciliacion_id = ca.conciliacion_id WHERE a.cuenta_id = p.cuenta_id AND ca.fecha_hasta = (c.fecha_desde - 1) AND va.reemplazada_por IS NULL LIMIT 1), ( SELECT cb.saldo_inicial FROM cuentas_bancarias cb WHERE cb.cuenta_id = p.cuenta_id))) AS roto FROM vw_conciliaciones_por_cuenta p WHERE p.conciliacion_id = c.conciliacion_id AND v.reemplazada_por IS NULL) ar ON true LEFT JOIN LATERAL ( SELECT count(*) AS cantidad, max(z.cuando) AS ultimo_en FROM ( SELECT GREATEST(m.fecha_registro, m.actualizado_en) AS cuando FROM movimientos m LEFT JOIN pagos pg ON pg.pago_id = m.pago_id WHERE m.estado::text = 'registrado'::text AND COALESCE(pg.estado_verificacion, ''::character varying)::text <> 'rechazado'::text AND m.fecha >= c.fecha_desde AND m.fecha <= c.fecha_hasta AND ((m.cuenta_id = ANY (pc.cuenta_ids)) OR c.cuenta_id IS NULL AND (m.cuenta_id IN ( SELECT cb.cuenta_id FROM cuentas_bancarias cb WHERE cb.junta_id = c.junta_id AND cb.banco::text = c.banco::text AND cb.tipo::text <> 'caja'::text))) AND NOT (EXISTS ( SELECT 1 FROM conciliaciones_detalle d WHERE d.conciliacion_id = c.conciliacion_id AND d.movimiento_id = m.movimiento_id)) UNION ALL SELECT GREATEST(m.anulado_en, m.actualizado_en) AS "greatest" FROM conciliaciones_detalle d JOIN movimientos m ON m.movimiento_id = d.movimiento_id WHERE d.conciliacion_id = c.conciliacion_id AND d.tipo_linea::text = 'movimiento'::text AND (m.estado::text <> 'registrado'::text OR m.cuenta_id <> d.cuenta_id OR m.fecha < c.fecha_desde OR m.fecha > c.fecha_hasta OR m.monto <> (d.debe + d.haber) OR m.categoria_id <> d.categoria_id)) z) ch ON true`);

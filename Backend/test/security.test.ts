@@ -11,7 +11,7 @@ import { buildApp } from '../src/app.js';
 import { hashPassword, tokenHash } from '../src/security/crypto.js';
 import { SecurityRepository, type SqlPool } from '../src/security/repository.js';
 import { defaultSecuritySettings, SecurityService } from '../src/security/service.js';
-import { testConfig } from './helpers.js';
+import { reiniciarDatosDePrueba, testConfig } from './helpers.js';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import * as generatedSchema from '../src/db/generated-development/schema.js';
 import { referenceInventory } from './reference-inventory.js';
@@ -62,7 +62,7 @@ beforeEach(async () => {
   now = new Date();
   mails.length = 0;
   mailFails = false;
-  await db.exec('TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE');
+  await reiniciarDatosDePrueba(db);
   await seedDevelopmentFixture(db,hash);
   await db.exec(`UPDATE usuarios SET usuario=CASE usuario_id WHEN 1 THEN 'root' WHEN 2 THEN 'admin' WHEN 3 THEN 'lector' WHEN 4 THEN 'otra' WHEN 5 THEN 'inactivo' ELSE usuario END;
     UPDATE usuarios SET correo=usuario||'@example.test';`);

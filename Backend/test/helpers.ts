@@ -13,6 +13,20 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   };
 }
 
+/**
+ * Vacía usuarios, juntas y roles (y en cascada sus dependientes) entre pruebas.
+ * El historial de conciliaciones (027) tiene triggers BEFORE TRUNCATE que lo impiden
+ * incluso vacío; `SET LOCAL session_replication_role = replica` los omite solo dentro
+ * de esta transacción y se revierte al terminar, así las pruebas siguen viendo la
+ * inmutabilidad activa. Solo para bases desechables de prueba.
+ */
+export async function reiniciarDatosDePrueba(db: { exec(sql: string): Promise<unknown> }): Promise<void> {
+  await db.exec(`BEGIN;
+    SET LOCAL session_replication_role = replica;
+    TRUNCATE public.usuarios, public.juntas, public.roles RESTART IDENTITY CASCADE;
+    COMMIT;`);
+}
+
 export async function buildTestApp(
   overrides: Partial<AppConfig> = {},
   setup?: (app: FastifyInstance) => void | Promise<void>,

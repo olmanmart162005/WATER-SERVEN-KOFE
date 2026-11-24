@@ -8,7 +8,7 @@ import { buildApp } from '../src/app.js';
 import { SecurityRepository } from '../src/security/repository.js';
 import { SecurityService } from '../src/security/service.js';
 import { hashPassword } from '../src/security/crypto.js';
-import { testConfig } from './helpers.js';
+import { reiniciarDatosDePrueba, testConfig } from './helpers.js';
 import { hoyMas, JPEG, PNG, WEBP, seedCalle, seedInterrupcion, seedMantenimiento } from './servicio-fixture.js';
 
 let db: PGlite, app: FastifyInstance, hash: string;
@@ -19,7 +19,7 @@ beforeAll(async () => {
   app = await buildApp(testConfig(), { security: { service, secureCookie: false, sameSite: 'lax', allowedOrigins: ['http://localhost:5173'], rateLimitMax: 1000 } });
   await app.ready();
 }, 60000);
-beforeEach(async () => { await db.exec('TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE'); await seedDevelopmentFixture(db, hash); });
+beforeEach(async () => { await reiniciarDatosDePrueba(db); await seedDevelopmentFixture(db, hash); });
 afterAll(async () => { await app?.close(); await db?.close(); });
 
 async function token(user = 'demo.admin_a') {

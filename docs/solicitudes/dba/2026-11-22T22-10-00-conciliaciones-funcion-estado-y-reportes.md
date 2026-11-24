@@ -3,8 +3,8 @@
 - De (área / persona): Frontend (por petición del responsable)
 - Para (área): DBA
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: en curso
+- Resolución: 2026-11-23 — núcleo 027 aplicado en development (tablas, fn_generar_conciliacion de 7 parámetros, vistas, triggers); lo que falta sigue en dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md.
 
 ## Qué se necesita
 Contexto verificado en `Backend/src/db/generated-development/schema.ts` y `Backend/database/reference/development-behavior.sql` (22/11/2026): las tablas `conciliaciones` y `conciliaciones_detalle` (script 026) existen, pero **no hay ninguna función, vista ni trigger de conciliación**. Frontend tiene el módulo completo con datos de ejemplo (análisis `docs/analisis/frontend/2026-11-22T00-35-38-propuesta-modulo-conciliacion.md`) y no puede conectarlo hasta que existan las piezas de abajo. Backend las consumirá (solicitud `backend/2026-11-22T22-12-00-api-conciliaciones.md`).

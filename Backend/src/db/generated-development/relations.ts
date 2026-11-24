@@ -1,6 +1,6 @@
 // Generado desde pg_constraint conservando el orden de cada FK compuesta.
 import { relations } from 'drizzle-orm/relations';
-import { importacionAbonados, tiposTarifa, tarifas, abonados, conexiones, interrupciones, reclamos, cargos, sectores, roles, calles, usuariosRoles, suspensiones, saldosBancarios, juntas, usuarios, pagoDetalle, categoriasFinancieras, mantenimientos, authRecuperaciones, authSesiones, solicitudesRegistroJunta, movimientos, mapeoCargoCategoria, bitacora, pagos, permisos, authRefreshTokens, usuariosFotos, invitaciones, juntasSellos, conciliaciones, conciliacionesDetalle, cuentasBancarias, distribucionProgramada, tiposInfraccion, infracciones, rolesPermisos, invitacionesRoles, contadoresRecibo } from './schema.js';
+import { importacionAbonados, tiposTarifa, tarifas, abonados, conexiones, interrupciones, reclamos, cargos, sectores, roles, calles, usuariosRoles, suspensiones, saldosBancarios, juntas, usuarios, pagoDetalle, categoriasFinancieras, mantenimientos, authRecuperaciones, authSesiones, solicitudesRegistroJunta, mapeoCargoCategoria, bitacora, pagos, movimientos, permisos, authRefreshTokens, usuariosFotos, invitaciones, juntasSellos, conciliaciones, conciliacionesDetalle, cuentasBancarias, distribucionProgramada, tiposInfraccion, infracciones, rolesPermisos, invitacionesRoles, contadoresRecibo, conciliacionesSaldosReales } from './schema.js';
 
 export const importacionAbonadosRelations = relations(importacionAbonados, ({ one, many }) => ({
   "importacion_abonados_junta_id_fkey": one(juntas, { fields: [importacionAbonados.juntaId], references: [juntas.juntaId], relationName: "importacion_abonados_junta_id_fkey" }),
@@ -188,16 +188,6 @@ export const solicitudesRegistroJuntaRelations = relations(solicitudesRegistroJu
   "solicitudes_registro_junta_resuelto_por_fkey": one(usuarios, { fields: [solicitudesRegistroJunta.resueltoPor], references: [usuarios.usuarioId], relationName: "solicitudes_registro_junta_resuelto_por_fkey" }),
 }));
 
-export const movimientosRelations = relations(movimientos, ({ one, many }) => ({
-  "movimientos_anulado_por_fkey": one(usuarios, { fields: [movimientos.anuladoPor], references: [usuarios.usuarioId], relationName: "movimientos_anulado_por_fkey" }),
-  "movimientos_categoria_id_fkey": one(categoriasFinancieras, { fields: [movimientos.categoriaId], references: [categoriasFinancieras.categoriaId], relationName: "movimientos_categoria_id_fkey" }),
-  "movimientos_cuenta_id_fkey": one(cuentasBancarias, { fields: [movimientos.cuentaId], references: [cuentasBancarias.cuentaId], relationName: "movimientos_cuenta_id_fkey" }),
-  "movimientos_pago_id_fkey": one(pagos, { fields: [movimientos.pagoId], references: [pagos.pagoId], relationName: "movimientos_pago_id_fkey" }),
-  "movimientos_usuario_id_fkey": one(usuarios, { fields: [movimientos.usuarioId], references: [usuarios.usuarioId], relationName: "movimientos_usuario_id_fkey" }),
-  "fk_conciliaciones_detalle_movimiento_reverse": many(conciliacionesDetalle, { relationName: "fk_conciliaciones_detalle_movimiento" }),
-  "mantenimientos_movimiento_id_fkey_reverse": many(mantenimientos, { relationName: "mantenimientos_movimiento_id_fkey" }),
-}));
-
 export const mapeoCargoCategoriaRelations = relations(mapeoCargoCategoria, ({ one, many }) => ({
   "mapeo_cargo_categoria_categoria_id_fkey": one(categoriasFinancieras, { fields: [mapeoCargoCategoria.categoriaId], references: [categoriasFinancieras.categoriaId], relationName: "mapeo_cargo_categoria_categoria_id_fkey" }),
 }));
@@ -216,6 +206,16 @@ export const pagosRelations = relations(pagos, ({ one, many }) => ({
   "pagos_verificado_por_fkey": one(usuarios, { fields: [pagos.verificadoPor], references: [usuarios.usuarioId], relationName: "pagos_verificado_por_fkey" }),
   "movimientos_pago_id_fkey_reverse": many(movimientos, { relationName: "movimientos_pago_id_fkey" }),
   "fk_detalle_pago_reverse": many(pagoDetalle, { relationName: "fk_detalle_pago" }),
+}));
+
+export const movimientosRelations = relations(movimientos, ({ one, many }) => ({
+  "movimientos_anulado_por_fkey": one(usuarios, { fields: [movimientos.anuladoPor], references: [usuarios.usuarioId], relationName: "movimientos_anulado_por_fkey" }),
+  "movimientos_categoria_id_fkey": one(categoriasFinancieras, { fields: [movimientos.categoriaId], references: [categoriasFinancieras.categoriaId], relationName: "movimientos_categoria_id_fkey" }),
+  "movimientos_cuenta_id_fkey": one(cuentasBancarias, { fields: [movimientos.cuentaId], references: [cuentasBancarias.cuentaId], relationName: "movimientos_cuenta_id_fkey" }),
+  "movimientos_pago_id_fkey": one(pagos, { fields: [movimientos.pagoId], references: [pagos.pagoId], relationName: "movimientos_pago_id_fkey" }),
+  "movimientos_usuario_id_fkey": one(usuarios, { fields: [movimientos.usuarioId], references: [usuarios.usuarioId], relationName: "movimientos_usuario_id_fkey" }),
+  "fk_conciliaciones_detalle_movimiento_reverse": many(conciliacionesDetalle, { relationName: "fk_conciliaciones_detalle_movimiento" }),
+  "mantenimientos_movimiento_id_fkey_reverse": many(mantenimientos, { relationName: "mantenimientos_movimiento_id_fkey" }),
 }));
 
 export const permisosRelations = relations(permisos, ({ one, many }) => ({
@@ -248,6 +248,7 @@ export const conciliacionesRelations = relations(conciliaciones, ({ one, many })
   "fk_conciliaciones_cuenta": one(cuentasBancarias, { fields: [conciliaciones.cuentaId, conciliaciones.juntaId], references: [cuentasBancarias.cuentaId, cuentasBancarias.juntaId], relationName: "fk_conciliaciones_cuenta" }),
   "fk_conciliaciones_generado_por": one(usuarios, { fields: [conciliaciones.generadoPor, conciliaciones.juntaId], references: [usuarios.usuarioId, usuarios.juntaId], relationName: "fk_conciliaciones_generado_por" }),
   "fk_conciliaciones_detalle_cabecera_reverse": many(conciliacionesDetalle, { relationName: "fk_conciliaciones_detalle_cabecera" }),
+  "fk_conciliaciones_saldos_reales_cabecera_reverse": many(conciliacionesSaldosReales, { relationName: "fk_conciliaciones_saldos_reales_cabecera" }),
 }));
 
 export const conciliacionesDetalleRelations = relations(conciliacionesDetalle, ({ one, many }) => ({
@@ -261,6 +262,7 @@ export const cuentasBancariasRelations = relations(cuentasBancarias, ({ one, man
   "cuentas_bancarias_junta_id_fkey": one(juntas, { fields: [cuentasBancarias.juntaId], references: [juntas.juntaId], relationName: "cuentas_bancarias_junta_id_fkey" }),
   "fk_conciliaciones_cuenta_reverse": many(conciliaciones, { relationName: "fk_conciliaciones_cuenta" }),
   "fk_conciliaciones_detalle_cuenta_reverse": many(conciliacionesDetalle, { relationName: "fk_conciliaciones_detalle_cuenta" }),
+  "fk_conciliaciones_saldos_reales_cuenta_reverse": many(conciliacionesSaldosReales, { relationName: "fk_conciliaciones_saldos_reales_cuenta" }),
   "movimientos_cuenta_id_fkey_reverse": many(movimientos, { relationName: "movimientos_cuenta_id_fkey" }),
   "fk_pagos_cuenta_junta_reverse": many(pagos, { relationName: "fk_pagos_cuenta_junta" }),
   "saldos_bancarios_cuenta_id_fkey_reverse": many(saldosBancarios, { relationName: "saldos_bancarios_cuenta_id_fkey" }),
@@ -298,4 +300,9 @@ export const invitacionesRolesRelations = relations(invitacionesRoles, ({ one, m
 
 export const contadoresReciboRelations = relations(contadoresRecibo, ({ one, many }) => ({
   "contadores_recibo_junta_id_fkey": one(juntas, { fields: [contadoresRecibo.juntaId], references: [juntas.juntaId], relationName: "contadores_recibo_junta_id_fkey" }),
+}));
+
+export const conciliacionesSaldosRealesRelations = relations(conciliacionesSaldosReales, ({ one, many }) => ({
+  "fk_conciliaciones_saldos_reales_cabecera": one(conciliaciones, { fields: [conciliacionesSaldosReales.conciliacionId, conciliacionesSaldosReales.juntaId], references: [conciliaciones.conciliacionId, conciliaciones.juntaId], relationName: "fk_conciliaciones_saldos_reales_cabecera" }),
+  "fk_conciliaciones_saldos_reales_cuenta": one(cuentasBancarias, { fields: [conciliacionesSaldosReales.cuentaId, conciliacionesSaldosReales.juntaId], references: [cuentasBancarias.cuentaId, cuentasBancarias.juntaId], relationName: "fk_conciliaciones_saldos_reales_cuenta" }),
 }));
