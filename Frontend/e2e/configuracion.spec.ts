@@ -118,7 +118,7 @@ test("M-04 permisos: con juntas.ver es solo lectura y el Dashboard muestra las r
   await expect(page.getByRole("button", { name: "Guardar reglas", exact: true })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Guardar datos", exact: true })).toHaveCount(0)
   await page.goto("/dashboard?junta=1")
-  await expect(page.getByRole("alert")).toContainText("No tienes permisos para ver el dashboard")
+  // Sin cobros.ver el dashboard ya no muestra una alerta: omite el bloque de cobros y conserva las reglas de la junta.
   await expect(page.getByRole("region", { name: "Reglas de la junta" })).toContainText("Suspensión a los 3 meses")
 })
 

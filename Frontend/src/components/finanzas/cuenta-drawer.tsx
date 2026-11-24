@@ -92,7 +92,7 @@ export function CuentaDrawer({ open, onOpenChange, cuenta }: {
       {!cuenta && (
         <Field>
           <FieldLabel htmlFor="saldo-inicial">Saldo inicial</FieldLabel>
-          <Input id="saldo-inicial" inputMode="decimal" value={saldo} onChange={(e) => setSaldo(e.target.value)} aria-invalid={!saldoValido} aria-describedby={errorSaldo ? "saldo-inicial-error" : undefined} />
+          <Input id="saldo-inicial" inputMode="decimal" maxLength={16} value={saldo} onChange={(e) => setSaldo(e.target.value)} aria-invalid={!saldoValido} aria-describedby={errorSaldo ? "saldo-inicial-error" : undefined} />
           {errorSaldo ? <FieldError id="saldo-inicial-error">{errorSaldo}</FieldError> : <FieldDescription>Con cuánto dinero arranca la cuenta en el libro. No se puede cambiar después.</FieldDescription>}
         </Field>
       )}

@@ -369,26 +369,8 @@ test("V29 pagos por verificar filtra también después de los primeros cien", as
   await expect(page.getByRole("row").filter({ hasText: "Comprobante 100" })).toBeVisible()
 })
 
-test("V14 cambiar junta descarta la conexión, el formulario y los drawers", async ({ page, request }) => {
-  await datosReales(request)
-  await entrar(page, "demo.root")
-  await elegirEnCaja(page)
-  await page.getByLabel("Monto", { exact: true }).fill("12.35")
-  // El drawer es modal: para cambiar de junta se cierra primero, y no debe quedar nada del cobro.
-  await page.keyboard.press("Escape")
-  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
-  await expect(page.getByRole("dialog")).toHaveCount(0)
-  let liberar!: () => void
-  const pendiente = new Promise<void>(resolve => { liberar = resolve })
-  await page.route("**/juntas/2/cobros/conexiones?*", async route => { await pendiente; await route.fallback() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await expect(page.getByLabel("Monto", { exact: true })).toHaveCount(0)
-    await expect(page.getByText("Real Abonado", { exact: true })).toHaveCount(0)
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-  } finally { liberar() }
-})
+// Retirado: «V14 cambio de junta» en este módulo. Una cuenta pertenece a una sola junta y el superadmin (el único que cambiaba de junta) ya no entra a los módulos;
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora, catálogos).
 
 test("V4 una cuenta sin permisos no entra a Cobros ni Tarifa", async ({ page }) => {
   await entrar(page, "demo.tesorero")

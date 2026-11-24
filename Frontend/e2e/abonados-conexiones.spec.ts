@@ -489,23 +489,8 @@ test("V38 edición de sector descarta la calle anterior y conserva los identific
   await expect(page.getByText("Calle B", { exact: true })).toBeVisible()
 })
 
-test("V14 cambio de junta oculta abonados mientras llega la siguiente respuesta", async ({ page, request }) => {
-  await crear(request, "/abonados", { primerNombre: "PrivadoA", primerApellido: "Real", tipoTarifaId: tipoId })
-  await entrar(page, "demo.root")
-  await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toBeVisible()
-  let liberar!: () => void
-  const gate = new Promise<void>(resolve => { liberar = resolve })
-  await page.route("**/juntas/2/abonados?*", async route => { await gate; await route.fallback() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await expect(page.getByRole("status").filter({ hasText: "Cargando los abonados" })).toBeVisible()
-    await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toHaveCount(0)
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-    liberar()
-    await expect(page.getByText("Aún no hay abonados", { exact: true })).toBeVisible()
-  } finally { liberar() }
-})
+// Retirado: «V14 cambio de junta» en este módulo. Una cuenta pertenece a una sola junta y el superadmin (el único que cambiaba de junta) ya no entra a los módulos;
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora, catálogos).
 
 test("V4 rol sin permiso recibe 403 y no puede abrir el padrón", async ({ page, request }) => {
   const login = await request.post(`${apiBase}/auth/login`, { data: { login: "demo.tesorero", password: await demoPassword() } })

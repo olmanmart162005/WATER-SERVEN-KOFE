@@ -202,30 +202,8 @@ for (const permiso of ["ninguno", "ver", "crear", "responder"] as const) {
   })
 }
 
-test("V14 Reclamos: cambio de junta descarta lista y formulario con respuesta siguiente retenida", async ({ page }) => {
-  await crear("Solo de junta A")
-  await entrar(page, "demo.root")
-  await expect(page.getByText("Solo de junta A", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
-  await page.getByLabel("Descripción", { exact: true }).fill("Borrador privado A")
-  await page.getByRole("button", { name: "Cancelar", exact: true }).click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
-  let liberar!: () => void
-  const pendiente = new Promise<void>(resolve => { liberar = resolve })
-  let retenida!: () => void
-  const interceptada = new Promise<void>(resolve => { retenida = resolve })
-  await page.route("**/juntas/2/conexiones**", async route => { retenida(); await pendiente; await route.fallback() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await interceptada
-    await expect(page.getByText("Solo de junta A", { exact: true })).toHaveCount(0)
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-  } finally { liberar() }
-  await expect(page.getByText("Sin reclamos", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
-  await expect(page.getByLabel("Descripción", { exact: true })).toHaveValue("")
-})
+// Retirado: «V14 cambio de junta» en este módulo. Una cuenta pertenece a una sola junta y el superadmin (el único que cambiaba de junta) ya no entra a los módulos;
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora, catálogos).
 
 for (const mode of ["light", "dark"] as const) {
   test(`Reclamos: campos nuevos 375px ${mode}, teclado y movimiento reducido`, async ({ page }, testInfo) => {

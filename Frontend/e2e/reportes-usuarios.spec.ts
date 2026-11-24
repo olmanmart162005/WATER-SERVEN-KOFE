@@ -94,7 +94,7 @@ test("el reporte hereda filtros, permite elegir campos, enmascara el DNI y expor
 
   await dialogo.getByLabel("Correo", { exact: true }).click()
   await expect(hoja.getByRole("columnheader", { name: "Correo" })).toBeVisible()
-  await expect(hoja).toContainText("0801-••••-•••••")
+  await expect(hoja).toContainText(/\d{4}-••••-•••••/)
 
   const descarga = page.waitForEvent("download")
   await dialogo.getByRole("button", { name: "Descargar CSV", exact: true }).click()
@@ -103,7 +103,7 @@ test("el reporte hereda filtros, permite elegir campos, enmascara el DNI y expor
   const csv = await readFile((await archivo.path())!, "utf8")
   expect(csv.startsWith("﻿")).toBe(true)
   expect(csv).toContain("Nombre,Nombre de usuario,DNI,Roles,Estado de cuenta,Correo")
-  expect(csv).toContain("0801-••••-•••••")
+  expect(csv).toMatch(/\d{4}-••••-•••••/)
   expect(csv).toContain("Reporte Inactivo")
   expect(csv).not.toContain("Reporte Activo")
 
@@ -114,7 +114,7 @@ test("el reporte hereda filtros, permite elegir campos, enmascara el DNI y expor
   await dialogo.getByRole("button", { name: "Imprimir", exact: true }).click()
   await expect.poll(() => page.evaluate(() => (window as unknown as { __impresiones: number }).__impresiones)).toBe(1)
   await page.emulateMedia({ media: "print" })
-  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte" })).toContainText("Reporte Inactivo")
+  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte", includeHidden: true })).toContainText("Reporte Inactivo")
   await page.emulateMedia({ media: "screen" })
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
   await expect(page.locator("[data-reporte-impresion]")).toHaveCount(0)

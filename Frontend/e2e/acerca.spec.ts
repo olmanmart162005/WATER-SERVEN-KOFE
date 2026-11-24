@@ -85,7 +85,7 @@ test("el informe conserva nueve secciones de alcance completo y acceso por tecla
   await expect(main).not.toContainText(/qué viene|próximamente|en desarrollo|\bsprints?\b|\bendpoints?\b|\bramas?\b|herramientas de ia|asambl|asisten|multas/i)
   await expect(main.getByRole("list")).toHaveCount(6)
   await expect(page.locator("#ciclo-cobro ol > li")).toHaveCount(7)
-  await expect(page.locator("#ofrece ul > li")).toHaveCount(8)
+  await expect(page.locator("#ofrece ul > li")).toHaveCount(7)
   const accion = page.getByRole("region", { name: "Llamado a la acción", exact: true })
   await expect(accion.getByRole("link")).toHaveText(["Iniciar sesión", "Solicitar registro de junta"])
   await expect(accion.getByRole("link", { name: "Solicitar registro de junta", exact: true })).toHaveAttribute("href", "/registro")

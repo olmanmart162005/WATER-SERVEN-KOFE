@@ -8,6 +8,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { api, jsonBody } from "@/lib/api"
+import { aDinero } from "@/lib/modulos/dinero"
 import { avisarExito } from "@/lib/avisar"
 import type { ApiConfiguracion, ApiJunta } from "@/lib/operaciones-api"
 import { TituloModulo } from "@/components/ayuda-tutorial"
@@ -78,7 +79,6 @@ function DatosJunta({ inicial, editable, alGuardar }: { inicial: ApiJunta; edita
   )
 }
 
-const DINERO = /^\d{1,10}(\.\d{1,2})?$/
 const ENTERO = /^\d+$/
 
 function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiConfiguracion; juntaId: number; editable: boolean; alGuardar: () => void }) {
@@ -87,12 +87,12 @@ function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiCo
   })
   const mesesOk = ENTERO.test(form.mesesSuspension) && Number(form.mesesSuspension) >= 1 && Number(form.mesesSuspension) <= 32767
   const diaOk = ENTERO.test(form.diaVencimientoMes) && Number(form.diaVencimientoMes) >= 1 && Number(form.diaVencimientoMes) <= 28
-  const reconexionOk = DINERO.test(form.costoReconexion)
-  const pegueOk = DINERO.test(form.costoPegue)
+  const reconexionOk = aDinero(form.costoReconexion) !== null
+  const pegueOk = aDinero(form.costoPegue) !== null
   const { ocupado, error, enviar } = useGuardado(async () => {
     await api(`/juntas/${juntaId}/configuracion`, {
       method: "PUT",
-      body: jsonBody({ mesesSuspension: Number(form.mesesSuspension), diaVencimientoMes: Number(form.diaVencimientoMes), moneda: inicial.moneda, costoReconexion: form.costoReconexion, costoPegue: form.costoPegue }),
+      body: jsonBody({ mesesSuspension: Number(form.mesesSuspension), diaVencimientoMes: Number(form.diaVencimientoMes), moneda: inicial.moneda, costoReconexion: aDinero(form.costoReconexion) ?? form.costoReconexion, costoPegue: aDinero(form.costoPegue) ?? form.costoPegue }),
     })
   }, () => { avisarExito("Reglas de cobro guardadas"); alGuardar() })
   const invalido = (ok: boolean, tocado: string) => tocado !== "" && !ok
@@ -118,12 +118,12 @@ function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiCo
           </Field>
           <Field>
             <FieldLabel htmlFor="config-costoReconexion">Costo de reconexión (L) *</FieldLabel>
-            <Input id="config-costoReconexion" inputMode="decimal" value={form.costoReconexion} aria-invalid={invalido(reconexionOk, form.costoReconexion)} onChange={(e) => setForm({ ...form, costoReconexion: e.target.value.replace(",", ".") })} />
+            <Input id="config-costoReconexion" inputMode="decimal" maxLength={16} value={form.costoReconexion} aria-invalid={invalido(reconexionOk, form.costoReconexion)} onChange={(e) => setForm({ ...form, costoReconexion: e.target.value.replace(",", ".") })} />
             <FieldDescription>Se carga al reconectar una conexión suspendida.</FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="config-costoPegue">Costo de pegue (L) *</FieldLabel>
-            <Input id="config-costoPegue" inputMode="decimal" value={form.costoPegue} aria-invalid={invalido(pegueOk, form.costoPegue)} onChange={(e) => setForm({ ...form, costoPegue: e.target.value.replace(",", ".") })} />
+            <Input id="config-costoPegue" inputMode="decimal" maxLength={16} value={form.costoPegue} aria-invalid={invalido(pegueOk, form.costoPegue)} onChange={(e) => setForm({ ...form, costoPegue: e.target.value.replace(",", ".") })} />
             <FieldDescription>Cargo por conectar una conexión nueva. Hasta dos decimales.</FieldDescription>
           </Field>
           {editable && <PieDeFormulario ocupado={ocupado} error={error} valido={mesesOk && diaOk && reconexionOk && pegueOk} etiqueta="Guardar reglas" />}

@@ -1,3 +1,4 @@
+import { aDinero } from "@/lib/modulos/dinero"
 import { ErrorCampo, ErrorServidor, useErrorServidor } from "@/components/error-campo"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
@@ -210,7 +211,8 @@ export function CampoEstado({
   )
 }
 
-export const aNumero = (texto: string) => /^\d{1,10}([.,]\d{1,2})?$/.test(texto.trim()) ? Number(texto.replace(",", ".")) : Number.NaN
+/** Monto de una tarifa como número, con la misma regla de dinero que el resto (la coma solo separa miles) o NaN. */
+export const aNumero = (texto: string) => { const dinero = aDinero(texto); return dinero === null ? Number.NaN : Number(dinero) }
 
 // Cada drawer se remonta con una `key` nueva cada vez que se abre (lo hace la página),
 // así el formulario siempre parte de los datos correctos y conserva la animación de cierre.

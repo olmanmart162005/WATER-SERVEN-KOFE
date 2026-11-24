@@ -78,7 +78,7 @@ export function GastoDrawer({ open, onOpenChange, cuentaIdFija }: { open: boolea
       </EstadoModulo>
       <Field>
         <FieldLabel htmlFor="monto-gasto">Monto</FieldLabel>
-        <Input id="monto-gasto" inputMode="decimal" placeholder="0.00" value={monto} onChange={(e) => setMonto(e.target.value)} aria-invalid={Boolean(errorMonto)} aria-describedby={errorMonto ? "monto-gasto-error" : excede ? "monto-gasto-aviso" : undefined} />
+        <Input id="monto-gasto" inputMode="decimal" maxLength={16} placeholder="0.00" value={monto} onChange={(e) => setMonto(e.target.value)} aria-invalid={Boolean(errorMonto)} aria-describedby={errorMonto ? "monto-gasto-error" : excede ? "monto-gasto-aviso" : undefined} />
         {errorMonto && <FieldError id="monto-gasto-error">{errorMonto}</FieldError>}
         <ErrorCampo campo="monto" />
         {!errorMonto && excede && cuentaElegida && <FieldDescription id="monto-gasto-aviso" role="status" className="text-warning">Este gasto deja la cuenta en negativo (sobregiro): ahora tiene {lempiras(cuentaElegida.saldoCalculado)}.</FieldDescription>}

@@ -196,7 +196,7 @@ test("Reporte de invitaciones: hereda filtros y exporta e imprime los mismos res
 
   await page.evaluate(() => { window.print = () => {} })
   await dialogo.getByRole("button", { name: "Imprimir", exact: true }).click()
-  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte" })).toContainText("reporte.beta@example.test")
+  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte", includeHidden: true })).toContainText("reporte.beta@example.test")
   await page.emulateMedia({ media: "print" })
   await expect(page.locator("[data-reporte-impresion]")).toContainText("Estado: Pendiente")
   await page.emulateMedia({ media: "screen" })
@@ -208,6 +208,8 @@ test("Reporte de invitaciones: opciones móviles y orientación de la hoja", asy
   await entrar(page)
   await invitar(page, "reporte.movil@example.test")
   await page.setViewportSize({ width: 390, height: 844 })
+  // En móvil la invitación recién enviada abre su detalle: se vuelve a la lista, donde está «Reportes».
+  await page.getByRole("button", { name: "Invitaciones", exact: true }).click()
   await page.getByRole("button", { name: "Reportes", exact: true }).click()
   const dialogo = page.getByRole("dialog", { name: "Reporte de invitaciones" })
   const hoja = dialogo.getByRole("article", { name: "Reporte" })
@@ -226,7 +228,8 @@ test("Reporte de invitaciones: opciones móviles y orientación de la hoja", asy
   await dialogo.getByRole("radio", { name: "Horizontal", exact: true }).click()
   await expect.poll(async () => (await hoja.boundingBox())!.width).toBeGreaterThan(vertical + 40)
   await dialogo.getByRole("radio", { name: "Vertical", exact: true }).click()
-  await expect.poll(async () => (await hoja.boundingBox())!.width).toBe(vertical)
+  // Vuelve al ancho de antes con una tolerancia de 10 px: el ajuste de la tabla al papel (Fase 4) puede mover unos píxeles según haya barra de desplazamiento.
+  await expect.poll(async () => Math.abs((await hoja.boundingBox())!.width - vertical)).toBeLessThan(10)
 })
 
 test("Reporte de invitaciones: muestra error de carga y permite reintentar", async ({ page }) => {
