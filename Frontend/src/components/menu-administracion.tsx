@@ -1,4 +1,4 @@
-import { ClipboardCheckIcon, ShieldCheckIcon, ShieldIcon, UserCogIcon } from "lucide-react"
+import { ClipboardCheckIcon, ShieldCheckIcon, UserCogIcon } from "lucide-react"
 import { Link, useLocation } from "react-router"
 
 import { useAuth } from "@/components/auth-provider"
@@ -21,7 +21,6 @@ export function MenuAdministracion() {
   if (!superadmin) return null
   const entradas = [
     { title: "Solicitudes de registro", url: "/admin/solicitudes-registro", icon: ClipboardCheckIcon, allowed: registro.state === "available", pendientes },
-    { title: "Roles y permisos", url: "/admin/roles-y-permisos", icon: ShieldIcon, allowed: true },
     { title: "Todos los usuarios de las juntas", url: "/admin/cuentas", icon: UserCogIcon, allowed: true },
   ].filter((e) => e.allowed)
   return (

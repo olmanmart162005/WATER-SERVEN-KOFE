@@ -71,7 +71,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     })
   const sentidoDe = (clave: ClaveOrden) => (orden?.clave === clave ? orden.sentido : null)
   const alternar = (clave: ClaveOrden) => setOrden((actual) => (actual?.clave !== clave ? { clave, sentido: "asc" } : actual.sentido === "asc" ? { clave, sentido: "desc" } : null))
-  const assignable = roles.allowedRoles.filter((role) => role.active && (root || role.code !== "superadmin"))
+  const assignable = roles.allowedRoles.filter((role) => role.active && role.code !== "superadmin")
   const open = (mode: UserEditMode, row: UserRow | null = null) => { setEditor({ row, mode, juntaId: auth.juntaId }); setError(null) }
   const reload = () => { resource.reload(); roles.reload() }
   const toggleAccountState = async (row: UserRow) => {
@@ -80,6 +80,21 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     setBusy(true); setError(null); setMessage(null)
     try { await api(`/juntas/${juntaId}/usuarios/${row.id}/estado`, { method: "PATCH", body: jsonBody({ active: !row.active }) }); setMessage("Estado de cuenta actualizado"); resource.reload() }
     catch (reason) { avisarError("No se pudo cambiar el acceso", reason) } finally { setBusy(false) }
+  }
+  /** Nombra o retira a un superadministrador: añade o quita su rol `superadmin` sin tocar el resto de sus roles (el servidor reemplaza el conjunto). */
+  const cambiarSuperadmin = async (row: UserRow, otorgar: boolean) => {
+    const rolRaiz = roles.superadminRoles.find((role) => role.juntaId === row.juntaId && role.active)
+    if (!rolRaiz) { avisarError("No se pudo cambiar la superadministración", new Error("La junta de esta cuenta no tiene un rol de superadministrador activo. Pide al DBA que lo cree.")); return }
+    if (busy || !window.confirm(otorgar ? `¿Nombrar a ${row.username} superadministrador de toda la plataforma?` : `¿Quitar la superadministración a ${row.username}?`)) return
+    setBusy(true); setError(null); setMessage(null)
+    try {
+      const actual = await api<UserRow>(`/juntas/${row.juntaId}/usuarios/${row.id}`)
+      const previos = actual.roleIds ?? []
+      const roleIds = otorgar ? [...new Set([...previos, rolRaiz.id])] : previos.filter((id) => id !== rolRaiz.id)
+      await api(`/juntas/${row.juntaId}/usuarios/${row.id}/roles`, { method: "PUT", body: jsonBody({ roleIds }) })
+      setMessage(otorgar ? "Superadministración otorgada. La persona deberá iniciar sesión de nuevo." : "Superadministración retirada")
+      resource.reload()
+    } catch (reason) { avisarError("No se pudo cambiar la superadministración", reason) } finally { setBusy(false) }
   }
   const [vistaLista, setVistaLista] = useState<"tarjetas" | "filas">(() => { try { return localStorage.getItem("vista-miembros") === "tarjetas" ? "tarjetas" : "filas" } catch { return "filas" } })
   const cambiarVista = (v: "tarjetas" | "filas") => { setVistaLista(v); try { localStorage.setItem("vista-miembros", v) } catch { /* sin almacenamiento: solo en esta sesión */ } }
@@ -90,7 +105,12 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
   const accionesDe = (row: UserRow): AccionFila[] => {
     const own = row.id === auth.session?.user.id
     const editable = root || (!own && !row.superadmin)
-    if (globalView) return [{ etiqueta: "Editar cuenta", icono: PencilIcon, onSelect: () => open("account", row) }]
+    if (globalView) return [
+      { etiqueta: "Editar cuenta", icono: PencilIcon, onSelect: () => open("account", row) },
+      ...(row.superadmin
+        ? own ? [] : [{ etiqueta: "Quitar superadministración", icono: ShieldCheckIcon, destructiva: true, separada: true, onSelect: () => { void cambiarSuperadmin(row, false) } }]
+        : [{ etiqueta: "Hacer superadministrador", icono: ShieldCheckIcon, separada: true, onSelect: () => { void cambiarSuperadmin(row, true) } }]),
+    ]
     if (!(editable && (canAssign || auth.can("usuarios.editar")))) return []
     const lista: (AccionFila | false)[] = [
       canAssign && { etiqueta: "Editar roles", icono: ShieldCheckIcon, onSelect: () => open("roles", row) },
