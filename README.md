@@ -10,6 +10,7 @@ Proyecto universitario de Seminario de Vinculación. Contiene frontend React, AP
 | **[RULES.md](RULES.md)** | Reglas de trabajo del equipo: carriles por área, permisos, pull requests, QA. **Leer antes de contribuir** |
 | **[Backend: guía de archivos para QA](Backend/README.md)** | Propósito de cada archivo de código, pruebas, scripts, configuración y referencias del Backend |
 | **[Guía técnica](docs/GUIA_TECNICA.md)** | API, seguridad, BD, pruebas, pendientes y despliegue |
+| **[Diccionario de datos](docs/base-de-datos/)** | Tablas, columnas, reglas, vistas, funciones y triggers de la base, documento del DBA (v8, 23 de noviembre) |
 | **[SPEC.md](SPEC.md)** | Contrato del producto: objetivo, restricciones, interfaces, invariantes y bugs |
 | **[Bitácora](docs/BITACORA.md)** | Historial de cambios, lo más reciente arriba |
 | **[docs/solicitudes/](docs/solicitudes/)** | Solicitudes de traspaso entre áreas, una carpeta por área destino |
@@ -38,9 +39,9 @@ Resumen actualizado al **23 de noviembre de 2026**, contrastado con el código l
 | Fotos y recibos | Foto de perfil privada, sello de junta y datos de cuenta en el recibo; requieren esquema y almacenamiento configurados por entorno |
 | Auditoría | Operación y bitácora en la misma transacción; filtros por módulo, persona y categoría, resumen por actor y detalle antes/después en operaciones cubiertas |
 | Frontend | Pantallas de administración, operación, cobros, finanzas, servicio y reclamos; avances de UX y reportes registrados por módulo en la bitácora |
-| Nuevas conciliaciones | Pantallas con datos de ejemplo; integración Backend y piezas DBA pendientes. La referencia local ya incorpora el núcleo 027 |
-| Base de referencia | `Backend/src/db/generated-development/` y `Backend/database/reference/development-behavior.sql`; actualización 027 registrada el 23 de noviembre. Los fixtures reconstruyen esta referencia en bases desechables |
-| Última verificación Backend registrada | 23 de noviembre: 611 pruebas pasadas, 8 omitidas y typecheck sin errores, según la bitácora. No se ejecutaron nuevamente al actualizar este README |
+| Conciliaciones | API y pantallas conectadas sobre el SQL 028 (PR #53): historial, asistente de 6 pasos (cuenta, caja con arqueo o banco), detalle con auxiliar de bancos, reemplazo explícito, idempotencia y reportes con dato no disponible en lugar de ceros. Reglas V69–V73. Solo en development hasta que el DBA aplique 026–028 en QA y producción |
+| Base de referencia | `Backend/src/db/generated-development/` y `Backend/database/reference/development-behavior.sql`; actualización 028 registrada el 23 de noviembre. Los fixtures reconstruyen esta referencia en bases desechables |
+| Última verificación Backend registrada | 23 de noviembre: 756 pruebas pasadas y 13 omitidas con el módulo de conciliaciones; después, la suite SQL de conciliaciones 11/11 tras B63–B64. E2E: 241 pasadas y 9 fallidas en reportes de Frontend (aviso enviado). No se ejecutaron nuevamente al actualizar este README |
 
 **La aceptación de QA sigue pendiente.** Las verificaciones locales y las pruebas de humo históricas tienen alcances distintos. Las pruebas E2E recientes están registradas por módulo en la bitácora; no se atribuye aquí un resultado único de toda la suite actual ni un estado de CI remoto sin comprobarlo.
 
@@ -48,7 +49,7 @@ Para identificar cada archivo y su utilidad al reproducir defectos, consultar el
 
 ### Pendientes principales
 
-- **Conciliaciones:** completar las piezas acordadas con el DBA y desarrollar generación, reemplazo explícito, idempotencia, concurrencia, consultas y reportes; después conectar las pantallas de ejemplo. La solicitud vigente está en el [índice de traspasos](docs/solicitudes/INDICE.md).
+- **Conciliaciones:** el DBA debe confirmar el orden de bloqueos frente a pagos y gastos (D5) y aplicar 026–028 en QA y producción (D8) antes de desplegar ahí; falta la aceptación de QA. La solicitud vigente está en el [índice de traspasos](docs/solicitudes/INDICE.md).
 - **Rendimiento de pagos (B7):** medición coordinada en Render/Neon, diferida por el responsable; no se considera resuelta por las pruebas funcionales locales.
 - **Entornos:** verificar que cada despliegue tenga el esquema DBA requerido y la configuración de correo y almacenamiento de su propio entorno.
 - **Aceptación:** revisar con QA recorridos, permisos negativos, aislamiento, errores y evidencia de concurrencia real. La suite `operacion-concurrencia.test.ts` se omite sin PostgreSQL local configurado mediante `TEST_DATABASE_URL`.

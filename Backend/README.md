@@ -34,7 +34,7 @@ La referencia activa es `src/db/generated-development/` con `database/reference/
 - [Scripts y utilidades](#scripts-y-utilidades)
 - [Pruebas y sus datos de apoyo](#pruebas-y-sus-datos-de-apoyo)
 
-Inventario: **254 archivos**, tres líneas por archivo. Las rutas son relativas a `Backend/`.
+Inventario: **278 archivos**, tres líneas por archivo. Las rutas son relativas a `Backend/`.
 
 ## Configuración y guía
 
@@ -287,6 +287,76 @@ Inventario: **254 archivos**, tres líneas por archivo. Las rutas son relativas 
 - Implementa el acceso a datos de historial de suspensiones y reconexiones de una junta.
 - Encapsula SQL parametrizado y transforma los resultados usando la conexión recibida.
 - Ayuda a rastrear persistencia, filtros y pertenencia a la junta ante resultados incorrectos.
+
+### conciliaciones
+
+Módulo sobre el SQL 027/028 del DBA (PR #50 lecturas, #51 generación). Reglas V69–V73; rutas y códigos en `docs/GUIA_TECNICA.md` § Conciliaciones.
+
+#### [src/modules/conciliaciones/conciliaciones.contrato.ts](src/modules/conciliaciones/conciliaciones.contrato.ts)
+
+- Define el puerto `ObtenerCabecera` que conecta la generación con la lectura de la cabecera.
+- Evita que la generación importe el repositorio de lecturas directamente.
+- Sirve para sustituir el lector en pruebas de generación y verificar la integración real aparte.
+
+#### [src/modules/conciliaciones/conciliaciones.errores.ts](src/modules/conciliaciones/conciliaciones.errores.ts)
+
+- Traduce los códigos CO001–CO013 del SQL a errores HTTP seguros con mensaje propio.
+- Deja pasar a `details` solo `vigenteId`, `pagoIds` y `motivo` con formato validado; nunca el texto interno del SQL.
+- Es el primer lugar a revisar cuando una generación responde 400/404/409 inesperado.
+
+#### [src/modules/conciliaciones/conciliaciones.generacion.repository.ts](src/modules/conciliaciones/conciliaciones.generacion.repository.ts)
+
+- Invoca `fn_generar_conciliacion` (9 parámetros) con saldos reales en jsonb, `reemplazaId` y la clave de idempotencia.
+- Devuelve el id generado y si la petición era repetida, sin convertir el bigint a Number.
+- Permite reproducir una generación con los mismos argumentos que envía la API.
+
+#### [src/modules/conciliaciones/conciliaciones.generacion.routes.ts](src/modules/conciliaciones/conciliaciones.generacion.routes.ts)
+
+- Expone `POST /juntas/:juntaId/conciliaciones` (finanzas.editar, superadmin 403).
+- Exige `Idempotency-Key`, audita `CREAR_CONCILIACION` en la misma transacción y responde 201 o 200 con `Idempotent-Replayed`.
+- Permite seguir el camino completo de una generación: autorización, SQL, auditoría y cabecera.
+
+#### [src/modules/conciliaciones/conciliaciones.guard.ts](src/modules/conciliaciones/conciliaciones.guard.ts)
+
+- Construye las rutas protegidas del módulo con params de ID bigint en texto y UUID obligatorio en POST.
+- Abre lecturas en REPEATABLE READ con un reintento ante 40001 y escrituras con `lock_timeout`.
+- Ayuda a diagnosticar 401/403, conflictos reintentables y respuestas inconsistentes entre consultas.
+
+#### [src/modules/conciliaciones/conciliaciones.lecturas.repository.ts](src/modules/conciliaciones/conciliaciones.lecturas.repository.ts)
+
+- Implementa historial con filtros, total y resumen de la junta, cabecera con cuentas y detalle paginado por línea.
+- Filtra por `junta_id` en cada consulta; conciliación ajena o inexistente → 404.
+- Permite rastrear estados vigente, desactualizada y reemplazada y el auxiliar de bancos.
+
+#### [src/modules/conciliaciones/conciliaciones.lecturas.routes.ts](src/modules/conciliaciones/conciliaciones.lecturas.routes.ts)
+
+- Expone historial, previa, reportes, cabecera y detalle (finanzas.ver).
+- Valida query y respuesta con los esquemas compartidos.
+- Permite localizar qué repositorio atiende cada lectura.
+
+#### [src/modules/conciliaciones/conciliaciones.previa.repository.ts](src/modules/conciliaciones/conciliaciones.previa.repository.ts)
+
+- Lee `fn_conciliacion_previa` y `fn_conciliacion_problemas` para el asistente, con origen cuenta o banco.
+- Entrega pagos por verificar, problemas que bloquean o avisan y la versión reemplazable; la caja llega con banco null (B63).
+- Sirve para comparar lo que ve el asistente con lo que revalida la generación.
+
+#### [src/modules/conciliaciones/conciliaciones.reportes.repository.ts](src/modules/conciliaciones/conciliaciones.reportes.repository.ts)
+
+- Arma la serie de 12 meses, categorías, indicadores y cuentas al cierre desde las vistas 028.
+- Devuelve null con causa cuando falta cobertura o dato verificable; nunca cero inferido.
+- Ayuda a explicar por qué un indicador sale «No disponible».
+
+#### [src/modules/conciliaciones/conciliaciones.schema.ts](src/modules/conciliaciones/conciliaciones.schema.ts)
+
+- Define los esquemas Zod de entrada y salida: dinero texto, fechas civiles e IDs bigint texto.
+- Es el contrato que replica Frontend en `src/lib/modulos/contratos-conciliaciones.ts`.
+- Sirve para comprobar compatibilidad con Frontend antes de cambiar un campo.
+
+#### [src/modules/conciliaciones/index.ts](src/modules/conciliaciones/index.ts)
+
+- Registra las rutas de generación y de lectura bajo el prefijo de la API.
+- Conecta el lector real de cabecera con la generación.
+- Permite confirmar que el módulo está montado en `security/routes.ts`.
 
 ### correo
 
@@ -876,6 +946,8 @@ Inventario: **254 archivos**, tres líneas por archivo. Las rutas son relativas 
 
 ## Referencias de base de datos
 
+Para entender qué significa cada tabla, estado o regla, consultar el [diccionario de datos del DBA](../docs/base-de-datos/) (v8, 23 de noviembre). Si no coincide con los archivos de esta sección, mandan estos: son los que reconstruyen las bases de prueba.
+
 ### [database/reference/development-behavior.sql](database/reference/development-behavior.sql)
 
 - Referencia local de funciones, procedimientos y triggers de development.
@@ -1012,7 +1084,7 @@ Inventario: **254 archivos**, tres líneas por archivo. Las rutas son relativas 
 
 ### [scripts/restore-development-metadata.ts](scripts/restore-development-metadata.ts)
 
-- Completa metadatos y restaura vistas en bases desechables.
+- Completa metadatos y restaura vistas en bases desechables; crea las vistas por rondas cuando una depende de otra aún no creada (B64).
 - Utiliza schema.ts y restricciones capturadas para reconstruir el esquema.
 - Permite investigar diferencias de fixtures sin aplicar SQL a entornos compartidos.
 
@@ -1114,11 +1186,77 @@ Inventario: **254 archivos**, tres líneas por archivo. Las rutas son relativas 
 - Comprueba filtros, resumen, paginación, reconexión y acceso.
 - Permite reproducir diferencias de deuda y recursos de otra junta.
 
+### [test/conciliaciones-concurrencia.test.ts](test/conciliaciones-concurrencia.test.ts)
+
+- Pruebas en PostgreSQL local real con dos conexiones y actores distintos; se omiten si no hay PostgreSQL.
+- Comprueba UUID repetida, generaciones simultáneas, reemplazo obsoleto, rollback y espera agotada.
+- Es la evidencia de concurrencia; PGlite no la sustituye.
+
+### [test/conciliaciones-errores.test.ts](test/conciliaciones-errores.test.ts)
+
+- Pruebas del mapeo CO001–CO013 a errores HTTP.
+- Comprueba que `details` solo lleve claves de la lista blanca con formato válido.
+- Detecta fugas del texto interno del SQL.
+
+### [test/conciliaciones-fixture.ts](test/conciliaciones-fixture.ts)
+
+- Crea cuentas de banco y movimientos para las pruebas del módulo.
+- Usa SQL parametrizado sobre la base desechable.
+- Evita repetir datos de apoyo entre suites.
+
+### [test/conciliaciones-generacion.test.ts](test/conciliaciones-generacion.test.ts)
+
+- Pruebas de la ruta de generación con el lector de cabecera sustituido.
+- Comprueba superadmin 403, permisos, validación estricta, auditoría y rollback.
+- Aísla la generación del repositorio de lecturas.
+
+### [test/conciliaciones-guard.test.ts](test/conciliaciones-guard.test.ts)
+
+- Pruebas de la guardia del módulo.
+- Comprueba IDs bigint en texto, UUID obligatorio, aislamiento REPEATABLE READ y reintento ante 40001.
+- Permite reproducir conflictos de lectura sin datos reales.
+
+### [test/conciliaciones-lecturas-integration.test.ts](test/conciliaciones-lecturas-integration.test.ts)
+
+- Pruebas de integración del historial, la cabecera y el detalle.
+- Comprueba filtros, total con página vacía, resumen independiente, estados, paginación, permisos y aislamiento.
+- Ayuda a reproducir diferencias entre historial y detalle.
+
+### [test/conciliaciones-reportes-integration.test.ts](test/conciliaciones-reportes-integration.test.ts)
+
+- Pruebas de integración de los reportes anuales.
+- Comprueba cobertura, null con causa, denominador cero y que no se dupliquen montos.
+- Explica por qué un indicador queda no disponible.
+
+### [test/conciliaciones-routes.test.ts](test/conciliaciones-routes.test.ts)
+
+- Pruebas del registro de rutas y del OpenAPI del módulo.
+- Comprueba que las seis rutas estén publicadas con su permiso.
+- Detecta rutas perdidas al reorganizar el registro.
+
+### [test/conciliaciones-schema.test.ts](test/conciliaciones-schema.test.ts)
+
+- Pruebas de los esquemas Zod del módulo.
+- Comprueba origen exclusivo, saldos sin repetidos, dinero, fechas e IDs bigint.
+- Sirve para validar cambios de contrato antes de integrarlos.
+
+### [test/conciliaciones-sql-integration.test.ts](test/conciliaciones-sql-integration.test.ts)
+
+- Pruebas de punta a punta contra el SQL 028 real en PGlite.
+- Comprueba generación, replay, clave reutilizada, reemplazo, pendientes, CO012, rollback y la caja con banco null (B63).
+- Es la referencia para reproducir el comportamiento del DBA desde la API.
+
 ### [test/configuracion-service.test.ts](test/configuracion-service.test.ts)
 
 - Pruebas automatizadas sobre reglas de configuración de junta.
 - Comprueba consulta, inexistencia y cambios completos o parciales.
 - Permite verificar que un parche conserve valores no modificados.
+
+### [test/contratos-conciliaciones-frontend.test.ts](test/contratos-conciliaciones-frontend.test.ts)
+
+- Contrasta respuestas reales de la API con el contrato de Frontend del módulo.
+- Comprueba nombres, nulos, dinero e IDs en texto.
+- Detecta cambios de contrato que romperían las pantallas.
 
 ### [test/contratos-finanzas-servicio-frontend.test.ts](test/contratos-finanzas-servicio-frontend.test.ts)
 
@@ -1227,6 +1365,12 @@ Inventario: **254 archivos**, tres líneas por archivo. Las rutas son relativas 
 - Pruebas automatizadas sobre auditoría de operaciones financieras.
 - Comprueba IDs, actor, junta, mapeos textuales y rollback.
 - Verifica que un fallo de bitácora revierta la modificación.
+
+### [test/finanzas-cuentas-co012.test.ts](test/finanzas-cuentas-co012.test.ts)
+
+- Pruebas de edición de cuentas bancarias con conciliaciones.
+- Comprueba que cambiar el banco de una cuenta conciliada responda 409 (CO012) sin cambios.
+- Protege la identidad del origen de las conciliaciones.
 
 ### [test/finanzas-fechas.test.ts](test/finanzas-fechas.test.ts)
 
@@ -1593,6 +1737,12 @@ Inventario: **254 archivos**, tres líneas por archivo. Las rutas son relativas 
 - Pruebas automatizadas sobre compatibilidad de tipos PostgreSQL.
 - Comprueba lecturas de bigint y numeric como texto.
 - Detecta casos que pasan en PGlite y fallan con pg.
+
+### [test/transaction-options.test.ts](test/transaction-options.test.ts)
+
+- Pruebas de las opciones de transacción de `withActor` (aislamiento y `lock_timeout`).
+- Comprueba que se apliquen antes del primer query y que el comportamiento por defecto no cambie.
+- Protege a los módulos existentes que no piden opciones.
 
 ### [test/validation.test.ts](test/validation.test.ts)
 
