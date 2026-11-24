@@ -17,7 +17,7 @@ export function AccionesFila({ nombre, acciones, deshabilitado }: { nombre: stri
     <div className="flex justify-end" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-8" disabled={deshabilitado} aria-label={`Acciones ${nombre.replace(/^el /, "del ").replace(/^(la|las|los) /, "de $1 ")}`}><EllipsisVerticalIcon /></Button>
+          <Button variant="ghost" size="icon" className="size-8" disabled={deshabilitado} aria-label={nombre.startsWith("el ") ? `Acciones del ${nombre.slice(3)}` : `Acciones de ${nombre}`}><EllipsisVerticalIcon /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {lista.map((a) => (

@@ -392,8 +392,7 @@ test("V4/V29: rol sin administracion no entra a catalogos ni bitacora", async ({
   await page.getByRole("button", { name: "Entrar a Demo Junta A", exact: true }).click()
   await expect(page.getByRole("link", { name: "Catálogos", exact: true })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Bitácora", exact: true })).toHaveCount(0)
-  await expect(page.getByRole("link", { name: "Calendario", exact: true })).toHaveCount(0)
-  for (const path of ["/catalogos?junta=1", "/bitacora?junta=1", "/calendario?junta=1"]) {
+  for (const path of ["/catalogos?junta=1", "/bitacora?junta=1"]) {
     await page.goto(path)
     await expect(page.getByRole("alert")).toContainText("No tienes permisos")
   }

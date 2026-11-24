@@ -72,6 +72,7 @@ export function CuentaDrawer({ open, onOpenChange, cuenta }: {
         <FieldLabel htmlFor="alias-cuenta">Nombre corto (opcional)</FieldLabel>
         <Input id="alias-cuenta" maxLength={60} value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="Ej.: Cuenta principal" aria-invalid={nombreRepetido} aria-describedby={nombreRepetido ? "alias-cuenta-error" : undefined} />
         {nombreRepetido && <FieldError id="alias-cuenta-error">Ya existe una cuenta con ese nombre. Usa otro para no confundirlas.</FieldError>}
+        <ErrorCampo campo="alias" />
       </Field>
       {!esCaja && (
         <>

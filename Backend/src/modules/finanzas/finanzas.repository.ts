@@ -158,11 +158,37 @@ export class PostgresFinanzasRepository {
     return (await this.pool.query<Cuenta>(sql, [juntaId, cuentaId])).rows[0] ?? null;
   }
 
+  /** Nombres cortos de las cuentas de la junta (activas e inactivas). Toma un candado por junta para que dos altas simultáneas no pasen ambas la comprobación. */
+  async aliasDeCuentas(juntaId: number): Promise<{ cuentaId: number; alias: string }[]> {
+    await this.pool.query(`SELECT pg_advisory_xact_lock(hashtext('cuentas_alias:' || $1::text))`, [juntaId]);
+    return (await this.pool.query<{ cuentaId: number; alias: string }>(
+      `SELECT cuenta_id AS "cuentaId", alias FROM public.cuentas_bancarias WHERE junta_id = $1 AND alias IS NOT NULL ORDER BY cuenta_id`, [juntaId])).rows;
+  }
+
+  /**
+   * Bloquea la fila de la cuenta y dice si su saldo alcanza para un egreso (la comparación se hace en SQL con numeric).
+   * Con la fila bloqueada, dos gastos simultáneos de una caja no pueden dejarla en negativo entre los dos.
+   */
+  async saldoParaEgreso(juntaId: number, cuentaId: number, monto: string): Promise<{ saldo: string; alcanza: boolean } | null> {
+    const sql = `WITH bloqueo AS (
+                   SELECT cuenta_id, saldo_inicial FROM public.cuentas_bancarias WHERE junta_id = $1 AND cuenta_id = $2 FOR UPDATE
+                 ), actual AS (
+                   SELECT b.saldo_inicial + COALESCE((
+                     SELECT SUM(CASE WHEN cf.tipo = 'ingreso' THEN m.monto ELSE -m.monto END)
+                       FROM public.movimientos m JOIN public.categorias_financieras cf ON cf.categoria_id = m.categoria_id
+                      WHERE m.cuenta_id = b.cuenta_id AND m.estado = 'registrado'), 0) AS saldo
+                   FROM bloqueo b
+                 )
+                 SELECT to_char(saldo, 'FM999999999990.00') AS saldo, (saldo >= $3::numeric) AS alcanza FROM actual`;
+    return (await this.pool.query<{ saldo: string; alcanza: boolean }>(sql, [juntaId, cuentaId, monto])).rows[0] ?? null;
+  }
+
   async crearCuenta(juntaId: number, d: CreateCuentaInput): Promise<Cuenta> {
     const banco = d.tipo === 'caja' ? null : (d.banco ?? null);
     const numeroCuenta = d.tipo === 'caja' ? null : (d.numeroCuenta ?? null);
     const saldoInicial = d.saldoInicial ?? '0.00';
 
+    // La fecha de apertura y de cierre las pone el trigger fn_cuentas_bancarias_control (día civil de Honduras).
     const sql = `INSERT INTO public.cuentas_bancarias(junta_id, alias, tipo, banco, numero_cuenta, saldo_inicial, estado)
                  VALUES ($1, $2, $3, $4, $5, $6::numeric, 'activo')
                  RETURNING cuenta_id AS "cuentaId"`;
@@ -599,7 +625,11 @@ export class PostgresFinanzasRepository {
                    ELSE NULL END AS "diferencia"
                  FROM public.cuentas_bancarias cb
                  LEFT JOIN public.saldos_bancarios sb ON sb.cuenta_id = cb.cuenta_id AND sb.fecha_corte = $2::date
+                 LEFT JOIN public.fn_cuentas_del_mes($1, $2::date) cm ON cm.cuenta_id = cb.cuenta_id
                  WHERE cb.junta_id = $1 AND cb.estado = 'activo'
+                   -- Regla oficial del DBA (la misma de los reportes de conciliación): una cuenta que aún no existía en el mes del corte no se lista,
+                   -- salvo que ya tenga un saldo registrado a esa fecha. Si no se puede saber («desconocida»), se lista.
+                   AND (cm.existencia IS DISTINCT FROM 'no_existia' OR sb.saldo_id IS NOT NULL)
                  ORDER BY cb.alias NULLS LAST, cb.cuenta_id`;
 
     return (await this.pool.query<ConciliacionItem>(sql, [juntaId, fechaCorte])).rows;

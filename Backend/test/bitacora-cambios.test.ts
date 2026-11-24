@@ -134,7 +134,7 @@ it('roles de una cuenta: el rol agregado y el retirado salen por nombre', async 
 it('movimiento: anular registra el estado anterior y el nuevo', async () => {
   const a = await f.token();
   const categoria = (await f.db.query<{ id: number }>("INSERT INTO categorias_financieras(nombre,tipo) VALUES ('Gasto fase 3','egreso') RETURNING categoria_id AS id")).rows[0]!.id;
-  const cuenta = (await f.req('POST', '/juntas/1/cuentas-bancarias', a, { tipo: 'caja', alias: 'Caja fase 3' }, 201)).json().cuentaId;
+  const cuenta = (await f.req('POST', '/juntas/1/cuentas-bancarias', a, { tipo: 'caja', alias: 'Caja fase 3', saldoInicial: '10.00' }, 201)).json().cuentaId;
   const gasto = (await f.req('POST', '/juntas/1/movimientos', a, { categoriaId: categoria, cuentaId: cuenta, monto: '1.00', descripcion: 'Gasto fase 3' }, 201)).json();
   await f.req('POST', `/juntas/1/movimientos/${gasto.movimientoId}/anulacion`, a, { motivo: 'Error de captura' });
   expect((await ultimoDetalle('ANULAR_MOVIMIENTO'))?.cambios).toEqual([{ campo: 'estado', antes: 'registrado', despues: 'anulado' }]);

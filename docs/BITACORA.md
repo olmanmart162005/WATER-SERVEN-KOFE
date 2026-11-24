@@ -1,5 +1,32 @@
 # Bitácora
 
+### 2026-11-24 · Docs · Resumen de defensa técnica
+- Qué: PDF de 5 páginas (la 1 es el resumen rápido; el resto explica arquitectura, componentes, dependencias, justificación de frameworks, seguridad, calidad y límites conocidos). Guardado en el escritorio como `Water-Seven-Resumen-de-defensa.pdf`, fuera del repositorio.
+- Verificado: 5 páginas (comprobado con pypdf). Las cifras salen de los `package.json` y de la SPEC vigente.
+- Pidió: responsable del proyecto.
+
+### 2026-11-24 · Frontend · Calendario retirado de los módulos
+- Qué: se eliminaron la pantalla, el panel, los componentes, el hook y la lógica de eventos del Calendario; salió del menú, de los accesos rápidos del dashboard, de los títulos, del tutorial, de «Acerca de» y de Configuración (sección «Distribución del agua»). La ruta `/calendario` redirige a `/dashboard`. **Backend sin cambios:** los endpoints y tablas del calendario siguen existiendo y SPEC §I.calendario no se tocó (cambiarla requiere confirmación, RULES §1.2).
+- Archivos: `App.tsx`, `app-sidebar.tsx`, `bloques-dinamicos.tsx`, `app-layout.tsx`, `tutoriales.ts`, `configuracion.tsx`, `acerca.tsx`, `auth-provider.tsx`. Excepción QA anotada: se borró `e2e/calendario.spec.ts`; `dashboard.spec.ts` y `operaciones.spec.ts` dejan de listar el Calendario; `irA` (fixtures) busca el enlace dentro del menú lateral porque el dashboard repite nombres en sus accesos rápidos; la prueba de cambio de junta del dashboard se retiró (ya no existe ese recorrido) y la de «sin cobros.ver» espera el estado vacío explicado.
+- Pidió: responsable del proyecto.
+
+### 2026-11-24 · Frontend · Buscador en el menú lateral
+- Qué: campo «Buscar en el menú» en el sidebar que filtra opciones y subopciones sin distinguir mayúsculas ni acentos, despliega el módulo que coincide, muestra todas las pantallas de un módulo o grupo que coincide, Enter abre la primera coincidencia, Escape limpia y la búsqueda se vacía al cambiar de pantalla. Solo busca entre lo que el rol puede ver (no revela pantallas sin permiso).
+- Archivos: `components/app-sidebar.tsx`. Excepción QA anotada: 3 pruebas en `e2e/dashboard.spec.ts`.
+- Pidió: responsable del proyecto.
+
+### 2026-11-24 · Frontend · Superadmin: solo juntas y administración; dashboard dinámico; landing
+- Qué: (1) **Superadmin:** el dashboard y los módulos operativos (abonados, conexiones, reclamos, cobros, finanzas, tarifas) quedan cerrados por todas sus rutas (`BloquearSuperadmin` lo manda a `/juntas`); sigue pudiendo entrar a las juntas, a la parte administrativa (cuentas, roles, configuración, catálogos, bitácora) y a invitaciones. El menú del superadmin solo muestra «Administración». Es un bloqueo de interfaz: el servidor sigue autorizando por permisos. (2) **Dashboard dinámico:** bloques de padrón, reclamos, finanzas, cobros y actividad, y accesos rápidos, aparecen solo con el permiso del módulo; sin permisos muestra «Tu rol aún no tiene módulos con resumen» y no hace peticiones. (3) **Landing:** el video del hero es `water-seven-sting.mp4` con su póster para ambos temas (se borraron los videos y pósters anteriores) y el navbar recuerda la sesión («Sesión de …» + «Ingresar al panel»). (4) **Tutoriales:** 10 módulos con su video real de YouTube del manual (configuración, invitaciones, roles, bitácora, sectores y calles, tipos de tarifa, tarifas, abonados, reclamos, nueva junta); el resto sigue «aún no disponible».
+- Archivos: `App.tsx`, `auth-provider.tsx`, `app-sidebar.tsx`, `pages/dashboard.tsx`, `components/dashboard/bloques-dinamicos.tsx`, `components/landing/navbar.tsx`, `components/landing/hero.tsx`, `lib/tutoriales.ts`, `pages/juntas.tsx`, `public/landing/`. Excepción QA anotada: `e2e/dashboard.spec.ts` (pruebas de superadmin, dashboard dinámico, landing y tutoriales).
+- Pidió: responsable del proyecto.
+
+### 2026-11-24 · Backend · Cambios por el informe QA del 23 de noviembre (autorizados por el responsable)
+- Qué: nombres únicos sin distinguir mayúsculas, acentos ni espacios (sectores, calles, tipos de tarifa, alias de cuenta) con 409 y el campo; número de cuenta solo con dígitos; el gasto de caja no puede exceder su saldo; el corte de cuentas usa `fn_cuentas_del_mes` del DBA (cuentas creadas después del corte no aparecen); la bitácora expone `motivo` y `forzada` solo en CONEXION_SUSPENDIDA (el motivo ≤ 200 caracteres).
+- Archivos: `errors/nombres.ts`, `finanzas.schema|service|repository.ts`, `juntas/catalogos.service.ts`, `bitacora.repository.ts` y sus pruebas (`nombres.test.ts`, `qa-23-noviembre-integration.test.ts`, ajustes en pruebas de finanzas, catálogos y bitácora).
+- Verificado: suite Backend completa 93 archivos, 773 pruebas pasan, 13 omitidas.
+- Bloqueo: el respaldo en base (índices únicos, CHECK de dígitos, relleno de `fecha_apertura`) lo aplica el DBA; solicitud preparada en el escritorio (`Solicitudes-QA-23-noviembre`, incluido el Word para el DBA). No aplicado.
+- Pidió: responsable del proyecto.
+
 ### 2026-11-24 · Frontend · Botón «?» con el tutorial en video de cada módulo
 - Qué: junto al título de cada módulo principal hay un botón «?» (círculo con signo de interrogación, con tooltip «Ver tutorial») que abre un modal con el tutorial en YouTube. El modal usa el componente `Backlight` del proyecto (`components/ui/backlight.tsx`, ya instalado: no se añadió ninguna dependencia) con el resplandor tomado de la portada del video, para no duplicar el reproductor; el `iframe` solo existe mientras el modal está abierto, usa `youtube-nocookie.com`, `referrerPolicy="strict-origin-when-cross-origin"` y `allowFullScreen`. Esc cierra el modal y devuelve el foco al botón. Los módulos que lo llevan: Resumen de la junta, Miembros, Invitaciones, Todas las cuentas, Solicitudes de registro, Roles y permisos, Configuración, Sectores, Calles, Tipos de tarifa, Tarifas, Calendario, Bitácora, Abonados, Conexiones, Reclamos, Suspensiones, Tarifa por conexión, Generar mensualidades, Cargos, Caja, Pagos por verificar, Cuentas, Categorías, Cierre de cuentas, Conciliación (también el asistente de nueva conciliación) e Informes. No lo llevan las pantallas de detalle (ficha de conexión, detalle de cuenta o de conciliación).
 - **Pendiente del responsable:** los videos. Todos los módulos están en `lib/tutoriales.ts` con `video: null`; mientras tanto el modal dice «El tutorial de este módulo aún no está disponible». Para publicar uno basta pegar su enlace de YouTube (watch, youtu.be, embed o shorts) o su identificador de 11 caracteres; un valor que no sea de YouTube se descarta.

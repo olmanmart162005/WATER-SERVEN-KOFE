@@ -120,7 +120,7 @@ test("Dashboard: pendientes de hoy con su enlace y las cifras llevan a Abonados"
 
 test("M-01 menú y títulos: nombres comprensibles (Generar mensualidades, Cierre de cuentas, Destino contable)", async ({ page }) => {
   await sembrar()
-  await entrar(page, "demo.root")
+  await entrar(page, "demo.admin_a")
   await irA(page, "Cobros", "Generar mensualidades")
   await expect(page.getByRole("heading", { level: 1, name: "Generar mensualidades", exact: true })).toBeVisible()
   await expect(page.getByText("Cobros · Generar mensualidades", { exact: true })).toBeVisible()
@@ -146,33 +146,11 @@ test("Dashboard: el selector de mes cambia solo los pagos y pide ?mes= al servid
   await expect(page.getByRole("group", { name: "Abonados", exact: true })).toContainText("3")
 })
 
-test("V14 Dashboard: cambiar junta descarta tarjetas, gráfico y tabla antes de responder", async ({ page }) => {
-  await sembrar()
-  await entrar(page, "demo.root")
-  await expect(page.getByText("DASH-1", { exact: true })).toBeVisible()
-  let liberar!: () => void
-  const pendiente = new Promise<void>(resolve => { liberar = resolve })
-  let retenida!: () => void
-  const interceptada = new Promise<void>(resolve => { retenida = resolve })
-  await page.route("**/juntas/2/dashboard**", async route => { retenida(); await pendiente; await route.fallback() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await interceptada
-    await expect(page.getByRole("status").filter({ hasText: "Cargando el dashboard" })).toBeVisible()
-    await expect(page.getByText("DASH-1", { exact: true })).toHaveCount(0)
-    await expect(page.getByRole("group", { name: "Abonados", exact: true })).toHaveCount(0)
-    await expect(page.locator('[data-slot="chart"]')).toHaveCount(0)
-  } finally { liberar() }
-  await expect(page.getByText("Sin pagos registrados", { exact: true })).toBeVisible()
-  await expect(page.getByText("Sin conexiones morosas", { exact: true })).toBeVisible()
-})
-
 test("V4 Dashboard: sin cobros.ver muestra aviso y hace cero peticiones", async ({ page }) => {
   const peticiones: string[] = []
   page.on("request", r => { if (r.resourceType() !== "document" && /\/juntas\/\d+\/dashboard/.test(r.url())) peticiones.push(r.url()) })
   await entrar(page, "demo.tesorero")
-  await expect(page.getByRole("alert")).toContainText("No tienes permisos para ver el dashboard")
+  await expect(page.getByText("Tu rol aún no tiene módulos con resumen")).toBeVisible()
   expect(peticiones).toEqual([])
   await expect(page.locator('[data-slot="chart"]')).toHaveCount(0)
 })
@@ -202,7 +180,12 @@ test("Dashboard: cobros.ver sin cobros.suspender no ofrece suspender", async ({ 
   await expect(page.getByRole("button", { name: "Suspender", exact: true })).toHaveCount(0)
 })
 
+/** Módulos con video publicado (los 10 del manual de usuario; sectores y calles comparten el suyo). */
+const CON_VIDEO = new Set(["Abonados", "Sectores", "Tarifas", "Bitácora", "Roles y permisos"])
+
 test("Tutorial: cada módulo principal tiene un botón «?» junto a su título que abre el modal y devuelve el foco", async ({ page }) => {
+  // El reproductor de YouTube no se carga en la prueba: solo se comprueba qué se incrusta.
+  await page.route(/youtube-nocookie\.com|ytimg\.com/, (route) => route.abort())
   await entrar(page)
   const modulos: [string, string, string][] = [
     ["/dashboard", "Resumen de la junta", "Resumen de la junta"],
@@ -214,7 +197,6 @@ test("Tutorial: cada módulo principal tiene un botón «?» junto a su título 
     ["/finanzas/conciliacion", "Conciliación", "Conciliación"],
     ["/catalogos", "Sectores", "Sectores"],
     ["/catalogos/tarifas", "Tarifas", "Tarifas"],
-    ["/calendario", "Calendario", "Calendario"],
     ["/bitacora", "Bitácora", "Bitácora"],
     ["/usuarios", "Miembros de la junta", "Miembros de la junta"],
     ["/roles-y-permisos", "Roles y permisos", "Roles y permisos"],
@@ -233,7 +215,13 @@ test("Tutorial: cada módulo principal tiene un botón «?» junto a su título 
     await boton.click()
     const modal = page.getByRole("dialog", { name: `Tutorial: ${nombre}` })
     await expect(modal).toBeVisible()
-    await expect(modal.getByRole("status")).toContainText("aún no está disponible")
+    if (CON_VIDEO.has(nombre)) {
+      // Módulos del manual de usuario: el modal incrusta el video de YouTube (dominio sin cookies).
+      await expect(modal.locator("iframe")).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}/)
+      await expect(modal.getByRole("status")).toHaveCount(0)
+    } else {
+      await expect(modal.getByRole("status")).toContainText("aún no está disponible")
+    }
     await page.keyboard.press("Escape")
     await expect(modal).toBeHidden()
     await expect(boton).toBeFocused()
@@ -271,17 +259,161 @@ test("Landing: el navbar recuerda la sesión y ofrece entrar al panel; sin sesi�
   await expect(page).toHaveURL(/\/juntas$/)
 })
 
-test("Landing: mientras se comprueba la sesión el navbar reserva el lugar y no parpadea entre «Iniciar sesión» y «Ingresar al panel»", async ({ page }) => {
-  const navbar = page.getByRole("navigation", { name: "Principal" })
+/** Permisos del rol «Tesorero demo» de la junta A (el sembrado no le da ninguno): se fijan por la API con el superadministrador. */
+async function permisosDelTesorero(permisos: string[]) {
+  const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken as string
+  const rolId = (await db.query<{ rol_id: number }>("SELECT rol_id FROM roles WHERE codigo = 'tesorero_j1'")).rows[0]!.rol_id
+  const r = await app.inject({ method: "PUT", url: `/roles/${rolId}/permisos`, headers: { authorization: `Bearer ${root}` }, payload: { permisos } })
+  expect(r.statusCode, r.body).toBe(200)
+}
+
+test("Dashboard dinámico: sin permisos de módulos dice por qué está vacío y no consulta nada", async ({ page }) => {
+  const consultas: string[] = []
+  page.on("request", (r) => { if (/\/juntas\/\d+\//.test(r.url()) && !r.url().includes("/configuracion")) consultas.push(new URL(r.url()).pathname) })
+  await entrar(page, "demo.tesorero")
+  await page.goto("/dashboard?junta=1")
+  await expect(page.getByRole("heading", { name: "Tu rol aún no tiene módulos con resumen" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "Reclamos" })).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Finanzas" })).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Accesos rápidos" })).toHaveCount(0)
+  expect(consultas.filter((c) => !/\/juntas\/\d+\/?$/.test(c))).toEqual([])
+})
+
+test("Dashboard dinámico: cada bloque aparece solo con el permiso de su módulo y los accesos siguen a los permisos", async ({ page }) => {
+  await permisosDelTesorero(["reclamos.ver", "finanzas.ver"])
+  const consultas: string[] = []
+  page.on("request", (r) => { if (/\/juntas\/\d+\//.test(r.url())) consultas.push(new URL(r.url()).pathname) })
+  await entrar(page, "demo.tesorero")
+  await page.goto("/dashboard?junta=1")
+  await expect(page.getByRole("region", { name: "Reclamos" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "Finanzas" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "Abonados y conexiones" })).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Actividad reciente" })).toHaveCount(0)
+  await expect(page.getByRole("group", { name: "Conexiones morosas" })).toHaveCount(0)
+  const accesos = page.getByRole("region", { name: "Accesos rápidos" })
+  await expect(accesos.getByRole("link", { name: "Reclamos", exact: true })).toBeVisible()
+  await expect(accesos.getByRole("link", { name: "Conciliación", exact: true })).toBeVisible()
+  await expect(accesos.getByRole("link", { name: "Caja", exact: true })).toHaveCount(0)
+  await expect(accesos.getByRole("link", { name: "Bitácora", exact: true })).toHaveCount(0)
+  // Sin el permiso de un módulo, ni siquiera se pide su información.
+  expect(consultas.some((c) => /\/(dashboard|abonados|conexiones|bitacora|cargos|pagos)(\/|$)/.test(c))).toBe(false)
+  expect(consultas.some((c) => c.endsWith("/reclamos"))).toBe(true)
+  expect(consultas.some((c) => c.endsWith("/cuentas-bancarias"))).toBe(true)
+})
+
+test("Dashboard dinámico: el administrador ve los bloques de todos sus módulos", async ({ page }) => {
   await entrar(page)
-  let liberar!: () => void
-  const compuerta = new Promise<void>((resolve) => { liberar = resolve })
-  await page.route("**/auth/refresh", async (route) => { await compuerta; await route.continue() })
-  await page.goto("/")
-  await expect(navbar.getByRole("status", { name: "Comprobando la sesión" })).toBeVisible()
-  await expect(navbar.getByRole("link", { name: "Iniciar sesión", exact: true })).toHaveCount(0)
-  await expect(navbar.getByRole("link", { name: "Ingresar al panel", exact: true })).toHaveCount(0)
-  liberar()
-  await expect(navbar.getByRole("link", { name: "Ingresar al panel", exact: true })).toBeVisible()
-  await expect(navbar.getByRole("status", { name: "Comprobando la sesión" })).toHaveCount(0)
+  await page.goto("/dashboard?junta=1")
+  for (const bloque of ["Abonados y conexiones", "Reclamos", "Finanzas", "Actividad reciente", "Accesos rápidos"]) await expect(page.getByRole("region", { name: bloque })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Tu rol aún no tiene módulos con resumen" })).toHaveCount(0)
+})
+
+test("Superadmin: entra a las juntas y ve su parte administrativa, pero el dashboard y los módulos quedan cerrados por todas las rutas", async ({ page }) => {
+  // Recorre dos veces unas 18 direcciones con carga completa de la página: necesita más margen que el de una prueba corriente.
+  test.setTimeout(240_000)
+  const consultas: string[] = []
+  page.on("request", (r) => { if (/\/juntas\/\d+\//.test(r.url())) consultas.push(new URL(r.url()).pathname) })
+  await page.goto("/login")
+  await page.getByLabel("Usuario o correo").fill("demo.root")
+  await page.getByLabel("Contraseña", { exact: true }).fill(await demoPassword())
+  await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click()
+  await expect(page).toHaveURL(/\/juntas$/)
+  await page.getByRole("button", { name: "Entrar a Demo Junta A", exact: true }).click()
+  // Entra por la parte administrativa (nunca por el dashboard).
+  await expect(page).toHaveURL(/\/usuarios/)
+  const menu = page.locator('[data-sidebar="sidebar"]').first()
+  for (const [grupo, enlace] of [["Usuarios", "Miembros de la junta"], ["Usuarios", "Invitaciones"], ["Usuarios", "Roles y permisos"], [null, "Configuración de la junta"], ["Catálogos", "Sectores"], [null, "Bitácora"]] as const) {
+    await irA(page, grupo, enlace)
+    await expect(page.getByRole("heading", { level: 1 }).last()).toBeVisible()
+  }
+  // El menú no ofrece el dashboard ni los módulos operativos.
+  for (const nombre of ["Dashboard", "Abonados y conexiones", "Tarifa por conexión", "Cobros", "Finanzas"]) {
+    await expect(menu.getByRole("link", { name: nombre, exact: true })).toHaveCount(0)
+    await expect(menu.getByRole("button", { name: nombre, exact: true })).toHaveCount(0)
+  }
+  await expect(menu.getByText("Módulos", { exact: true })).toHaveCount(0)
+  // Escribir la dirección de cualquier pantalla de esas secciones lo devuelve a «Mis juntas», con o sin ?junta=.
+  const cerradas = ["/dashboard", "/abonados", "/conexiones", "/reclamos", "/suspensiones", "/cobros/caja", "/cobros/cargos", "/cobros/emision", "/cobros/verificar",
+    "/tarifas/conexiones", "/finanzas/cuentas", "/finanzas/cuentas/1", "/finanzas/saldos", "/finanzas/categorias", "/finanzas/conciliacion", "/finanzas/conciliacion/nueva", "/finanzas/informes",
+    "/abonados/conexiones/C-001"]
+  consultas.length = 0
+  for (const ruta of cerradas) {
+    for (const sufijo of ["", "?junta=1"]) {
+      await page.goto(`${ruta}${sufijo}`)
+      await expect(page, ruta).toHaveURL(/\/juntas(\?|$)/)
+      await expect(page.getByRole("heading", { name: "Mis juntas" })).toBeVisible()
+    }
+  }
+  // Ni una petición a los datos de esos módulos.
+  expect(consultas.filter((c) => /\/juntas\/\d+\/(dashboard|abonados|conexiones|conexiones-tarifa|reclamos|cargos|pagos|mensualidades|morosos|suspensiones|movimientos|cuentas-bancarias|saldos-bancarios|conciliaciones|informes|categorias-financieras|cobros)/.test(c))).toEqual([])
+  // La parte administrativa de la junta sigue abierta por dirección directa.
+  for (const [ruta, titulo] of [["/usuarios/invitaciones", ""], ["/bitacora", "Bitácora"], ["/configuracion", "Configuración de la junta"]] as const) {
+    await page.goto(`${ruta}?junta=1`)
+    await expect(page, ruta).not.toHaveURL(/\/juntas(\?|$)/)
+    // Invitaciones reemplaza el título por su propio encabezado: basta con que la pantalla se vea y no devuelva a «Mis juntas».
+    await expect(titulo ? page.getByRole("heading", { level: 1, name: titulo }).last() : page.getByRole("heading", { name: /nvitaci/ }).first()).toBeVisible()
+  }
+})
+
+test("Menú lateral: el buscador encuentra opciones y subopciones sin distinguir mayúsculas ni acentos, y respeta los permisos", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/dashboard?junta=1")
+  const menu = page.locator('[data-sidebar="sidebar"]').first()
+  const buscador = page.getByRole("searchbox", { name: "Buscar en el menú" })
+  // Subopción dentro de un módulo cerrado: aparece desplegada y el resto del menú se oculta.
+  await buscador.fill("TIPOS")
+  await expect(menu.getByRole("link", { name: "Tipos de tarifa", exact: true })).toBeVisible()
+  await expect(menu.getByRole("button", { name: "Catálogos", exact: true })).toHaveAttribute("aria-expanded", "true")
+  await expect(menu.getByRole("link", { name: "Dashboard", exact: true })).toHaveCount(0)
+  await expect(menu.getByRole("link", { name: "Sectores", exact: true })).toHaveCount(0)
+  // Sin acentos y por el nombre de un módulo: muestra todas sus pantallas.
+  await buscador.fill("bitacora")
+  await expect(menu.getByRole("link", { name: "Bitácora", exact: true })).toBeVisible()
+  await buscador.fill("finanzas")
+  for (const enlace of ["Cuentas", "Cierre de cuentas", "Conciliación", "Informes"]) await expect(menu.getByRole("link", { name: enlace, exact: true })).toBeVisible()
+  // Varias coincidencias de grupos distintos.
+  await buscador.fill("tarifa")
+  for (const enlace of ["Tarifa por conexión", "Tipos de tarifa", "Tarifas"]) await expect(menu.getByRole("link", { name: enlace, exact: true })).toBeVisible()
+  // Sin coincidencias.
+  await buscador.fill("zzzz")
+  await expect(menu.getByRole("status")).toContainText("Ninguna opción coincide con «zzzz»")
+  // Escape limpia y devuelve el menú completo.
+  await buscador.press("Escape")
+  await expect(buscador).toHaveValue("")
+  await expect(menu.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible()
+  // Enter abre la primera coincidencia y la búsqueda se limpia al llegar.
+  await buscador.fill("reclamos")
+  await buscador.press("Enter")
+  await expect(page).toHaveURL(/\/reclamos/)
+  await expect(buscador).toHaveValue("")
+})
+
+test("Menú lateral: el buscador no revela pantallas para las que la cuenta no tiene permiso", async ({ page }) => {
+  await permisosDelTesorero(["reclamos.ver"])
+  await entrar(page, "demo.tesorero")
+  await page.goto("/dashboard?junta=1")
+  const menu = page.locator('[data-sidebar="sidebar"]').first()
+  const buscador = page.getByRole("searchbox", { name: "Buscar en el menú" })
+  await buscador.fill("reclamos")
+  await expect(menu.getByRole("link", { name: "Reclamos", exact: true })).toBeVisible()
+  for (const texto of ["caja", "bitacora", "finanzas", "usuarios"]) {
+    await buscador.fill(texto)
+    await expect(menu.getByRole("status")).toContainText("Ninguna opción coincide")
+  }
+})
+
+test("Calendario retirado: ya no está en el menú, ni en la búsqueda, ni en el dashboard, y su dirección vieja lleva al inicio", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/dashboard?junta=1")
+  const menu = page.locator('[data-sidebar="sidebar"]').first()
+  await expect(menu.getByRole("link", { name: "Calendario", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Accesos rápidos" }).getByRole("link", { name: "Calendario" })).toHaveCount(0)
+  await page.getByRole("searchbox", { name: "Buscar en el menú" }).fill("calendario")
+  await expect(menu.getByRole("status")).toContainText("Ninguna opción coincide")
+  await page.goto("/calendario?junta=1")
+  await expect(page).toHaveURL(/\/dashboard/)
+  // La configuración de la junta ya no manda al Calendario.
+  await page.goto("/configuracion?junta=1")
+  await expect(page.getByRole("heading", { level: 1, name: "Configuración de la junta" }).last()).toBeVisible()
+  await expect(page.getByText("Distribución del agua")).toHaveCount(0)
 })

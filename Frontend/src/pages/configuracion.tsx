@@ -1,7 +1,6 @@
 import { CargandoFormulario } from "@/components/estados-carga"
 import * as React from "react"
-import { CalendarIcon, SaveIcon } from "lucide-react"
-import { Link } from "react-router"
+import { SaveIcon } from "lucide-react"
 
 import { useAuth } from "@/components/auth-provider"
 import { Button } from "@/components/ui/button"
@@ -170,11 +169,6 @@ export default function ConfiguracionPage() {
           <Seccion titulo="Cobros y mora" descripcion="Reglas que se aplican a todas las conexiones de la junta.">
             <ReglasCobro key={JSON.stringify(config.data)} inicial={config.data} juntaId={junta.data.id} editable={editable} alGuardar={recargar} />
           </Seccion>
-          {auth.can("catalogos.ver") && (
-            <Seccion titulo="Distribución del agua" descripcion="El ciclo de turnos de distribución se configura en el Calendario.">
-              <Button asChild variant="outline"><Link to={`/calendario?junta=${auth.juntaId}`}><CalendarIcon /> Ir al Calendario de distribución</Link></Button>
-            </Seccion>
-          )}
         </>
       )}
     </div>

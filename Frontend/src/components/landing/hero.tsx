@@ -25,11 +25,8 @@ const scaleIn: Variants = {
 const ALT = "Ver el video de Water Seven con sonido: gestión de juntas de agua"
 /** Fracción del alto del video que se recorta en el hero (centrada, arriba y abajo a partes iguales). */
 const RECORTE_ALTO = 0.2
-/** Un video por tema (claro/oscuro), cada uno con la portada de su primer fotograma. */
-const VIDEOS = {
-  light: { src: "/landing/hero-light.mp4", poster: "/landing/hero-poster-light.jpg" },
-  dark: { src: "/landing/hero-dark.mp4", poster: "/landing/hero-poster-dark.jpg" },
-} as const
+/** El mismo video para los dos temas (cuadrado, 1080 × 1080, 12 s), con su portada: el logo sobre fondo claro. */
+const VIDEO = { src: "/landing/water-seven-sting.mp4", poster: "/landing/water-seven-sting-poster.jpg" } as const
 /** Autoplay permitido por los navegadores solo si va sin sonido; en bucle y sin controles (el diálogo los trae). */
 const VIDEO_BASE = { muted: true, loop: true, playsInline: true, preload: "auto", "aria-hidden": true, tabIndex: -1 } as const
 
@@ -75,7 +72,7 @@ export function HeroSection() {
   const frameRef = React.useRef<HTMLDivElement>(null)
   const { color, dark } = useAccent()
   const reducirMovimiento = useReducedMotion()
-  const video = VIDEOS[dark ? "dark" : "light"]
+  const video = VIDEO
   const [proporcion, setProporcion] = React.useState(5 / 4)
   return (
     <motion.section

@@ -1,3 +1,4 @@
+import { AyudaTutorial } from "@/components/ayuda-tutorial"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CargandoLineas, DetalleInvitacionCargando, ListaInvitacionesCargando } from "@/components/estados-carga"
 import { useEffect, useRef, useState } from "react"
@@ -205,6 +206,7 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
   </>
   const encabezadoLista = <div className="flex items-center gap-3 p-3 pb-0">
     <h2 className="text-xl font-bold">{titulo}</h2>
+    <AyudaTutorial modulo="invitaciones" />
     <div className="ml-auto flex items-center gap-2">
       {auth.can("invitaciones.ver") && <Button variant="outline" size="sm" onClick={() => setReporteAbierto(true)}>Reportes</Button>}
       <Button size="sm" disabled={!auth.can("invitaciones.crear")} onClick={() => setAbierto(true)}><MailPlusIcon />Invitar usuario</Button>

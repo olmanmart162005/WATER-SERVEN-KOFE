@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
 import { CatalogosProvider } from "@/components/catalogos-provider"
-import { AuthProvider, RequireAuth, RequireSuperadmin, useAuth } from "@/components/auth-provider"
+import { AuthProvider, BloquearSuperadmin, RequireAuth, RequireSuperadmin, useAuth } from "@/components/auth-provider"
 import { RolesProvider } from "@/components/roles-provider"
 import { AvisoSolicitudes } from "@/components/aviso-solicitudes"
 import { Notificaciones } from "@/components/notificaciones"
@@ -29,7 +29,6 @@ import ConfiguracionPage from "@/pages/configuracion"
 import ReclamosPage from "@/pages/reclamos"
 import SuspensionesPage from "@/pages/suspensiones"
 import CatalogosPage from "@/pages/catalogos"
-import CalendarioPage from "@/pages/calendario"
 import ChangePasswordPage from "@/pages/change-password"
 import ForgotPasswordPage from "@/pages/forgot-password"
 import JuntasPage from "@/pages/juntas"
@@ -62,32 +61,45 @@ export default function App() {
     <Routes>
       <Route element={<RequireAuth />}>
         <Route element={<ScopedAppLayout />}>
-          <Route path="dashboard" element={<DashboardPage />} />
+          {/* El superadministrador entra a la junta y ve su parte administrativa, pero no el dashboard ni los módulos operativos. */}
+          <Route element={<BloquearSuperadmin />}><Route path="dashboard" element={<DashboardPage />} /></Route>
+          <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="abonados.ver" />}>
             <Route path="abonados" element={<AbonadosPage />} />
             <Route path="abonados/conexiones/:codigo" element={<ConexionPage />} />
           </Route>
+          </Route>
+          <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="conexiones.ver" />}>
             <Route path="conexiones" element={<ConexionesPage />} />
+          </Route>
           </Route>
           <Route element={<RequireAuth permission="juntas.ver" />}>
             <Route path="configuracion" element={<ConfiguracionPage />} />
           </Route>
+          <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="reclamos.ver" />}>
             <Route path="reclamos" element={<ReclamosPage />} />
           </Route>
+          </Route>
+          <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="cobros.ver" />}>
             <Route path="suspensiones" element={<SuspensionesPage />} />
           </Route>
+          </Route>
           <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="catalogos" element={<CatalogosPage />} /><Route path="catalogos/calles" element={<CatalogosPage />} /><Route path="catalogos/tipos" element={<CatalogosPage />} /><Route path="catalogos/tarifas" element={<CatalogosPage />} /></Route>
-          <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="calendario" element={<CalendarioPage />} /></Route>
+          {/* El Calendario de distribución se retiró: su dirección vieja lleva al inicio. */}
+          <Route path="calendario" element={<Navigate to="/dashboard" replace />} />
+          <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="cobros.ver" />}>
             <Route path="cobros/cargos" element={<CobrosCargosPage />} />
             <Route path="cobros/emision" element={<CobrosEmisionPage />} />
             <Route path="cobros/caja" element={<CobrosCajaPage />} />
             <Route path="cobros/verificar" element={<CobrosVerificarPage />} />
           </Route>
-          <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="tarifas/conexiones" element={<TarifasConexionesPage />} /></Route>
+          </Route>
+          <Route element={<BloquearSuperadmin />}><Route element={<RequireAuth permission="catalogos.ver" />}><Route path="tarifas/conexiones" element={<TarifasConexionesPage />} /></Route></Route>
+          <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="finanzas.ver" />}>
             <Route path="finanzas/cuentas" element={<FinanzasCuentasPage />} />
             <Route path="finanzas/cuentas/:cuentaId" element={<FinanzasCuentaDetallePage />} />
@@ -99,8 +111,11 @@ export default function App() {
             <Route path="finanzas/conciliacion/:id" element={<ConciliacionDetallePage />} />
             <Route path="finanzas/informes" element={<FinanzasInformesPage />} />
           </Route>
+          </Route>
+          <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="finanzas.editar" />}>
             <Route path="finanzas/conciliacion/nueva" element={<ConciliacionNuevaPage />} />
+          </Route>
           </Route>
           <Route path="mi-perfil" element={<MiPerfilPage />} />
           <Route path="preferencias" element={<PreferencesPage />} />

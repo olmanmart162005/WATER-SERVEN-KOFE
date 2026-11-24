@@ -15,7 +15,6 @@ const TITLES: Record<string, string> = {
   "/catalogos/calles": "Catálogos · Calles",
   "/catalogos/tipos": "Catálogos · Tipos de tarifa",
   "/catalogos/tarifas": "Catálogos · Tarifas",
-  "/calendario": "Calendario de distribución",
   "/cobros/cargos": "Cobros · Cargos y facturación",
   "/cobros/emision": "Cobros · Generar mensualidades",
   "/cobros/caja": "Cobros · Caja y ventanilla",

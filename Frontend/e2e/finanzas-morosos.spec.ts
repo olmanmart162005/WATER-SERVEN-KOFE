@@ -305,6 +305,8 @@ for (const [path, endpoint, dato, boton] of [
 ]) {
   test(`V14 ${path}: cambio de junta descarta lista antes de responder`, async ({ page }) => {
     const cuenta = await crear("/cuentas-bancarias", { tipo: "caja", alias: "Caja contexto", saldoInicial: "100.00" })
+    // Una cuenta abierta hoy no aparece en el cierre de un mes ya terminado (DEF-012): se le quita la fecha de apertura para que exista siempre.
+    await db.query("UPDATE cuentas_bancarias SET fecha_apertura = NULL WHERE cuenta_id = $1", [cuenta.cuentaId])
     const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
     const categoria = (await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Categoría contexto", tipo: "egreso" } })).json()
     await crear("/movimientos", { cuentaId: cuenta.cuentaId, categoriaId: categoria.categoriaId, monto: "10.00", descripcion: "Gasto contexto" })
@@ -519,8 +521,9 @@ test("Fase 1 QA: un gasto mayor al saldo bloquea la caja y solo avisa en una cue
 })
 
 test("Fase 1 QA: dos cuentas con el mismo nombre se distinguen por tipo y últimos 4 en Cierre de cuentas", async ({ page }) => {
-  await crear("/cuentas-bancarias", { tipo: "caja", alias: "Gemela QA", saldoInicial: "10.00" })
-  await crear("/cuentas-bancarias", { tipo: "corriente", alias: "Gemela QA", banco: "Banco Gemelo", numeroCuenta: "777700009012", saldoInicial: "20.00" })
+  // Dos cuentas con el mismo nombre (ya no se pueden crear por la API: son datos anteriores a la regla), sin fecha de apertura.
+  await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias,saldo_inicial) VALUES(1,'caja','Gemela QA',10)")
+  await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias,banco,numero_cuenta,saldo_inicial) VALUES(1,'corriente','Gemela QA','Banco Gemelo','777700009012',20)")
   await entrar(page)
   await page.goto("/finanzas/saldos?junta=1")
   const filas = page.getByRole("row").filter({ hasText: "Gemela QA" })
