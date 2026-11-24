@@ -1,5 +1,5 @@
 import * as React from "react"
-import { EyeIcon, HistoryIcon, PlugZapIcon, UsersIcon } from "lucide-react"
+import { EyeIcon, FileTextIcon, HistoryIcon, PlugZapIcon, UsersIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { FranjaResumen, PiePaginacion } from "@/components/cobros/bloques"
@@ -9,6 +9,7 @@ import { AccionesFila } from "@/components/acciones-fila"
 import { useAuth } from "@/components/auth-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
+import { ReporteSuspensiones } from "@/components/reportes/reporte-suspensiones"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -35,6 +36,7 @@ export default function SuspensionesPage() {
   const [pagina, setPagina] = React.useState(0)
   const [reconexion, setReconexion] = React.useState<{ clave: number; conexionId: number; codigo: string; nombre: string } | null>(null)
   const [abierta, setAbierta] = React.useState(false)
+  const [reporte, setReporte] = React.useState({ abierto: false, clave: 0 })
   const [detalle, setDetalle] = React.useState<{ clave: number; suspension: Suspension } | null>(null)
   const [detalleAbierto, setDetalleAbierto] = React.useState(false)
   const verDetalle = (suspension: Suspension) => { setDetalle((d) => ({ clave: (d?.clave ?? 0) + 1, suspension })); setDetalleAbierto(true) }
@@ -58,9 +60,12 @@ export default function SuspensionesPage() {
             Historial de suspensiones del servicio y de sus reconexiones. Para ver a quién corresponde suspender, usa el filtro «A suspender» en Abonados.
           </p>
         </div>
-        <Button asChild variant="outline">
-          <Link to={`/abonados?mora=suspender&junta=${auth.juntaId}`}><UsersIcon /> Ver abonados a suspender</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setReporte((r) => ({ abierto: true, clave: r.clave + 1 }))}><FileTextIcon /> Reportes</Button>
+          <Button asChild variant="outline">
+            <Link to={`/abonados?mora=suspender&junta=${auth.juntaId}`}><UsersIcon /> Ver abonados a suspender</Link>
+          </Button>
+        </div>
       </div>
 
       <BandaFiltros etiqueta="Filtros de suspensiones">
@@ -141,6 +146,9 @@ export default function SuspensionesPage() {
         )}
       </EstadoModulo>
 
+      {reporte.clave > 0 && (
+        <ReporteSuspensiones key={reporte.clave} open={reporte.abierto} onOpenChange={(abierto) => setReporte((r) => ({ ...r, abierto }))} inicial={{ vista }} />
+      )}
       {detalle && <SuspensionDetalle key={detalle.clave} open={detalleAbierto} onOpenChange={setDetalleAbierto} suspension={detalle.suspension} onReconectar={(s) => { setDetalleAbierto(false); reconectar(s) }} />}
       {reconexion && (
         <ReconectarDrawer

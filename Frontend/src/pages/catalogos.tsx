@@ -3,7 +3,7 @@ import { filaClicable } from "@/lib/fila-clicable"
 import { CargandoTabla } from "@/components/estados-carga"
 import * as React from "react"
 import { useLocation } from "react-router"
-import { BanIcon, CalendarIcon, CircleCheckIcon, CircleDollarSignIcon, CircleOffIcon, MapPinIcon, PencilIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, SignpostIcon, TagIcon, type LucideIcon } from "lucide-react"
+import { BanIcon, CalendarIcon, CircleCheckIcon, CircleDollarSignIcon, CircleOffIcon, FileTextIcon, MapPinIcon, PencilIcon, PlusIcon, PowerIcon, SearchIcon, SearchXIcon, SignpostIcon, TagIcon, type LucideIcon } from "lucide-react"
 
 import {
   CalleDrawer,
@@ -13,6 +13,7 @@ import {
 } from "@/components/catalogo-drawers"
 import { useAuth } from "@/components/auth-provider"
 import { CancelarTarifaDialog } from "@/components/cancelar-tarifa-dialog"
+import { ReporteCatalogos } from "@/components/reportes/reporte-catalogos"
 import { avisarError, avisarExito } from "@/lib/avisar"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
@@ -157,6 +158,9 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
   const [busqueda, setBusqueda] = React.useState({ sectores: "", calles: "", tipos: "" })
   const [estado, setEstado] = React.useState({ sectores: "todos", calles: "todos", tipos: "todos" })
   const [filtroSector, setFiltroSector] = React.useState("todos")
+  // Reporte del catálogo de esta pestaña; la clave lo remonta para que parta de los filtros que tenía la pantalla.
+  const [reporte, setReporte] = React.useState<{ clave: number; abierto: boolean } | null>(null)
+  const abrirReporte = () => setReporte((r) => ({ clave: (r?.clave ?? 0) + 1, abierto: true }))
 
   const tiposActivos = tipos.filter((t) => t.activo)
   const [tipoElegidoId, setTipoElegidoId] = React.useState("")
@@ -217,7 +221,12 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
       </Select>
     </>
   }
-  const botonNuevo = <Button className="ml-auto" disabled={!canEdit || busy} onClick={() => abrir(pestana)}><PlusIcon /> {BOTON_NUEVO[pestana]}</Button>
+  const botonNuevo = (
+    <div className="ml-auto flex flex-wrap items-center gap-2">
+      <Button variant="outline" className="bg-background" onClick={abrirReporte}><FileTextIcon /> Reportes</Button>
+      <Button disabled={!canEdit || busy} onClick={() => abrir(pestana)}><PlusIcon /> {BOTON_NUEVO[pestana]}</Button>
+    </div>
+  )
   const cabeceraTabla = (titulo: string, n: number) => <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">{titulo} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{n}</span></div>
   const vacio = (total: number, singular: string, plural: string, limpiar: () => void) => total === 0
     ? <EstadoVacio icono={ICONO_VACIO[pestana]} titulo={`Aún no hay ${plural}`} descripcion={canEdit ? `Crea ${singular} para empezar a usar este catálogo.` : "Cuando se registren, aparecerán aquí."} accion={canEdit ? <Button disabled={busy} onClick={() => abrir(pestana)}><PlusIcon /> {BOTON_NUEVO[pestana]}</Button> : undefined} />
@@ -504,6 +513,12 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
         </>
       )}
       </>}
+      {reporte && <ReporteCatalogos key={reporte.clave} open={reporte.abierto} onOpenChange={(abierto) => setReporte((r) => (r ? { ...r, abierto } : r))} tipo={pestana}
+        inicial={{
+          busqueda: busqueda[pestana === "tarifas" ? "tipos" : pestana],
+          estado: pestana === "tarifas" ? "todos" : (estado[pestana] as "todos" | "activo" | "inactivo") === "activo" ? "activos" : estado[pestana] === "inactivo" ? "inactivos" : "todos",
+          sectorId: filtroSector, tipoId: pestana === "tarifas" ? (tipoElegido?.id ?? "todos") : "todos",
+        }} />}
     </div>
   )
 }
