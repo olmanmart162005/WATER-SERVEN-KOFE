@@ -23,6 +23,7 @@ import { useApiResource } from "@/hooks/use-api-resource"
 import { filaClicable, tarjetaClicable } from "@/lib/fila-clicable"
 import { api, jsonBody } from "@/lib/api"
 import type { OrdenUsuarios } from "@/lib/reportes/usuarios"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const InvitacionesPanel = lazy(() => import("@/components/invitaciones-panel").then((m) => ({ default: m.InvitacionesPanel })))
 
@@ -123,7 +124,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
   const [detalle, setDetalle] = useState<UserRow | null>(null)
   return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
     {invitaciones && InvitacionesPanel ? <Suspense fallback={<CargandoInvitaciones />}><InvitacionesPanel roles={assignable} estadoRoles={{ loading: auth.can("roles.ver") && roles.loading, error: auth.can("roles.ver") ? roles.error : null, reload: roles.reload }} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
-    <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{globalView ? "Todas las cuentas" : "Miembros de la junta"}</h1><p className="text-sm text-muted-foreground">{globalView ? "Cuentas de toda la plataforma." : `Personas con acceso a ${auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"}, con su rol y estado.`}</p></div>
+    <div className="space-y-1 pt-1"><TituloModulo modulo={globalView ? "cuentas-plataforma" : invitaciones ? "invitaciones" : "miembros"}>{globalView ? "Todas las cuentas" : "Miembros de la junta"}</TituloModulo><p className="text-sm text-muted-foreground">{globalView ? "Cuentas de toda la plataforma." : `Personas con acceso a ${auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"}, con su rol y estado.`}</p></div>
     {/* Banda de filtrado con rayado, igual que en el selector de juntas. */}
     <div role="search" aria-label="Filtrar miembros" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 lg:px-6">

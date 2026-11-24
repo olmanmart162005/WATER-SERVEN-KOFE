@@ -3,8 +3,10 @@ import * as React from "react"
 import { LogoWater7 } from "@/components/logo-water7"
 import { Link, useLocation } from "react-router"
 
+import { useAuth } from "@/components/auth-provider"
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 const ENLACES = [
@@ -31,6 +33,37 @@ function ThemeToggle() {
       {dark ? <SunIcon /> : <MoonIcon />}
       <span className="sr-only">Cambiar tema</span>
     </Button>
+  )
+}
+
+/**
+ * Acceso del navbar según la sesión: mientras se restaura (la cookie de la sesión se consulta al abrir la página) se reserva el
+ * espacio; con sesión abierta ofrece entrar al panel y dice de quién es la sesión; sin sesión, iniciar sesión o crear cuenta.
+ */
+function AccesoSesion({ esAcerca }: { esAcerca: boolean }) {
+  const auth = useAuth()
+  if (auth.loading) {
+    return <div role="status" aria-label="Comprobando la sesión" aria-busy="true" className="flex items-center gap-2"><Skeleton className="h-8 w-28 rounded-full" /><Skeleton className="h-8 w-24 rounded-full" /></div>
+  }
+  if (auth.session) {
+    return (
+      <>
+        <span className="hidden max-w-44 truncate text-sm text-muted-foreground xl:inline" title={auth.session.user.name}>Sesión de {auth.session.user.name}</span>
+        <Button size="sm" className="rounded-full px-3" asChild>
+          <Link to="/juntas">Ingresar al panel</Link>
+        </Button>
+      </>
+    )
+  }
+  return (
+    <>
+      <Button variant="outline" size="sm" className="rounded-full px-3 text-foreground" asChild>
+        <Link to="/login">Iniciar sesión</Link>
+      </Button>
+      {!esAcerca && <Button size="sm" className="rounded-full px-3" asChild>
+        <Link to="/registro">Crear cuenta</Link>
+      </Button>}
+    </>
   )
 }
 
@@ -120,12 +153,7 @@ export function LandingNavbar() {
             </ul>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Button variant="outline" size="sm" className="rounded-full px-3 text-foreground" asChild>
-                <Link to="/login">Iniciar sesión</Link>
-              </Button>
-              {!esAcerca && <Button size="sm" className="rounded-full px-3" asChild>
-                <Link to="/registro">Crear cuenta</Link>
-              </Button>}
+              <AccesoSesion esAcerca={esAcerca} />
             </div>
           </div>
         </div>

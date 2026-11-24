@@ -25,6 +25,7 @@ import { cuentaEnmascarada, cuentaTexto, diaAnterior, dineroConciliacion as dine
 import { movimientosRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, centavosATexto, lempiras, sumarDinero } from "@/lib/modulos/dinero"
 import { bigIntTextoSchema, previaConciliacionRespuestaSchema, type PreviaCuenta } from "@/lib/modulos/contratos-conciliaciones"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const PASOS = [
   { titulo: "Qué conciliar", corto: "Qué conciliar" },
@@ -186,7 +187,7 @@ export default function ConciliacionNuevaPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <Button asChild variant="ghost" size="sm" className="w-fit -ml-2"><Link to="/finanzas/conciliacion"><ArrowLeftIcon /> Historial de conciliaciones</Link></Button>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Nueva conciliación</h1>
+        <TituloModulo modulo="conciliacion">Nueva conciliación</TituloModulo>
         <p className="text-sm text-muted-foreground">Un paso a la vez. Al final queda una fotografía del periodo que no se puede borrar; si algo cambia después, se vuelve a generar.</p>
       </div>
 

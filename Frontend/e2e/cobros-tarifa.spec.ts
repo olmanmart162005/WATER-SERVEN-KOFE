@@ -598,3 +598,47 @@ test("T10 con compartir nativo el botón abre la hoja del sistema con la imagen 
   await expect.poll(() => page.evaluate(() => (window as unknown as { __compartido?: unknown }).__compartido)).toMatchObject({ archivos: 1, tipo: "image/png", nombre: expect.stringMatching(/^recibo-SIS-\d+\.png$/) })
   await expect(page.getByRole("dialog", { name: "Compartir recibo" })).toHaveCount(0)
 })
+
+test("Fase 6 QA (M-22, M-23, M-32): Caja abre el cobro de una sola coincidencia, vuelve a la ficha y los ⋮ se leen bien", async ({ page, request }) => {
+  const datos = await datosReales(request)
+  await entrar(page)
+  // M-22: con ?q= que coincide con una sola conexión, el cobro se abre solo.
+  await page.goto("/cobros/caja?junta=1&q=C-REAL")
+  await expect(page.getByRole("dialog")).toContainText("Cobro a Real Abonado")
+  await expect(page.getByLabel("Monto", { exact: true })).not.toHaveValue("")
+  // Sin coincidencia única no se abre nada por su cuenta.
+  await page.goto("/cobros/caja?junta=1&q=sin-coincidencia-alguna")
+  await expect(page.getByText("Ninguna conexión coincide con la búsqueda.")).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  // M-23: tras cobrar, el recibo ofrece volver a la ficha de la conexión.
+  await page.goto("/cobros/caja?junta=1&q=C-REAL")
+  await expect(page.getByLabel("Monto", { exact: true })).not.toHaveValue("")
+  await page.getByLabel("Monto", { exact: true }).fill("10.00")
+  const pagado = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  expect((await pagado).status()).toBe(201)
+  const volver = page.getByRole("link", { name: "Volver a la ficha de la conexión C-REAL" })
+  await expect(volver).toBeVisible()
+  await volver.click()
+  await expect(page).toHaveURL(new RegExp("/abonados/conexiones/C-REAL"))
+  // M-32: el ⋮ de un recibo se anuncia «Acciones del recibo…», no «Acciones de el recibo…».
+  await page.goto("/cobros/caja?junta=1")
+  await page.getByRole("tab", { name: /Recibos/ }).click()
+  await expect(page.getByRole("button", { name: /^Acciones del recibo / }).first()).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Acciones de el / })).toHaveCount(0)
+  expect(datos.conexionId).toBeGreaterThan(0)
+})
+
+test("Fase 6 QA (M-31): la fila enfocada con el teclado lleva un contorno visible de 2 px", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/cobros/cargos?junta=1")
+  const fila = page.getByRole("row").filter({ hasText: "C-REAL" })
+  await expect(fila).toBeVisible()
+  // El teclado activa :focus-visible: se enfoca la fila con Tab desde el campo de búsqueda anterior.
+  await page.getByRole("textbox").first().focus()
+  for (let i = 0; i < 40 && !(await fila.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab")
+  await expect(fila).toBeFocused()
+  await expect(fila).toHaveCSS("outline-style", "solid")
+  await expect(fila).toHaveCSS("outline-width", "2px")
+})

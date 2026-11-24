@@ -201,3 +201,87 @@ test("Dashboard: cobros.ver sin cobros.suspender no ofrece suspender", async ({ 
   await expect(page.getByText("DASH-1", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Suspender", exact: true })).toHaveCount(0)
 })
+
+test("Tutorial: cada módulo principal tiene un botón «?» junto a su título que abre el modal y devuelve el foco", async ({ page }) => {
+  await entrar(page)
+  const modulos: [string, string, string][] = [
+    ["/dashboard", "Resumen de la junta", "Resumen de la junta"],
+    ["/abonados", "Abonados", "Abonados"],
+    ["/conexiones", "Conexiones", "Conexiones"],
+    ["/cobros/caja", "Caja", "Caja"],
+    ["/finanzas/cuentas", "Cuentas y fondos", "Cuentas y fondos"],
+    ["/finanzas/saldos", "Cierre de cuentas", "Cierre de cuentas"],
+    ["/finanzas/conciliacion", "Conciliación", "Conciliación"],
+    ["/catalogos", "Sectores", "Sectores"],
+    ["/catalogos/tarifas", "Tarifas", "Tarifas"],
+    ["/calendario", "Calendario", "Calendario"],
+    ["/bitacora", "Bitácora", "Bitácora"],
+    ["/usuarios", "Miembros de la junta", "Miembros de la junta"],
+    ["/roles-y-permisos", "Roles y permisos", "Roles y permisos"],
+  ]
+  for (const [ruta, titulo, nombre] of modulos) {
+    await page.goto(`${ruta}?junta=1`)
+    // Algunas pantallas repiten el título en la barra superior: el que importa es el del contenido (el último).
+    const encabezado = page.getByRole("heading", { level: 1, name: titulo, exact: true }).last()
+    await expect(encabezado).toBeVisible()
+    const boton = page.getByRole("button", { name: `Ver el tutorial de ${nombre}`, exact: true })
+    await expect(boton).toBeVisible()
+    // Al lado del título: en la misma línea y pegado a él.
+    const t = (await encabezado.boundingBox())!, c = (await boton.boundingBox())!
+    expect(Math.abs((t.y + t.height / 2) - (c.y + c.height / 2))).toBeLessThan(20)
+    expect(c.x - (t.x + t.width)).toBeLessThan(24)
+    await boton.click()
+    const modal = page.getByRole("dialog", { name: `Tutorial: ${nombre}` })
+    await expect(modal).toBeVisible()
+    await expect(modal.getByRole("status")).toContainText("aún no está disponible")
+    await page.keyboard.press("Escape")
+    await expect(modal).toBeHidden()
+    await expect(boton).toBeFocused()
+  }
+})
+
+test("Tutorial: el enlace de YouTube se reconoce en todos sus formatos y solo se aceptan identificadores válidos", async ({ page }) => {
+  await entrar(page)
+  const ids = await page.evaluate(async () => {
+    const { idDeYoutube } = await import("/src/lib/tutoriales.ts")
+    return [
+      "9CJLtzzUphU", "https://www.youtube.com/watch?v=9CJLtzzUphU&t=3s", "https://youtu.be/9CJLtzzUphU?si=x",
+      "https://www.youtube.com/embed/9CJLtzzUphU", "https://www.youtube-nocookie.com/embed/9CJLtzzUphU", "https://www.youtube.com/shorts/9CJLtzzUphU",
+      "https://otro-sitio.com/watch?v=9CJLtzzUphU", "javascript:alert(1)", "corto", "", null,
+    ].map((v) => idDeYoutube(v as string | null))
+  })
+  expect(ids).toEqual(["9CJLtzzUphU", "9CJLtzzUphU", "9CJLtzzUphU", "9CJLtzzUphU", "9CJLtzzUphU", "9CJLtzzUphU", null, null, null, null, null])
+})
+
+test("Landing: el navbar recuerda la sesión y ofrece entrar al panel; sin sesión ofrece iniciar sesión", async ({ page }) => {
+  const navbar = page.getByRole("navigation", { name: "Principal" })
+  // Sin sesión.
+  await page.goto("/")
+  await expect(navbar.getByRole("link", { name: "Iniciar sesión", exact: true })).toBeVisible()
+  await expect(navbar.getByRole("link", { name: "Crear cuenta", exact: true })).toBeVisible()
+  await expect(navbar.getByRole("link", { name: "Ingresar al panel", exact: true })).toHaveCount(0)
+  // Con sesión: se abre una sesión y se vuelve a la página de inicio recargándola (la cookie restaura la sesión).
+  await entrar(page)
+  await page.goto("/")
+  await expect(navbar.getByRole("link", { name: "Ingresar al panel", exact: true })).toBeVisible()
+  await expect(navbar.getByText("Sesión de demo.admin_a")).toBeVisible()
+  await expect(navbar.getByRole("link", { name: "Iniciar sesión", exact: true })).toHaveCount(0)
+  await expect(navbar.getByRole("link", { name: "Crear cuenta", exact: true })).toHaveCount(0)
+  await navbar.getByRole("link", { name: "Ingresar al panel", exact: true }).click()
+  await expect(page).toHaveURL(/\/juntas$/)
+})
+
+test("Landing: mientras se comprueba la sesión el navbar reserva el lugar y no parpadea entre «Iniciar sesión» y «Ingresar al panel»", async ({ page }) => {
+  const navbar = page.getByRole("navigation", { name: "Principal" })
+  await entrar(page)
+  let liberar!: () => void
+  const compuerta = new Promise<void>((resolve) => { liberar = resolve })
+  await page.route("**/auth/refresh", async (route) => { await compuerta; await route.continue() })
+  await page.goto("/")
+  await expect(navbar.getByRole("status", { name: "Comprobando la sesión" })).toBeVisible()
+  await expect(navbar.getByRole("link", { name: "Iniciar sesión", exact: true })).toHaveCount(0)
+  await expect(navbar.getByRole("link", { name: "Ingresar al panel", exact: true })).toHaveCount(0)
+  liberar()
+  await expect(navbar.getByRole("link", { name: "Ingresar al panel", exact: true })).toBeVisible()
+  await expect(navbar.getByRole("status", { name: "Comprobando la sesión" })).toHaveCount(0)
+})

@@ -57,6 +57,7 @@ import {
   type CategoriaAccion,
   type Periodo,
 } from "@/lib/bitacora-presentacion"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 type Filtros = {
   /** Fechas del filtro; `periodo` dice si salieron de un atajo (hoy, semana, mes) o de elegirlas a mano. */
@@ -247,7 +248,7 @@ function BitacoraContenido() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Bitácora</h1>
+          <TituloModulo modulo="bitacora">Bitácora</TituloModulo>
           <p className="text-sm text-muted-foreground">Eventos registrados en esta junta: quién hizo qué y cuándo.</p>
         </div>
         <Button variant="outline" disabled={!auth.juntaId || !auth.can("bitacora.ver")} onClick={() => setReporteAbierto(true)}>

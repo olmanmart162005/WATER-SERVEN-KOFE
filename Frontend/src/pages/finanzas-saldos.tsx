@@ -12,6 +12,7 @@ import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { TextoConPopover } from "@/components/texto-con-popover"
 import { Badge } from "@/components/ui/badge"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -21,6 +22,7 @@ import { detalleDeCuenta, nombreDeCuenta } from "@/lib/finanzas-cuentas"
 import { conciliacionRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, centavosATexto, fechaCorta, finesDeMesCerrados, lempiras, sumarDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 export default function FinanzasSaldosPage() {
   const auth = useAuth()
@@ -42,12 +44,17 @@ export default function FinanzasSaldosPage() {
   const navigate = useNavigate()
   const sinRegistrar = (f: { saldoRegistrado: string | null }) => puedeEditar && f.saldoRegistrado === null
   const abrir = (cuentaId?: number) => setDrawer((d) => ({ clave: d.clave + 1, abierto: true, cuentaId }))
+  // Una cuenta con saldo ya registrado abre su detalle (solo lectura); una sin registrar abre el formulario para registrarlo.
+  const [verCuentaId, setVerCuentaId] = React.useState<number | null>(null)
+  const verFila = filas.find((f) => f.cuentaId === verCuentaId) ?? null
+  const clicable = (f: { saldoRegistrado: string | null }) => f.saldoRegistrado !== null || sinRegistrar(f)
+  const alAbrirFila = (f: { cuentaId: number; saldoRegistrado: string | null }) => (f.saldoRegistrado !== null ? setVerCuentaId(f.cuentaId) : abrir(f.cuentaId))
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Cierre de cuentas</h1>
+          <TituloModulo modulo="cierre-de-cuentas">Cierre de cuentas</TituloModulo>
           <p className="text-sm text-muted-foreground">
             Compara el saldo real de cada cuenta (extracto del banco o arqueo de caja) con el que calcula el libro de movimientos a una fecha de corte.
           </p>
@@ -94,7 +101,7 @@ export default function FinanzasSaldosPage() {
                 </TableRow>
               )}
               {filas.map((f) => (
-                <TableRow key={f.cuentaId} {...(sinRegistrar(f) ? filaClicable(() => abrir(f.cuentaId)) : {})} className={sinRegistrar(f) ? filaClicable(() => undefined).className : ""}>
+                <TableRow key={f.cuentaId} {...(clicable(f) ? filaClicable(() => alAbrirFila(f)) : {})}>
                   <TableCell className="w-full max-w-0 font-medium">
                     <TextoConPopover texto={cuentaDe(f.cuentaId) ? nombreDeCuenta(cuentaDe(f.cuentaId)!) : (f.alias ?? `Cuenta ${f.cuentaId}`)} />
                     {cuentaDe(f.cuentaId) && <span className="block text-xs font-normal text-muted-foreground">{detalleDeCuenta(cuentaDe(f.cuentaId)!)}</span>}
@@ -110,7 +117,6 @@ export default function FinanzasSaldosPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <AccionesFila nombre={`la cuenta ${f.alias ?? f.cuentaId}`} acciones={[
-                      sinRegistrar(f) && { etiqueta: "Registrar saldo", icono: PlusIcon, onSelect: () => abrir(f.cuentaId) },
                       { etiqueta: "Ver movimientos", icono: WalletIcon, onSelect: () => navigate(`/finanzas/cuentas/${f.cuentaId}`) },
                     ]} />
                   </TableCell>
@@ -126,6 +132,35 @@ export default function FinanzasSaldosPage() {
           )}
         </div>
       </EstadoModulo>
+
+      <Dialog open={verFila !== null} onOpenChange={(abierto) => { if (!abierto) setVerCuentaId(null) }}>
+        <DialogContent className="sm:max-w-md">
+          {verFila && (() => {
+            const cuenta = cuentaDe(verFila.cuentaId)
+            const dif = verFila.diferencia
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle>{cuenta ? nombreDeCuenta(cuenta) : (verFila.alias ?? `Cuenta ${verFila.cuentaId}`)}</DialogTitle>
+                  <DialogDescription>{cuenta ? `${detalleDeCuenta(cuenta)} · ` : ""}Saldo de corte al {fechaCorta(corte)}. El cierre es permanente: no se edita desde la aplicación.</DialogDescription>
+                </DialogHeader>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+                  <dt className="text-muted-foreground">Saldo registrado</dt><dd className="text-right font-medium tabular-nums">{verFila.saldoRegistrado ? lempiras(verFila.saldoRegistrado) : "—"}</dd>
+                  <dt className="text-muted-foreground">Saldo en libros</dt><dd className="text-right font-medium tabular-nums">{lempiras(verFila.saldoCalculado)}</dd>
+                  <dt className="text-muted-foreground">Diferencia</dt>
+                  <dd className="text-right">
+                    {dif === null ? "—" : aCentavos(dif) === 0n ? <Badge variant="default"><CheckCircle2Icon /> Conciliado</Badge> : <Badge variant="destructive">{aCentavos(dif) > 0 ? "+" : ""}{lempiras(dif)}</Badge>}
+                  </dd>
+                </dl>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setVerCuentaId(null)}>Cerrar</Button>
+                  <Button type="button" onClick={() => navigate(`/finanzas/cuentas/${verFila.cuentaId}`)}><WalletIcon /> Ver movimientos</Button>
+                </DialogFooter>
+              </>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
 
       <SaldoDrawer key={drawer.clave} open={drawer.abierto} onOpenChange={(o) => setDrawer((d) => ({ ...d, abierto: o }))}  cuentaInicial={drawer.cuentaId} fechaInicial={corte} />
     </div>

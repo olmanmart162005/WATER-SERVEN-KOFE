@@ -2,7 +2,7 @@ import * as React from "react"
 import { Link, useNavigate } from "react-router"
 import { AccionesFila } from "@/components/acciones-fila"
 import { tarjetaClicable } from "@/lib/fila-clicable"
-import { ArrowRightIcon, BanknoteIcon, CircleCheckIcon, CircleOffIcon, LandmarkIcon, PencilIcon, PlusIcon, PowerIcon, ScaleIcon, WalletIcon } from "lucide-react"
+import { BanknoteIcon, CircleCheckIcon, CircleOffIcon, LandmarkIcon, PencilIcon, PlusIcon, PowerIcon, ScaleIcon, WalletIcon } from "lucide-react"
 import { avisarError, avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
@@ -20,6 +20,7 @@ import { api, jsonBody } from "@/lib/api"
 import type { Cuenta } from "@/lib/modulos/contratos"
 import { ETIQUETA_TIPO_CUENTA } from "@/lib/modulos/etiquetas"
 import { centavosATexto, lempiras, sumarDinero } from "@/lib/modulos/formato"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const enmascarar = (numero: string | null) => (numero ? `•••• ${numero.slice(-4)}` : "—")
 
@@ -57,7 +58,7 @@ export default function FinanzasCuentasPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Cuentas y fondos</h1>
+          <TituloModulo modulo="cuentas">Cuentas y fondos</TituloModulo>
           <p className="max-w-3xl text-sm text-muted-foreground">Cuentas de banco y cajas donde la junta recibe y custodia su dinero. El saldo se calcula desde el libro de movimientos.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -100,7 +101,6 @@ export default function FinanzasCuentasPage() {
                         </div>
                         <AccionesFila nombre={`la cuenta ${c.alias ?? c.cuentaId}`} deshabilitado={ocupada !== null} acciones={[
                           puedeEditar && { etiqueta: "Editar cuenta", icono: PencilIcon, onSelect: () => abrir(c) },
-                          { etiqueta: "Ver movimientos", icono: ArrowRightIcon, onSelect: () => navigate(`/finanzas/cuentas/${c.cuentaId}`) },
                           puedeEditar && { etiqueta: activa ? "Desactivar cuenta" : "Activar cuenta", icono: PowerIcon, onSelect: () => void alternar(c), separada: true },
                         ]} />
                       </div>

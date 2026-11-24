@@ -12,6 +12,7 @@ import { useModuloJunta } from "@/hooks/use-modulo"
 import { dashboardRespuestaSchema } from "@/lib/modulos/contratos"
 import { ultimosPeriodos } from "@/lib/modulos/formato"
 import { hoyLocal, type ApiConfiguracion } from "@/lib/operaciones-api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 /**
  * Resumen de la junta, sin tarjetas: reglas vigentes, indicadores a hoy, pendientes del día, pagos del mes elegido y
@@ -34,7 +35,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-1 flex-col gap-6 px-4 lg:px-6">
       <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Resumen de la junta</h1>
+        <TituloModulo modulo="dashboard">Resumen de la junta</TituloModulo>
         <p className="max-w-3xl text-sm text-muted-foreground">Las cifras son a la fecha de hoy; los pagos corresponden al mes que elijas.</p>
       </div>
       <ReglasJunta config={config} />

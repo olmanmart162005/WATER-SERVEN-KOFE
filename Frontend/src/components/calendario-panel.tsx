@@ -22,6 +22,7 @@ import {ESTADOS_TURNO,clasePunto,turnoAEvento,type Turno,type VistaCalendario} f
 import {avisarExito} from "@/lib/avisar"
 import {ahoraHonduras,hora12Texto} from "@/lib/hora-honduras"
 import {hoyLocal,type ApiSector} from "@/lib/operaciones-api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 type Configuracion={cicloDias:number|null;horasTurno:string|null;fechaBase:string|null;horaInicio:string}
 type Rango={desde:string;hasta:string}
@@ -93,7 +94,7 @@ export function CalendarioPanel(){
  }
  return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
   <div className="space-y-1 pt-1">
-   <h1 className="text-2xl font-semibold tracking-tight">Calendario</h1>
+   <TituloModulo modulo="calendario">Calendario</TituloModulo>
    {config.data&&<p className="text-sm text-muted-foreground">{config.data.fechaBase?`Ciclo de ${config.data.cicloDias} días · ${config.data.horasTurno} h por turno · desde el ${fechaVisible(config.data.fechaBase)} a las ${hora12Texto(config.data.horaInicio)}`:"Ciclo automático sin configurar: puedes crear turnos manuales."}</p>}
   </div>
   {error&&<div role="alert" className="flex flex-wrap items-center gap-3"><p className="text-destructive">{error}</p><Button variant="outline" onClick={()=>{turnos.reload();sectores.reload();config.reload()}}>Reintentar calendario</Button></div>}

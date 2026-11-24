@@ -251,7 +251,7 @@ test("V23/V24: superadmin crea un rol de su junta sin privilegios implícitos", 
   await expect(page.getByRole("row").filter({hasText:name})).toContainText("Sin administración de usuarios")
   await page.reload()
   await expect(page.getByRole("row").filter({hasText:name})).toBeVisible()
-  await page.getByRole("button",{name:`Acciones de el rol ${name}`,exact:true}).click(); await page.getByRole("menuitem",{name:"Editar rol",exact:true}).click()
+  await page.getByRole("button",{name:`Acciones del rol ${name}`,exact:true}).click(); await page.getByRole("menuitem",{name:"Editar rol",exact:true}).click()
   await page.getByLabel("Descripción",{exact:true}).fill("Descripción actualizada")
   await page.getByRole("button",{name:"Guardar rol",exact:true}).click()
   await expect(page.getByRole("row").filter({hasText:name})).toContainText("Descripción actualizada")

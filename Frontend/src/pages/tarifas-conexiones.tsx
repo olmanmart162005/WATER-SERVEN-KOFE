@@ -22,6 +22,7 @@ import { useNombreDeTarifa } from "@/hooks/use-nombre-tarifa"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { conexionesTarifaRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, porcentajeDinero, fechaCorta, lempiras } from "@/lib/modulos/formato"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 export default function TarifasConexionesPage() {
   const [busqueda, setBusqueda] = React.useState("")
@@ -57,7 +58,7 @@ export default function TarifasConexionesPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Tarifa por conexión</h1>
+        <TituloModulo modulo="tarifa-conexion">Tarifa por conexión</TituloModulo>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Tarifa que se aplica a cada conexión según la edad del abonado, la cisterna y las excepciones autorizadas. Las tarifas en sí se administran en Catálogos.
         </p>

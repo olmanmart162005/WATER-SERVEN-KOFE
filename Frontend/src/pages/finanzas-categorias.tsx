@@ -24,6 +24,7 @@ import { useCategorias } from "@/hooks/use-finanzas"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
 import type { Categoria } from "@/lib/modulos/contratos"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 type Filtro = "todos" | "ingreso" | "egreso"
 
@@ -70,7 +71,7 @@ export default function FinanzasCategoriasPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Categorías y destino contable</h1>
+          <TituloModulo modulo="categorias">Categorías y destino contable</TituloModulo>
           <p className="max-w-3xl text-sm text-muted-foreground">
             Catálogo de rubros de ingreso y gasto y el destino contable de cada tipo de cargo. Son <strong>globales</strong>: aplican a todas las juntas.
           </p>

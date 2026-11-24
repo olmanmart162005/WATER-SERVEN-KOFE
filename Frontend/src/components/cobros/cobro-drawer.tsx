@@ -5,6 +5,8 @@ import {
   ArrowLeftRightIcon, BanknoteIcon, CircleCheckIcon, CircleDashedIcon, CircleIcon, FileTextIcon, LandmarkIcon, ReceiptTextIcon,
 } from "lucide-react"
 
+import { Link } from "react-router"
+import { useAuth } from "@/components/auth-provider"
 import { CampoEstado } from "@/components/catalogo-drawers"
 import { AccionesRecibo } from "@/components/cobros/acciones-recibo"
 import { ReciboDocumento } from "@/components/cobros/recibo-drawer"
@@ -65,6 +67,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
 }) {
   const [hoy] = React.useState(hoyLocal)
   const nombreTarifa = useNombreDeTarifa()
+  const auth = useAuth()
   const intento = useIntentoCobro()
   const pendientes = useModuloJunta({
     permiso: "cobros.ver", sub: "/cargos",
@@ -164,7 +167,10 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
               )}
             </div>
             <DrawerFooter className="flex-row flex-wrap justify-between border-t">
-              <Button type="button" variant="outline" onClick={onOtraConexion}>Cobrar a otra conexión</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={onOtraConexion}>Cobrar a otra conexión</Button>
+                {auth.can("abonados.ver") && <Button asChild variant="outline"><Link to={`/abonados/conexiones/${encodeURIComponent(conexion.codigo)}?junta=${auth.juntaId}`}>Volver a la ficha de la conexión {conexion.codigo}</Link></Button>}
+              </div>
               <Button type="button" onClick={() => onOpenChange(false)}>Cerrar</Button>
             </DrawerFooter>
           </>

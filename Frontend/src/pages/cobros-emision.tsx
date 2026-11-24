@@ -20,6 +20,7 @@ import { previaRespuestaSchema } from "@/lib/modulos/contratos"
 import { usePeriodosEmision } from "@/hooks/use-periodos-emision"
 import { lempiras, periodoCorto } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const ETIQUETA_VALIDACION = { lista: "Lista para emitir", ya_emitida: "Ya emitida", sin_tarifa: "Sin tarifa" } as const
 const VARIANTE_VALIDACION = { lista: "default", ya_emitida: "secondary", sin_tarifa: "destructive" } as const
@@ -51,7 +52,7 @@ export default function CobrosEmisionPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-col gap-3 pt-1 md:flex-row md:items-start md:justify-between">
         <div className="max-w-2xl space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Generar mensualidades</h1>
+          <TituloModulo modulo="generar-mensualidades">Generar mensualidades</TituloModulo>
           <p className="text-sm text-muted-foreground">
             Genera la mensualidad de un período para todas las conexiones activas. Antes de confirmar se muestra qué se generará y qué se omite.
           </p>

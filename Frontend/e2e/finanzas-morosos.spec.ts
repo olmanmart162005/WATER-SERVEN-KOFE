@@ -533,3 +533,38 @@ test("Fase 1 QA: dos cuentas con el mismo nombre se distinguen por tipo y últim
   await expect(page.getByRole("option", { name: /Gemela QA · Corriente · •••• 9012/ })).toBeVisible()
   await expect(page.getByRole("option", { name: /Gemela QA · Caja/ })).toBeVisible()
 })
+
+test("Fase 6 QA (M-21, M-28): el ⋮ de Cierre de cuentas y de Cuentas no repite el clic, y un saldo registrado abre su detalle de solo lectura", async ({ page }) => {
+  const caja = (await db.query<{ cuenta_id: number }>("SELECT cuenta_id FROM cuentas_bancarias WHERE alias='Caja de prueba'")).rows[0]!.cuenta_id
+  // Corte del último día del mes anterior (el que la pantalla ofrece por defecto).
+  const hoy = new Date()
+  const corte = new Date(Date.UTC(hoy.getFullYear(), hoy.getMonth(), 0)).toISOString().slice(0, 10)
+  await crear("/saldos-bancarios", { cuentaId: caja, fechaCorte: corte, saldo: "55.25" })
+  await entrar(page)
+  await page.goto("/finanzas/saldos?junta=1")
+  const fila = page.getByRole("row").filter({ hasText: "Caja de prueba" })
+  await expect(fila).toContainText("55.25")
+  // El ⋮ ya no repite el clic: no ofrece «Registrar saldo», solo ver los movimientos.
+  await fila.getByRole("button", { name: /^Acciones de la cuenta/ }).click()
+  await expect(page.getByRole("menuitem", { name: "Registrar saldo", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("menuitem", { name: "Ver movimientos", exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+  // La fila con saldo registrado responde al clic y al teclado con un detalle de solo lectura, sin edición.
+  await fila.click()
+  const detalle = page.getByRole("dialog")
+  await expect(detalle).toContainText("Saldo registrado")
+  await expect(detalle).toContainText("55.25")
+  await expect(detalle).toContainText("no se edita desde la aplicación")
+  await expect(detalle.getByRole("button", { name: /Editar|Corregir|Anular/ })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(detalle).toBeHidden()
+  await fila.focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("dialog")).toContainText("Saldo de corte")
+  await page.keyboard.press("Escape")
+  // Cuentas: la tarjeta abre el detalle; el ⋮ solo tiene lo secundario.
+  await page.goto("/finanzas/cuentas?junta=1")
+  await page.getByRole("button", { name: "Acciones de la cuenta Caja de prueba", exact: true }).click()
+  await expect(page.getByRole("menuitem", { name: "Editar cuenta", exact: true })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "Ver movimientos", exact: true })).toHaveCount(0)
+})

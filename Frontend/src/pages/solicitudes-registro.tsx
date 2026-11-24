@@ -16,6 +16,7 @@ import { useRegistroDisponible } from "@/hooks/use-registro-disponible"
 import { avisarExito } from "@/lib/avisar"
 import { filaClicable } from "@/lib/fila-clicable"
 import type { Solicitud } from "@/lib/registro"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const POR_PAGINA = 25
 const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString("es-HN", { day: "2-digit", month: "short", year: "numeric" })
@@ -41,7 +42,7 @@ export default function SolicitudesRegistroPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-      <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">Solicitudes de registro</h1><p className="max-w-3xl text-sm text-muted-foreground">Personas que piden registrar una junta nueva. Revisa cada solicitud y apruébala o recházala con un motivo.</p></div>
+      <div className="space-y-1 pt-1"><TituloModulo modulo="solicitudes-registro">Solicitudes de registro</TituloModulo><p className="max-w-3xl text-sm text-muted-foreground">Personas que piden registrar una junta nueva. Revisa cada solicitud y apruébala o recházala con un motivo.</p></div>
       {/* Banda de filtrado con rayado, igual que en juntas, roles y miembros. */}
       <div role="search" aria-label="Filtrar solicitudes" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 lg:px-6">

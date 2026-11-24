@@ -11,12 +11,14 @@ import { ETIQUETA_ESTADO_CONEXION, VARIANTE_ESTADO_CONEXION } from "@/lib/modulo
 import { lempiras } from "@/lib/modulos/formato"
 
 /** Busca conexiones por código, nombre o DNI y permite elegir una. Los resultados son filas separadas por líneas. */
-export function BuscadorConexion({ elegida, onElegir, enfocar = false, inicial = "" }: {
+export function BuscadorConexion({ elegida, onElegir, enfocar = false, inicial = "", elegirUnica = false }: {
   elegida: ConexionCobro | null
   onElegir: (conexion: ConexionCobro) => void
   enfocar?: boolean
   /** Texto con el que arranca la búsqueda (por ejemplo, el código que llega desde la ficha de una conexión). */
   inicial?: string
+  /** Si la búsqueda inicial coincide con una sola conexión, la elige sola (un clic menos al llegar desde la ficha). */
+  elegirUnica?: boolean
 }) {
   const [texto, setTexto] = React.useState(inicial)
   const q = useDebounced(texto.trim(), 300)
@@ -24,6 +26,13 @@ export function BuscadorConexion({ elegida, onElegir, enfocar = false, inicial =
     permiso: "cobros.ver", sub: "/cobros/conexiones", consulta: { q: q || undefined, limit: 8 },
     schema: conexionesCobroSchema,
   })
+  // Solo para la búsqueda inicial: lo que se escriba después no elige nada por su cuenta.
+  const yaElegida = React.useRef(false)
+  React.useEffect(() => {
+    if (!elegirUnica || yaElegida.current || !resultados.data || q !== inicial.trim()) return
+    yaElegida.current = true
+    if (resultados.data.length === 1) onElegir(resultados.data[0]!)
+  }, [elegirUnica, resultados.data, q, inicial, onElegir])
   return (
     <div className="flex flex-col gap-2">
       <Buscador etiqueta="Buscar conexión o abonado" placeholder="Código, nombre o DNI del abonado…" valor={texto} onCambio={setTexto} enfocar={enfocar} className="h-11 sm:max-w-xl" />

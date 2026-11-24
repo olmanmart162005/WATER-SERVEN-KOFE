@@ -25,6 +25,7 @@ import { useModuloJunta } from "@/hooks/use-modulo"
 import { pagosRespuestaSchema, type ConexionCobro, type MetodoPago } from "@/lib/modulos/contratos"
 import { ETIQUETA_METODO, ETIQUETA_VERIFICACION, VARIANTE_VERIFICACION } from "@/lib/modulos/etiquetas"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 const METODOS = Object.keys(ETIQUETA_METODO) as MetodoPago[]
 /** Estados de recibo para los atajos; el plural no se deriva de la etiqueta. */
@@ -151,7 +152,7 @@ export default function CobrosCajaPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Caja</h1>
+        <TituloModulo modulo="caja">Caja</TituloModulo>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Recepción de pagos en ventanilla: el monto se aplica a los cargos pendientes del más antiguo al más nuevo y se emite el recibo.
         </p>
@@ -171,7 +172,7 @@ export default function CobrosCajaPage() {
                   <h2 className="text-sm font-medium">¿A quién se le cobra?</h2>
                   <p className="text-xs text-muted-foreground">Busca por código de conexión, nombre o DNI del abonado y elígela para registrar el pago.</p>
                 </div>
-                <BuscadorConexion key={reinicios} inicial={reinicios === 0 ? (params.get("q") ?? "") : ""} elegida={cobro?.conexion ?? null} onElegir={elegir} enfocar={reinicios > 0} />
+                <BuscadorConexion key={reinicios} inicial={reinicios === 0 ? (params.get("q") ?? "") : ""} elegirUnica={reinicios === 0 && Boolean(params.get("q"))} elegida={cobro?.conexion ?? null} onElegir={elegir} enfocar={reinicios > 0} />
               </section>
             </>
           )}
