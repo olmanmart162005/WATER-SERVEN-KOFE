@@ -72,6 +72,16 @@ async function asistenteHastaConfirmar(page: Page, arqueo: string) {
   await expect(page.getByRole("heading", { name: "Revisa antes de conciliar" })).toBeVisible()
 }
 
+/** El cierre es permanente: pasa por un modal de peligro que pide escribir la palabra indicada. */
+async function confirmarCierre(page: Page) {
+  await page.getByRole("button", { name: "Conciliar…", exact: true }).click()
+  const modal = page.getByRole("alertdialog")
+  await expect(modal).toContainText("no se puede deshacer")
+  const palabra = await modal.locator("strong").first().innerText()
+  await modal.getByLabel(/Para confirmar, escribe/).fill(palabra)
+  await modal.getByRole("button", { name: "Cerrar y conciliar", exact: true }).click()
+}
+
 test("Conciliación: caja con arqueo, detalle real, reemplazo explícito e historial", async ({ page }) => {
   await entrar(page)
   await page.goto("/finanzas/conciliacion?junta=1")
@@ -82,7 +92,7 @@ test("Conciliación: caja con arqueo, detalle real, reemplazo explícito e histo
   await page.getByRole("link", { name: "Nueva conciliación" }).click()
   await asistenteHastaConfirmar(page, "0.00")
   const generar = page.waitForResponse(r => r.url().endsWith("/juntas/1/conciliaciones") && r.request().method() === "POST")
-  await page.getByRole("button", { name: "Conciliar", exact: true }).click()
+  await confirmarCierre(page)
   const creada = await generar
   expect(creada.status()).toBe(201)
   expect(creada.request().headers()["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/)
@@ -102,7 +112,7 @@ test("Conciliación: caja con arqueo, detalle real, reemplazo explícito e histo
   const confirmar = page.getByRole("checkbox", { name: new RegExp(`Reemplazar la conciliación vigente n.º ${primera.conciliacionId}`) })
   await expect(confirmar).toBeChecked()
   const reemplazo = page.waitForResponse(r => r.url().endsWith("/juntas/1/conciliaciones") && r.request().method() === "POST")
-  await page.getByRole("button", { name: "Conciliar", exact: true }).click()
+  await confirmarCierre(page)
   expect((await reemplazo).status()).toBe(201)
   expect(JSON.parse((await reemplazo).request().postData() ?? "{}").reemplazaId).toBe(primera.conciliacionId)
 
@@ -168,4 +178,72 @@ test("Conciliación: el superadministrador consulta pero no genera; los reportes
   await expect(page.getByText("No disponible").first()).toBeVisible()
   await page.goto("/finanzas/conciliacion/nueva?junta=1")
   await expect(page.getByRole("alert")).toContainText("El superadministrador no genera conciliaciones")
+})
+
+test("Conciliación: el cierre pide escribir la palabra del modal de peligro y Cancelar no envía nada", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/finanzas/conciliacion/nueva?junta=1")
+  await asistenteHastaConfirmar(page, "0.00")
+  let envios = 0
+  page.on("request", r => { if (r.url().endsWith("/juntas/1/conciliaciones") && r.method() === "POST") envios++ })
+  await page.getByRole("button", { name: "Conciliar…", exact: true }).click()
+  const modal = page.getByRole("alertdialog")
+  await expect(modal).toContainText("Vas a cerrar este periodo")
+  await expect(modal).toContainText("Backend y al DBA")
+  const cerrar = modal.getByRole("button", { name: "Cerrar y conciliar", exact: true })
+  await expect(cerrar).toBeDisabled()
+  await modal.getByLabel(/Para confirmar, escribe/).fill("hola")
+  await expect(cerrar).toBeDisabled()
+  await modal.getByLabel(/Para confirmar, escribe/).fill("conciliar")
+  await expect(cerrar).toBeEnabled()
+  await modal.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  expect(envios).toBe(0)
+  // Al abrirlo de nuevo, la palabra empieza vacía.
+  await page.getByRole("button", { name: "Conciliar…", exact: true }).click()
+  await expect(page.getByRole("alertdialog").getByLabel(/Para confirmar, escribe/)).toHaveValue("")
+})
+
+test("Conciliación: los errores van junto a su campo y el asistente ocupa todo el ancho sin desbordar", async ({ page }) => {
+  await entrar(page)
+  for (const ancho of [375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width: ancho, height: 900 })
+    await page.goto("/finanzas/conciliacion/nueva?junta=1")
+    await page.getByRole("combobox", { name: "Cuenta", exact: true }).click()
+    await page.getByRole("option", { name: /Caja de prueba/ }).click()
+    // «Desde» posterior a «Hasta»: el error aparece pegado a «Desde», no al final de la página.
+    await page.getByLabel("Desde").fill("2026-11-20")
+    await page.getByLabel("Hasta").fill("2026-11-10")
+    const error = page.locator("#conc-n-desde-error")
+    await expect(error).toContainText("«Desde» no puede ser posterior a «Hasta»")
+    const campo = (await page.getByLabel("Desde").boundingBox())!, msg = (await error.boundingBox())!
+    expect(msg.y).toBeGreaterThanOrEqual(campo.y + campo.height - 1)
+    expect(msg.y - (campo.y + campo.height)).toBeLessThan(40)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    // El contenido usa el ancho disponible (sin el tope de 896 px de antes).
+    const contenido = (await page.getByRole("heading", { name: "¿Qué vas a conciliar?" }).locator("xpath=ancestor::*[@data-slot='stepper-content'][1]").boundingBox())!.width
+    if (ancho === 1440) expect(contenido).toBeGreaterThan(900)
+    if (ancho === 1024) expect(contenido).toBeGreaterThan(600)
+  }
+})
+
+test("Conciliación: el saldo real inválido se marca en su propia fila y no desborda en móvil", async ({ page }) => {
+  await entrar(page)
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto("/finanzas/conciliacion/nueva?junta=1")
+  const siguiente = page.getByRole("button", { name: "Siguiente", exact: true })
+  await page.getByRole("combobox", { name: "Cuenta", exact: true }).click()
+  await page.getByRole("option", { name: /Caja de prueba/ }).click()
+  await expect(siguiente).toBeEnabled()
+  for (let i = 0; i < 4; i++) await siguiente.click()
+  const arqueo = page.getByRole("textbox", { name: /Efectivo contado \(arqueo\)/ })
+  await expect(page.getByText("Escribe el saldo para continuar.")).toBeVisible()
+  await arqueo.fill("12,3x")
+  const error = page.locator("[id^=saldo-real-error-]")
+  await expect(error).toContainText("monto válido")
+  const campo = (await arqueo.boundingBox())!, msg = (await error.boundingBox())!
+  expect(msg.y).toBeGreaterThanOrEqual(campo.y + campo.height - 1)
+  expect(msg.y - (campo.y + campo.height)).toBeLessThan(40)
+  await expect(siguiente).toBeDisabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

@@ -3,8 +3,9 @@ import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { hoyLocal } from "@/lib/operaciones-api"
-import { CheckIcon } from "lucide-react"
+import { AlertTriangleIcon, CheckIcon } from "lucide-react"
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -18,6 +19,7 @@ import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
@@ -56,6 +58,7 @@ export function FormDrawer({
   valido,
   onSubmit,
   ancho = "md",
+  confirmar,
   children,
 }: {
   open: boolean
@@ -66,16 +69,41 @@ export function FormDrawer({
   valido: boolean
   onSubmit: () => unknown
   ancho?: "md" | "3xl"
+  /** Acción permanente: en vez de guardar al enviar, abre un modal de peligro que pide escribir la palabra indicada. */
+  confirmar?: ConfirmacionPeligro
   children: React.ReactNode
 }) {
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [confirmando, setConfirmando] = React.useState(false)
+  const [palabra, setPalabra] = React.useState("")
+  const [errorConfirmacion, setErrorConfirmacion] = React.useState<string | null>(null)
   const submitting = React.useRef(false)
+  const confirmandoRef = React.useRef(false)
+  React.useEffect(() => { confirmandoRef.current = confirmando }, [confirmando])
   // Cerrar sin guardar (clic fuera, Esc, X o «Cancelar») pregunta si hay cambios; tras guardar se cierra directo.
   const descarte = useConfirmarDescarte(onOpenChange)
   const servidor = useErrorServidor()
+  const palabraOk = confirmar ? palabra.trim().toUpperCase() === confirmar.palabra.toUpperCase() : false
+
+  /** Envía el formulario; con confirmación, un error de un campo cierra el modal (se corrige en el formulario) y otro se muestra dentro del modal. */
+  async function enviar() {
+    if (submitting.current) return
+    submitting.current = true
+    setBusy(true)
+    setError(null)
+    setErrorConfirmacion(null)
+    servidor.limpiar()
+    try { await onSubmit(); setConfirmando(false); onOpenChange(false) }
+    catch (reason) {
+      if (servidor.tratar(reason)) setConfirmando(false)
+      else if (confirmar) setErrorConfirmacion((reason as Error).message)
+      else setError((reason as Error).message)
+    }
+    finally { submitting.current = false; setBusy(false) }
+  }
   return (
-    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current) descarte.onOpenChange(value) }} direction="right">
+    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current && !confirmandoRef.current) descarte.onOpenChange(value) }} direction="right">
       {descarte.dialogo}
       <DrawerContent
         {...descarte.propsContenido}
@@ -96,13 +124,8 @@ export function FormDrawer({
           onSubmit={async (e) => {
             e.preventDefault()
             if (!valido || submitting.current) return
-            submitting.current = true
-            setBusy(true)
-            setError(null)
-            servidor.limpiar()
-            try { await onSubmit(); onOpenChange(false) }
-            catch (reason) { if (!servidor.tratar(reason)) setError((reason as Error).message) }
-            finally { submitting.current = false; setBusy(false) }
+            if (confirmar) { setPalabra(""); setErrorConfirmacion(null); setConfirmando(true); return }
+            await enviar()
           }}
         >
           <div className="flex-1 overflow-y-auto px-4 pb-4">
@@ -118,8 +141,44 @@ export function FormDrawer({
           </DrawerFooter>
         </form>
       </DrawerContent>
+      {confirmar && (
+        <AlertDialog open={confirmando} onOpenChange={(abierto) => { if (busy) return; setConfirmando(abierto); if (!abierto) { setPalabra(""); setErrorConfirmacion(null) } }}>
+          <AlertDialogContent className="sm:max-w-lg">
+            <AlertDialogHeader>
+              <AlertDialogMedia className="bg-destructive/10 text-destructive"><AlertTriangleIcon /></AlertDialogMedia>
+              <AlertDialogTitle>{confirmar.titulo}</AlertDialogTitle>
+              <AlertDialogDescription>{confirmar.descripcion}</AlertDialogDescription>
+            </AlertDialogHeader>
+            {confirmar.resumen && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">{confirmar.resumen.map(([t, v]) => <React.Fragment key={t}><dt className="text-muted-foreground">{t}</dt><dd className="text-right font-medium tabular-nums">{v}</dd></React.Fragment>)}</dl>}
+            <form className="contents" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (palabraOk && !busy) void enviar() }}>
+              <Field data-invalid={Boolean(errorConfirmacion)}>
+                <FieldLabel htmlFor="confirmar-palabra">Para confirmar, escribe <strong className="font-mono">{confirmar.palabra}</strong></FieldLabel>
+                <Input id="confirmar-palabra" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={palabra} disabled={busy} aria-invalid={Boolean(errorConfirmacion)} aria-describedby={errorConfirmacion ? "confirmar-palabra-error" : undefined} onChange={(e) => { setPalabra(e.target.value); setErrorConfirmacion(null) }} />
+                {errorConfirmacion && <FieldError id="confirmar-palabra-error">{errorConfirmacion}</FieldError>}
+              </Field>
+              <button type="submit" hidden />
+            </form>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={!palabraOk || busy} onClick={(e) => { e.preventDefault(); void enviar() }}>{busy ? "Guardando…" : confirmar.etiqueta}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </Drawer>
   )
+}
+
+/** Textos del modal de peligro de un `FormDrawer` (acciones permanentes). */
+export type ConfirmacionPeligro = {
+  titulo: string
+  descripcion: React.ReactNode
+  /** Palabra que la persona debe escribir (sin distinguir mayúsculas). */
+  palabra: string
+  /** Texto del botón que confirma. */
+  etiqueta: string
+  /** Pares «dato / valor» que resumen lo que se va a guardar. */
+  resumen?: [string, React.ReactNode][]
 }
 
 type DrawerBase<T> = {

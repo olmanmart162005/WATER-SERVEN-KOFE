@@ -149,7 +149,24 @@ test("Finanzas saldos: corte real, conflicto conserva importe y filtro de fecha"
   await page.getByRole("button", { name: "Registrar saldo", exact: true }).first().click()
   await elegir(page, "Cuenta", "Caja de prueba")
   await page.getByLabel("Saldo real", { exact: true }).fill("55.25")
-  await errorConserva(page, "saldos-bancarios", "Registrar saldo", "Saldo real", "55.25")
+  // El cierre es permanente: pasa por un modal de peligro que pide escribir la palabra indicada.
+  const patron = "**/juntas/1/saldos-bancarios"
+  await page.route(patron, route => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "Conflicto de prueba; conserva tus datos." } }) }) : route.continue())
+  await page.getByRole("dialog").getByRole("button", { name: "Registrar saldo", exact: true }).click()
+  const modal = page.getByRole("alertdialog")
+  await expect(modal).toContainText("no se puede deshacer")
+  await expect(modal).toContainText("Backend y al DBA")
+  const cerrar = modal.getByRole("button", { name: "Cerrar cuenta", exact: true })
+  await expect(cerrar).toBeDisabled()
+  await modal.getByLabel(/Para confirmar, escribe/).fill("cerrar")
+  await cerrar.click()
+  // El error del servidor queda dentro del modal, junto a la palabra, y el formulario conserva el importe.
+  await expect(modal.locator("#confirmar-palabra-error")).toContainText("Conflicto de prueba")
+  await page.unroute(patron)
+  const respuesta = page.waitForResponse(r => r.url().endsWith("/juntas/1/saldos-bancarios") && r.request().method() === "POST")
+  await cerrar.click()
+  expect((await respuesta).status()).toBe(201)
+  await expect(page.getByRole("dialog")).toBeHidden()
   await expect(page.getByRole("row").filter({ hasText: "Caja de prueba" })).toContainText("55.25")
   await page.getByLabel("Fecha de corte", { exact: true }).click()
   await page.getByRole("option").nth(1).click()
@@ -396,3 +413,39 @@ for (const [modulo, endpoint, campo, valor] of [
     await expect(dialog.getByLabel(campo, { exact: true })).toHaveValue(valor)
   })
 }
+
+test("Cierre de cuentas: Cancelar en el modal no envía nada y los errores salen junto a su campo", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/finanzas/saldos?junta=1")
+  await expect(page.getByRole("row").filter({ hasText: "Caja de prueba" })).toBeVisible()
+  let envios = 0
+  page.on("request", r => { if (r.url().endsWith("/juntas/1/saldos-bancarios") && r.method() === "POST") envios++ })
+  await page.getByRole("button", { name: "Registrar saldo", exact: true }).first().click()
+  const dialog = page.getByRole("dialog")
+  await elegir(page, "Cuenta", "Caja de prueba")
+  // Saldo inválido: el error aparece pegado al campo, no al final del formulario.
+  const saldo = dialog.getByLabel("Saldo real", { exact: true })
+  await saldo.fill("12,3x")
+  const error = dialog.locator("#monto-saldo-error")
+  await expect(error).toContainText("monto válido")
+  const campo = (await saldo.boundingBox())!, msg = (await error.boundingBox())!
+  expect(msg.y).toBeGreaterThanOrEqual(campo.y + campo.height - 1)
+  expect(msg.y - (campo.y + campo.height)).toBeLessThan(40)
+  await expect(dialog.getByRole("button", { name: "Registrar saldo", exact: true })).toBeDisabled()
+  await saldo.fill("10.00")
+  await expect(error).toHaveCount(0)
+  await dialog.getByRole("button", { name: "Registrar saldo", exact: true }).click()
+  const modal = page.getByRole("alertdialog")
+  await expect(modal).toContainText("Vas a cerrar esta cuenta")
+  await modal.getByLabel(/Para confirmar, escribe/).fill("hola")
+  await expect(modal.getByRole("button", { name: "Cerrar cuenta", exact: true })).toBeDisabled()
+  await modal.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  // El formulario sigue abierto con sus datos y no se envió nada.
+  await expect(dialog.getByLabel("Saldo real", { exact: true })).toHaveValue("10.00")
+  expect(envios).toBe(0)
+  for (const ancho of [375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width: ancho, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+})
