@@ -141,7 +141,8 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
     catch(reason) { avisarError("No se pudo cambiar el estado", reason) }
     finally { setBusy(false) }
   }
-  async function saved(work: () => Promise<void>) { setMessage(null); await work(); setMessage("Cambios guardados") }
+  // El aviso dice qué pasó: «… creado» al crear y «Cambios guardados» solo al editar.
+  async function saved(work: () => Promise<void>, creado: string) { setMessage(null); await work(); setMessage(drawer?.id === null ? creado : "Cambios guardados") }
 
   // Drawer abierto: cuál, qué elemento edita y una clave para remontar el formulario
   const [drawer, setDrawer] = React.useState<{
@@ -441,7 +442,8 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                           {canEdit && <TableCell className="pe-4 lg:pe-6">
                             {activa(f) && <AccionesFila nombre={`la tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}`} deshabilitado={busy} acciones={[
                               { etiqueta: "Corregir tarifa", icono: PencilIcon, onSelect: () => abrir("tarifas", f.id) },
-                              { etiqueta: "Cancelar tarifa", icono: BanIcon, destructiva: true, separada: true, onSelect: () => { setCancelando((c) => ({ id: f.id, clave: (c?.clave ?? 0) + 1, descripcion: `Tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}` })); setCancelacionAbierta(true) } },
+                              // Una tarifa cerrada ya cumplió su vigencia: solo se puede cancelar la vigente o la programada.
+                              (vigenteEn(f.desde, f.hasta, today) || f.desde > today) && { etiqueta: "Cancelar tarifa", icono: BanIcon, destructiva: true, separada: true, onSelect: () => { setCancelando((c) => ({ id: f.id, clave: (c?.clave ?? 0) + 1, descripcion: `Tarifa de ${moneda(f.monto)} desde ${fechaCorta(f.desde)}` })); setCancelacionAbierta(true) } },
                             ]} />}
                           </TableCell>}
                         </TableRow>
@@ -471,7 +473,8 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
             open={drawerAbierto && drawer.tipo === "sectores"}
             onOpenChange={setDrawerAbierto}
             item={editando.sector}
-            onGuardar={(s) => saved(() => guardarSector(s, drawer.id !== null))}
+            sectores={sectores}
+            onGuardar={(s) => saved(() => guardarSector(s, drawer.id !== null), "Sector creado")}
           />
           <CalleDrawer
             key={`calle-${drawer.clave}`}
@@ -479,14 +482,16 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
             onOpenChange={setDrawerAbierto}
             item={editando.calle}
             sectores={sectores}
-            onGuardar={(c) => saved(() => guardarCalle(c, drawer.id !== null))}
+            calles={calles}
+            onGuardar={(c) => saved(() => guardarCalle(c, drawer.id !== null), "Calle creada")}
           />
           <TipoDrawer
             key={`tipo-${drawer.clave}`}
             open={drawerAbierto && drawer.tipo === "tipos"}
             onOpenChange={setDrawerAbierto}
             item={editando.tipo}
-            onGuardar={(value) => saved(() => guardarTipo(value, drawer.id !== null))}
+            tipos={tipos}
+            onGuardar={(value) => saved(() => guardarTipo(value, drawer.id !== null), "Tipo de tarifa creado")}
           />
           <TarifaDrawer
             key={`tarifa-${drawer.clave}`}
@@ -508,7 +513,7 @@ function CatalogosVista({ pestana }: { pestana: Pestana }) {
                 await guardarTarifa(value)
                 setTipoElegidoId(value.tipoId)
               }
-            })}
+            }, "Tarifa creada")}
           />
         </>
       )}

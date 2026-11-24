@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { nombreRepetido } from "@/lib/nombres"
 import {
   SIN_SECTOR,
   type Calle,
@@ -220,10 +221,13 @@ export function SectorDrawer({
   open,
   onOpenChange,
   item,
+  sectores,
   onGuardar,
-}: DrawerBase<Sector> & { onGuardar: (sector: Sector) => void | Promise<void> }) {
+}: DrawerBase<Sector> & { sectores: Sector[]; onGuardar: (sector: Sector) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
   const [activo, setActivo] = React.useState(item?.activo ?? true)
+  // Un sector se repite aunque cambien las mayúsculas, los acentos o los espacios («Brisas» y « brisas »).
+  const repetido = nombreRepetido(sectores, nombre, (x) => x.nombre, item?.id)
 
   return (
     <FormDrawer
@@ -232,7 +236,7 @@ export function SectorDrawer({
       titulo={item ? "Editar sector" : "Nuevo sector"}
       descripcion="Los sectores agrupan las calles de la junta."
       etiquetaGuardar={item ? "Guardar cambios" : "Crear sector"}
-      valido={nombre.trim() !== ""}
+      valido={nombre.trim() !== "" && !repetido}
       onSubmit={() =>
         onGuardar({
           id: item?.id ?? crypto.randomUUID(),
@@ -245,7 +249,8 @@ export function SectorDrawer({
     >
       <Field>
         <FieldLabel htmlFor="sector-nombre">Nombre del sector *</FieldLabel>
-        <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "sector-nombre-error" : undefined} />
+        {repetido && <FieldError id="sector-nombre-error">Ya existe un sector con ese nombre en la junta</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <CampoEstado id="sector-activo" etiqueta="Sector activo" checked={activo} onChange={setActivo} />
@@ -261,11 +266,14 @@ export function CalleDrawer({
   onOpenChange,
   item,
   sectores,
+  calles,
   onGuardar,
-}: DrawerBase<Calle> & { sectores: Sector[]; onGuardar: (calle: Calle) => void | Promise<void> }) {
+}: DrawerBase<Calle> & { sectores: Sector[]; calles: Calle[]; onGuardar: (calle: Calle) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
   const [sectorId, setSectorId] = React.useState(item?.sectorId ?? SIN_SECTOR)
   const [activa, setActiva] = React.useState(item?.activa ?? true)
+  // Dos sectores pueden tener una calle con el mismo nombre; dentro de un mismo sector, no.
+  const repetido = sectorId !== SIN_SECTOR && nombreRepetido(calles.filter((c) => c.sectorId === sectorId), nombre, (x) => x.nombre, item?.id)
 
   return (
     <FormDrawer
@@ -274,7 +282,7 @@ export function CalleDrawer({
       titulo={item ? "Editar calle" : "Nueva calle"}
       descripcion="Cada calle pertenece a un sector de esta junta."
       etiquetaGuardar={item ? "Guardar cambios" : "Crear calle"}
-      valido={nombre.trim() !== "" && sectorId !== SIN_SECTOR}
+      valido={nombre.trim() !== "" && sectorId !== SIN_SECTOR && !repetido}
       onSubmit={() =>
         onGuardar({
           id: item?.id ?? crypto.randomUUID(),
@@ -287,7 +295,8 @@ export function CalleDrawer({
     >
       <Field>
         <FieldLabel htmlFor="calle-nombre">Nombre de la calle *</FieldLabel>
-        <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "calle-nombre-error" : undefined} />
+        {repetido && <FieldError id="calle-nombre-error">Ya existe una calle con ese nombre en este sector</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <Field>
@@ -297,7 +306,7 @@ export function CalleDrawer({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={SIN_SECTOR} disabled>Seleccion? un sector</SelectItem>
+            <SelectItem value={SIN_SECTOR} disabled>Selecciona un sector</SelectItem>
             {sectores.map((s) => (
               <SelectItem key={s.id} value={s.id}>
                 {s.nombre}
@@ -320,9 +329,11 @@ export function TipoDrawer({
   open,
   onOpenChange,
   item,
+  tipos,
   onGuardar,
-}: DrawerBase<TipoTarifa> & { onGuardar: (resultado: NuevoTipo) => void | Promise<void> }) {
+}: DrawerBase<TipoTarifa> & { tipos: TipoTarifa[]; onGuardar: (resultado: NuevoTipo) => void | Promise<void> }) {
   const [nombre, setNombre] = React.useState(item?.nombre ?? "")
+  const repetido = nombreRepetido(tipos, nombre, (x) => x.nombre, item?.id)
   const [descripcion, setDescripcion] = React.useState(item?.descripcion ?? "")
   const [activo, setActivo] = React.useState(item?.activo ?? true)
   const [requiereTerceraEdad, setRequiereTerceraEdad] = React.useState(item?.requiereTerceraEdad ?? false)
@@ -345,7 +356,7 @@ export function TipoDrawer({
           : "Define el tipo y su tarifa mensual inicial."
       }
       etiquetaGuardar={item ? "Guardar cambios" : "Crear tipo"}
-      valido={nombre.trim() !== "" && (!esNuevo || (montoValido && desde !== ""))}
+      valido={nombre.trim() !== "" && !repetido && (!esNuevo || (montoValido && desde !== ""))}
       onSubmit={() => {
         const id = item?.id ?? crypto.randomUUID()
         return onGuardar({
@@ -366,7 +377,8 @@ export function TipoDrawer({
     >
       <Field>
         <FieldLabel htmlFor="tipo-nombre">Nombre *</FieldLabel>
-        <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "tipo-nombre-error" : undefined} />
+        {repetido && <FieldError id="tipo-nombre-error">Ya existe un tipo de tarifa con ese nombre en la junta</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <Field>

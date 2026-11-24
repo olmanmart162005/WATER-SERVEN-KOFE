@@ -1,7 +1,7 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
 import { readFile } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
-import {demoPassword, irA} from "./fixtures"
+import {demoPassword, irA, aviso} from "./fixtures"
 
 const apiBase = "http://localhost:3101"
 async function opcion(page: Page, nombre: string, item: string) {
@@ -66,11 +66,12 @@ test("V29: sector/calle persisten y un error conserva el formulario para reinten
   await expect(page.getByRole("row").filter({ hasText: calle })).toContainText("Inactiva")
 })
 
-test("M-09: un nombre de sector repetido se señala en el campo, con el foco y sin aviso general", async ({ page, request }) => {
+test("M-09: si el servidor rechaza un nombre repetido, se señala en el campo, con el foco y sin aviso general", async ({ page }) => {
   const nombre = unique()
-  await sector(request, await token(request), 1, nombre)
   await signIn(page)
   await catalogos(page)
+  // Respuesta simulada del servidor (otro cliente creó el mismo nombre un instante antes): el formulario no lo conoce todavía.
+  await page.route("**/juntas/1/sectores", route => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "Ya existe un sector con ese nombre en la junta", details: { campo: "nombre" } } }) }) : route.fallback())
   await page.getByRole("button", { name: "Nuevo sector", exact: true }).first().click()
   const dialog = page.getByRole("dialog")
   const campo = dialog.getByLabel("Nombre del sector")
@@ -81,11 +82,120 @@ test("M-09: un nombre de sector repetido se señala en el campo, con el foco y s
   await expect(campo).toBeFocused()
   await expect(campo).toHaveAttribute("aria-invalid", "true")
   await expect(campo).toHaveValue(nombre)
+  await page.unroute("**/juntas/1/sectores")
   await campo.fill(`${nombre} B`)
   await expect(dialog.getByRole("alert")).toHaveCount(0)
   await dialog.getByRole("button", { name: "Crear sector", exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("row").filter({ hasText: `${nombre} B` })).toBeVisible()
+})
+
+test("Fase 2 QA: sectores, calles y tipos no se repiten aunque cambien mayúsculas, acentos o espacios", async ({ page, request }) => {
+  const base = `Brisón ${randomUUID().slice(0, 8)}`
+  const otro = unique()
+  const access = await token(request)
+  await sector(request, access, 1, base)
+  await sector(request, access, 1, otro)
+  await signIn(page)
+  await catalogos(page)
+  // CAT-02: «BRISON …» con espacios sobrantes es el mismo sector que «Brisón …».
+  await page.getByRole("button", { name: "Nuevo sector", exact: true }).first().click()
+  const dialog = page.getByRole("dialog")
+  const campo = dialog.getByLabel("Nombre del sector")
+  await campo.fill(`  ${base.toUpperCase().replace("Ó", "O")}  `)
+  const error = dialog.locator("#sector-nombre-error")
+  await expect(error).toHaveText("Ya existe un sector con ese nombre en la junta")
+  await expect(campo).toHaveAttribute("aria-invalid", "true")
+  const cajaCampo = (await campo.boundingBox())!, cajaError = (await error.boundingBox())!
+  expect(cajaError.y - (cajaCampo.y + cajaCampo.height)).toBeLessThan(40)
+  await expect(dialog.getByRole("button", { name: "Crear sector", exact: true })).toBeDisabled()
+  await campo.fill(`${base} Norte`)
+  await expect(error).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "Crear sector", exact: true })).toBeEnabled()
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
+  // Calles: el nombre solo choca dentro del mismo sector.
+  await irA(page, "Catálogos", "Calles")
+  await page.getByRole("button", { name: "Nueva calle", exact: true }).first().click()
+  await dialog.getByLabel("Nombre de la calle").fill("Calle Principal")
+  await dialog.getByRole("combobox").click()
+  await page.getByRole("option", { name: base, exact: true }).click()
+  await dialog.getByRole("button", { name: "Crear calle", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Nueva calle", exact: true }).first().click()
+  await dialog.getByLabel("Nombre de la calle").fill(" CALLE   principal ")
+  await dialog.getByRole("combobox").click()
+  await page.getByRole("option", { name: base, exact: true }).click()
+  await expect(dialog.locator("#calle-nombre-error")).toHaveText("Ya existe una calle con ese nombre en este sector")
+  await expect(dialog.getByRole("button", { name: "Crear calle", exact: true })).toBeDisabled()
+  await dialog.getByRole("combobox").click()
+  await page.getByRole("option", { name: otro, exact: true }).click()
+  await expect(dialog.locator("#calle-nombre-error")).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "Crear calle", exact: true })).toBeEnabled()
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
+  // Tipos de tarifa.
+  const tipo = `Tipo ${randomUUID().slice(0, 8)}`
+  await irA(page, "Catálogos", "Tipos de tarifa")
+  await page.getByRole("button", { name: "Nuevo tipo", exact: true }).first().click()
+  await dialog.getByLabel("Nombre", { exact: false }).fill(tipo)
+  // Solo puede haber un tipo activo por combinación de tercera edad y cisterna (V31): esta prueba usa «solo tercera edad».
+  await dialog.getByRole("switch", { name: "Requiere tercera edad", exact: true }).click()
+  await dialog.getByLabel("Tarifa mensual").fill("100.00")
+  await dialog.getByRole("button", { name: "Crear tipo", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Nuevo tipo", exact: true }).first().click()
+  await dialog.getByLabel("Nombre", { exact: false }).fill(`  ${tipo.toUpperCase()} `)
+  await expect(dialog.locator("#tipo-nombre-error")).toHaveText("Ya existe un tipo de tarifa con ese nombre en la junta")
+  await dialog.getByLabel("Tarifa mensual").fill("100.00")
+  await expect(dialog.getByRole("button", { name: "Crear tipo", exact: true })).toBeDisabled()
+})
+
+test("Fase 2 QA: el aviso distingue crear de editar y una tarifa cerrada no ofrece «Cancelar tarifa»", async ({ page, request }) => {
+  const nombre = unique()
+  const year = new Date().getFullYear()
+  await signIn(page)
+  await catalogos(page)
+  // M-26: «Sector creado» al crear y «Cambios guardados» solo al editar.
+  await page.getByRole("button", { name: "Nuevo sector", exact: true }).first().click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Nombre del sector").fill(nombre)
+  await dialog.getByRole("button", { name: "Crear sector", exact: true }).click()
+  await expect(aviso(page, "Sector creado")).toBeVisible()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("row").filter({ hasText: nombre }).getByRole("button", { name: `Acciones de ${nombre}`, exact: true }).click()
+  await page.getByRole("menuitem", { name: "Editar", exact: true }).click()
+  await dialog.getByLabel("Nombre del sector").fill(`${nombre} editado`)
+  await dialog.getByRole("button", { name: "Guardar cambios", exact: true }).click()
+  await expect(aviso(page, "Cambios guardados")).toBeVisible()
+  // M-29: tipo con una tarifa que luego se cierra al crear la siguiente.
+  const tipo = `Tipo ${randomUUID().slice(0, 8)}`
+  await irA(page, "Catálogos", "Tipos de tarifa")
+  await page.getByRole("button", { name: "Nuevo tipo", exact: true }).first().click()
+  await dialog.getByLabel("Nombre", { exact: false }).fill(tipo)
+  // Combinación propia (tercera edad y cisterna) para no chocar con los tipos activos de otras pruebas (V31).
+  await dialog.getByRole("switch", { name: "Requiere tercera edad", exact: true }).click()
+  await dialog.getByRole("switch", { name: "Requiere cisterna", exact: true }).click()
+  await dialog.getByLabel("Tarifa mensual").fill("110.50")
+  await dialog.getByLabel("Vigente desde").fill(`${year - 2}-01-01`)
+  await dialog.getByRole("button", { name: "Crear tipo", exact: true }).click()
+  await expect(aviso(page, "Tipo de tarifa creado")).toBeVisible()
+  await irA(page, "Catálogos", "Tarifas")
+  await page.getByRole("radio", { name: new RegExp(tipo) }).click()
+  await page.getByRole("button", { name: "Nueva tarifa", exact: true }).first().click()
+  await dialog.getByLabel("Monto mensual").fill("200.00")
+  await dialog.getByLabel("Vigente desde").fill(`${year - 1}-06-01`)
+  await dialog.getByRole("button", { name: "Crear tarifa", exact: true }).click()
+  await expect(aviso(page, "Tarifa creada")).toBeVisible()
+  const filas = page.getByRole("table").getByRole("row")
+  await expect(filas.filter({ hasText: "110.50" })).toContainText("Cerrada")
+  await expect(filas.filter({ hasText: "200.00" })).toContainText("Vigente")
+  await page.getByRole("button", { name: /Acciones de la tarifa de .*110.50/ }).click()
+  await expect(page.getByRole("menuitem", { name: "Corregir tarifa", exact: true })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "Cancelar tarifa", exact: true })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: /Acciones de la tarifa de .*200.00/ }).click()
+  await expect(page.getByRole("menuitem", { name: "Cancelar tarifa", exact: true })).toBeVisible()
 })
 
 test("V29/V30/V31: tipo y tarifa inicial se guardan y una nueva tarifa cierra la anterior", async ({ page }) => {

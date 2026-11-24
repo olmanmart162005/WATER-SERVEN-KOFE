@@ -15,6 +15,4 @@ export const detalleDeCuenta = (c: DatosCuenta) => [ETIQUETA_TIPO_CUENTA[c.tipo]
 /** Nombre, tipo y últimos cuatro dígitos en una sola línea, para listas desplegables. */
 export const etiquetaDeCuenta = (c: DatosCuenta) => `${nombreDeCuenta(c)} · ${detalleDeCuenta(c)}`
 
-/** Nombre sin distinguir mayúsculas, acentos ni espacios repetidos, para comparar si dos nombres son el mismo. */
-export const normalizarNombre = (texto: string) =>
-  texto.trim().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/\s+/g, " ").toLowerCase()
+export { normalizarNombre } from "@/lib/nombres"
