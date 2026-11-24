@@ -1,5 +1,11 @@
 # Bitácora
 
+### 2026-11-24 · Backend · Correo de invitación con la plantilla HTML común
+- Pidió: responsable de Backend. Aprobación de junta y recuperación ya usaban HTML desde el 15 de noviembre (697d5a5); la invitación salía solo en texto plano.
+- Qué: `correoInvitacion` en `src/modules/correo/plantillas.ts` (junta, quién invita, vencimiento en hora de Honduras, mensaje opcional escapado, botón «Aceptar invitación», enlace de respaldo y aviso de no compartirlo); `invitaciones.mailer.ts` envía HTML y texto y, en desarrollo sin SMTP, guarda `.txt` y `.html` en `.local/mail/`; referencia `docs/plantillas-correo/invitacion.html` con marcadores; README de Backend actualizado.
+- Verificación: `correo-plantillas.test.ts` 5/5 (token solo en botón y respaldo, sin rótulo vacío, escape de actor, junta, mensaje y enlace) e `invitaciones-integration.test.ts` verdes (18/18 en total); typecheck limpio. Sin dependencias, Neon ni variables nuevas.
+- Límites: el envío real por SMTP no se probó aquí; falta revisarlo en un cliente de correo (Gmail/Outlook) en development.
+
 ### 2026-11-24 · Docs · Diccionario de datos del DBA (v8) en el repositorio
 - Pidió: responsable de Backend.
 - Qué: `docs/base-de-datos/Diccionario-de-datos-v8.pdf` con su `README.md` (versión, alcance, cuándo usarlo, referencia técnica que manda, diferencias conocidas para la v9 y cómo actualizarlo); enlaces desde `README.md` y `Backend/README.md` (Referencias de base de datos).
