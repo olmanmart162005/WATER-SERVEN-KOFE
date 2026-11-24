@@ -75,7 +75,8 @@ async function crear(path: string, data: object, status = 201) {
 
 async function elegir(page: Page, etiqueta: string, valor: string) {
   await page.getByRole("dialog").getByLabel(etiqueta, { exact: true }).click()
-  await page.getByRole("option", { name: valor, exact: true }).click()
+  // Las cuentas se listan con su tipo y los últimos 4 dígitos («Caja de prueba · Caja»): se acepta ese sufijo.
+  await page.getByRole("option", { name: new RegExp(`^${valor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( · .*)?$`) }).click()
 }
 
 /** El libro de movimientos es el detalle de una cuenta: la prueba entra por la ruta de la cuenta sembrada. */
@@ -122,6 +123,8 @@ test("Finanzas cuentas: alta real, conflicto conserva datos y edición persistid
 test("Finanzas detalle de cuenta: gasto con cuenta fija, error recuperable y filtros de servidor", async ({ page }) => {
   const categoria = await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${(await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken}` }, payload: { nombre: "Reparaciones E2E", tipo: "egreso" } })
   expect(categoria.statusCode).toBe(201)
+  // Una caja no puede quedar en negativo: se le da efectivo para que el gasto de la prueba alcance.
+  await db.query("UPDATE cuentas_bancarias SET saldo_inicial=1000 WHERE alias='Caja de prueba'")
   await entrar(page)
   await page.goto(await rutaDeCuenta("Caja de prueba"))
   await expect(page.getByRole("heading", { level: 1, name: "Caja de prueba", exact: true })).toBeVisible()
@@ -448,4 +451,85 @@ test("Cierre de cuentas: Cancelar en el modal no envía nada y los errores salen
     await page.setViewportSize({ width: ancho, height: 800 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
+})
+
+test("Fase 1 QA: el número de cuenta solo acepta dígitos y el nombre repetido se marca junto a su campo", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/finanzas/cuentas?junta=1")
+  await page.getByRole("button", { name: "Nueva cuenta", exact: true }).first().click()
+  const dialog = page.getByRole("dialog")
+  const crearCuenta = dialog.getByRole("button", { name: "Crear cuenta", exact: true })
+  await dialog.getByLabel("Banco", { exact: true }).fill("Banco QA")
+  // CUE-04: letras en el número de cuenta.
+  const numero = dialog.getByLabel("Número de cuenta", { exact: true })
+  await numero.fill("ABC-letras")
+  const errorNumero = dialog.locator("#numero-cuenta-error")
+  await expect(errorNumero).toContainText("solo números")
+  const caja = (await numero.boundingBox())!, msg = (await errorNumero.boundingBox())!
+  expect(msg.y).toBeGreaterThanOrEqual(caja.y + caja.height - 1)
+  expect(msg.y - (caja.y + caja.height)).toBeLessThan(40)
+  await expect(crearCuenta).toBeDisabled()
+  await numero.fill("123456789012")
+  await expect(errorNumero).toHaveCount(0)
+  await expect(crearCuenta).toBeEnabled()
+  // CUE-05: el nombre de una cuenta que ya existe (sin distinguir mayúsculas ni acentos).
+  await dialog.getByLabel("Nombre corto (opcional)").fill("  CAJA de prueba ")
+  await expect(dialog.locator("#alias-cuenta-error")).toContainText("Ya existe una cuenta con ese nombre")
+  await expect(crearCuenta).toBeDisabled()
+  await dialog.getByLabel("Nombre corto (opcional)").fill("Cuenta distinta")
+  await expect(dialog.locator("#alias-cuenta-error")).toHaveCount(0)
+  await expect(crearCuenta).toBeEnabled()
+  // M-25: banco obligatorio con su mensaje y saldo inicial inválido con el suyo.
+  await dialog.getByLabel("Banco", { exact: true }).fill("")
+  await dialog.getByLabel("Banco", { exact: true }).blur()
+  await expect(dialog.locator("#banco-cuenta-error")).toContainText("Escribe el nombre del banco")
+  await dialog.getByLabel("Saldo inicial").fill("abc")
+  await expect(dialog.locator("#saldo-inicial-error")).toContainText("saldo válido")
+})
+
+test("Fase 1 QA: un gasto mayor al saldo bloquea la caja y solo avisa en una cuenta bancaria", async ({ page }) => {
+  const caja = await crear("/cuentas-bancarias", { tipo: "caja", alias: "Caja de efectivo QA", saldoInicial: "100.00" })
+  const banco = await crear("/cuentas-bancarias", { tipo: "corriente", alias: "Banco de gastos QA", banco: "Banco QA", numeroCuenta: "555500001234", saldoInicial: "100.00" })
+  await entrar(page)
+  await page.goto(`/finanzas/cuentas/${caja.cuentaId}?junta=1`)
+  await page.getByRole("button", { name: "Registrar gasto", exact: true }).first().click()
+  const dialog = page.getByRole("dialog")
+  const monto = dialog.getByLabel("Monto", { exact: true })
+  // MOV-02: la caja tiene L 100.00 y el gasto es de L 150.
+  await monto.fill("150")
+  const error = dialog.locator("#monto-gasto-error")
+  await expect(error).toContainText("El efectivo no alcanza")
+  await expect(error).toContainText("100.00")
+  const campo = (await monto.boundingBox())!, msg = (await error.boundingBox())!
+  expect(msg.y - (campo.y + campo.height)).toBeLessThan(40)
+  await expect(dialog.getByRole("button", { name: "Registrar gasto", exact: true })).toBeDisabled()
+  await monto.fill("50")
+  await expect(error).toHaveCount(0)
+  await monto.fill("0")
+  await expect(error).toContainText("mayor que 0")
+  await monto.fill("12x")
+  await expect(error).toContainText("monto válido")
+  // En una cuenta bancaria el exceso solo se advierte (puede haber sobregiro).
+  await page.keyboard.press("Escape")
+  await page.goto(`/finanzas/cuentas/${banco.cuentaId}?junta=1`)
+  await page.getByRole("button", { name: "Registrar gasto", exact: true }).first().click()
+  await page.getByRole("dialog").getByLabel("Monto", { exact: true }).fill("150")
+  await expect(page.getByRole("dialog").locator("#monto-gasto-error")).toHaveCount(0)
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("sobregiro")
+})
+
+test("Fase 1 QA: dos cuentas con el mismo nombre se distinguen por tipo y últimos 4 en Cierre de cuentas", async ({ page }) => {
+  await crear("/cuentas-bancarias", { tipo: "caja", alias: "Gemela QA", saldoInicial: "10.00" })
+  await crear("/cuentas-bancarias", { tipo: "corriente", alias: "Gemela QA", banco: "Banco Gemelo", numeroCuenta: "777700009012", saldoInicial: "20.00" })
+  await entrar(page)
+  await page.goto("/finanzas/saldos?junta=1")
+  const filas = page.getByRole("row").filter({ hasText: "Gemela QA" })
+  await expect(filas).toHaveCount(2)
+  await expect(filas.filter({ hasText: "Corriente · •••• 9012" })).toHaveCount(1)
+  await expect(filas.filter({ hasText: "Caja" })).toHaveCount(1)
+  await expect(page.getByText("777700009012")).toHaveCount(0)
+  await page.getByRole("button", { name: "Registrar saldo", exact: true }).first().click()
+  await page.getByRole("dialog").getByLabel("Cuenta", { exact: true }).click()
+  await expect(page.getByRole("option", { name: /Gemela QA · Corriente · •••• 9012/ })).toBeVisible()
+  await expect(page.getByRole("option", { name: /Gemela QA · Caja/ })).toBeVisible()
 })

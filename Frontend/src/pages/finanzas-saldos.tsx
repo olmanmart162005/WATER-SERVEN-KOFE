@@ -15,7 +15,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useCuentas } from "@/hooks/use-finanzas"
 import { useModuloJunta } from "@/hooks/use-modulo"
+import { detalleDeCuenta, nombreDeCuenta } from "@/lib/finanzas-cuentas"
 import { conciliacionRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, centavosATexto, fechaCorta, finesDeMesCerrados, lempiras, sumarDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
@@ -31,6 +33,9 @@ export default function FinanzasSaldosPage() {
     schema: conciliacionRespuestaSchema,
   })
   const filas = conciliacion.data ?? []
+  // La fila del corte solo trae el nombre corto: el tipo y los últimos 4 dígitos salen de la lista de cuentas, para distinguir dos cuentas con el mismo nombre.
+  const cuentas = useCuentas()
+  const cuentaDe = (cuentaId: number) => cuentas.data?.find((c) => c.cuentaId === cuentaId)
   const registradas = filas.filter((f) => f.saldoRegistrado !== null)
   const diferenciaTotal = sumarDinero(filas.flatMap((f) => (f.diferencia ? [f.diferencia] : [])))
   const puedeEditar = auth.can("finanzas.editar")
@@ -91,7 +96,8 @@ export default function FinanzasSaldosPage() {
               {filas.map((f) => (
                 <TableRow key={f.cuentaId} {...(sinRegistrar(f) ? filaClicable(() => abrir(f.cuentaId)) : {})} className={sinRegistrar(f) ? filaClicable(() => undefined).className : ""}>
                   <TableCell className="w-full max-w-0 font-medium">
-                    <TextoConPopover texto={f.alias ?? `Cuenta ${f.cuentaId}`} />
+                    <TextoConPopover texto={cuentaDe(f.cuentaId) ? nombreDeCuenta(cuentaDe(f.cuentaId)!) : (f.alias ?? `Cuenta ${f.cuentaId}`)} />
+                    {cuentaDe(f.cuentaId) && <span className="block text-xs font-normal text-muted-foreground">{detalleDeCuenta(cuentaDe(f.cuentaId)!)}</span>}
                     <span className="block text-xs font-normal text-muted-foreground tabular-nums @2xl/main:hidden">Libros {lempiras(f.saldoCalculado)} · Registrado {f.saldoRegistrado ? lempiras(f.saldoRegistrado) : "—"}</span>
                   </TableCell>
                   <TableCell className="hidden tabular-nums @4xl/main:table-cell">{fechaCorta(corte)}</TableCell>

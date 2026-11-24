@@ -332,6 +332,7 @@ export function TipoDrawer({
 
   const esNuevo = item === null
   const montoValido = Number.isFinite(aNumero(monto)) && aNumero(monto) > 0
+  const errorMonto = monto.trim() === "" || montoValido ? null : "Escribe un monto mayor que 0, solo con números y punto decimal (ej. 150.00)."
 
   return (
     <FormDrawer
@@ -389,9 +390,12 @@ export function TipoDrawer({
                 id="tipo-monto"
                 inputMode="decimal"
                 value={monto}
+                aria-invalid={Boolean(errorMonto)}
+                aria-describedby={errorMonto ? "tipo-monto-error" : undefined}
                 onChange={(e) => setMonto(e.target.value)}
               />
             </InputGroup>
+            {errorMonto && <FieldError id="tipo-monto-error">{errorMonto}</FieldError>}
           </Field>
           <Field>
             <FieldLabel htmlFor="tipo-desde">Vigente desde *</FieldLabel>
@@ -436,6 +440,7 @@ export function TarifaDrawer({
   const [hasta, setHasta] = React.useState(item?.hasta ?? "")
 
   const montoValido = Number.isFinite(aNumero(monto)) && aNumero(monto) > 0
+  const errorMonto = monto.trim() === "" || montoValido ? null : "Escribe un monto mayor que 0, solo con números y punto decimal (ej. 150.00)."
   const rangoValido = hasta === "" || hasta >= desde
   const cambio = !item || aNumero(monto) !== item.monto || desde !== item.desde || hasta !== (item.hasta ?? "")
 
@@ -474,9 +479,12 @@ export function TarifaDrawer({
             id="tarifa-monto"
             inputMode="decimal"
             value={monto}
+            aria-invalid={Boolean(errorMonto)}
+            aria-describedby={errorMonto ? "tarifa-monto-error" : undefined}
             onChange={(e) => setMonto(e.target.value)}
           />
         </InputGroup>
+        {errorMonto && <FieldError id="tarifa-monto-error">{errorMonto}</FieldError>}
       </Field>
       <Field>
         <FieldLabel htmlFor="tarifa-desde">Vigente desde *</FieldLabel>
@@ -491,9 +499,9 @@ export function TarifaDrawer({
         <Field>
           <FieldLabel htmlFor="tarifa-hasta">Vigente hasta</FieldLabel>
           <CampoFecha id="tarifa-hasta" value={hasta} aria-invalid={!rangoValido} onChange={setHasta} />
-          <FieldDescription>
-            {rangoValido ? "Déjalo vacío si la tarifa no tiene fecha final." : "La fecha final no puede ser anterior al inicio."}
-          </FieldDescription>
+          {rangoValido
+            ? <FieldDescription>Déjalo vacío si la tarifa no tiene fecha final.</FieldDescription>
+            : <FieldError>La fecha final no puede ser anterior al inicio.</FieldError>}
         </Field>
       )}
     </FormDrawer>

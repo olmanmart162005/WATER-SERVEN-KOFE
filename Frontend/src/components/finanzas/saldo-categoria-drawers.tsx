@@ -12,6 +12,7 @@ import { useCuentas } from "@/hooks/use-finanzas"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
 import type { Categoria } from "@/lib/modulos/contratos"
+import { etiquetaDeCuenta } from "@/lib/finanzas-cuentas"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
@@ -29,7 +30,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
   const [fecha, setFecha] = React.useState(fechaInicial ?? hoy)
   const [saldo, setSaldo] = React.useState("")
   const saldoValido = /^-?\d{1,11}(\.\d{1,2})?$/.test(saldo.trim())
-  const nombreCuenta = (() => { const c = cuentas.data?.find((x) => String(x.cuentaId) === cuentaId); return c ? (c.alias ?? c.banco ?? "Caja") : "la cuenta" })()
+  const nombreCuenta = (() => { const c = cuentas.data?.find((x) => String(x.cuentaId) === cuentaId); return c ? etiquetaDeCuenta(c) : "la cuenta" })()
   // Errores junto a su campo: aparecen cuando el dato escrito ya es inválido.
   const errorFecha = fecha === "" ? "Elige la fecha de corte." : fecha > hoy ? "La fecha de corte no puede ser futura." : null
   const errorSaldo = saldo !== "" && !saldoValido ? "Escribe un monto válido, por ejemplo 1234.50 (máximo 2 decimales)." : null
@@ -62,7 +63,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
         <FieldLabel htmlFor="cuenta-saldo">Cuenta</FieldLabel>
         <Select value={cuentaId} onValueChange={setCuentaId}>
           <SelectTrigger id="cuenta-saldo"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger>
-          <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}</SelectContent>
+          <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{etiquetaDeCuenta(c)}</SelectItem>)}</SelectContent>
         </Select>
         {cuentas.data?.length === 0 && <FieldDescription>No hay cuentas activas en esta junta.</FieldDescription>}
       </Field>

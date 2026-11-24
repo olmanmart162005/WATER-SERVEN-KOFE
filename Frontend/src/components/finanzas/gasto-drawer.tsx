@@ -4,14 +4,15 @@ import { avisarExito } from "@/lib/avisar"
 
 import { FormDrawer } from "@/components/catalogo-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { useCategorias, useCuentas } from "@/hooks/use-finanzas"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { aCentavos, aDinero } from "@/lib/modulos/formato"
+import { etiquetaDeCuenta } from "@/lib/finanzas-cuentas"
+import { aCentavos, aDinero, lempiras } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 /**
@@ -30,7 +31,12 @@ export function GastoDrawer({ open, onOpenChange, cuentaIdFija }: { open: boolea
   const [descripcion, setDescripcion] = React.useState("")
   const [comprobante, setComprobante] = React.useState("")
   const montoTexto = aDinero(monto)
-  const valido = categorias.origen === "api" && cuentas.origen === "api" && categoriaId !== "" && cuentaId !== "" && montoTexto !== null && aCentavos(montoTexto) > 0 && fecha !== "" && fecha <= hoy && descripcion.trim() !== ""
+  const cuentaElegida = cuentas.data?.find((c) => String(c.cuentaId) === cuentaId)
+  // El efectivo de una caja no puede quedar en negativo: se bloquea. En una cuenta bancaria solo se avisa (admite sobregiro).
+  const excede = Boolean(cuentaElegida && montoTexto !== null && aCentavos(montoTexto) > aCentavos(cuentaElegida.saldoCalculado))
+  const cajaSinEfectivo = excede && cuentaElegida?.tipo === "caja"
+  const errorMonto = monto.trim() === "" ? null : montoTexto === null ? "Escribe un monto válido: solo números y máximo 2 decimales." : aCentavos(montoTexto) <= 0 ? "El monto debe ser mayor que 0." : cajaSinEfectivo ? `El efectivo no alcanza: la caja tiene ${lempiras(cuentaElegida!.saldoCalculado)}. Registra un monto menor.` : null
+  const valido = categorias.origen === "api" && cuentas.origen === "api" && categoriaId !== "" && cuentaId !== "" && montoTexto !== null && aCentavos(montoTexto) > 0 && !cajaSinEfectivo && fecha !== "" && fecha <= hoy && descripcion.trim() !== ""
   return (
     <FormDrawer
       open={open}
@@ -64,14 +70,16 @@ export function GastoDrawer({ open, onOpenChange, cuentaIdFija }: { open: boolea
         <FieldLabel htmlFor="cuenta-gasto">Cuenta de donde sale</FieldLabel>
         <Select value={cuentaId} onValueChange={setCuentaId} disabled={cuentaIdFija !== undefined}>
           <SelectTrigger id="cuenta-gasto"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger>
-          <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}</SelectContent>
+          <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{etiquetaDeCuenta(c)}</SelectItem>)}</SelectContent>
         </Select>
         {cuentas.data?.length === 0 && <FieldDescription>No hay cuentas activas en esta junta.</FieldDescription>}
       </Field>
       </EstadoModulo>
       <Field>
         <FieldLabel htmlFor="monto-gasto">Monto</FieldLabel>
-        <Input id="monto-gasto" inputMode="decimal" placeholder="0.00" value={monto} onChange={(e) => setMonto(e.target.value)} aria-invalid={monto !== "" && montoTexto === null} />
+        <Input id="monto-gasto" inputMode="decimal" placeholder="0.00" value={monto} onChange={(e) => setMonto(e.target.value)} aria-invalid={Boolean(errorMonto)} aria-describedby={errorMonto ? "monto-gasto-error" : excede ? "monto-gasto-aviso" : undefined} />
+        {errorMonto && <FieldError id="monto-gasto-error">{errorMonto}</FieldError>}
+        {!errorMonto && excede && cuentaElegida && <FieldDescription id="monto-gasto-aviso" role="status" className="text-warning">Este gasto deja la cuenta en negativo (sobregiro): ahora tiene {lempiras(cuentaElegida.saldoCalculado)}.</FieldDescription>}
       </Field>
       <Field>
         <FieldLabel htmlFor="fecha-gasto">Fecha</FieldLabel>
