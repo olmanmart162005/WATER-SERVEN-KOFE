@@ -111,6 +111,28 @@ test("Conciliación: caja con arqueo, detalle real, reemplazo explícito e histo
   await expect(page.getByRole("row").filter({ hasText: "Vigente" })).toHaveCount(1)
 })
 
+test("Conciliación: un primer cierre que deja movimientos fuera se explica en claro y sugiere desde cuándo empezar", async ({ page }) => {
+  await entrar(page)
+  // La caja ya tiene un movimiento anterior al día elegido y ninguna conciliación: el servidor responde «movimientos_previos».
+  const cuenta = (await db.query<{ cuenta_id: number }>("SELECT cuenta_id FROM cuentas_bancarias WHERE alias='Caja de prueba'")).rows[0]!.cuenta_id
+  const categoria = (await db.query<{ categoria_id: number }>("INSERT INTO categorias_financieras(nombre,tipo) VALUES('Ingreso de prueba','ingreso') RETURNING categoria_id")).rows[0]!.categoria_id
+  const usuario = (await db.query<{ usuario_id: number }>("SELECT usuario_id FROM usuarios WHERE usuario='demo.admin_a'")).rows[0]!.usuario_id
+  await db.query("INSERT INTO movimientos(categoria_id,cuenta_id,fecha,monto,descripcion,usuario_id) VALUES($1,$2,'2026-09-15',100,'Movimiento antiguo',$3)", [categoria, cuenta, usuario])
+  await page.goto("/finanzas/conciliacion/nueva?junta=1&desde=2026-11-01&hasta=2026-11-20")
+  await page.getByRole("combobox", { name: "Cuenta", exact: true }).click()
+  await page.getByRole("option", { name: /Caja de prueba/ }).click()
+  await expect(page.getByText(/aún no tiene ninguna conciliación y ya tiene movimientos desde el/)).toBeVisible()
+  // Nunca el código técnico del servidor.
+  await expect(page.getByText("movimientos_previos")).toHaveCount(0)
+  const sugerida = page.getByRole("button", { name: /^Empezar el / })
+  await expect(sugerida).toBeVisible()
+  await expect(page.getByRole("button", { name: "Siguiente", exact: true })).toBeDisabled()
+  await sugerida.click()
+  await expect(page.getByLabel("Desde")).toHaveValue("2026-09-15")
+  await expect(page.getByText(/aún no tiene ninguna conciliación/)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Siguiente", exact: true })).toBeEnabled()
+})
+
 test("Conciliación: los pagos pendientes bloquean el asistente y no hay opción de dejarlos fuera", async ({ page }) => {
   await entrar(page)
   // La previa real ya se prueba en Backend; aquí se fuerza un pago pendiente para comprobar el bloqueo en la interfaz.

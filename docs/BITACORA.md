@@ -1,5 +1,11 @@
 # Bitácora
 
+### 2026-11-24 · Frontend · Conciliación: el asistente explica en claro por qué un periodo no sirve y sugiere desde cuándo empezar
+- Qué: el paso «Qué conciliar» mostraba el código técnico del servidor (`movimientos_previos`) tres veces y no decía cómo avanzar. Ahora traduce el motivo (`movimientos_previos`, hueco, traslape, otro origen, reemplazo incompleto) a una frase clara, la muestra una sola vez y, cuando se puede saber, ofrece el botón «Empezar el …». Para un primer cierre con movimientos anteriores, busca el primer movimiento registrado de la cuenta (dos consultas a `/movimientos`: el total anterior a «desde» y el último elemento de ese orden) y sugiere esa fecha; al aplicarla, el asistente se reinicia y el periodo queda válido. El texto rojo de abajo ahora solo dice que se ajusten las fechas.
+- Archivos: `lib/conciliaciones.ts` (`explicarMotivoPeriodo`, `diaAnterior`), `pages/conciliacion-nueva.tsx`. Excepción QA anotada: `e2e/conciliacion.spec.ts` (prueba nueva con un movimiento anterior en la caja).
+- Verificado: `tsc` y `oxlint` sin errores; conciliacion.spec: 4 de 4 (se corrió con el Chromium completo mediante una configuración temporal, ya borrada). No se probó con un banco de varias cuentas donde solo una tenga movimientos previos.
+- Pidió: responsable del proyecto.
+
 ### 2026-11-24 · Frontend · Roles y permisos vuelve a cada junta, sin el rol superadmin, y cómo nombrar a otro superadministrador
 - Qué: «Roles y permisos» deja la administración general y vuelve al menú de cada junta (Usuarios → Roles y permisos, con el permiso `roles.ver`), con la junta activa y sin selector de junta. `/admin/roles-y-permisos` redirige a `/roles-y-permisos`. El menú de administración general queda con dos pantallas: Solicitudes de registro y Todos los usuarios de las juntas.
 - Rol superadmin: ya no se lista ni se ofrece para asignar dentro de ninguna junta, tampoco para el superadmin (decisión del responsable). Se filtra en `RolesProvider` por código; el Backend ya rechaza concederlo a quien no es superadmin (V5).

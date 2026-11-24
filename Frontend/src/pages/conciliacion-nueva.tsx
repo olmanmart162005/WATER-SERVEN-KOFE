@@ -19,7 +19,8 @@ import { useModuloJunta } from "@/hooks/use-modulo"
 import { ApiError } from "@/lib/api"
 import { avisarExito } from "@/lib/avisar"
 import { fechaCorta } from "@/lib/catalogos"
-import { cuentaTexto, dineroConciliacion as dinero, diferenciaDinero, hoyHonduras, textoSaldoReal } from "@/lib/conciliaciones"
+import { cuentaTexto, diaAnterior, dineroConciliacion as dinero, diferenciaDinero, explicarMotivoPeriodo, hoyHonduras, textoSaldoReal } from "@/lib/conciliaciones"
+import { movimientosRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, centavosATexto, lempiras, sumarDinero } from "@/lib/modulos/dinero"
 import { bigIntTextoSchema, previaConciliacionRespuestaSchema, type PreviaCuenta } from "@/lib/modulos/contratos-conciliaciones"
 
@@ -87,13 +88,26 @@ export default function ConciliacionNuevaPage() {
   const reemplazable = activas.map((c) => c.reemplazableId).find((id) => id !== null) ?? null
   const bloqueantes = p?.problemas.filter((x) => x.bloquea) ?? []
   const informativos = p?.problemas.filter((x) => !x.bloquea) ?? []
+  // Primer cierre de una cuenta con movimientos anteriores a «desde»: se busca su primer movimiento para indicar desde cuándo empezar.
+  const cuentaConPrevios = activas.find((c) => c.motivo === "movimientos_previos")
+  const consultaPrevios = { cuentaId: cuentaConPrevios?.cuentaId, estado: "registrado", hasta: diaAnterior(desde), limit: 1 }
+  const totalPrevios = useModuloJunta({ permiso: cuentaConPrevios ? "finanzas.ver" : "conciliaciones.sin_previos", sub: "/movimientos", consulta: consultaPrevios, schema: movimientosRespuestaSchema })
+  const primerMov = useModuloJunta({
+    permiso: cuentaConPrevios && totalPrevios.data && totalPrevios.data.total > 0 ? "finanzas.ver" : "conciliaciones.sin_previos",
+    sub: "/movimientos", consulta: { ...consultaPrevios, offset: Math.max(0, (totalPrevios.data?.total ?? 1) - 1) }, schema: movimientosRespuestaSchema,
+  })
+  const primerMovimiento = cuentaConPrevios ? primerMov.data?.items[0]?.fecha ?? null : null
+  const motivoPeriodo = p && !p.periodo.valido ? p.periodo.motivo ?? activas.find((c) => c.motivo)?.motivo ?? null : null
+  const textoPeriodo = explicarMotivoPeriodo(motivoPeriodo, { desde, hasta, primerMovimiento, siguienteDesde: activas[0]?.siguienteDesde }, fechaCorta)
+  // Fecha sugerida para empezar: el primer movimiento (primer cierre) o el día siguiente a la última conciliación.
+  const inicioSugerido = primerMovimiento ?? activas[0]?.siguienteDesde ?? null
   const realDe = (c: PreviaCuenta) => textoSaldoReal(saldoReal[c.cuentaId] ?? "")
 
   const cambiarOrigen = () => { setPaso(1); setMaxPaso(1); setSaldoReal({}); setNotas({}); setErrorGenerar(null); if (!reemplazaPedido) setReemplazar(null) }
 
   /** Qué falta para avanzar desde cada paso (texto vacío = se puede avanzar). */
   const bloqueo = [
-    !origenListo ? "Elige la cuenta, la caja o el banco." : !fechasValidas ? "Revisa las fechas: «desde» no puede ser posterior a «hasta» ni a hoy." : !p ? "Cargando la revisión del periodo…" : !p.periodo.valido ? (p.periodo.motivo ?? "El periodo no continúa la última conciliación.") : activas.length === 0 ? "El origen no tiene cuentas activas." : "",
+    !origenListo ? "Elige la cuenta, la caja o el banco." : !fechasValidas ? "Revisa las fechas: «desde» no puede ser posterior a «hasta» ni a hoy." : !p ? "Cargando la revisión del periodo…" : !p.periodo.valido ? "Ajusta las fechas como se indica arriba para continuar." : activas.length === 0 ? "El origen no tiene cuentas activas." : "",
     activas.some((c) => c.arrastreOk === false) ? "El saldo inicial no coincide con el cierre anterior. Revisa la conciliación anterior antes de seguir." : "",
     (p?.pagosPorVerificar.length ?? 0) > 0 ? "Verifica los pagos pendientes y vuelve a revisar." : "",
     bloqueantes.length > 0 ? "Hay movimientos que bloquean la conciliación." : "",
@@ -186,8 +200,8 @@ export default function ConciliacionNuevaPage() {
               {p && (p.periodo.valido
                 ? <p className="flex items-center gap-2 text-sm text-success"><CheckCircle2Icon className="size-4" aria-hidden="true" />El periodo del {fechaCorta(desde)} al {fechaCorta(hasta)} continúa la última conciliación sin huecos.</p>
                 : <div role="note" className="flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm">
-                  <p className="flex items-start gap-2"><AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />{p.periodo.motivo ?? "El periodo no continúa la última conciliación."}</p>
-                  {activas[0]?.siguienteDesde && activas[0].siguienteDesde !== desde && <Button size="sm" variant="outline" className="w-fit" onClick={() => setDesde(activas[0]!.siguienteDesde!)}>Empezar el {fechaCorta(activas[0].siguienteDesde)}</Button>}
+                  <p className="flex items-start gap-2"><AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />{textoPeriodo}</p>
+                  {inicioSugerido && inicioSugerido !== desde && <Button size="sm" variant="outline" className="w-fit" onClick={() => { setDesde(inicioSugerido); cambiarOrigen() }}>Empezar el {fechaCorta(inicioSugerido)}</Button>}
                 </div>)}
               {reemplazable && <p role="note" className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"><AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />Ya existe una conciliación vigente (n.º {reemplazable}) que empieza el {fechaCorta(desde)}. Si continúas, al final tendrás que confirmar que la reemplazas; la anterior no se borra.</p>}
               {hasta === hoy && <p role="note" className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"><AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />Concilias hasta hoy: si el mes no ha terminado, será una conciliación parcial. El cierre del mes se hace cuando termine.</p>}
