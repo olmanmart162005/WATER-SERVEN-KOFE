@@ -3,8 +3,8 @@
 - De (área / persona): Backend (responsable de Backend)
 - Para (área): DBA
 - Urgencia: alta
-- Estado: pendiente
-- Resolución: —
+- Estado: en curso
+- Resolución: 2026-11-23 — el DBA entregó el 028 en development (idempotencia dentro de fn_generar_conciliacion, previa, problemas, vigente, cuentas_del_mes, vw_recaudacion_mensual, CO008 superadmin, CO010–CO013): D1–D4, D6 y D7 atendidos. Pendientes: D5 (orden de locks frente a pagos y gastos) y D8 (026–028 en qa y production).
 
 Continúa `dba/2026-11-22T22-10-00-conciliaciones-funcion-estado-y-reportes.md` y la respuesta `027_conciliaciones_cambios_y_consideraciones.md`. Lo ya entregado en development (comprobado en modo solo lectura el 23/11) no se vuelve a pedir: tablas 026 de cabecera, detalle y saldos reales; `fn_generar_conciliacion` con siete parámetros; vistas de historial, por cuenta y vigencia; triggers de inmutabilidad y de cambio de movimientos; rechazo de pago que anula sus movimientos. Aquí queda solo lo que falta.
 

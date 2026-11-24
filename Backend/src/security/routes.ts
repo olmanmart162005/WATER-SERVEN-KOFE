@@ -1,6 +1,7 @@
 import { registerOperacion } from '../modules/operacion/index.js';
 import { registerSprint1 } from '../modules/juntas/integrated.routes.js';
 import { registerFinanzasRoutes } from '../modules/finanzas/finanzas.routes.js';
+import { registerConciliaciones } from '../modules/conciliaciones/index.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -221,4 +222,5 @@ await app.register(routes);
 await registerSprint1(app, service);
 await registerOperacion(app, service);
 await registerFinanzasRoutes(app, service);
+registerConciliaciones(app, service);
 }

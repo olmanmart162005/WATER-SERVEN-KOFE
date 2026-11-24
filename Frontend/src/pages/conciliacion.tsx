@@ -1,130 +1,71 @@
 import * as React from "react"
-import { ClockIcon, EyeIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
+import { EyeIcon, PlusIcon, SearchXIcon } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router"
-
 import { useAuth } from "@/components/auth-provider"
 import { AccionesFila } from "@/components/acciones-fila"
 import { filaClicable } from "@/lib/fila-clicable"
 import { FranjaResumen } from "@/components/cobros/bloques"
-import { AvisoEjemplo } from "@/components/conciliacion/tabla-auxiliar"
 import { ReportesConciliacion } from "@/components/conciliacion/reportes"
 import { EstadoVacio } from "@/components/estado-vacio"
-import { BandaFiltros } from "@/components/tabla/banda-filtros"
+import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Field, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { fechaCorta, moneda } from "@/lib/catalogos"
-import { ETIQUETA_ESTADO, HISTORIAL, ULTIMO_MES_CERRADO, VARIANTE_ESTADO } from "@/lib/conciliacion-mock"
+import { useModuloJunta } from "@/hooks/use-modulo"
+import { fechaCorta } from "@/lib/catalogos"
+import { cuentaTexto, dineroConciliacion as dinero, etiquetaEstado, varianteEstado } from "@/lib/conciliaciones"
+import { historialConciliacionesRespuestaSchema, type EstadoConciliacion } from "@/lib/modulos/contratos-conciliaciones"
 
-const fechaHora = (iso: string) => `${fechaCorta(iso.slice(0, 10))} ${iso.slice(11, 16)}`
-
-/**
- * Conciliación (propuesta con datos de ejemplo). Un módulo propio con tres partes: el historial de conciliaciones ya
- * generadas, el asistente «Nueva conciliación» (paso a paso) y los reportes. La conciliación es una fotografía de un
- * periodo: no se anula, se vuelve a generar y la anterior queda «reemplazada».
- */
 export default function ConciliacionPage() {
   const auth = useAuth()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const vista = params.get("vista") === "reportes" ? "reportes" : "historial"
-  const [busqueda, setBusqueda] = React.useState("")
-  const [estado, setEstado] = React.useState("todas")
-  const visibles = HISTORIAL.filter((c) => (estado === "todas" || c.estado === estado) && c.periodo.toLowerCase().includes(busqueda.trim().toLowerCase()))
-  const vigentes = HISTORIAL.filter((c) => c.estado !== "reemplazada")
-  const ultima = HISTORIAL[0]!
-  const diferencia = vigentes.reduce((a, c) => a + c.diferencia, 0)
-  const porRevisar = HISTORIAL.filter((c) => c.estado === "desactualizada").length
-
-  return (
-    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1 pt-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            Cada mes, la junta comprueba que lo registrado en el libro coincide con el dinero real de sus cuentas y deja una fotografía del periodo. Aquí están todas, y desde aquí se genera la siguiente.
-          </p>
-        </div>
-        {auth.can("finanzas.editar") && <Button asChild><Link to="/finanzas/conciliacion/nueva"><PlusIcon /> Nueva conciliación</Link></Button>}
-      </div>
-      <AvisoEjemplo />
-
-      <Tabs value={vista} onValueChange={(v) => setParams(v === "reportes" ? { vista: "reportes" } : {})}>
-        <TabsList>
-          <TabsTrigger value="historial">Historial</TabsTrigger>
-          <TabsTrigger value="reportes">Reportes</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {vista === "reportes" ? <ReportesConciliacion /> : (
-        <>
-          <FranjaResumen
-            etiqueta="Estado de las conciliaciones"
-            cifras={[
-              { titulo: "Último cierre", valor: ultima.periodo, detalle: `Generado el ${fechaHora(ultima.generadoEn)}` },
-              { titulo: "Meses conciliados", valor: `${ULTIMO_MES_CERRADO} de ${ULTIMO_MES_CERRADO}`, detalle: "De enero a octubre, sin huecos" },
-              { titulo: "Diferencias acumuladas", valor: moneda(diferencia), detalle: "Entre el libro y el saldo real", alerta: diferencia !== 0 },
-              { titulo: "Por revisar", valor: String(porRevisar), detalle: porRevisar ? "Conciliación desactualizada" : "Todo al día", alerta: porRevisar > 0 },
-            ]}
-          />
-          <BandaFiltros etiqueta="Filtrar conciliaciones">
-            <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
-              <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-              <InputGroupInput aria-label="Buscar conciliación por periodo" placeholder="Buscar por mes, por ejemplo «julio»" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-            </InputGroup>
-            <label htmlFor="estado-conciliacion" className="text-xs text-muted-foreground">Estado</label>
-            <Select value={estado} onValueChange={setEstado}>
-              <SelectTrigger id="estado-conciliacion" className="w-48 bg-background"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todas</SelectItem><SelectItem value="vigente">Vigentes</SelectItem>
-                <SelectItem value="desactualizada">Desactualizadas</SelectItem><SelectItem value="reemplazada">Reemplazadas</SelectItem>
-              </SelectContent>
-            </Select>
-          </BandaFiltros>
-
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">Conciliaciones <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{visibles.length}</span></div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Periodo</TableHead><TableHead className="hidden md:table-cell">Cuentas</TableHead>
-                  <TableHead className="text-right">Debe</TableHead><TableHead className="text-right">Haber</TableHead><TableHead className="text-right">Saldo final</TableHead>
-                  <TableHead className="hidden text-right lg:table-cell">Diferencia</TableHead><TableHead>Estado</TableHead><TableHead className="hidden xl:table-cell">Generada</TableHead><TableHead className="w-8"><span className="sr-only">Abrir</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibles.length === 0 ? (
-                  <TableRow className="hover:bg-transparent"><TableCell colSpan={9} className="p-0 whitespace-normal">
-                    <EstadoVacio icono={SearchXIcon} titulo="Ninguna conciliación coincide" descripcion="Prueba con otro mes o quita el filtro de estado." accion={<Button variant="outline" onClick={() => { setBusqueda(""); setEstado("todas") }}>Limpiar filtros</Button>} />
-                  </TableCell></TableRow>
-                ) : visibles.map((c) => (
-                  <TableRow key={c.id} {...filaClicable(() => navigate(`/finanzas/conciliacion/${c.id}`))}>
-                    <TableCell>
-                      <p className="font-medium">{c.periodo}</p>
-                      <p className="text-xs text-muted-foreground tabular-nums">{fechaCorta(c.desde)} al {fechaCorta(c.hasta)}</p>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">{c.cuentas}</TableCell>
-                    <TableCell className="text-right tabular-nums">{moneda(c.totalDebe)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{moneda(c.totalHaber)}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">{moneda(c.saldoFinal)}</TableCell>
-                    <TableCell className={`hidden text-right tabular-nums lg:table-cell ${c.diferencia !== 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}>{c.diferencia === 0 ? "Cuadra" : moneda(c.diferencia)}</TableCell>
-                    <TableCell className="whitespace-normal">
-                      <Badge variant={VARIANTE_ESTADO[c.estado]}>{ETIQUETA_ESTADO[c.estado]}</Badge>
-                      {c.nota && <p className="mt-1 max-w-56 text-xs text-muted-foreground">{c.nota}</p>}
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground xl:table-cell"><span className="flex items-center gap-1"><ClockIcon className="size-3" aria-hidden="true" />{fechaHora(c.generadoEn)}</span><span>{c.generadoPor}</span></TableCell>
-                    <TableCell><AccionesFila nombre={`la conciliación de ${c.periodo}`} acciones={[{ etiqueta: "Ver conciliación", icono: EyeIcon, onSelect: () => navigate(`/finanzas/conciliacion/${c.id}`) }]} /></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <p className="text-xs text-muted-foreground">Debe incluye los saldos iniciales de las cuentas; Haber son los egresos. Saldo final = Debe − Haber. Una conciliación no se anula: si algo cambia, se vuelve a generar y la anterior queda «reemplazada».</p>
-        </>
-      )}
+  const [estado, setEstado] = React.useState<EstadoConciliacion | "todas">("todas")
+  const [desde, setDesde] = React.useState("")
+  const [hasta, setHasta] = React.useState("")
+  const [offset, setOffset] = React.useState(0)
+  const recurso = useModuloJunta({ permiso: "finanzas.ver", sub: "/conciliaciones", consulta: {
+    estado: estado === "todas" ? undefined : estado, desde: desde || undefined, hasta: hasta || undefined, limit: 20, offset,
+  }, schema: historialConciliacionesRespuestaSchema })
+  const resumen = recurso.data?.resumen
+  const crear = auth.can("finanzas.editar") && !auth.session?.user.superadmin
+  return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1><p className="max-w-2xl text-sm text-muted-foreground">Compara el libro con el dinero real y conserva cada cierre. Una nueva versión reemplaza la anterior sin borrarla.</p></div>
+      {crear && <Button asChild><Link to="/finanzas/conciliacion/nueva"><PlusIcon /> Nueva conciliación</Link></Button>}
     </div>
-  )
+    <Tabs value={vista} onValueChange={v => setParams(previous => { if (v === "reportes") previous.set("vista", v); else previous.delete("vista"); return previous })}>
+      <TabsList><TabsTrigger value="historial">Historial</TabsTrigger><TabsTrigger value="reportes">Reportes</TabsTrigger></TabsList>
+    </Tabs>
+    {vista === "reportes" ? <ReportesConciliacion /> : <>
+      {resumen && <FranjaResumen etiqueta="Estado de las conciliaciones" cifras={[
+        { titulo: "Último cierre", valor: resumen.ultimoCierre ? fechaCorta(resumen.ultimoCierre) : "Sin cierres" },
+        { titulo: "Meses conciliados", valor: String(resumen.mesesConciliados), detalle: resumen.mesesConHuecos.length ? `Meses sin cierre: ${resumen.mesesConHuecos.join(", ")}` : "Sin huecos entre los meses registrados" },
+        { titulo: "Diferencias acumuladas", valor: dinero(resumen.diferenciaAcumulada) },
+        { titulo: "Por revisar", valor: String(resumen.porRevisar), alerta: resumen.porRevisar > 0 },
+      ]} />}
+      <div className="flex flex-wrap items-end gap-3">
+        <Field className="w-48"><FieldLabel htmlFor="estado-conciliacion">Estado</FieldLabel><Select value={estado} onValueChange={v => { setEstado(v as EstadoConciliacion | "todas"); setOffset(0) }}><SelectTrigger id="estado-conciliacion"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todas">Todas</SelectItem>{Object.entries(etiquetaEstado).map(([v,t]) => <SelectItem key={v} value={v}>{t}</SelectItem>)}</SelectContent></Select></Field>
+        <Field className="w-40"><FieldLabel htmlFor="conc-desde">Desde</FieldLabel><Input id="conc-desde" type="date" value={desde} onChange={e => { setDesde(e.target.value); setOffset(0) }} /></Field>
+        <Field className="w-40"><FieldLabel htmlFor="conc-hasta">Hasta</FieldLabel><Input id="conc-hasta" type="date" value={hasta} onChange={e => { setHasta(e.target.value); setOffset(0) }} /></Field>
+      </div>
+      <EstadoModulo origen={recurso.origen} error={recurso.error} nombre="las conciliaciones" onReintentar={recurso.reload}>
+        {recurso.actualizando && <p role="status">Actualizando conciliaciones…</p>}
+        {!recurso.data?.items.length ? <EstadoVacio icono={SearchXIcon} titulo="Sin conciliaciones" descripcion="Todavía no hay cierres para esta consulta." /> : <div className="overflow-hidden rounded-xl border bg-card"><Table>
+          <TableHeader><TableRow><TableHead>Periodo</TableHead><TableHead>Cuentas</TableHead><TableHead className="text-right">Debe</TableHead><TableHead className="text-right">Haber</TableHead><TableHead className="text-right">Saldo final</TableHead><TableHead>Diferencia</TableHead><TableHead>Estado</TableHead><TableHead>Generada por</TableHead><TableHead><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
+          <TableBody>{recurso.data.items.map(c => {
+            const periodo = `${fechaCorta(c.desde)} al ${fechaCorta(c.hasta)}`
+            const abrir = () => navigate(`/finanzas/conciliacion/${c.conciliacionId}`)
+            return <TableRow key={c.conciliacionId} {...filaClicable(abrir)}><TableCell className="font-medium">{periodo}</TableCell><TableCell>{c.cuentas.map(a => cuentaTexto(a)).join(", ")}</TableCell><TableCell className="text-right tabular-nums">{dinero(c.totalDebe)}</TableCell><TableCell className="text-right tabular-nums">{dinero(c.totalHaber)}</TableCell><TableCell className="text-right tabular-nums">{dinero(c.saldoFinal)}</TableCell><TableCell>{dinero(c.diferencia)}</TableCell><TableCell><Badge variant={varianteEstado[c.estado]}>{etiquetaEstado[c.estado]}</Badge></TableCell><TableCell>{c.generadoPor.primerNombre} {c.generadoPor.primerApellido}</TableCell><TableCell><AccionesFila nombre={`la conciliación ${c.conciliacionId}`} acciones={[{ etiqueta: "Ver conciliación", icono: EyeIcon, onSelect: abrir }]} /></TableCell></TableRow>
+          })}</TableBody>
+        </Table></div>}
+        <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{recurso.data?.total ?? 0} resultados</span><div className="flex gap-2"><Button variant="outline" disabled={offset === 0 || recurso.actualizando} onClick={() => setOffset(Math.max(0, offset - 20))}>Anterior</Button><Button variant="outline" disabled={offset + 20 >= (recurso.data?.total ?? 0) || recurso.actualizando} onClick={() => setOffset(offset + 20)}>Siguiente</Button></div></div>
+      </EstadoModulo>
+    </>}
+  </div>
 }

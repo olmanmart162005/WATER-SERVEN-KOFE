@@ -1051,28 +1051,6 @@ export const conciliacionesDetalle = pgTable("conciliaciones_detalle", {
 	check("ck_conciliaciones_detalle_tipo", sql`(tipo_linea)::text = ANY ((ARRAY['saldo_inicial'::character varying, 'movimiento'::character varying])::text[])`),
 ]);
 
-export const cuentasBancarias = pgTable("cuentas_bancarias", {
-	cuentaId: integer("cuenta_id").primaryKey().generatedAlwaysAsIdentity({ name: "cuentas_bancarias_cuenta_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
-	juntaId: integer("junta_id").notNull(),
-	banco: varchar({ length: 80 }),
-	numeroCuenta: varchar("numero_cuenta", { length: 30 }),
-	tipo: varchar({ length: 10 }).notNull(),
-	alias: varchar({ length: 60 }),
-	estado: varchar({ length: 10 }).default('activo').notNull(),
-	saldoInicial: numeric("saldo_inicial", { precision: 14, scale:  2 }).default('0').notNull(),
-}, (table) => [
-	uniqueIndex("ux_cuenta_junta_banco_numero").using("btree", sql.raw("junta_id"), sql.raw("banco"), sql.raw("numero_cuenta")).where(sql.raw("((banco IS NOT NULL) AND (numero_cuenta IS NOT NULL))")),
-	foreignKey({
-			columns: [table.juntaId],
-			foreignColumns: [juntas.juntaId],
-			name: "cuentas_bancarias_junta_id_fkey"
-		}),
-	unique("uq_cuentas_id_junta").on(table.cuentaId, table.juntaId),
-	check("cuentas_bancarias_check", sql`((tipo)::text = 'caja'::text) OR ((banco IS NOT NULL) AND (numero_cuenta IS NOT NULL))`),
-	check("cuentas_bancarias_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
-	check("cuentas_bancarias_tipo_check", sql`(tipo)::text = ANY ((ARRAY['ahorro'::character varying, 'corriente'::character varying, 'caja'::character varying])::text[])`),
-]);
-
 export const distribucionProgramada = pgTable("distribucion_programada", {
 	distribucionId: integer("distribucion_id").primaryKey().generatedAlwaysAsIdentity({ name: "distribucion_programada_distribucion_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
 	juntaId: integer("junta_id").notNull(),
@@ -1185,6 +1163,31 @@ export const infracciones = pgTable("infracciones", {
 	check("infracciones_monto_check", sql`monto > (0)::numeric`),
 ]);
 
+export const cuentasBancarias = pgTable("cuentas_bancarias", {
+	cuentaId: integer("cuenta_id").primaryKey().generatedAlwaysAsIdentity({ name: "cuentas_bancarias_cuenta_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	juntaId: integer("junta_id").notNull(),
+	banco: varchar({ length: 80 }),
+	numeroCuenta: varchar("numero_cuenta", { length: 30 }),
+	tipo: varchar({ length: 10 }).notNull(),
+	alias: varchar({ length: 60 }),
+	estado: varchar({ length: 10 }).default('activo').notNull(),
+	saldoInicial: numeric("saldo_inicial", { precision: 14, scale:  2 }).default('0').notNull(),
+	fechaApertura: date("fecha_apertura"),
+	fechaCierre: date("fecha_cierre"),
+}, (table) => [
+	uniqueIndex("ux_cuenta_junta_banco_numero").using("btree", sql.raw("junta_id"), sql.raw("banco"), sql.raw("numero_cuenta")).where(sql.raw("((banco IS NOT NULL) AND (numero_cuenta IS NOT NULL))")),
+	foreignKey({
+			columns: [table.juntaId],
+			foreignColumns: [juntas.juntaId],
+			name: "cuentas_bancarias_junta_id_fkey"
+		}),
+	unique("uq_cuentas_id_junta").on(table.cuentaId, table.juntaId),
+	check("ck_cuentas_bancarias_fechas", sql`(fecha_cierre IS NULL) OR (fecha_apertura IS NULL) OR (fecha_cierre >= fecha_apertura)`),
+	check("cuentas_bancarias_check", sql`((tipo)::text = 'caja'::text) OR ((banco IS NOT NULL) AND (numero_cuenta IS NOT NULL))`),
+	check("cuentas_bancarias_estado_check", sql`(estado)::text = ANY ((ARRAY['activo'::character varying, 'inactivo'::character varying])::text[])`),
+	check("cuentas_bancarias_tipo_check", sql`(tipo)::text = ANY ((ARRAY['ahorro'::character varying, 'corriente'::character varying, 'caja'::character varying])::text[])`),
+]);
+
 export const rolesPermisos = pgTable("roles_permisos", {
 	rolId: integer("rol_id").notNull(),
 	permisoId: integer("permiso_id").notNull(),
@@ -1235,6 +1238,30 @@ export const contadoresRecibo = pgTable("contadores_recibo", {
 		}),
 	primaryKey({ columns: [table.juntaId, table.serie], name: "contadores_recibo_pkey"}),
 	check("contadores_recibo_ultimo_check", sql`ultimo >= 0`),
+]);
+
+export const conciliacionesIdempotencia = pgTable("conciliaciones_idempotencia", {
+	juntaId: integer("junta_id").notNull(),
+	clave: uuid().notNull(),
+	usuarioId: integer("usuario_id").notNull(),
+	huella: char({ length: 64 }).notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	conciliacionId: bigint("conciliacion_id", { mode: "number" }).notNull(),
+	creadoEn: timestamp("creado_en", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.conciliacionId, table.juntaId],
+			foreignColumns: [conciliaciones.conciliacionId, conciliaciones.juntaId],
+			name: "fk_conciliaciones_idempotencia_conciliacion"
+		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.usuarioId, table.juntaId],
+			foreignColumns: [usuarios.usuarioId, usuarios.juntaId],
+			name: "fk_conciliaciones_idempotencia_usuario"
+		}),
+	primaryKey({ columns: [table.clave, table.juntaId], name: "pk_conciliaciones_idempotencia"}),
+	unique("uq_conciliaciones_idempotencia_conciliacion").on(table.conciliacionId),
+	check("ck_conciliaciones_idempotencia_huella", sql`huella ~ '^[0-9a-f]{64}$'::text`),
 ]);
 
 export const conciliacionesSaldosReales = pgTable("conciliaciones_saldos_reales", {
@@ -1499,3 +1526,21 @@ export const vwConciliaciones = pgView("vw_conciliaciones", {	// You can use { m
 	arrastreRoto: boolean("arrastre_roto"),
 	estado: text(),
 }).as(sql`SELECT c.conciliacion_id, c.junta_id, v.origen, c.cuenta_id, c.banco, c.cuenta, c.fecha_desde, c.fecha_hasta, c.saldo_inicial, c.total_debe, c.total_haber, c.saldo_final, c.generado_por, c.generado_en, pc.cuenta_ids, pc.num_movimientos, pc.diferencia_total, v.reemplazada_por, COALESCE(ch.cantidad, 0::bigint)::integer AS cambios_cantidad, ch.ultimo_en AS cambios_ultimo_en, COALESCE(ar.roto, false) AS arrastre_roto, CASE WHEN v.reemplazada_por IS NOT NULL THEN 'reemplazada'::text WHEN COALESCE(ch.cantidad, 0::bigint) > 0 OR COALESCE(ar.roto, false) THEN 'desactualizada'::text ELSE 'vigente'::text END AS estado FROM conciliaciones c JOIN vw_conciliaciones_vigencia v ON v.conciliacion_id = c.conciliacion_id LEFT JOIN LATERAL ( SELECT array_agg(p.cuenta_id ORDER BY p.cuenta_id) AS cuenta_ids, sum(p.num_movimientos)::integer AS num_movimientos, sum(p.diferencia) AS diferencia_total FROM vw_conciliaciones_por_cuenta p WHERE p.conciliacion_id = c.conciliacion_id) pc ON true LEFT JOIN LATERAL ( SELECT bool_or(p.saldo_inicial IS DISTINCT FROM COALESCE(( SELECT a.saldo_final FROM vw_conciliaciones_por_cuenta a JOIN conciliaciones ca ON ca.conciliacion_id = a.conciliacion_id JOIN vw_conciliaciones_vigencia va ON va.conciliacion_id = ca.conciliacion_id WHERE a.cuenta_id = p.cuenta_id AND ca.fecha_hasta = (c.fecha_desde - 1) AND va.reemplazada_por IS NULL LIMIT 1), ( SELECT cb.saldo_inicial FROM cuentas_bancarias cb WHERE cb.cuenta_id = p.cuenta_id))) AS roto FROM vw_conciliaciones_por_cuenta p WHERE p.conciliacion_id = c.conciliacion_id AND v.reemplazada_por IS NULL) ar ON true LEFT JOIN LATERAL ( SELECT count(*) AS cantidad, max(z.cuando) AS ultimo_en FROM ( SELECT GREATEST(m.fecha_registro, m.actualizado_en) AS cuando FROM movimientos m LEFT JOIN pagos pg ON pg.pago_id = m.pago_id WHERE m.estado::text = 'registrado'::text AND COALESCE(pg.estado_verificacion, ''::character varying)::text <> 'rechazado'::text AND m.fecha >= c.fecha_desde AND m.fecha <= c.fecha_hasta AND ((m.cuenta_id = ANY (pc.cuenta_ids)) OR c.cuenta_id IS NULL AND (m.cuenta_id IN ( SELECT cb.cuenta_id FROM cuentas_bancarias cb WHERE cb.junta_id = c.junta_id AND cb.banco::text = c.banco::text AND cb.tipo::text <> 'caja'::text))) AND NOT (EXISTS ( SELECT 1 FROM conciliaciones_detalle d WHERE d.conciliacion_id = c.conciliacion_id AND d.movimiento_id = m.movimiento_id)) UNION ALL SELECT GREATEST(m.anulado_en, m.actualizado_en) AS "greatest" FROM conciliaciones_detalle d JOIN movimientos m ON m.movimiento_id = d.movimiento_id WHERE d.conciliacion_id = c.conciliacion_id AND d.tipo_linea::text = 'movimiento'::text AND (m.estado::text <> 'registrado'::text OR m.cuenta_id <> d.cuenta_id OR m.fecha < c.fecha_desde OR m.fecha > c.fecha_hasta OR m.monto <> (d.debe + d.haber) OR m.categoria_id <> d.categoria_id)) z) ch ON true`);
+
+export const vwRecaudacionMensual = pgView("vw_recaudacion_mensual", {	juntaId: integer("junta_id"),
+	mes: date(),
+	emitido: numeric(),
+	cobrado: numeric(),
+	pendienteVerificar: numeric("pendiente_verificar"),
+	porCobrarAlCierre: numeric("por_cobrar_al_cierre"),
+	porCobrarCausa: varchar("por_cobrar_causa"),
+}).as(sql`WITH meses AS ( SELECT j.junta_id, gs.gs::date AS mes FROM juntas j CROSS JOIN LATERAL ( SELECT LEAST(( SELECT min(c.fecha_emision) AS min FROM cargos c WHERE c.junta_id = j.junta_id), ( SELECT min(p.fecha_pago) AS min FROM pagos p WHERE p.junta_id = j.junta_id)) AS inicio) i CROSS JOIN LATERAL generate_series(date_trunc('month'::text, i.inicio::timestamp with time zone), date_trunc('month'::text, fn_hoy()::timestamp with time zone), '1 mon'::interval) gs(gs) WHERE i.inicio IS NOT NULL ), b AS ( SELECT meses.junta_id, meses.mes, (meses.mes + '1 mon -1 days'::interval)::date AS fin_mes, ((meses.mes + '1 mon'::interval) AT TIME ZONE 'America/Tegucigalpa'::text) AS corte FROM meses ) SELECT b.junta_id, b.mes, ( SELECT COALESCE(sum(c.monto), 0::numeric) AS "coalesce" FROM cargos c WHERE c.junta_id = b.junta_id AND c.estado::text <> 'anulado'::text AND c.fecha_emision >= b.mes AND c.fecha_emision <= b.fin_mes) AS emitido, ( SELECT COALESCE(sum(p.total), 0::numeric) AS "coalesce" FROM pagos p WHERE p.junta_id = b.junta_id AND p.estado::text = 'registrado'::text AND (p.estado_verificacion::text = ANY (ARRAY['verificado'::character varying, 'no_requerida'::character varying]::text[])) AND p.fecha_pago >= b.mes AND p.fecha_pago <= b.fin_mes) AS cobrado, ( SELECT COALESCE(sum(p.total), 0::numeric) AS "coalesce" FROM pagos p WHERE p.junta_id = b.junta_id AND p.estado::text = 'registrado'::text AND p.estado_verificacion::text = 'pendiente'::text AND p.fecha_pago >= b.mes AND p.fecha_pago <= b.fin_mes) AS pendiente_verificar, CASE WHEN f.sin_fecha THEN NULL::numeric ELSE ( SELECT COALESCE(sum(GREATEST(c.monto - COALESCE(ap.aplicado, 0::numeric), 0::numeric)), 0::numeric) AS "coalesce" FROM cargos c LEFT JOIN LATERAL ( SELECT sum(pd.monto_aplicado) AS aplicado FROM pago_detalle pd JOIN pagos p ON p.pago_id = pd.pago_id WHERE pd.cargo_id = c.cargo_id AND p.fecha_pago <= b.fin_mes AND (p.estado::text = 'registrado'::text OR p.anulado_en >= b.corte) AND (p.estado_verificacion::text = 'no_requerida'::text OR p.estado_verificacion::text = 'verificado'::text AND p.verificado_en < b.corte)) ap ON true WHERE c.junta_id = b.junta_id AND c.fecha_emision <= b.fin_mes AND (c.estado::text <> 'anulado'::text OR c.anulado_en >= b.corte)) END AS por_cobrar_al_cierre, CASE WHEN f.sin_fecha THEN 'cargos_anulados_sin_fecha'::text ELSE NULL::text END::character varying AS por_cobrar_causa FROM b CROSS JOIN LATERAL ( SELECT (EXISTS ( SELECT 1 FROM cargos c WHERE c.junta_id = b.junta_id AND c.estado::text = 'anulado'::text AND c.anulado_en IS NULL AND c.fecha_emision <= b.fin_mes)) AS sin_fecha) f`);
+
+export const vwRecaudacionMensualCuenta = pgView("vw_recaudacion_mensual_cuenta", {	juntaId: integer("junta_id"),
+	mes: date(),
+	cuentaId: integer("cuenta_id"),
+	banco: varchar({ length: 80 }),
+	cuenta: varchar(),
+	cobrado: numeric(),
+	pendienteVerificar: numeric("pendiente_verificar"),
+}).as(sql`SELECT p.junta_id, date_trunc('month'::text, p.fecha_pago::timestamp with time zone)::date AS mes, p.cuenta_id, cb.banco, COALESCE(cb.numero_cuenta, cb.alias) AS cuenta, COALESCE(sum(p.total) FILTER (WHERE p.estado_verificacion::text = ANY (ARRAY['verificado'::character varying, 'no_requerida'::character varying]::text[])), 0::numeric) AS cobrado, COALESCE(sum(p.total) FILTER (WHERE p.estado_verificacion::text = 'pendiente'::text), 0::numeric) AS pendiente_verificar FROM pagos p LEFT JOIN cuentas_bancarias cb ON cb.cuenta_id = p.cuenta_id WHERE p.estado::text = 'registrado'::text GROUP BY p.junta_id, (date_trunc('month'::text, p.fecha_pago::timestamp with time zone)), p.cuenta_id, cb.banco, cb.numero_cuenta, cb.alias`);

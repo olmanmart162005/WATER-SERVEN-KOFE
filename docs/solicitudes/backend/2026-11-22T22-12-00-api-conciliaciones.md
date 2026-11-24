@@ -3,8 +3,8 @@
 - De (área / persona): Frontend (por petición del responsable)
 - Para (área): Backend
 - Urgencia: media
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-23 — API implementada (PR #50 lecturas, #51 generación) sobre SQL 028 y Frontend conectado (historial, asistente, detalle, reportes); datos de ejemplo retirados. Cambios al contrato original: origen cuenta|banco en lugar de cuentaIds, sin «dejar fuera» (pendientes bloquean), Idempotency-Key obligatoria, reemplazaId explícito, IDs bigint como texto. Implementado y verificado localmente; CI, QA y despliegue pendientes.
 
 ## Qué se necesita
 Publicar la API del módulo Conciliación para reemplazar los datos de ejemplo de Frontend (`Frontend/src/lib/conciliacion-mock.ts`). **Depende del DBA** (`dba/2026-11-22T22-10-00-conciliaciones-funcion-estado-y-reportes.md`: función `fn_generar_conciliacion`, tabla `conciliaciones_cuentas`, vista `vw_conciliaciones`, `fn_conciliacion_previa`, `fn_conciliacion_problemas` y `vw_recaudacion_mensual`). Backend puede empezar por lo que solo lee las tablas 026 existentes (historial y detalle) y completar el resto cuando llegue el script 027.

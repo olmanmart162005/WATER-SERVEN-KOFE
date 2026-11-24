@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test"
 import { createRequire } from "node:module"
-import { demoPassword, irA } from "./fixtures"
+import { demoPassword, irA, reiniciarDatos } from "./fixtures"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
 import { SecurityRepository } from "../../Backend/src/security/repository"
@@ -29,7 +29,7 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => { try { await app?.close() } finally { await db?.close() } })
 test.beforeEach(async ({ page }) => {
-  await db.exec("TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE")
+  await reiniciarDatos(db)
   await seedDevelopmentFixture(db, hash)
   await page.route("http://localhost:3101/**", route => route.continue({ url: route.request().url().replace("http://localhost:3101", apiBase) }))
 })

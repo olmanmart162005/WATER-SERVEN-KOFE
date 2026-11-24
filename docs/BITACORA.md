@@ -1,5 +1,11 @@
 # Bitácora
 
+### 2026-11-23 · Backend/Frontend · Conciliaciones integradas (PR #50 y #51) y conectadas a la API
+- Pidió: responsable de Backend. Decisión: la caja individual se concilia con arqueo (el banco completo la excluye).
+- Qué: integrados en `feature/reclamos-backend` los PR de Astrid (#50 lecturas) y Miguel (#51 generación) con correcciones de Codex (cabecera, nulos de previa, indicador con datos ausentes, referencia 028). Frontend: historial, asistente de 6 pasos (origen cuenta/caja/banco, previa real, pendientes bloquean, arqueo, reemplazo explícito, Idempotency-Key), detalle y reportes contra la API; `conciliacion-mock.ts` retirado. B63 (previa de caja respondía 500: banco null), B64 (vistas 028 en orden equivocado: el servidor de E2E no arrancaba), B62 extendido a 11 E2E (`reiniciarDatos`, `vaciarTablas`). SPEC I.conciliaciones, T42, B63–B64; solicitudes backend/api-conciliaciones atendida y dba/piezas-pendientes en curso (D5 locks y D8 qa/production).
+- Verificación: Backend 756/756 antes de B63/B64 y conciliaciones-sql-integration 11/11 después; typecheck Backend y Frontend limpios; lint sin errores; E2E conciliación 3/3, tanda 1 77/77, tanda 2 54 pasadas y 4 fallidas, tanda 3 54 pasadas y 5 fallidas.
+- Bloqueos y avisos: 9 E2E de reportes de Frontend fallan de forma determinista (invitaciones, reclamos, bitácora, usuarios y roles: vista previa de impresión, campos y reintento), en specs que este cambio no tocó o solo en su línea de reinicio; vienen de develop (168bf66 y siguientes) sin CI por el bloqueo de facturación. Aviso a Frontend. V69–V73 de conciliación autorizados por el responsable (2026-11-23) y agregados a SPEC §V. Suite Backend completa no se repitió tras B63/B64.
+
 ### 2026-11-23 · Docs · README principal actualizado al alcance actual
 - Pidió: responsable de Backend, como continuación del catálogo de archivos para QA.
 - Qué: `README.md` reemplaza el estado antiguo del sprint 1 por los módulos actuales, separa conciliaciones de ejemplo y pendientes, actualiza selección DEV/QA/PROD, registro e invitaciones, pruebas y antecedentes de despliegue. Conserva la guía de instalación y los enlaces existentes.

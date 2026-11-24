@@ -7,7 +7,7 @@ import {SecurityRepository} from '../../Backend/src/security/repository'
 import {SecurityService} from '../../Backend/src/security/service'
 import {LocalSecurityPool} from '../../Backend/scripts/local-security-db'
 import {initializeDevelopmentFixture,seedDevelopmentFixture} from '../../Backend/scripts/development-fixture'
-import {demoPassword,irAAdministracion,aviso} from './fixtures'
+import {demoPassword,irAAdministracion,aviso,reiniciarDatos} from './fixtures'
 import {knownPermissions} from '../../Backend/src/security/policy'
 const requireBackend=createRequire(new URL('../../Backend/package.json',import.meta.url))
 const {PGlite}=requireBackend('@electric-sql/pglite') as typeof import('../../Backend/node_modules/@electric-sql/pglite/dist/index.js')
@@ -22,7 +22,7 @@ test.beforeAll(async()=>{
   service=await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)),'testing-secret-with-at-least-thirty-two-bytes',{async sendReset(){}})
 })
 test.beforeEach(async({page})=>{
-  await db.exec('TRUNCATE usuarios,juntas,roles RESTART IDENTITY CASCADE');await seedDevelopmentFixture(db,hash);delivered=[];mailFails=false
+  await reiniciarDatos(db);await seedDevelopmentFixture(db,hash);delivered=[];mailFails=false
   const runtime={service,secureCookie:false,sameSite:'lax' as const,allowedOrigins:config.corsOrigins,rateLimitMax:1000}
   app=await buildApp(config,{security:runtime,registroMailer:{async sendApproval(message){if(mailFails)throw new Error('simulado');delivered.push(message)}}})
   apiBase=(await app.listen({host:'127.0.0.1',port:0})).replace('127.0.0.1','localhost')

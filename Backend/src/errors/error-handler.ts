@@ -43,6 +43,19 @@ const defaultMessages: Record<Exclude<ErrorCode, 'VALIDATION_ERROR'>, string> = 
   PAYLOAD_TOO_LARGE: 'El cuerpo de la petición es demasiado grande',
   UNSUPPORTED_MEDIA_TYPE: 'Tipo de contenido no soportado',
   INTERNAL_ERROR: 'Ocurrió un error interno',
+  CONCILIACION_PERIODO_INVALIDO: 'El periodo de la conciliación no es válido',
+  CONCILIACION_SIN_CONTINUIDAD: 'El periodo no continúa la última conciliación',
+  CONCILIACION_ORIGEN_NO_ENCONTRADO: 'La cuenta o el banco indicado no existe',
+  CONCILIACION_SALDOS_INVALIDOS: 'Los saldos reales no corresponden a las cuentas del origen',
+  CONCILIACION_PAGOS_PENDIENTES: 'Hay pagos pendientes de verificar en el periodo',
+  CONCILIACION_ORIGEN_INVALIDO: 'El origen de la conciliación no es válido',
+  CONCILIACION_HISTORIAL_INMUTABLE: 'Una conciliación generada no se puede modificar',
+  CONCILIACION_REQUIERE_REEMPLAZO: 'Ya existe una conciliación vigente para ese periodo; indique cuál reemplaza',
+  CONCILIACION_REEMPLAZO_INVALIDO: 'La conciliación a reemplazar no es la vigente',
+  CONCILIACION_CLAVE_REUTILIZADA: 'La clave de idempotencia ya se usó con otros datos',
+  CUENTA_BANCO_CON_CONCILIACIONES: 'No se puede cambiar el banco de una cuenta con conciliaciones',
+  OPERACION_EN_CURSO: 'Hay otra operación en curso; intente de nuevo',
+  LECTURA_EN_CONFLICTO: 'Los datos cambiaron durante la consulta; intente de nuevo',
 };
 
 export function sendError(reply: FastifyReply, code: ErrorCode, message: string, details?: unknown) {

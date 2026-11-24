@@ -1,4 +1,5 @@
 import { AppError } from '../../errors/app-error.js';
+import { mapearErrorConciliacion } from '../conciliaciones/conciliaciones.errores.js';
 import type {
   CreateCategoriaInput,
   UpdateCategoriaInput,
@@ -154,7 +155,13 @@ export class FinanzasService {
         throw new AppError('BAD_REQUEST', 'Las cuentas bancarias requieren banco y numero de cuenta');
       }
     }
-    return this.repo.actualizarCuenta(juntaId, cuentaId, d);
+    try {
+      return await this.repo.actualizarCuenta(juntaId, cuentaId, d);
+    } catch (error) {
+      // CO012 (028): el trigger impide cambiar el banco de una cuenta con conciliaciones → 409 seguro.
+      if ((error as { code?: unknown } | null)?.code === 'CO012') mapearErrorConciliacion(error);
+      throw error;
+    }
   }
 
   async cambiarEstadoCuenta(juntaId: number, cuentaId: number, activa: boolean): Promise<void> {
