@@ -222,6 +222,64 @@ Foto única, binario crudo JPEG/PNG/WebP hasta 2 MiB, MIME y firma comprobados (
 
 Contrato y criterios Frontend: [solicitud de integración](solicitudes/frontend/2026-11-15T14-34-05-contrato-reclamos.md). Pestaña de conexión integrada: categoría y tipo separados, cuatro estados, edición abierta, respuesta y una foto binaria. Un alta persistida cuya foto falla conserva su ID y reintenta solo la foto; 409 conserva el formulario y refresca el estado. B49 resuelta con referencia regenerada por DBA (tipo varchar(500)); alta y edición de distribucion verificadas sin truncar. Aceptación QA pendiente. V62 confirmada por el responsable el 15 de noviembre.
 
+### Conciliaciones
+
+Módulo `src/modules/conciliaciones/` (PR #50 lecturas, #51 generación, integrados en #53), registrado con `registerConciliaciones` desde `security/routes.ts`. Usa el SQL 027/028 del DBA sin modificar el esquema: `fn_generar_conciliacion` (9 parámetros, idempotencia incluida), `fn_conciliacion_previa`, `fn_conciliacion_problemas`, `fn_conciliacion_vigente`, `fn_cuentas_del_mes`, `vw_conciliaciones*` y `vw_recaudacion_mensual*`. Reglas V69–V73 en SPEC.
+
+**Requisito de despliegue:** desplegar en un entorno solo después de que el DBA aplique 026, 027 y 028 en esa rama de Neon. Al 23 de noviembre solo development los tiene.
+
+Rutas relativas a `API_PREFIX`, bajo `/juntas/:juntaId`, con bearer y autorización por junta:
+
+| Método y ruta | Permiso | Respuesta |
+|---|---|---|
+| `GET /conciliaciones?desde&hasta&cuentaId&estado&limit&offset` | `finanzas.ver` | 200 `{items,total,resumen}` |
+| `GET /conciliaciones/previa?tipoOrigen=cuenta\|banco&cuentaId\|banco&desde&hasta` | `finanzas.ver` | 200 `{periodo,cuentas,pagosPorVerificar,problemas}` |
+| `GET /conciliaciones/reportes?anio` | `finanzas.ver` | 200 `{anio,serieMensual[12],porCategoria,indicadores,cuentasAlCierre}` |
+| `GET /conciliaciones/:registroId` | `finanzas.ver` | 200 cabecera con cuentas; ajena o inexistente 404 |
+| `GET /conciliaciones/:registroId/detalle?cuentaId&limit≤500&offset` | `finanzas.ver` | 200 `{items,total}` por línea |
+| `POST /conciliaciones` + `Idempotency-Key: UUID` | `finanzas.editar`; superadmin 403 | 201 cabecera; reintento 200 con `Idempotent-Replayed: true` |
+
+Cuerpo del POST, estricto:
+
+```json
+{ "desde": "2026-11-01", "hasta": "2026-11-23",
+  "origen": { "tipo": "cuenta", "cuentaId": 15 },
+  "saldosReales": [{ "cuentaId": 15, "saldoReal": "1234.50", "nota": null }],
+  "reemplazaId": null }
+```
+
+- **Origen:** una cuenta activa (la caja también; su saldo real es el arqueo) o `{ "tipo": "banco", "banco": "..." }`, que incluye todas las cuentas activas de ese banco y nunca la caja.
+- **Saldos reales:** exactamente las cuentas del origen, sin repetir.
+- **Reemplazo:** si ya hay una vigente para ese origen y fecha inicial, hay que enviar su id en `reemplazaId`; la previa lo da en `reemplazableId`.
+- **Formatos:** IDs bigint como texto decimal, dinero texto con 2 decimales y fechas civiles de Honduras.
+
+Códigos del SQL a HTTP (`conciliaciones.errores.ts`); `details` solo puede llevar `vigenteId`, `pagoIds` o `motivo`:
+
+| SQL | Código API | HTTP |
+|---|---|---|
+| CO001 periodo inválido o futuro | `CONCILIACION_PERIODO_INVALIDO` | 400 |
+| CO002 hueco, traslape o continuidad | `CONCILIACION_SIN_CONTINUIDAD` | 409 |
+| CO003 cuenta o banco ajeno, inexistente o inactivo | `CONCILIACION_ORIGEN_NO_ENCONTRADO` | 404 |
+| CO004 saldos reales faltantes, repetidos o ajenos | `CONCILIACION_SALDOS_INVALIDOS` | 400 |
+| CO006 pagos pendientes de verificar (`pagoIds`) | `CONCILIACION_PAGOS_PENDIENTES` | 409 |
+| CO007 ni cuenta ni banco, o ambos | `CONCILIACION_ORIGEN_INVALIDO` | 400 |
+| CO008 superadmin | `FORBIDDEN` | 403 |
+| CO009 intento de modificar el historial | `CONCILIACION_HISTORIAL_INMUTABLE` | 409 |
+| CO010 hay vigente y falta `reemplazaId` (`vigenteId`) | `CONCILIACION_REQUIERE_REEMPLAZO` | 409 |
+| CO011 `reemplazaId` obsoleto o de otro origen | `CONCILIACION_REEMPLAZO_INVALIDO` | 409 |
+| CO012 cambiar el banco de una cuenta conciliada (en Finanzas) | `CUENTA_BANCO_CON_CONCILIACIONES` | 409 |
+| CO013 clave usada con otra petición | `CONCILIACION_CLAVE_REUTILIZADA` | 409 |
+| Espera de bloqueo agotada (5 s) o interbloqueo | `OPERACION_EN_CURSO` | 409, reintentar con la misma clave |
+| Datos cambiaron durante una lectura (40001 dos veces) | `LECTURA_EN_CONFLICTO` | 409, reintentar |
+
+**Transacciones:** la generación, el vínculo idempotente y la auditoría `CREAR_CONCILIACION` (id, periodo y número de cuentas, sin importes) comparten transacción; si algo falla, se revierte todo. Las lecturas usan REPEATABLE READ para que historial, totales y resumen salgan de una misma instantánea.
+
+**Reportes:** un dato que no se puede verificar sale `null` con causa (`mes_en_curso`, `dias_sin_conciliar`, `cuentas_de_existencia_desconocida`, `cargos_anulados_sin_fecha`…). Los indicadores consolidados solo usan meses terminados con cobertura completa y vigente. Con los datos actuales, el por cobrar al cierre sale `null` en la mayoría de meses de las juntas 1 y 2: tienen cargos anulados sin fecha anteriores al 028.
+
+**Frontend:** las pantallas `Frontend/src/pages/conciliacion*.tsx` consumen estas rutas con el contrato compartido `Frontend/src/lib/modulos/contratos-conciliaciones.ts`, que `test/contratos-conciliaciones-frontend.test.ts` contrasta con la API. El reintento de una generación fallida por red conserva la misma clave y los mismos datos.
+
+**Pruebas:** `conciliaciones-sql-integration.test.ts` es el recorrido completo contra el SQL real en PGlite; `conciliaciones-concurrencia.test.ts` necesita PostgreSQL local (`TEST_DATABASE_URL`) y se omite sin él. Pendiente del DBA: el orden de bloqueos frente a los escritores de pagos y gastos (D5).
+
 ### Errores y desarrollo de rutas
 
 ```json

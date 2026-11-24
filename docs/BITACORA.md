@@ -1,5 +1,16 @@
 # Bitácora
 
+### 2026-11-24 · Docs · Diccionario de datos del DBA (v8) en el repositorio
+- Pidió: responsable de Backend.
+- Qué: `docs/base-de-datos/Diccionario-de-datos-v8.pdf` con su `README.md` (versión, alcance, cuándo usarlo, referencia técnica que manda, diferencias conocidas para la v9 y cómo actualizarlo); enlaces desde `README.md` y `Backend/README.md` (Referencias de base de datos).
+- Diferencias a pasar al DBA: introducción con fecha y conteos de la v7, tipos N/I en funciones del 028, caja con banco null sin documentar (B63), numeración repetida (16.11, 16.19, sp_pago_verificar) y referencias a la v7.
+- Verificación y límites: solo documentación; PDF copiado sin cambios (1,5 MB). Sin código, SPEC, Neon ni infraestructura.
+
+### 2026-11-24 · Docs · Documentación del módulo de Conciliaciones
+- Pidió: responsable de Backend, tras fusionar el PR #53 en develop.
+- Qué: `Backend/README.md` con la sección `conciliaciones` (11 archivos), 13 pruebas nuevas, el script de vistas por rondas (B64) e inventario de 278 archivos; `README.md` con la fila de conciliaciones, la última verificación y los pendientes (D5, D8 y QA); `docs/GUIA_TECNICA.md` con la sección Conciliaciones: rutas y permisos, cuerpo del POST, tabla CO→HTTP, transacciones, reportes con null y causa, y requisito de 026–028 por entorno; SPEC T42 sin «falta PR».
+- Verificación y límites: solo documentación, contrastada con el código (`app-error.ts`, `conciliaciones.guard.ts`, `index.ts`, prueba de concurrencia). Sin cambios de código, Neon ni infraestructura. PR #50 y #51 se cierran a mano sin fusionar; aviso enviado a Frontend por 9 E2E de reportes.
+
 ### 2026-11-23 · Backend/Frontend · Conciliaciones integradas (PR #50 y #51) y conectadas a la API
 - Pidió: responsable de Backend. Decisión: la caja individual se concilia con arqueo (el banco completo la excluye).
 - Qué: integrados en `feature/reclamos-backend` los PR de Astrid (#50 lecturas) y Miguel (#51 generación) con correcciones de Codex (cabecera, nulos de previa, indicador con datos ausentes, referencia 028). Frontend: historial, asistente de 6 pasos (origen cuenta/caja/banco, previa real, pendientes bloquean, arqueo, reemplazo explícito, Idempotency-Key), detalle y reportes contra la API; `conciliacion-mock.ts` retirado. B63 (previa de caja respondía 500: banco null), B64 (vistas 028 en orden equivocado: el servidor de E2E no arrancaba), B62 extendido a 11 E2E (`reiniciarDatos`, `vaciarTablas`). SPEC I.conciliaciones, T42, B63–B64; solicitudes backend/api-conciliaciones atendida y dba/piezas-pendientes en curso (D5 locks y D8 qa/production).
