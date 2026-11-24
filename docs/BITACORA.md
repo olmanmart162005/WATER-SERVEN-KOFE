@@ -1,5 +1,15 @@
 # Bitácora
 
+### 2026-11-23 · Docs · README principal actualizado al alcance actual
+- Pidió: responsable de Backend, como continuación del catálogo de archivos para QA.
+- Qué: `README.md` reemplaza el estado antiguo del sprint 1 por los módulos actuales, separa conciliaciones de ejemplo y pendientes, actualiza selección DEV/QA/PROD, registro e invitaciones, pruebas y antecedentes de despliegue. Conserva la guía de instalación y los enlaces existentes.
+- Verificación y límites: contraste con código, scripts npm, Playwright, CI, SPEC y bitácora; enlaces locales y `git diff --check`. Solo documentación, sin nuevas ejecuciones de suites ni comprobación remota de CI, Render o Neon. La cifra 611/8 y la prueba de humo 22/22 se identifican como resultados previamente registrados.
+
+### 2026-11-23 · Backend/Docs · README de archivos para QA
+- Pidió: responsable de Backend; documentación de 3–5 líneas por archivo dentro del README.
+- Qué: `Backend/README.md` con 254 archivos, tres líneas por archivo, enlaces y orientación para QA; enlace desde `README.md`. Distingue runtime, calendario heredado, referencias y utilidades que modifican datos.
+- Verificación: inventario y enlaces locales contrastados; tres líneas por entrada y revisión de formato. Solo documentación; sin ejecutar suites, scripts operativos ni conexiones a Neon. No incluye entornos privados ni respaldos.
+
 ### 2026-11-23 · Backend · Pruebas compatibles con la inmutabilidad de conciliaciones (B62)
 - Pidió: responsable de Backend, tras 99 pruebas rojas al correr la suite con la referencia regenerada del 027.
 - Causa: triggers BEFORE TRUNCATE de `conciliaciones*` (027) disparaban CO009 por el `TRUNCATE … CASCADE` de reinicio en 6 suites.
