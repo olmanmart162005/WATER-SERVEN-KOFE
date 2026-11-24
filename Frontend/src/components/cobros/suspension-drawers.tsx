@@ -9,19 +9,16 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOps } from "@/lib/demo/fuentes"
 import { reconexionSchema, type Moroso, type Reconexion } from "@/lib/modulos/contratos"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { lempiras } from "@/lib/modulos/formato"
 
 /** Suspensión del servicio: exige llegar al umbral de meses de la junta, salvo que se fuerce. */
-export function SuspenderDrawer({ open, onOpenChange, moroso, esDemo }: {
+export function SuspenderDrawer({ open, onOpenChange, moroso }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   moroso: Moroso
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [motivo, setMotivo] = React.useState("")
   const [forzar, setForzar] = React.useState(false)
   const candidata = moroso.candidataSuspension
@@ -32,17 +29,14 @@ export function SuspenderDrawer({ open, onOpenChange, moroso, esDemo }: {
       titulo={`Suspender la conexión ${moroso.codigo}`}
       descripcion={`${moroso.nombreCompleto} · ${moroso.sector}`}
       etiquetaGuardar="Suspender el servicio"
-      valido={candidata || forzar}
+      valido={candidata || (forzar && motivo.trim() !== "")}
       onSubmit={async () => {
         await ejecutar({
-          esDemo,
           real: (base) => api(`${base}/conexiones/${moroso.conexionId}/suspension`, {
             method: "POST", body: jsonBody({ motivo: motivo.trim() || undefined, forzar }),
           }),
-          demo: (estado) => demoOps!.suspender(estado, moroso.conexionId, motivo.trim() || null, forzar),
         })
-        if (esDemo) avisarDemo()
-        else avisarExito("Conexión suspendida")
+        avisarExito("Conexión suspendida")
       }}
     >
       <dl className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
@@ -51,9 +45,9 @@ export function SuspenderDrawer({ open, onOpenChange, moroso, esDemo }: {
         <div className="flex justify-between font-medium"><dt>Deuda total</dt><dd className="tabular-nums">{lempiras(moroso.deudaTotal)}</dd></div>
       </dl>
       <Field>
-        <FieldLabel htmlFor="motivo-suspension">Motivo (opcional)</FieldLabel>
-        <Textarea id="motivo-suspension" value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} placeholder={`Por defecto: mora de ${moroso.mesesAdeudados} meses`} />
-        <FieldDescription>Queda registrado en la bitácora junto con quién suspendió.</FieldDescription>
+        <FieldLabel htmlFor="motivo-suspension">{forzar ? "Motivo (obligatorio al forzar)" : "Motivo (opcional)"}</FieldLabel>
+        <Textarea id="motivo-suspension" value={motivo} maxLength={200} required={forzar} aria-required={forzar} onChange={(e) => setMotivo(e.target.value)} placeholder={forzar ? "Por qué se suspende sin llegar al umbral" : `Por defecto: mora de ${moroso.mesesAdeudados} meses`} />
+        <FieldDescription>{forzar ? "Una suspensión forzada exige explicar el motivo. Queda en la bitácora junto con quién suspendió." : "Queda registrado en la bitácora junto con quién suspendió."}</FieldDescription>
       </Field>
       {!candidata && (
         <>
@@ -68,13 +62,12 @@ export function SuspenderDrawer({ open, onOpenChange, moroso, esDemo }: {
 }
 
 /** Reconexión: crea una sola vez el cargo de reconexión y reconecta solo sin mora ni saldo pendiente de reconexión. */
-export function ReconectarDrawer({ open, onOpenChange, conexion, esDemo }: {
+export function ReconectarDrawer({ open, onOpenChange, conexion }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   conexion: { conexionId: number; codigo: string; nombre: string }
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [resultado, setResultado] = React.useState<Reconexion | null>(null)
   const [ocupado, setOcupado] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -87,14 +80,13 @@ export function ReconectarDrawer({ open, onOpenChange, conexion, esDemo }: {
     setError(null)
     try {
       const respuesta = await ejecutar({
-        esDemo,
         real: async (base) => reconexionSchema.parse(await api(`${base}/conexiones/${conexion.conexionId}/reconexion`, { method: "POST" })),
-        demo: (estado) => demoOps!.reconectar(estado, conexion.conexionId),
       })
       setResultado(respuesta)
       if (respuesta.reconectada) {
-        if (esDemo) avisarDemo()
-        else avisarExito("Conexión reconectada")
+        // Reconectada: se cierra el panel y se confirma, para no volver a intentar una operación que ya se hizo.
+        // La lista se actualiza sola y muestra el nuevo estado.
+        avisarExito(`Conexión ${conexion.codigo} reconectada. ${conexion.nombre} vuelve a tener servicio.`)
         onOpenChange(false)
       }
     } catch (razon) {
@@ -124,7 +116,7 @@ export function ReconectarDrawer({ open, onOpenChange, conexion, esDemo }: {
                 <div className="flex justify-between"><dt>Mensualidades vencidas</dt><dd className="tabular-nums">{resultado.mensualidadesAdeudadas} ({lempiras(resultado.deudaMensualidades)})</dd></div>
                 <div className="flex justify-between"><dt>Saldo de la reconexión</dt><dd className="tabular-nums">{lempiras(resultado.saldoReconexion)}</dd></div>
               </dl>
-              <p className="text-muted-foreground">Registrá el pago en caja y volvé a intentarlo.</p>
+              <p className="text-muted-foreground">Registra el pago en caja y vuelve a intentarlo.</p>
             </div>
           )}
           {error && <p role="alert" className="text-destructive">{error}</p>}

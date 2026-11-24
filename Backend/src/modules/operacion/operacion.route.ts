@@ -19,6 +19,8 @@ import { errorResponseSchema } from '../../errors/error-schema.js';
 import type { SecurityTx, User } from '../../security/repository.js';
 import type { SecurityService } from '../../security/service.js';
 import { resourceId } from '../juntas/juntas.schema.js';
+import { calcularCambios, type CampoCambio, type Instantanea } from '../../audit/cambios.js';
+import type { AuditDetail } from '../../audit/write-audit.js';
 
 const errors = { 400: errorResponseSchema, 401: errorResponseSchema, 403: errorResponseSchema, 404: errorResponseSchema,
   409: errorResponseSchema, 429: errorResponseSchema, 500: errorResponseSchema };
@@ -28,11 +30,14 @@ const recordParams = z.strictObject({ juntaId: resourceId, registroId: resourceI
 
 export type RouteContext = { juntaId: number; registroId: number | undefined; tx: SecurityTx; actor: User;
   idempotencyKey: string | undefined; markIdempotentReplay: () => void };
-export type AuditSpec = { action: string; table: string; idKey?: string };
+// `cambios`: lista blanca de campos y lectura del recurso; se lee antes y después del trabajo, en la misma transacción.
+export type AuditSpec = { action: string; table: string; idKey?: string;
+  cambios?: { campos: readonly CampoCambio[]; leer: (context: RouteContext) => Promise<Instantanea> } };
 export type RouteOptions<B, Q> = {
   method: HTTPMethods; url: string; permission: string; tag: string; summary: string;
   body?: z.ZodType<B>; query?: z.ZodType<Q>; response: z.ZodType; status?: 200 | 201 | 204; audit?: AuditSpec;
   idempotency?: boolean;
+  afterCommit?: (value: unknown) => Promise<unknown>;
   work: (context: RouteContext, body: B, query: Q) => Promise<unknown>;
 };
 export type GuardedRoute = <B = undefined, Q = undefined>(options: RouteOptions<B, Q>) => void;
@@ -64,18 +69,28 @@ export function createGuardedRoute(api: FastifyInstance, service: SecurityServic
         let replayed = false;
         const result = await service.withActor(identity, async (tx, actor) => {
           await tx.authorize(actor, path.juntaId, options.permission);
-          const value = await options.work({ juntaId: path.juntaId, registroId: path.registroId, tx, actor,
-            idempotencyKey, markIdempotentReplay: () => { replayed = true; } }, body, query);
+          const context: RouteContext = { juntaId: path.juntaId, registroId: path.registroId, tx, actor,
+            idempotencyKey, markIdempotentReplay: () => { replayed = true; } };
+          const cambiosSpec = options.audit?.cambios;
+          // Si el recurso no existe, el propio trabajo responde el error de siempre.
+          const antes = cambiosSpec ? await cambiosSpec.leer(context).catch((error: unknown) => { if (error instanceof AppError) return null; throw error; }) : null;
+          const value = await options.work(context, body, query);
           if (options.audit) {
             const record = value as Record<string, unknown> | null | undefined;
             const raw = options.audit.idKey ? Number(record?.[options.audit.idKey]) : (path.registroId ?? Number.NaN);
+            const detalle: AuditDetail = { fields: body && typeof body === 'object' ? Object.keys(body) : [] };
+            if (cambiosSpec) {
+              const cambios = calcularCambios(antes, await cambiosSpec.leer(context), cambiosSpec.campos);
+              if (cambios.length > 0) detalle.cambios = cambios;
+            }
             await tx.audit(actor.id, path.juntaId, options.audit.action, options.audit.table, Number.isFinite(raw) ? raw : null,
-              { fields: body && typeof body === 'object' ? Object.keys(body) : [] }, 'operacion', identity.ip);
+              detalle, 'operacion', identity.ip);
           }
           return value;
         });
-        if (options.idempotency && replayed) return reply.header('Idempotent-Replayed', 'true').code(200).send(result);
-        return status === 204 ? reply.code(204).send() : reply.code(status).send(result);
+        const response = options.afterCommit ? await options.afterCommit(result) : result;
+        if (options.idempotency && replayed) return reply.header('Idempotent-Replayed', 'true').code(200).send(response);
+        return status === 204 ? reply.code(204).send() : reply.code(status).send(response);
       },
     });
   };

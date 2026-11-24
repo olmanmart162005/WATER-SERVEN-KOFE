@@ -3,23 +3,26 @@ import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { initializeDevelopmentFixture, seedDevelopmentFixture } from '../scripts/development-fixture.js';
-import { LocalSecurityPool } from '../scripts/local-security-db.js';
+import { poolDePruebas } from './pg-tipos.js';
 import { buildApp } from '../src/app.js';
 import { SecurityRepository } from '../src/security/repository.js';
 import { SecurityService } from '../src/security/service.js';
 import { hashPassword } from '../src/security/crypto.js';
-import { testConfig } from './helpers.js';
+import { reiniciarDatosDePrueba, testConfig } from './helpers.js';
+
+// El mismo esquema que valida la respuesta en la pantalla; no se duplica el contrato.
+const { dashboardRespuestaSchema } = await import(new URL('../../Frontend/src/lib/modulos/contratos.ts', import.meta.url).href);
 
 const USUARIO = 2;
 let db: PGlite, app: FastifyInstance, hash: string;
 const password = 'Temporal.segura.2026!';
 beforeAll(async () => {
   db = new PGlite({ extensions: { btree_gist } }); await initializeDevelopmentFixture(db); hash = await hashPassword(password);
-  const service = await SecurityService.create(new SecurityRepository(new LocalSecurityPool(db)), 'testing-secret-with-at-least-thirty-two-bytes', { async sendReset() {} });
+  const service = await SecurityService.create(new SecurityRepository(poolDePruebas(db)), 'testing-secret-with-at-least-thirty-two-bytes', { async sendReset() {} });
   app = await buildApp(testConfig(), { security: { service, secureCookie: false, sameSite: 'lax', allowedOrigins: ['http://localhost:5173'], rateLimitMax: 1000 } });
   await app.ready();
 }, 60000);
-beforeEach(async () => { await db.exec('TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE'); await seedDevelopmentFixture(db, hash); });
+beforeEach(async () => { await reiniciarDatosDePrueba(db); await seedDevelopmentFixture(db, hash); });
 afterAll(async () => { await app?.close(); await db?.close(); });
 
 async function token(user = 'demo.admin_a') {
@@ -98,6 +101,7 @@ it('dashboard: indicadores, morosos con marcas y orden, y pagos por día del mes
   await pago(E, anterior, '7.00');
 
   const r = (await req('GET', '/juntas/1/dashboard', a)).json();
+  expect(() => dashboardRespuestaSchema.parse(r)).not.toThrow();
   expect(r.mes).toBe(mes);
   expect(r.indicadores).toEqual({ abonados: 5, conexionesMorosas: 4, debenSuspenderse: 1, deudaMensualidades: '950.00' });
   expect(r.morosos).toEqual([
@@ -121,6 +125,7 @@ it('dashboard: solo los 10 morosos con más deuda, desempate por código; junta 
   expect(r.morosos).toHaveLength(10);
   expect(r.morosos.map((m: { conexion: string }) => m.conexion)).toEqual(['M-05', 'M-09', 'M-01', 'M-02', 'M-03', 'M-04', 'M-06', 'M-07', 'M-08', 'M-10']);
   const vacia = (await req('GET', '/juntas/2/dashboard', await token('demo.admin_b'))).json();
+  expect(() => dashboardRespuestaSchema.parse(vacia)).not.toThrow();
   expect(vacia).toMatchObject({ indicadores: { abonados: 0, conexionesMorosas: 0, debenSuspenderse: 0, deudaMensualidades: '0.00' }, pagosPorDia: [], morosos: [] });
 });
 

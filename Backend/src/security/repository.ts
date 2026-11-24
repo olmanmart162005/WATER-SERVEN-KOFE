@@ -2,6 +2,8 @@ import { knownPermissions } from './policy.js';
 import { writeAudit, type AuditDetail } from '../audit/write-audit.js';
 import type { QueryResultRow } from 'pg';
 import { AppError } from '../errors/app-error.js';
+import { maskDni } from './dni.js';
+import { conflictoDuplicado } from '../errors/duplicados.js';
 
 export interface SqlConnection {
   query<T extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[]): Promise<{ rows: T[] }>;
@@ -29,7 +31,7 @@ export const userColumns = `u.dni,u.usuario_id AS id,u.usuario AS username,u.cor
   u.debe_cambiar_password AS "mustChangePassword",u.auth_version AS "authVersion"`;
 export function publicUser(user: User) {
   const { passwordHash: _hash, authVersion: _version, juntaActive: _juntaActive, ...safe } = user;
-  return { ...safe,dni: `${user.dni.slice(0,4)}-••••-•••••` };
+  return { ...safe,dni: maskDni(user.dni) };
 }
 
 export class SecurityTx {
@@ -52,8 +54,10 @@ export class SecurityTx {
       expira_en AS "expiresAt", ultimo_uso AS "lastUsed", revocada_en AS "revokedAt"
       FROM public.auth_sesiones WHERE sesion_id=$1 FOR UPDATE`, [id]))[0];
   }
-  async audit(userId: number, juntaId: number | null, action: string, table: string, recordId: number | null = null,
+  /** `recordId` en texto: bigint positivo en decimal (p. ej. conciliaciones); nunca se convierte a Number. */
+  async audit(userId: number, juntaId: number | null, action: string, table: string, recordId: number | string | null = null,
     detail: AuditDetail = {}, module = 'security', ip: string | null = this.auditIp) {
+    if (typeof recordId === 'string' && !esBigIntPositivo(recordId)) throw new Error('registroId de auditoría inválido: se espera bigint positivo en texto');
     await writeAudit(this.connection, { userId, juntaId, action, table, recordId, detail, module, ip });
   }
   async memberships(userId: number) {
@@ -120,21 +124,45 @@ export class SecurityTx {
   }
 }
 
+const BIGINT_MAX = 9223372036854775807n;
+function esBigIntPositivo(valor: string) {
+  return /^[1-9]\d{0,18}$/.test(valor) && BigInt(valor) <= BIGINT_MAX;
+}
+
+/** Niveles admitidos: lista fija, nunca texto libre en el SQL. */
+const inicioPorAislamiento = {
+  read_committed: 'BEGIN',
+  repeatable_read: 'BEGIN ISOLATION LEVEL REPEATABLE READ',
+} as const;
+const LOCK_TIMEOUT_MAX_MS = 60000;
+
+export type TransactionOptions = {
+  /** Solo lo activa withActor (operaciones autenticadas); las rutas públicas quedan genéricas (B2). */
+  detalleDuplicado?: boolean;
+  isolation?: keyof typeof inicioPorAislamiento;
+  /** Entero 1–60000; vale solo dentro de la transacción. */
+  lockTimeoutMs?: number;
+};
+
 export class SecurityRepository {
   constructor(readonly pool: SqlPool) {}
-  async transaction<T>(work: (tx: SecurityTx) => Promise<T>): Promise<T> {
+  async transaction<T>(work: (tx: SecurityTx) => Promise<T>, opciones: TransactionOptions = {}): Promise<T> {
+    const { lockTimeoutMs } = opciones;
+    if (lockTimeoutMs !== undefined && !(Number.isInteger(lockTimeoutMs) && lockTimeoutMs >= 1 && lockTimeoutMs <= LOCK_TIMEOUT_MAX_MS)) {
+      throw new Error(`lockTimeoutMs inválido: se espera un entero entre 1 y ${LOCK_TIMEOUT_MAX_MS}`);
+    }
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
+      await client.query(inicioPorAislamiento[opciones.isolation ?? 'read_committed']);
+      // set_config(..., true) equivale a SET LOCAL y admite parámetro.
+      if (lockTimeoutMs !== undefined) await client.query("SELECT set_config('lock_timeout', $1, true)", [`${lockTimeoutMs}ms`]);
       const result = await work(new SecurityTx(client));
       await client.query('COMMIT');
       return result;
     } catch (error) {
       await client.query('ROLLBACK');
       const code = (error as { code?: string }).code;
-      if (code === '23505' && (error as {constraint?:string}).constraint === 'ux_usuarios_dni') throw new AppError('CONFLICT','El DNI ya está registrado');
-      if (code === '23505' && (error as {constraint?:string}).constraint === 'ux_tipos_tarifa_combinacion') throw new AppError('CONFLICT','Ya existe un tipo activo para esta combinación de tercera edad y cisterna en la junta');
-      if (code === '23505') throw new AppError('CONFLICT', 'El usuario, correo, nombre o código ya existe');
+      if (code === '23505') throw conflictoDuplicado((error as { constraint?: string }).constraint, opciones.detalleDuplicado === true);
       if (code === '23503') throw new AppError('CONFLICT', 'La relación solicitada no está disponible');
       if (code === '23P01') throw new AppError('CONFLICT', 'La vigencia se superpone con otra tarifa');
       if (code === '23514' || code === '22003' || code === '22007' || code === '22008') throw new AppError('BAD_REQUEST', 'Los valores no cumplen las restricciones del registro');

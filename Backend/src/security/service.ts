@@ -1,9 +1,11 @@
 import { authorizeRoleManagement,replaceRolePermissions } from './role-management.js';
 import { randomUUID } from 'node:crypto';
+import { calcularCambios, cambiosDeConjunto } from '../audit/cambios.js';
 import { AppError } from '../errors/app-error.js';
 import { AccessTokens, hashPassword, randomToken, tokenHash, verifyPassword } from './crypto.js';
 import { knownPermissions } from './policy.js';
-import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type User, userColumns } from './repository.js';
+import { deriveRoleCode, isProtectedRoleCode } from './role-code.js';
+import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type TransactionOptions, type User, userColumns } from './repository.js';
 
 export interface ResetMailer { sendReset(email: string, token: string): Promise<void> }
 export type SecuritySettings = { accessSeconds: number; sessionSeconds: number; idleSeconds: number; resetSeconds: number };
@@ -38,7 +40,8 @@ export class SecurityService {
       session.revokedAt || session.expiresAt.getTime() <= now.getTime() ||
       session.lastUsed.getTime() + this.settings.idleSeconds * 1000 <= now.getTime()) throw unauthenticated();
   }
-  async withActor<T>(identity: Identity, work: (tx: SecurityTx, user: User) => Promise<T>, allowPasswordChange = false): Promise<T> {
+  async withActor<T>(identity: Identity, work: (tx: SecurityTx, user: User) => Promise<T>, allowPasswordChange = false,
+    opciones: Omit<TransactionOptions, 'detalleDuplicado'> = {}): Promise<T> {
     return this.repository.transaction(async (tx) => {
       const now = this.now();
       tx.auditIp = identity.ip ?? null;
@@ -48,7 +51,7 @@ export class SecurityService {
       if (user.mustChangePassword && !allowPasswordChange) throw new AppError('FORBIDDEN', 'Debe cambiar su contraseña antes de continuar');
       await tx.rows('UPDATE public.auth_sesiones SET ultimo_uso=$2 WHERE sesion_id=$1', [identity.sessionId, now]);
       return work(tx, user);
-    });
+    }, { ...opciones, detalleDuplicado: true });
   }
   async authorize(identity: Identity, juntaId: number, permission: string) {
     return this.withActor(identity, async (tx, user) => {
@@ -225,11 +228,11 @@ export class SecurityService {
   setAccountState(identity: Identity,juntaId:number,targetId:number,active:boolean) {
     return this.withActor(identity,async(tx,actor)=>{
       await tx.authorize(actor,juntaId,'usuarios.editar');
-      await this.checkTarget(tx,actor,juntaId,targetId);
+      const previo=await this.checkTarget(tx,actor,juntaId,targetId);
       if(actor.id===targetId && !active) throw new AppError('CONFLICT','No puede desactivar su propia cuenta');
       await tx.rows("UPDATE public.usuarios SET estado=$2 WHERE usuario_id=$1",[targetId,active?'activo':'inactivo']);
       await tx.revokeUserSessions(targetId,this.now());
-      await tx.audit(actor.id,juntaId,'ESTADO_USUARIO','usuarios',targetId,{active});
+      await tx.audit(actor.id,juntaId,'ESTADO_USUARIO','usuarios',targetId,{active,cambios:calcularCambios({activo:previo.active},{activo:active},['activo'])});
     });
   }
   resetJuntaUserPassword(identity: Identity, juntaId: number, targetId: number, temporaryPassword: string) {
@@ -252,10 +255,12 @@ export class SecurityService {
         const root=await tx.rows<{id:number}>("SELECT rol_id AS id FROM public.roles WHERE codigo='superadmin' AND estado='activo' AND junta_id=$1",[juntaId]);
         if(!root.some(r=>roleIds.includes(r.id))) throw new AppError('CONFLICT','No puede retirar su propio acceso de superadministrador');
       }
+      const nombresRol=async(ids:number[])=>(await tx.rows<{name:string}>('SELECT nombre AS name FROM public.roles WHERE rol_id=ANY($1::int[]) ORDER BY nombre',[ids])).map(r=>r.name);
+      const rolesPrevios=await nombresRol((await tx.rows<{id:number}>('SELECT rol_id AS id FROM public.usuarios_roles WHERE usuario_id=$1',[targetId])).map(r=>r.id));
       await tx.rows('DELETE FROM public.usuarios_roles WHERE usuario_id=$1',[targetId]);
       for(const id of roleIds) await tx.rows('INSERT INTO public.usuarios_roles(usuario_id,junta_id,rol_id) VALUES($1,$2,$3)',[targetId,juntaId,id]);
       await tx.revokeUserSessions(targetId,this.now());
-      await tx.audit(actor.id,juntaId,'ASIGNAR_ROLES','usuarios_roles',targetId,{roleIds});
+      await tx.audit(actor.id,juntaId,'ASIGNAR_ROLES','usuarios_roles',targetId,{roleIds,cambios:cambiosDeConjunto('rol',rolesPrevios,await nombresRol(roleIds))});
     });
   }
   listRoles(identity:Identity,juntaId?:number){
@@ -266,30 +271,41 @@ export class SecurityService {
       return Promise.all(roles.map(async r=>({...r,permissions:r.code==='superadmin'?[...knownPermissions]:await tx.rolePermissions(r.id)})));
     });
   }
-  saveRole(identity:Identity,input:{code:string;name:string;description?:string|null;juntaId:number},roleId?:number){
+  saveRole(identity:Identity,input:{code?:string;name:string;description?:string|null;juntaId:number},roleId?:number){
     return this.withActor(identity,async(tx,actor)=>{
       await authorizeRoleManagement(tx,actor,input.juntaId,roleId===undefined?'roles.crear':'roles.editar',roleId);
-      if(input.code==='superadmin') throw new AppError('FORBIDDEN','Rol protegido');
+      let code=input.code;
+      let previo: {name:string;description:string|null}|null=null;
       if(roleId!==undefined){
-        const current=(await tx.rows<{code:string;juntaId:number}>('SELECT codigo AS code,junta_id AS "juntaId" FROM public.roles WHERE rol_id=$1 FOR UPDATE',[roleId]))[0];
+        const current=(await tx.rows<{code:string;juntaId:number;name:string;description:string|null}>('SELECT codigo AS code,junta_id AS "juntaId",nombre AS name,descripcion AS description FROM public.roles WHERE rol_id=$1 FOR UPDATE',[roleId]))[0];
         if(!current) throw new AppError('NOT_FOUND','Rol no encontrado');
-        if(current.code!==input.code || current.juntaId!==input.juntaId) throw new AppError('BAD_REQUEST','El código y la junta del rol son inmutables');
+        if((code!==undefined && current.code!==code) || current.juntaId!==input.juntaId) throw new AppError('BAD_REQUEST','El código y la junta del rol son inmutables');
+        code=current.code;
+        previo={name:current.name,description:current.description};
+      } else if(code!==undefined){
+        if(isProtectedRoleCode(code)) throw new AppError('FORBIDDEN','Rol protegido');
+      } else {
+        // Serializa las altas de la junta para que dos nombres iguales no reciban el mismo código.
+        await tx.rows('SELECT pg_advisory_xact_lock(hashtext($1),$2)',['roles_codigo',input.juntaId]);
+        const taken=await tx.rows<{code:string}>('SELECT codigo AS code FROM public.roles WHERE junta_id=$1',[input.juntaId]);
+        code=deriveRoleCode(input.name,input.juntaId,new Set(taken.map(r=>r.code)));
       }
       const rows=roleId===undefined
-        ?await tx.rows<{id:number}>('INSERT INTO public.roles(junta_id,codigo,nombre,descripcion) VALUES($1,$2,$3,$4) RETURNING rol_id AS id',[input.juntaId,input.code,input.name,input.description??null])
+        ?await tx.rows<{id:number}>('INSERT INTO public.roles(junta_id,codigo,nombre,descripcion) VALUES($1,$2,$3,$4) RETURNING rol_id AS id',[input.juntaId,code,input.name,input.description??null])
         :await tx.rows<{id:number}>('UPDATE public.roles SET nombre=$2,descripcion=$3 WHERE rol_id=$1 RETURNING rol_id AS id',[roleId,input.name,input.description??null]);
-      await tx.audit(actor.id,input.juntaId,roleId===undefined?'CREAR_ROL':'EDITAR_ROL','roles',rows[0]!.id);
-      return rows[0]!;
+      const cambiosRol=previo?calcularCambios(previo,{name:input.name,description:input.description??null},[{campo:'nombre',clave:'name'},{campo:'descripcion',clave:'description'}]):[];
+      await tx.audit(actor.id,input.juntaId,roleId===undefined?'CREAR_ROL':'EDITAR_ROL','roles',rows[0]!.id,cambiosRol.length>0?{cambios:cambiosRol}:undefined);
+      return {id:rows[0]!.id,code};
     });
   }
   setRoleState(identity: Identity, roleId: number, active: boolean) {
     return this.withActor(identity, async (tx, actor) => {
-      const role = (await tx.rows<{ code: string; juntaId: number }>('SELECT codigo AS code,junta_id AS "juntaId" FROM public.roles WHERE rol_id=$1 FOR UPDATE', [roleId]))[0];
+      const role = (await tx.rows<{ code: string; juntaId: number; active: boolean }>(`SELECT codigo AS code,junta_id AS "juntaId",estado='activo' AS active FROM public.roles WHERE rol_id=$1 FOR UPDATE`, [roleId]))[0];
       if (!role) throw new AppError('NOT_FOUND', 'Rol no encontrado');
       await authorizeRoleManagement(tx,actor,role.juntaId,'roles.editar',roleId);
       if (role.code === 'superadmin') throw new AppError('CONFLICT', 'El rol superadmin no se puede desactivar');
       await tx.rows('UPDATE public.roles SET estado=$2 WHERE rol_id=$1', [roleId, active ? 'activo' : 'inactivo']);
-      await tx.audit(actor.id, role.juntaId, 'ESTADO_ROL', 'roles', roleId, { active });
+      await tx.audit(actor.id, role.juntaId, 'ESTADO_ROL', 'roles', roleId, { active, cambios: calcularCambios({ activo: role.active }, { activo: active }, ['activo']) });
     });
   }
   setRolePermissions(identity:Identity,roleId:number,codes:string[]){return this.withActor(identity,(tx,actor)=>replaceRolePermissions(tx,actor,roleId,codes));}
@@ -309,7 +325,8 @@ export class SecurityService {
     if(!entries.length) throw new AppError('BAD_REQUEST','Debe indicar al menos un cambio');
     await tx.rows(`UPDATE public.usuarios SET ${entries.map(([k],i)=>`${fields[k]}=$${i+2}`).join(',')} WHERE usuario_id=$1`,[targetId,...entries.map(([k,v])=>k==='active'?(v?'activo':'inactivo'):k==='email'?String(v).toLowerCase():v||null)]);
     await tx.revokeUserSessions(targetId,this.now());
-    await tx.audit(actor.id,target.juntaId,'EDITAR_USUARIO','usuarios',targetId,{fields:entries.map(([k])=>k)});
+    const cambiosUsuario=calcularCambios({activo:target.active},{activo:input.active??target.active},['activo']); // el resto son datos personales: solo `fields`
+    await tx.audit(actor.id,target.juntaId,'EDITAR_USUARIO','usuarios',targetId,{fields:entries.map(([k])=>k),...(cambiosUsuario.length>0?{cambios:cambiosUsuario}:{})});
     return publicUser((await tx.user(targetId))!);
   }
   updateAccount(identity:Identity,targetId:number,input:AccountUpdate){return this.withActor(identity,async(tx,actor)=>{

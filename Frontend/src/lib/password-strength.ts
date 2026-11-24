@@ -12,7 +12,7 @@ const estimator = new ZxcvbnFactory({
 })
 
 export function getPasswordStrength(password: string) {
-  if (!password) return { level: 0, label: "Sin contraseña", hint: `Usá al menos ${PASSWORD_MIN_LENGTH} caracteres.` }
+  if (!password) return { level: 0, label: "Sin contraseña", hint: `Usa al menos ${PASSWORD_MIN_LENGTH} caracteres.` }
 
   const result = estimator.check(password.slice(0, PASSWORD_MAX_LENGTH))
   const level = result.score === 0 || password.length < 8
@@ -22,7 +22,7 @@ export function getPasswordStrength(password: string) {
       : result.score === 3 ? 3 : 4
   const labels = ["Sin contraseña", "Muy débil", "Débil", "Fuerte", "Muy fuerte"]
   const hint = password.length < PASSWORD_MIN_LENGTH
-    ? `Usá al menos ${PASSWORD_MIN_LENGTH} caracteres; llevás ${password.length}.`
+    ? `Usa al menos ${PASSWORD_MIN_LENGTH} caracteres; llevas ${password.length}.`
     : result.feedback.warning || result.feedback.suggestions[0] || "Una frase larga y única ayuda a proteger tu cuenta."
 
   return { level, label: labels[level], hint }

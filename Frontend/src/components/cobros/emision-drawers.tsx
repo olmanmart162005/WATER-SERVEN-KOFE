@@ -11,24 +11,22 @@ import type { ConexionCobro, PreviaMensualidades } from "@/lib/modulos/contratos
 import { lempiras, periodoCorto } from "@/lib/modulos/formato"
 
 /** Confirmación de la emisión masiva: resume lo que se generará antes de escribir. */
-export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen, esDemo }: {
+export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   resumen: PreviaMensualidades
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(null)
+  const ejecutar = useAccionJunta()
   return (
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      titulo={`Confirmar la emisión de ${periodoCorto(resumen.periodo)}`}
+      titulo={`Generar mensualidades de ${periodoCorto(resumen.periodo)}`}
       descripcion="Se genera una mensualidad por cada conexión activa que todavía no la tenga."
-      etiquetaGuardar="Confirmar y emitir"
+      etiquetaGuardar="Confirmar y generar"
       valido={resumen.porCrear > 0}
       onSubmit={async () => {
         const resultado = await ejecutar({
-          esDemo,
           real: (base) => api<{ creadas: number }>(`${base}/mensualidades/generar`, { method: "POST", body: jsonBody({ periodo: resumen.periodo }) }),
         })
         avisarExito(`Se generaron ${resultado.creadas} mensualidades`)
@@ -41,19 +39,18 @@ export function ConfirmarEmisionDrawer({ open, onOpenChange, resumen, esDemo }: 
         <div className="flex justify-between border-t pt-3 font-medium"><dt>Monto estimado</dt><dd className="tabular-nums">{lempiras(resumen.montoEstimado)}</dd></div>
       </dl>
       <p className="text-sm text-muted-foreground">
-        Repetir la emisión no duplica cargos. Cada cargo emitido se puede anular mientras no tenga pagos aplicados.
+        Volver a generar el mismo período no duplica cargos. Cada cargo generado se puede anular mientras no tenga pagos aplicados.
       </p>
     </FormDrawer>
   )
 }
 
 /** Genera de 1 a 24 mensualidades futuras para una conexión activa. */
-export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
+export function AnticiposDrawer({ open, onOpenChange }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(null)
+  const ejecutar = useAccionJunta()
   const [conexion, setConexion] = React.useState<ConexionCobro | null>(null)
   const [meses, setMeses] = React.useState("3")
   const cantidad = Number(meses)
@@ -68,7 +65,6 @@ export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
       valido={Boolean(valido)}
       onSubmit={async () => {
         const resultado = await ejecutar({
-          esDemo,
           real: (base) => api<{ creados: number }>(`${base}/conexiones/${conexion!.conexionId}/cargos-anticipados`, { method: "POST", body: jsonBody({ meses: cantidad }) }),
         })
         avisarExito(`Se generaron ${resultado.creados} mensualidades`)
@@ -84,4 +80,3 @@ export function AnticiposDrawer({ open, onOpenChange, esDemo }: {
     </FormDrawer>
   )
 }
-

@@ -1,3 +1,6 @@
+import { ErrorCampo, ErrorServidor, useErrorServidor } from "@/components/error-campo"
+import { useConfirmarDescarte } from "@/components/descartar-cambios"
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { hoyLocal } from "@/lib/operaciones-api"
 import { CheckIcon } from "lucide-react"
@@ -39,6 +42,7 @@ import {
   type Calle,
   type Sector,
   type Tarifa,
+  type TarifaFormulario,
   type TipoTarifa,
 } from "@/lib/catalogos"
 
@@ -67,9 +71,14 @@ export function FormDrawer({
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const submitting = React.useRef(false)
+  // Cerrar sin guardar (clic fuera, Esc, X o «Cancelar») pregunta si hay cambios; tras guardar se cierra directo.
+  const descarte = useConfirmarDescarte(onOpenChange)
+  const servidor = useErrorServidor()
   return (
-    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current) onOpenChange(value) }} direction="right">
+    <Drawer open={open} onOpenChange={(value) => { if (!submitting.current) descarte.onOpenChange(value) }} direction="right">
+      {descarte.dialogo}
       <DrawerContent
+        {...descarte.propsContenido}
         className={`data-[vaul-drawer-direction=right]:w-full ${
           ancho === "3xl"
             ? "data-[vaul-drawer-direction=right]:sm:max-w-3xl"
@@ -83,22 +92,24 @@ export function FormDrawer({
         <form
           className="flex min-h-0 flex-1 flex-col"
           aria-busy={busy}
+          {...servidor.propsFormulario}
           onSubmit={async (e) => {
             e.preventDefault()
             if (!valido || submitting.current) return
             submitting.current = true
             setBusy(true)
             setError(null)
+            servidor.limpiar()
             try { await onSubmit(); onOpenChange(false) }
-            catch (reason) { setError((reason as Error).message) }
+            catch (reason) { if (!servidor.tratar(reason)) setError((reason as Error).message) }
             finally { submitting.current = false; setBusy(false) }
           }}
         >
           <div className="flex-1 overflow-y-auto px-4 pb-4">
-            <FieldGroup>{error && <p role="alert" className="text-destructive">{error}</p>}<fieldset disabled={busy} className="flex flex-col gap-6">{children}</fieldset></FieldGroup>
+            <FieldGroup>{error && <p role="alert" className="text-destructive">{error}</p>}<fieldset disabled={busy} className="flex flex-col gap-6"><ErrorServidor valor={servidor.valor}>{children}</ErrorServidor></fieldset></FieldGroup>
           </div>
           <DrawerFooter className="flex-row justify-between border-t">
-            <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => descarte.onOpenChange(false)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={!valido || busy}>
@@ -176,6 +187,7 @@ export function SectorDrawer({
       <Field>
         <FieldLabel htmlFor="sector-nombre">Nombre del sector *</FieldLabel>
         <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <ErrorCampo campo="nombre" />
       </Field>
       <CampoEstado id="sector-activo" etiqueta="Sector activo" checked={activo} onChange={setActivo} />
     </FormDrawer>
@@ -217,6 +229,7 @@ export function CalleDrawer({
       <Field>
         <FieldLabel htmlFor="calle-nombre">Nombre de la calle *</FieldLabel>
         <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <ErrorCampo campo="nombre" />
       </Field>
       <Field>
         <FieldLabel htmlFor="calle-sector">Sector *</FieldLabel>
@@ -294,6 +307,7 @@ export function TipoDrawer({
       <Field>
         <FieldLabel htmlFor="tipo-nombre">Nombre *</FieldLabel>
         <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <ErrorCampo campo="nombre" />
       </Field>
       <Field>
         <FieldLabel htmlFor="tipo-descripcion">Descripción</FieldLabel>
@@ -322,12 +336,7 @@ export function TipoDrawer({
           </Field>
           <Field>
             <FieldLabel htmlFor="tipo-desde">Vigente desde *</FieldLabel>
-            <Input
-              id="tipo-desde"
-              type="date"
-              value={desde}
-              onChange={(e) => setDesde(e.target.value)}
-            />
+            <CampoFecha id="tipo-desde" required value={desde} onChange={setDesde} />
           </Field>
         </>
       )}
@@ -342,38 +351,48 @@ export function TipoDrawer({
 
 // ---------- Tarifa ----------
 
+/**
+ * Alta y corrección de una tarifa. Al corregir (`item`) el tipo no cambia; se pueden ajustar monto, inicio y fin de vigencia.
+ * Si la tarifa ya tiene cargos emitidos el servidor solo permite cerrar su vigencia y responde con el motivo: el formulario
+ * lo muestra y conserva lo escrito.
+ */
 export function TarifaDrawer({
   open,
   onOpenChange,
   tipos,
   tipoInicialId,
+  item = null,
   onGuardar,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   tipos: TipoTarifa[]
   tipoInicialId: string
-  onGuardar: (tarifa: Omit<Tarifa, "id" | "hasta">) => void | Promise<void>
+  item?: Tarifa | null
+  onGuardar: (tarifa: TarifaFormulario) => void | Promise<void>
 }) {
-  const [tipoId, setTipoId] = React.useState(tipoInicialId)
-  const [monto, setMonto] = React.useState("")
-  const [desde, setDesde] = React.useState(hoyLocal)
+  const [tipoId, setTipoId] = React.useState(item?.tipoId ?? tipoInicialId)
+  const [monto, setMonto] = React.useState(item ? String(item.monto) : "")
+  const [desde, setDesde] = React.useState(item?.desde ?? hoyLocal())
+  const [hasta, setHasta] = React.useState(item?.hasta ?? "")
 
   const montoValido = Number.isFinite(aNumero(monto)) && aNumero(monto) > 0
+  const rangoValido = hasta === "" || hasta >= desde
+  const cambio = !item || aNumero(monto) !== item.monto || desde !== item.desde || hasta !== (item.hasta ?? "")
 
   return (
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      titulo="Nueva tarifa"
-      descripcion="Registra un nuevo precio mensual para un tipo de tarifa."
-      etiquetaGuardar="Crear tarifa"
-      valido={tipoId !== "" && montoValido && desde !== ""}
-      onSubmit={() => onGuardar({ tipoId, monto: aNumero(monto), desde })}
+      titulo={item ? "Corregir tarifa" : "Nueva tarifa"}
+      descripcion={item ? "Corrige el monto o las fechas de este precio. Si ya tiene cargos emitidos, solo se podrá cerrar su vigencia." : "Registra un nuevo precio mensual para un tipo de tarifa."}
+      etiquetaGuardar={item ? "Guardar cambios" : "Crear tarifa"}
+      valido={tipoId !== "" && montoValido && desde !== "" && rangoValido && cambio}
+      onSubmit={() => onGuardar({ tipoId, monto: aNumero(monto), desde, hasta: hasta === "" ? null : hasta })}
     >
       <Field>
         <FieldLabel htmlFor="tarifa-tipo">Tipo de tarifa *</FieldLabel>
-        <Select value={tipoId} onValueChange={setTipoId}>
+        <Select value={tipoId} onValueChange={setTipoId} disabled={Boolean(item)}>
           <SelectTrigger id="tarifa-tipo">
             <SelectValue />
           </SelectTrigger>
@@ -402,17 +421,22 @@ export function TarifaDrawer({
       </Field>
       <Field>
         <FieldLabel htmlFor="tarifa-desde">Vigente desde *</FieldLabel>
-        <Input
-          id="tarifa-desde"
-          type="date"
-          value={desde}
-          onChange={(e) => setDesde(e.target.value)}
-        />
-        <FieldDescription>
-          La tarifa vigente actual se cerrará el día anterior a esta fecha.
-        </FieldDescription>
+        <CampoFecha id="tarifa-desde" required value={desde} onChange={setDesde} />
+        {!item && (
+          <FieldDescription>
+            La tarifa vigente actual se cerrará el día anterior a esta fecha.
+          </FieldDescription>
+        )}
       </Field>
+      {item && (
+        <Field>
+          <FieldLabel htmlFor="tarifa-hasta">Vigente hasta</FieldLabel>
+          <CampoFecha id="tarifa-hasta" value={hasta} aria-invalid={!rangoValido} onChange={setHasta} />
+          <FieldDescription>
+            {rangoValido ? "Déjalo vacío si la tarifa no tiene fecha final." : "La fecha final no puede ser anterior al inicio."}
+          </FieldDescription>
+        </Field>
+      )}
     </FormDrawer>
   )
 }
-

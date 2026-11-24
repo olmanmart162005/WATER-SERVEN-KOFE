@@ -41,5 +41,5 @@ test("V14/V32: cambio de junta oculta el calendario anterior mientras carga el s
  await login(page,"demo.root");await expect(page.getByRole("button",{name:new RegExp(a)})).toBeVisible()
  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve})
  await page.route("**/juntas/2/calendario?*",async route=>{await gate;await route.continue()})
- try{await page.getByRole("button",{name:"Cambiar de junta",exact:true}).click();await page.getByRole("menuitem",{name:"Demo Junta B",exact:true}).click();await expect(page.getByText("Cargando calendario…",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:new RegExp(a)})).toHaveCount(0);release();await expect(page.getByRole("button",{name:new RegExp(b)})).toBeVisible()}finally{release()}
+ try{await page.getByRole("button",{name:"Cambiar de junta",exact:true}).click();await page.getByRole("option",{name:"Demo Junta B",exact:true}).click();await expect(page.getByText("Cargando calendario…",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:new RegExp(a)})).toHaveCount(0);release();await expect(page.getByRole("button",{name:new RegExp(b)})).toBeVisible()}finally{release()}
 })

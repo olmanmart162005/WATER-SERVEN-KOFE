@@ -69,13 +69,20 @@ it('A3: pagos por verificar usa la vista por junta, orden antiguo primero y tota
   expect((await f.req('GET', '/juntas/1/pagos/por-verificar', access)).json()).toEqual({ items: [], total: 0,resumen:{cantidad:0,total:'0.00',depositos:{cantidad:0,total:'0.00'},transferencias:{cantidad:0,total:'0.00'}} });
 });
 
-it('A5: caja busca por DNI parcial sin exponerlo y devuelve tarifa y deuda textuales', async () => {
+it('A5 (M-10): caja busca el DNI solo completo, lo enmascara como el resto de la API y devuelve tarifa y deuda textuales', async () => {
   const access = await f.token();
   const { conexionId } = await conexionActiva(f, access, ids);
   await adelantarAlta(f.db, conexionId);
   await f.req('POST', '/juntas/1/mensualidades/generar', access, { periodo: '2026-01-01' });
-  const found = (await f.req('GET', '/juntas/1/cobros/conexiones?q=1990', access)).json();
-  expect(found).toEqual([{ conexionId, codigo: 'C-001', abonadoNombre: 'Ana Lopez', dni: '0801*******45', direccion: 'Barrio Centro, casa 1', estado: 'activa', tarifa: 'GEN', montoMensual: '150.00', mesesAdeudados: 1, deudaTotal: '150.00' }]);
+  for (const parcial of ['1990', '0801', '0801199012', '12345']) {
+    expect((await f.req('GET', `/juntas/1/cobros/conexiones?q=${parcial}`, access)).json(), parcial).toEqual([]);
+  }
+  const found = (await f.req('GET', '/juntas/1/cobros/conexiones?q=0801199012345', access)).json();
+  expect(found).toEqual([{ conexionId, codigo: 'C-001', abonadoNombre: 'Ana Lopez', dni: '0801-••••-•••••', direccion: 'Barrio Centro, casa 1', estado: 'activa', tarifa: 'GEN', montoMensual: '150.00', mesesAdeudados: 1, deudaTotal: '150.00' }]);
+  expect((await f.req('GET', '/juntas/1/cobros/conexiones?q=c-00', access)).json()).toMatchObject([{ conexionId }]);
+  expect((await f.req('GET', '/juntas/1/cobros/conexiones?q=ana lo', access)).json()).toMatchObject([{ conexionId, dni: '0801-••••-•••••' }]);
+  // Otra junta no ve el DNI exacto de esta.
+  expect((await f.req('GET', '/juntas/2/cobros/conexiones?q=0801199012345', await f.token('demo.root'))).json()).toEqual([]);
   expect((await f.req('GET', '/juntas/1/cobros/conexiones?q=%25', access)).json()).toEqual([]);
   await f.req('GET', '/juntas/1/cobros/conexiones?limit=51', access, undefined, 400);
 });

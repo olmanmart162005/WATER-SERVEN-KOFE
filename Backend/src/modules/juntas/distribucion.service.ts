@@ -7,6 +7,7 @@ export class DistribucionService {
  configuracion(junta:number){return this.repository.configuracion(junta);}
  configurar(junta:number,data:ConfigurarDistribucion){return this.repository.configurar(junta,data);}
  listar(junta:number,q:ConsultaDistribucion){return this.repository.listar(junta,q);}
+ obtener(junta:number,id:number){return this.repository.buscar(junta,id);}
  private async programada(junta:number,id:number){
   const row=await this.repository.buscar(junta,id);
   if(!row)throw new AppError('NOT_FOUND','El turno no existe en esta junta');

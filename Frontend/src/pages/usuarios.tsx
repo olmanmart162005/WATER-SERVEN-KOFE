@@ -1,26 +1,30 @@
+import { CargandoInvitaciones, CargandoTabla } from "@/components/estados-carga"
 import { lazy, Suspense, useState } from "react"
 import { useLocation } from "react-router"
-import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, EllipsisVerticalIcon, SearchIcon, ShieldCheckIcon, UserIcon } from "lucide-react"
+import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, SearchIcon, PencilIcon, PowerIcon, ShieldCheckIcon, UserIcon, FileTextIcon } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useRoles } from "@/components/roles-provider"
 import { UsuarioDrawer, type UserEditMode, type UserRow } from "@/components/usuario-drawer"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { ReporteUsuarios } from "@/components/reportes/reporte-usuarios"
+import { FotoUsuarioAvatar } from "@/components/foto-perfil"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { avisarError, avisarExito } from "@/lib/avisar"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { EncabezadoOrdenable, type SentidoOrden } from "@/components/tabla/encabezado-ordenable"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Card, CardContent } from "@/components/ui/card"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { AccionesFila, type AccionFila } from "@/components/acciones-fila"
+import { UsuarioDetalle } from "@/components/usuario-detalle"
 import { useApiResource } from "@/hooks/use-api-resource"
+import { filaClicable, tarjetaClicable } from "@/lib/fila-clicable"
 import { api, jsonBody } from "@/lib/api"
+import type { OrdenUsuarios } from "@/lib/reportes/usuarios"
 
-// Solo existe en desarrollo (datos de demostración): no entra al bundle de producción.
-const InvitacionesPanel = import.meta.env.DEV ? lazy(() => import("@/components/invitaciones-panel").then((m) => ({ default: m.InvitacionesPanel }))) : null
+const InvitacionesPanel = lazy(() => import("@/components/invitaciones-panel").then((m) => ({ default: m.InvitacionesPanel })))
 
 type EstadoTab = "todos" | "activos" | "inactivos"
 type ClaveOrden = "name" | "username" | "active"
@@ -41,18 +45,18 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
   const [estadoTab, setEstadoTab] = useState<EstadoTab>("todos")
   const [rolFiltro, setRolFiltro] = useState("todos")
   const [orden, setOrden] = useState<{ clave: ClaveOrden; sentido: SentidoOrden } | null>(null)
+  const [reporteAbierto, setReporteAbierto] = useState(false)
+  const [claveReporte, setClaveReporte] = useState(0)
   const setMessage = (texto: string | null) => { if (texto) avisarExito(texto) }
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const canAssign = Boolean(auth.juntaId && auth.can("usuarios.asignar_roles") && auth.can("roles.ver"))
-  // Invitaciones: datos de demostración solo en desarrollo hasta que Backend publique la API (solicitud 2026-11-13T12-55-33).
-  const puedeInvitar = import.meta.env.DEV && Boolean(auth.juntaId && auth.can("usuarios.crear") && canAssign)
-  const view = vista === "invitaciones" && !puedeInvitar ? "members" : vista
+  const view = vista
   const invitaciones = view === "invitaciones"
   const globalView = root && view === "global"
   const contextKey = `${auth.identityKey}:${auth.juntaId}:${globalView}`
   const offset = paging.key === contextKey ? paging.offset : 0
-  const path = globalView ? `/usuarios?limit=25&offset=${offset}` : auth.juntaId ? `/juntas/${auth.juntaId}/usuarios?limit=25&offset=${offset}` : null
+  const path = invitaciones ? null : globalView ? `/usuarios?limit=25&offset=${offset}` : auth.juntaId ? `/juntas/${auth.juntaId}/usuarios?limit=25&offset=${offset}` : null
   const resource = useApiResource<UserRow[]>(path, auth.identityKey)
   const rows = resource.data ?? []
   const filter = search.toLowerCase()
@@ -67,7 +71,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     })
   const sentidoDe = (clave: ClaveOrden) => (orden?.clave === clave ? orden.sentido : null)
   const alternar = (clave: ClaveOrden) => setOrden((actual) => (actual?.clave !== clave ? { clave, sentido: "asc" } : actual.sentido === "asc" ? { clave, sentido: "desc" } : null))
-  const assignable = roles.allowedRoles.filter((role) => role.active && (root || role.code !== "superadmin"))
+  const assignable = roles.allowedRoles.filter((role) => role.active && role.code !== "superadmin")
   const open = (mode: UserEditMode, row: UserRow | null = null) => { setEditor({ row, mode, juntaId: auth.juntaId }); setError(null) }
   const reload = () => { resource.reload(); roles.reload() }
   const toggleAccountState = async (row: UserRow) => {
@@ -77,23 +81,48 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     try { await api(`/juntas/${juntaId}/usuarios/${row.id}/estado`, { method: "PATCH", body: jsonBody({ active: !row.active }) }); setMessage("Estado de cuenta actualizado"); resource.reload() }
     catch (reason) { avisarError("No se pudo cambiar el acceso", reason) } finally { setBusy(false) }
   }
+  /** Nombra o retira a un superadministrador: añade o quita su rol `superadmin` sin tocar el resto de sus roles (el servidor reemplaza el conjunto). */
+  const cambiarSuperadmin = async (row: UserRow, otorgar: boolean) => {
+    const rolRaiz = roles.superadminRoles.find((role) => role.juntaId === row.juntaId && role.active)
+    if (!rolRaiz) { avisarError("No se pudo cambiar la superadministración", new Error("La junta de esta cuenta no tiene un rol de superadministrador activo. Pide al DBA que lo cree.")); return }
+    if (busy || !window.confirm(otorgar ? `¿Nombrar a ${row.username} superadministrador de toda la plataforma?` : `¿Quitar la superadministración a ${row.username}?`)) return
+    setBusy(true); setError(null); setMessage(null)
+    try {
+      const actual = await api<UserRow>(`/juntas/${row.juntaId}/usuarios/${row.id}`)
+      const previos = actual.roleIds ?? []
+      const roleIds = otorgar ? [...new Set([...previos, rolRaiz.id])] : previos.filter((id) => id !== rolRaiz.id)
+      await api(`/juntas/${row.juntaId}/usuarios/${row.id}/roles`, { method: "PUT", body: jsonBody({ roleIds }) })
+      setMessage(otorgar ? "Superadministración otorgada. La persona deberá iniciar sesión de nuevo." : "Superadministración retirada")
+      resource.reload()
+    } catch (reason) { avisarError("No se pudo cambiar la superadministración", reason) } finally { setBusy(false) }
+  }
   const [vistaLista, setVistaLista] = useState<"tarjetas" | "filas">(() => { try { return localStorage.getItem("vista-miembros") === "tarjetas" ? "tarjetas" : "filas" } catch { return "filas" } })
   const cambiarVista = (v: "tarjetas" | "filas") => { setVistaLista(v); try { localStorage.setItem("vista-miembros", v) } catch { /* sin almacenamiento: solo en esta sesión */ } }
   const limpiarFiltros = () => { setSearch(""); setEstadoTab("todos"); setRolFiltro("todos") }
+  const abrirReporte = () => { setClaveReporte((actual) => actual + 1); setReporteAbierto(true) }
   const rolesDe = (row: UserRow) => globalView ? <Badge variant="outline" className="gap-1">{row.superadmin ? <ShieldCheckIcon aria-hidden="true" /> : <UserIcon aria-hidden="true" />}{row.superadmin ? "Superadministrador" : "Usuario"}</Badge> : row.roleIds?.map((id) => <Badge key={id} variant="outline">{roles.roles.find((role) => role.id === id)?.name ?? `Rol #${id}`}</Badge>)
-  const menuFila = (row: UserRow) => {
+  /** Acciones disponibles para una cuenta según quién consulta; las usan el menú de la fila y la ficha de detalle. */
+  const accionesDe = (row: UserRow): AccionFila[] => {
     const own = row.id === auth.session?.user.id
     const editable = root || (!own && !row.superadmin)
-    const memberActions = !globalView && editable && (canAssign || auth.can("usuarios.editar"))
-    return (globalView || memberActions) ? <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" disabled={busy} aria-label={`Acciones de ${row.username}`}><EllipsisVerticalIcon /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-      {globalView && <DropdownMenuItem onSelect={() => open("account", row)}>Editar cuenta</DropdownMenuItem>}
-      {!globalView && canAssign && editable && <DropdownMenuItem onSelect={() => open("roles", row)}>{"Editar roles"}</DropdownMenuItem>}
-      {!globalView && editable && auth.can("usuarios.editar") && <DropdownMenuItem onSelect={() => open("account", row)}>Editar datos</DropdownMenuItem>}
-      {!globalView && editable && auth.can("usuarios.editar") && <DropdownMenuItem onSelect={() => { void toggleAccountState(row) }}>{row.active ? "Desactivar acceso" : "Activar acceso"}</DropdownMenuItem>}
-    </DropdownMenuContent></DropdownMenu> : null
+    if (globalView) return [
+      { etiqueta: "Editar cuenta", icono: PencilIcon, onSelect: () => open("account", row) },
+      ...(row.superadmin
+        ? own ? [] : [{ etiqueta: "Quitar superadministración", icono: ShieldCheckIcon, destructiva: true, separada: true, onSelect: () => { void cambiarSuperadmin(row, false) } }]
+        : [{ etiqueta: "Hacer superadministrador", icono: ShieldCheckIcon, separada: true, onSelect: () => { void cambiarSuperadmin(row, true) } }]),
+    ]
+    if (!(editable && (canAssign || auth.can("usuarios.editar")))) return []
+    const lista: (AccionFila | false)[] = [
+      canAssign && { etiqueta: "Editar roles", icono: ShieldCheckIcon, onSelect: () => open("roles", row) },
+      auth.can("usuarios.editar") && { etiqueta: "Editar datos", icono: PencilIcon, onSelect: () => open("account", row) },
+      auth.can("usuarios.editar") && { etiqueta: row.active ? "Desactivar acceso" : "Activar acceso", icono: PowerIcon, destructiva: row.active, separada: true, onSelect: () => { void toggleAccountState(row) } },
+    ]
+    return lista.filter((a): a is AccionFila => a !== false)
   }
+  const menuFila = (row: UserRow) => <AccionesFila nombre={row.username} deshabilitado={busy} acciones={accionesDe(row)} />
+  const [detalle, setDetalle] = useState<UserRow | null>(null)
   return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-    {invitaciones && InvitacionesPanel ? <Suspense fallback={<p role="status">Cargando invitaciones…</p>}><InvitacionesPanel roles={assignable} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
+    {invitaciones && InvitacionesPanel ? <Suspense fallback={<CargandoInvitaciones />}><InvitacionesPanel roles={assignable} estadoRoles={{ loading: auth.can("roles.ver") && roles.loading, error: auth.can("roles.ver") ? roles.error : null, reload: roles.reload }} junta={auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"} /></Suspense> : <>
     <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">{globalView ? "Todas las cuentas" : "Miembros de la junta"}</h1><p className="text-sm text-muted-foreground">{globalView ? "Cuentas de toda la plataforma." : `Personas con acceso a ${auth.juntas.find((j) => j.id === auth.juntaId)?.name ?? "la junta"}, con su rol y estado.`}</p></div>
     {/* Banda de filtrado con rayado, igual que en el selector de juntas. */}
     <div role="search" aria-label="Filtrar miembros" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
@@ -114,6 +143,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
             <SelectTrigger id="rol-miembros" className="w-44 bg-background"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="todos">Todos los roles</SelectItem>{roles.allowedRoles.map((role) => <SelectItem key={role.id} value={String(role.id)}>{role.name}</SelectItem>)}</SelectContent>
           </Select></>}
+        {!globalView && auth.can("usuarios.ver") && <Button variant="outline" onClick={abrirReporte}><FileTextIcon />Reportes</Button>}
         {auth.can("usuarios.crear") && canAssign && <Button disabled={busy || roles.loading} onClick={() => open("create")}><PlusIcon />Nuevo usuario</Button>}
         <ToggleGroup type="single" variant="outline" value={vistaLista} onValueChange={(v) => { if (v) cambiarVista(v as "tarjetas" | "filas") }} aria-label="Tipo de vista" className="ml-auto bg-background">
           <ToggleGroupItem value="tarjetas" aria-label="Vista de tarjetas"><LayoutGridIcon /></ToggleGroupItem>
@@ -122,18 +152,18 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
       </div>
     </div>
     {(error || resource.error || roles.error) && <div role="alert" className="space-y-2"><p className="text-destructive">{error || resource.error || roles.error}</p><Button variant="outline" onClick={reload}>Reintentar</Button></div>}
-    {!globalView && !auth.juntaId && <p>Seleccioná una junta activa para consultar sus usuarios.</p>}
-    {resource.loading ? <p role="status" className="rounded-xl border p-4 text-sm">Cargando usuarios…</p> : visibles.length === 0 ? <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Probá con otra búsqueda o cambiá los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} /> : vistaLista === "tarjetas" ? (visibles.length ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visibles.map((row) => <Card key={row.id} className={`group/miembro relative gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${row.active ? "bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40" : "bg-card/60 opacity-80"}`}>
+    {!globalView && !auth.juntaId && <p>Selecciona una junta activa para consultar sus usuarios.</p>}
+    {resource.loading ? <CargandoTabla nombre="usuarios" /> : visibles.length === 0 ? <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Prueba con otra búsqueda o cambia los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} /> : vistaLista === "tarjetas" ? (visibles.length ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visibles.map((row) => <Card key={row.id} {...tarjetaClicable(() => setDetalle(row))} className={`cursor-pointer group/miembro relative gap-0 overflow-hidden py-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${row.active ? "bg-gradient-to-br from-primary/[0.07] via-card to-card hover:border-primary/40" : "bg-card/60 opacity-80"}`}>
       <UserIcon aria-hidden="true" strokeWidth={1.25} className={`pointer-events-none absolute -right-8 -bottom-10 size-48 rotate-[18deg] fill-current transition-transform duration-500 group-hover/miembro:rotate-[10deg] group-hover/miembro:scale-110 ${row.active ? "text-primary opacity-[0.09]" : "text-muted-foreground opacity-[0.06]"}`} />
       <CardContent className="relative flex min-h-48 flex-col justify-between gap-5 p-5">
         <div className="flex items-start justify-between gap-3">
           <Badge variant={row.active ? "default" : "secondary"} className="gap-1">{row.active ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{row.active ? "Activa" : "Inactiva"}</Badge>
           {menuFila(row)}
         </div>
-        <div className="flex items-center gap-3"><Avatar className="size-12"><AvatarFallback>{row.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0"><h2 className="truncate text-lg leading-tight font-semibold tracking-tight">{row.name}</h2><p className="truncate text-sm text-muted-foreground">{row.email}</p><p className="truncate font-mono text-xs text-muted-foreground">@{row.username}</p></div></div>
+        <div className="flex items-center gap-3"><FotoUsuarioAvatar usuarioId={row.id} nombre={row.name} className="size-12" /><div className="min-w-0"><h2 className="truncate text-lg leading-tight font-semibold tracking-tight">{row.name}</h2><p className="truncate text-sm text-muted-foreground">{row.email}</p><p className="truncate font-mono text-xs text-muted-foreground">@{row.username}</p></div></div>
         <div className="flex flex-wrap gap-1 border-t pt-3">{rolesDe(row)}</div>
       </CardContent>
-    </Card>)}</div> : <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Probá con otra búsqueda o cambiá los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} />) : <div className="overflow-hidden rounded-xl border bg-card">
+    </Card>)}</div> : <EstadoVacio icono={SearchXIcon} titulo="No se encontraron usuarios" descripcion="Prueba con otra búsqueda o cambia los filtros." accion={<Button variant="outline" onClick={limpiarFiltros}>Limpiar filtros</Button>} />) : <div className="overflow-hidden rounded-xl border bg-card">
       <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">{globalView ? "Cuentas" : "Miembros"} <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{visibles.length}</span></div>
       <Table><TableHeader><TableRow>
       <EncabezadoOrdenable etiqueta="Usuario" sentido={sentidoDe("name")} onOrdenar={() => alternar("name")} />
@@ -141,7 +171,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
       <TableHead>{globalView ? "Perfil" : "Roles"}</TableHead>
       <EncabezadoOrdenable etiqueta="Estado de cuenta" sentido={sentidoDe("active")} onOrdenar={() => alternar("active")} />
       <TableHead>Acciones</TableHead></TableRow></TableHeader><TableBody>
-      {visibles.map((row) => <TableRow key={row.id}><TableCell><div className="flex items-center gap-3"><Avatar><AvatarFallback>{row.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar><div><p className="font-medium">{row.name}</p><p className="text-xs text-muted-foreground">{row.email}</p></div></div></TableCell><TableCell className="font-mono text-sm">{row.username}</TableCell>
+      {visibles.map((row) => <TableRow key={row.id} {...filaClicable(() => setDetalle(row))}><TableCell><div className="flex items-center gap-3"><FotoUsuarioAvatar usuarioId={row.id} nombre={row.name} /><div><p className="font-medium">{row.name}</p><p className="text-xs text-muted-foreground">{row.email}</p></div></div></TableCell><TableCell className="font-mono text-sm">{row.username}</TableCell>
         <TableCell><div className="flex flex-wrap gap-1">{rolesDe(row)}</div></TableCell>
         <TableCell><Badge variant={row.active ? "default" : "secondary"} className="gap-1">{row.active ? <CircleCheckIcon aria-hidden="true" /> : <CircleOffIcon aria-hidden="true" />}{row.active ? "Activa" : "Inactiva"}</Badge></TableCell>
         <TableCell>{menuFila(row)}</TableCell>
@@ -149,12 +179,20 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     </TableBody></Table></div>}
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><p className="text-muted-foreground">{visibles.length} usuarios en esta página</p><div className="flex items-center gap-3"><Button variant="outline" disabled={resource.loading || offset === 0} onClick={() => setPaging({ key: contextKey, offset: Math.max(0, offset - 25) })}><ChevronLeftIcon />Anterior</Button><span className="font-medium">Página {Math.floor(offset / 25) + 1}</span><Button variant="outline" disabled={resource.loading || rows.length < 25} onClick={() => setPaging({ key: contextKey, offset: offset + 25 })}>Siguiente<ChevronRightIcon /></Button></div></div>
     </>}
+    {detalle && <UsuarioDetalle key={detalle.id} open onOpenChange={(value) => { if (!value) setDetalle(null) }} row={detalle} titulo={globalView ? "Cuenta de la plataforma" : "Miembro de la junta"} perfil={rolesDe(detalle)}
+      acciones={accionesDe(detalle).map((a) => ({ ...a, onSelect: () => { setDetalle(null); a.onSelect() } }))} />}
     {editor && editor.juntaId === auth.juntaId && <UsuarioDrawer key={`${contextKey}:${editor.mode}:${editor.row?.id ?? "new"}`} open onOpenChange={(value) => { if (!value) setEditor(null) }} usuario={editor.row} mode={editor.mode} roles={assignable} onGuardar={async (value) => {
       if (editor.mode === "create") await api(`/juntas/${editor.juntaId}/usuarios`, { method: "POST", body: jsonBody({ ...(value.dni ? {dni:value.dni} : {}), firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, password: value.password, roleIds: value.roleIds }) })
       else if (editor.mode === "roles") await api(`/juntas/${editor.juntaId}/usuarios/${editor.row!.id}/roles`, { method: "PUT", body: jsonBody({ roleIds: value.roleIds }) })
       else await api(globalView ? `/usuarios/${editor.row!.id}` : `/juntas/${editor.juntaId}/usuarios/${editor.row!.id}`, { method: "PATCH", body: jsonBody({ ...(value.dni ? {dni:value.dni} : {}), firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, active: value.active }) })
       setMessage(editor.mode === "create" ? "Usuario registrado. Deberá cambiar su contraseña en el primer ingreso." : "Cambios guardados")
       reload()
+    }} />}
+    {reporteAbierto && !globalView && !invitaciones && <ReporteUsuarios key={claveReporte} open onOpenChange={setReporteAbierto} inicial={{
+      busqueda: search,
+      estado: estadoTab,
+      rolId: rolFiltro,
+      orden: orden ? `${orden.clave}-${orden.sentido}` as OrdenUsuarios : "defecto",
     }} />}
   </div>
 }

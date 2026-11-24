@@ -1,27 +1,27 @@
+import { ErrorCampo } from "@/components/error-campo"
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
 
 import { FormDrawer } from "@/components/catalogo-drawers"
+import { EstadoModulo } from "@/components/modulo-estado"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useCuentas } from "@/hooks/use-finanzas"
 import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
-import { almacenDemo, demoOpsFinanzas } from "@/lib/demo/fuentes"
 import type { Categoria } from "@/lib/modulos/contratos"
-import { avisarDemo } from "@/lib/modulos/fuente"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 /** Registro de un saldo de corte: el saldo real de una cuenta en una fecha (extracto o arqueo). Uno por cuenta y fecha. */
-export function SaldoDrawer({ open, onOpenChange, esDemo, cuentaInicial, fechaInicial }: {
+export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  esDemo: boolean
   cuentaInicial?: number
   fechaInicial?: string
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [hoy] = React.useState(hoyLocal)
   const cuentas = useCuentas("activo")
   const [cuentaId, setCuentaId] = React.useState(cuentaInicial ? String(cuentaInicial) : "")
@@ -32,32 +32,33 @@ export function SaldoDrawer({ open, onOpenChange, esDemo, cuentaInicial, fechaIn
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      titulo="Registrar saldo de corte"
+      titulo="Registrar cierre de cuenta"
       descripcion="El saldo real de una cuenta en una fecha, según el extracto del banco o el arqueo de la caja."
       etiquetaGuardar="Registrar saldo"
-      valido={cuentaId !== "" && fecha !== "" && fecha <= hoy && saldoValido}
+      valido={cuentas.origen === "api" && cuentaId !== "" && fecha !== "" && fecha <= hoy && saldoValido}
       onSubmit={async () => {
         const [enteros, decimales = ""] = saldo.trim().split(".")
         const valor = `${enteros}.${decimales.padEnd(2, "0")}`
         await ejecutar({
-          esDemo,
           real: (base) => api(`${base}/saldos-bancarios`, { method: "POST", body: jsonBody({ cuentaId: Number(cuentaId), fechaCorte: fecha, saldo: valor }) }),
-          demo: (estado) => demoOpsFinanzas!.registrarSaldo(estado, { cuentaId: Number(cuentaId), fechaCorte: fecha, saldo: valor }),
         })
-        if (esDemo) avisarDemo()
-        else avisarExito("Saldo registrado")
+        avisarExito("Saldo registrado")
       }}
     >
+      <EstadoModulo origen={cuentas.origen} error={cuentas.error} nombre="las cuentas disponibles" onReintentar={cuentas.reload}>
       <Field>
         <FieldLabel htmlFor="cuenta-saldo">Cuenta</FieldLabel>
         <Select value={cuentaId} onValueChange={setCuentaId}>
-          <SelectTrigger id="cuenta-saldo"><SelectValue placeholder="Elegí una cuenta" /></SelectTrigger>
+          <SelectTrigger id="cuenta-saldo"><SelectValue placeholder="Elige una cuenta" /></SelectTrigger>
           <SelectContent>{cuentas.data?.map((c) => <SelectItem key={c.cuentaId} value={String(c.cuentaId)}>{c.alias ?? c.banco ?? "Caja"}</SelectItem>)}</SelectContent>
         </Select>
+        {cuentas.data?.length === 0 && <FieldDescription>No hay cuentas activas en esta junta.</FieldDescription>}
       </Field>
+      </EstadoModulo>
       <Field>
         <FieldLabel htmlFor="fecha-saldo">Fecha de corte</FieldLabel>
-        <Input id="fecha-saldo" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        <CampoFecha id="fecha-saldo" required max={hoy} value={fecha} onChange={setFecha} />
+        <ErrorCampo campo="fechaCorte" />
         <FieldDescription>No puede ser futura. Si ya hay un saldo para esa cuenta y fecha, se rechaza.</FieldDescription>
       </Field>
       <Field>
@@ -70,13 +71,12 @@ export function SaldoDrawer({ open, onOpenChange, esDemo, cuentaInicial, fechaIn
 }
 
 /** Alta o edición de una categoría financiera. El tipo solo se elige al crearla. Solo el superadmin puede escribir. */
-export function CategoriaDrawer({ open, onOpenChange, categoria, esDemo }: {
+export function CategoriaDrawer({ open, onOpenChange, categoria }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   categoria: Categoria | null
-  esDemo: boolean
 }) {
-  const ejecutar = useAccionJunta(almacenDemo)
+  const ejecutar = useAccionJunta()
   const [nombre, setNombre] = React.useState(categoria?.nombre ?? "")
   const [tipo, setTipo] = React.useState<Categoria["tipo"]>(categoria?.tipo ?? "egreso")
   return (
@@ -89,21 +89,17 @@ export function CategoriaDrawer({ open, onOpenChange, categoria, esDemo }: {
       valido={nombre.trim() !== ""}
       onSubmit={async () => {
         await ejecutar({
-          esDemo,
           real: (base) => api(`${base}/categorias-financieras${categoria ? `/${categoria.categoriaId}` : ""}`, {
             method: categoria ? "PATCH" : "POST", body: jsonBody(categoria ? { nombre: nombre.trim() } : { nombre: nombre.trim(), tipo }),
           }),
-          demo: (estado) => (categoria
-            ? demoOpsFinanzas!.editarCategoria(estado, categoria.categoriaId, nombre)
-            : demoOpsFinanzas!.crearCategoria(estado, { nombre, tipo })),
         })
-        if (esDemo) avisarDemo()
-        else avisarExito(categoria ? "Categoría actualizada" : "Categoría creada")
+        avisarExito(categoria ? "Categoría actualizada" : "Categoría creada")
       }}
     >
       <Field>
         <FieldLabel htmlFor="nombre-categoria">Nombre</FieldLabel>
         <Input id="nombre-categoria" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-required="true" />
+        <ErrorCampo campo="nombre" />
       </Field>
       <Field>
         <FieldLabel htmlFor="tipo-categoria">Tipo</FieldLabel>

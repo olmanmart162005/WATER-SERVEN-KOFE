@@ -14,11 +14,8 @@ export const paginacion = {
   offset: z.coerce.number().int().min(0).default(0),
 };
 
-/** Misma máscara que abonados y usuarios: deja visibles los 4 primeros dígitos (0801-••••-•••••); 4 o menos se ocultan por completo. */
-export function maskDni(dni: string): string {
-  if (dni.length <= 4) return '•'.repeat(dni.length);
-  return `${dni.slice(0, 4)}-••••-•••••`;
-}
+/** La máscara del DNI vive en security/dni.ts (única para toda la API); se reexporta por compatibilidad. */
+export { maskDni } from '../../security/dni.js';
 
 export const morososQuery = z.strictObject({
   ...paginacion,

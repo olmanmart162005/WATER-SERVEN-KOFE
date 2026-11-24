@@ -1,8 +1,9 @@
+<!-- Actualización 2026-11-16: integración API. Códigos/importes de ejemplos requieren preparación local; no existe demostración en memoria ni reinicio por F5. -->
 # Flujos entre módulos
 
 Recorridos reales de una persona usuaria que atraviesan varios módulos. Son la mejor prueba de que las pantallas **encajan entre sí**: un cambio en una debe verse, con el número correcto, en las demás.
 
-> Los importes corresponden a los datos de demostración del **12-nov-2026**. **Empezá cada flujo con F5** (recarga) para partir de los datos iniciales; los flujos F1–F7 son independientes entre sí. Ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha).
+> Los importes corresponden a los escenarios locales de prueba del **12-nov-2026**. **Prepará datos locales independientes por flujo**; F5 conserva lo persistido; los flujos F1–F7 son independientes entre sí. Ver [Cómo probar §3](00-como-probar.md#3-los-datos-dependen-de-la-fecha).
 
 **Referencias de partida (antes de cualquier cambio):** Cargos: Pendiente **L 1,520.00** · Cobrado **L 5,130.00** · Cuentas: Caja general **L 3,960.00**, Ahorro **L 21,247.50** · Libro: ingresos **L 5,130.00**, egresos **L 6,422.50**.
 

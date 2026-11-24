@@ -41,7 +41,10 @@ it('B3: excepción atómica valida tipos, canceladas y el rechazo del trigger al
   await f.db.query("UPDATE tipos_tarifa SET estado='activo' WHERE tipo_tarifa_id=$1",[ids.generalId]);
   expect((await f.req('PATCH', url, access, { tipoTarifaId: null })).json()).toMatchObject({ origen: 'abonado', tarifa: 'GEN' });
   const audit = (await f.db.query<{ detalle: object }>("SELECT detalle FROM bitacora WHERE accion='EDITAR_EXCEPCION_TARIFA' ORDER BY bitacora_id")).rows;
-  expect(audit).toEqual([{ detalle: { module: 'catalogos', tipoTarifaAnterior: null, tipoTarifaNueva: ids.terceraEdadId } },{ detalle: { module: 'catalogos', tipoTarifaAnterior: ids.terceraEdadId, tipoTarifaNueva: null } }]);
+  expect(audit).toEqual([
+    { detalle: { module: 'catalogos', tipoTarifaAnterior: null, tipoTarifaNueva: ids.terceraEdadId, cambios: [{ campo: 'excepcionTarifaId', antes: null, despues: ids.terceraEdadId }] } },
+    { detalle: { module: 'catalogos', tipoTarifaAnterior: ids.terceraEdadId, tipoTarifaNueva: null, cambios: [{ campo: 'excepcionTarifaId', antes: ids.terceraEdadId, despues: null }] } },
+  ]);
   await f.req('POST', `/juntas/1/conexiones/${conexionId}/cancelar`, access, {});
   await f.req('PATCH', url, access, { tipoTarifaId: ids.terceraEdadId }, 409);
 });

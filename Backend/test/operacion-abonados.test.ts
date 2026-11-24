@@ -35,7 +35,7 @@ it('S3 lista cuenta conexiones no canceladas, conserva detalle y aísla juntas',
   }
   await f.req('POST', `/juntas/1/conexiones/${conexiones[1]}/activar`, admin, {});
   await f.req('POST', `/juntas/1/conexiones/${conexiones[2]}/activar`, admin, {});
-  await f.req('POST', `/juntas/1/conexiones/${conexiones[2]}/suspension`, admin, { forzar: true });
+  await f.req('POST', `/juntas/1/conexiones/${conexiones[2]}/suspension`, admin, { forzar: true, motivo: 'Prueba' });
   await f.req('POST', `/juntas/1/conexiones/${conexiones[3]}/cancelar`, admin, {});
   const tipo = (await f.req('POST', '/juntas/2/tipos-tarifa', root, { codigo: 'OTRA', nombre: 'Otra tarifa' }, 201)).json();
   await f.req('POST', '/juntas/2/tarifas', root, { tipoTarifaId: tipo.tipoTarifaId, montoMensual: '10.00', vigenteDesde: '2026-01-01' }, 201);

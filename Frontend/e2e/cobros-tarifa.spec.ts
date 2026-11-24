@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
-import { demoPassword,syntheticAbonado } from "./fixtures"
+import { demoPassword,syntheticAbonado, reiniciarDatos, vaciarTablas } from "./fixtures"
 import { createRequire } from "node:module"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
@@ -29,10 +29,10 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => { try { await app?.close() } finally { await db?.close() } })
 test.beforeEach(async ({ page }) => {
-  await db.exec("TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE")
+  await reiniciarDatos(db)
   await seedDevelopmentFixture(db, hash)
   // Catálogos financieros auxiliares. Sus endpoints pertenecen a otro módulo.
-  await db.exec("TRUNCATE public.categorias_financieras,public.mapeo_cargo_categoria RESTART IDENTITY CASCADE")
+  await vaciarTablas(db, "public.categorias_financieras,public.mapeo_cargo_categoria")
   await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias) VALUES($1,$2,$3)", [1, "caja", "Caja de prueba"])
   const categoria = (await db.query<{ id: number }>("INSERT INTO categorias_financieras(nombre,tipo) VALUES($1,$2) RETURNING categoria_id AS id", ["Mensualidades", "ingreso"])).rows[0]!
   await db.query("INSERT INTO mapeo_cargo_categoria(tipo_cargo,categoria_id) VALUES($1,$2)", ["mensualidad", categoria.id])
@@ -72,12 +72,98 @@ async function datosReales(request: APIRequestContext) {
   return { conexionId: conexion.conexionId as number, excepcionId: excepcion.tipoTarifaId as number }
 }
 
+/** Elige la conexión en Caja: se abre el drawer de cobro y el monto viene con el saldo total. */
 async function elegirEnCaja(page: Page) {
   await page.goto("/cobros/caja?junta=1")
   await page.getByRole("textbox", { name: "Buscar conexión o abonado", exact: true }).fill("C-REAL")
   await page.getByRole("list", { name: "Resultados de la búsqueda", exact: true }).getByRole("button", { name: /Real Abonado/ }).click()
-  await expect(page.getByRole("button", { name: "Pagar total", exact: true })).toBeEnabled()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(page.getByLabel("Monto", { exact: true })).not.toHaveValue("")
 }
+
+test("V63 Caja: respuesta perdida tras persistir reutiliza clave y cuerpo, un pago y mismo recibo", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("17.50")
+  await page.getByLabel("Nota interna (opcional)", { exact: true }).fill("Intento original")
+  let original: { pagoId: number; numeroRecibo: string } | undefined
+  const intentos: { clave: string | undefined; cuerpo: string | null }[] = []
+  await page.route("**/juntas/1/pagos", async route => {
+    if (route.request().method() !== "POST") return route.fallback()
+    intentos.push({ clave: route.request().headers()["idempotency-key"], cuerpo: route.request().postData() })
+    if (intentos.length === 1) {
+      const respuesta = await route.fetch({ url: `${apiBase}/juntas/1/pagos` })
+      expect(respuesta.status()).toBe(201)
+      original = await respuesta.json()
+      return route.abort("failed")
+    }
+    return route.fallback()
+  })
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("alert")).toContainText("No se pudo conectar")
+  await expect(page.getByLabel("Monto", { exact: true })).toHaveValue("17.50")
+  await expect(page.getByLabel("Monto", { exact: true })).toBeDisabled()
+  const replay = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const repetida = await replay
+  expect(repetida.status()).toBe(200)
+  expect(repetida.headers()["idempotent-replayed"]).toBe("true")
+  expect(await repetida.json()).toMatchObject(original!)
+  expect(intentos).toHaveLength(2)
+  expect(intentos[0].clave).toMatch(/^[0-9a-f-]{36}$/)
+  expect(intentos[1]).toEqual(intentos[0])
+  await expect(page.getByRole("dialog")).toContainText(original!.numeroRecibo)
+  expect((await db.query("SELECT count(*)::int AS total FROM pagos")).rows).toEqual([{ total: 1 }])
+  await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click()
+  await page.getByRole("list", { name: "Resultados de la búsqueda", exact: true }).getByRole("button", { name: /Real Abonado/ }).click()
+  await page.getByLabel("Monto", { exact: true }).fill("10.00")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  expect(intentos[2].clave).not.toBe(intentos[0].clave)
+  expect((await db.query("SELECT count(*)::int AS total FROM pagos")).rows).toEqual([{ total: 2 }])
+})
+
+test("V63 Caja: conflicto de clave conserva formulario y clave sin reemplazo automático", async ({ page, request }) => {
+  await datosReales(request); await entrar(page); await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("17.50")
+  const claves: (string | undefined)[] = []
+  await page.route("**/juntas/1/pagos", route => {
+    if (route.request().method() !== "POST") return route.fallback()
+    claves.push(route.request().headers()["idempotency-key"])
+    return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "La clave de idempotencia ya se usó con otros datos" } }) })
+  })
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+    await expect(page.getByRole("alert")).toContainText("ya se usó con otros datos")
+    await expect(page.getByLabel("Monto", { exact: true })).toHaveValue("17.50")
+  }
+  expect(claves[0]).toMatch(/^[0-9a-f-]{36}$/)
+  expect(claves[1]).toBe(claves[0])
+})
+
+test("V15 Caja: rechazo de negocio 409 permite corregir monto sin perder nota ni clave", async ({ page, request }) => {
+  await datosReales(request); await entrar(page); await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("17.50")
+  await page.getByLabel("Nota interna (opcional)", { exact: true }).fill("Ajustar después del rechazo")
+  const intentos: { clave: string | undefined; cuerpo: { monto: string } }[] = []
+  await page.route("**/juntas/1/pagos", route => {
+    if (route.request().method() !== "POST") return route.fallback()
+    intentos.push({ clave: route.request().headers()["idempotency-key"], cuerpo: route.request().postDataJSON() })
+    if (intentos.length === 1) return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CONFLICT", message: "El pago sobra frente a la deuda actual" } }) })
+    return route.fallback()
+  })
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("alert")).toContainText("deuda actual")
+  await expect(page.getByLabel("Monto", { exact: true })).toBeEnabled()
+  await expect(page.getByLabel("Nota interna (opcional)", { exact: true })).toHaveValue("Ajustar después del rechazo")
+  await page.getByLabel("Monto", { exact: true }).fill("10.00")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("dialog")).toContainText("10.00")
+  expect(intentos.map(i => i.cuerpo.monto)).toEqual(["17.50", "10.00"])
+  expect(intentos[1].clave).toBe(intentos[0].clave)
+  expect((await db.query("SELECT count(*)::int AS total FROM pagos")).rows).toEqual([{ total: 1 }])
+})
 
 test("V29 Cobros informa ruta ausente y permite reintentar sin demostración", async ({ page }) => {
   await entrar(page)
@@ -156,7 +242,7 @@ test("V29 cargos reales, pago desde Caja, recibo y excepción de tarifa persisti
   expect((await db.query("SELECT total::text AS total FROM pagos")).rows).toEqual([{ total: "25.00" }])
   await page.getByRole("button", { name: "Cerrar", exact: true }).click()
   await page.goto("/tarifas/conexiones?junta=1")
-  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  await page.getByRole("row", { name: /C-REAL/ }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("combobox", { name: "Excepción de tarifa", exact: true }).click()
   await page.getByRole("option", { name: "Especial real", exact: true }).click()
@@ -169,6 +255,31 @@ test("V29 cargos reales, pago desde Caja, recibo y excepción de tarifa persisti
   await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("75.00")
   await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("EXC")
   expect((await db.query("SELECT tipo_tarifa_id AS id FROM conexiones WHERE conexion_id=$1", [datos.conexionId])).rows).toEqual([{ id: datos.excepcionId }])
+})
+
+test("M-14 emisión: el selector de períodos incluye diciembre y muestra las mensualidades registradas", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/cobros/emision?junta=1")
+  const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+  const anio = hoy().slice(0, 4)
+  const mesActual = meses[Number(hoy().slice(5, 7)) - 1]
+  await page.getByRole("combobox", { name: "Período a generar", exact: true }).click()
+  // Diciembre del año en curso está disponible aunque falten meses para llegar.
+  await expect(page.getByRole("option", { name: new RegExp(`^dic ${anio}`) })).toBeVisible()
+  // El mes con la mensualidad generada lo dice; los meses sin emitir también.
+  await expect(page.getByRole("option", { name: new RegExp(`^${mesActual} ${anio} · 1 emitida`) })).toBeVisible()
+  await expect(page.getByRole("option", { name: /sin emitir/ }).first()).toBeVisible()
+  await page.getByRole("option", { name: new RegExp(`^dic ${anio}`) }).click()
+  await expect(page.getByRole("combobox", { name: "Período a generar", exact: true })).toContainText(`dic ${anio}`)
+})
+
+test("M-10 Caja: el DNI de la conexión se muestra enmascarado igual que en Abonados", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await elegirEnCaja(page)
+  await expect(page.getByRole("dialog")).toContainText(/DNI \d{4}-••••-•••••/)
+  expect(await page.locator("body").innerText()).not.toMatch(/\b\d{13}\b/)
 })
 
 test("V15 un 500 al cobrar conserva los datos y permite reintentar", async ({ page, request }) => {
@@ -192,7 +303,7 @@ test("V15 Tarifa conserva la elección ante 404, 409 y 422 y admite quitarla", a
   const datos = await datosReales(request)
   await entrar(page)
   await page.goto("/tarifas/conexiones?junta=1")
-  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  await page.getByRole("row", { name: /C-REAL/ }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("combobox", { name: "Excepción de tarifa", exact: true }).click()
   await page.getByRole("option", { name: "Especial real", exact: true }).click()
@@ -206,9 +317,11 @@ test("V15 Tarifa conserva la elección ante 404, 409 y 422 y admite quitarla", a
   }
   await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
   await expect(dialog).toBeHidden()
-  await page.getByRole("button", { name: "Ver la tarifa de la conexión C-REAL", exact: true }).click()
+  await page.getByRole("row", { name: /C-REAL/ }).click()
   await dialog.getByRole("combobox").click()
-  await page.getByRole("option", { name: "Sin excepción (usa la tarifa del abonado)", exact: true }).click()
+  // M-15: la opción dice qué tarifa volverá a aplicarse (la del perfil del abonado), antes de confirmar.
+  await page.getByRole("option", { name: /^Sin excepción: General real, .*150\.00$/ }).click()
+  await expect(dialog.getByRole("status")).toContainText("volverá a la tarifa General real")
   const quitarResponse = page.waitForResponse(r => r.url().endsWith(`/conexiones/${datos.conexionId}/excepcion-tarifa`) && r.request().method() === "PATCH")
   await dialog.getByRole("button", { name: "Guardar tarifa", exact: true }).click()
   expect((await quitarResponse).request().postDataJSON()).toEqual({ tipoTarifaId: null })
@@ -237,12 +350,16 @@ test("V14 cambiar junta descarta la conexión, el formulario y los drawers", asy
   await entrar(page, "demo.root")
   await elegirEnCaja(page)
   await page.getByLabel("Monto", { exact: true }).fill("12.35")
+  // El drawer es modal: para cambiar de junta se cierra primero, y no debe quedar nada del cobro.
+  await page.keyboard.press("Escape")
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
   let liberar!: () => void
   const pendiente = new Promise<void>(resolve => { liberar = resolve })
   await page.route("**/juntas/2/cobros/conexiones?*", async route => { await pendiente; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await expect(page.getByLabel("Monto", { exact: true })).toHaveCount(0)
     await expect(page.getByText("Real Abonado", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)
@@ -253,7 +370,7 @@ test("V4 una cuenta sin permisos no entra a Cobros ni Tarifa", async ({ page }) 
   await entrar(page, "demo.tesorero")
   for (const path of ["/cobros/caja?junta=1", "/tarifas/conexiones?junta=1"]) {
     await page.goto(path)
-    await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+    await expect(page.getByRole("alert")).toContainText("No tienes permisos")
     await expect(page.getByRole("button", { name: /Registrar pago y emitir recibo|Guardar tarifa/ })).toHaveCount(0)
     await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
   }
@@ -270,9 +387,13 @@ for (const width of [375, 768, 1024, 1440]) {
       await entrar(page)
       const dimensiones = []
       for (const path of ["cobros/cargos", "cobros/caja", "cobros/emision", "cobros/verificar", "tarifas/conexiones"]) {
-        if (path === "cobros/caja") await elegirEnCaja(page)
-        else await page.goto(`/${path}?junta=1`)
-        await expect(page.getByRole("table")).toBeVisible()
+        if (path === "cobros/caja") {
+          await elegirEnCaja(page)
+          await expect(page.getByRole("dialog")).toBeVisible()
+        } else {
+          await page.goto(`/${path}?junta=1`)
+          await expect(page.getByRole("table")).toBeVisible()
+        }
         await expect(page.getByText("Datos de demostración", { exact: true })).toHaveCount(0)
         if (mode === "dark") await expect(page.locator("html")).toHaveClass(/dark/)
         else await expect(page.locator("html")).not.toHaveClass(/dark/)
@@ -285,3 +406,167 @@ for (const width of [375, 768, 1024, 1440]) {
     })
   }
 }
+
+test("T10 el recibo trae la cuenta del cobro y la versión del sistema, sin el nombre de quien lo registró", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/cobros/cargos?junta=1")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  const pagoResponse = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const pago = await (await pagoResponse).json()
+  expect(pago.cuenta).toEqual({ tipo: "caja", alias: "Caja de prueba", banco: null, numeroEnmascarado: null })
+  expect(pago.registradoPor).toMatchObject({ primerNombre: expect.any(String), primerApellido: expect.any(String) })
+  const recibo = page.getByRole("article", { name: "Recibo", exact: true })
+  await expect(recibo).toContainText("Caja de prueba")
+  await expect(recibo).not.toContainText(`${pago.registradoPor.primerNombre} ${pago.registradoPor.primerApellido}`)
+  await expect(recibo).toContainText(/versión \d+\.\d+\.\d+/)
+})
+
+test("T10 el recibo sale sin versión si /health falla, aunque el pago no traiga registradoPor", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.route("**/health", route => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }))
+  await page.goto("/cobros/cargos?junta=1")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  await page.route("**/juntas/1/pagos", async route => {
+    if (route.request().method() !== "POST") return route.fallback()
+    const respuesta = await route.fetch({ url: route.request().url().replace("http://localhost:3101", apiBase) })
+    const cuerpo = await respuesta.json()
+    await route.fulfill({ response: respuesta, json: { ...cuerpo, registradoPor: null } })
+  })
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const recibo = page.getByRole("article", { name: "Recibo", exact: true })
+  await expect(recibo).toContainText("Emitido por Water Seven")
+  await expect(recibo).not.toContainText("versión")
+})
+
+test("T10 sello en el servidor: se carga, un rechazo del servidor se muestra tal cual y se quita", async ({ page }) => {
+  await entrar(page)
+  let existe = false
+  let rechazar = true
+  let subido: { tipo: string | undefined; bytes: number } | null = null
+  const datos = () => ({ existe: true, actualizadaEn: "2026-11-22T12:00:00-06:00", ancho: 100, alto: 60, tamanoBytes: 500 })
+  const png = await page.evaluate(() => {
+    const lienzo = document.createElement("canvas"); lienzo.width = 100; lienzo.height = 60
+    const ctx = lienzo.getContext("2d")!; ctx.fillStyle = "#1d4ed8"; ctx.beginPath(); ctx.ellipse(50, 30, 30, 15, 0, 0, Math.PI * 2); ctx.fill()
+    return lienzo.toDataURL("image/png").split(",")[1]!
+  })
+  const bytesPng = Buffer.from(png, "base64")
+  await page.route("**/juntas/1/sello-recibo", async route => {
+    const metodo = route.request().method()
+    if (metodo === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(existe ? datos() : { existe: false }) })
+    if (metodo === "PUT") {
+      if (rechazar) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "BAD_REQUEST", message: "La imagen tiene fondo (respuesta del servidor)" } }) })
+      subido = { tipo: route.request().headers()["content-type"], bytes: route.request().postDataBuffer()?.length ?? 0 }
+      existe = true
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(datos()) })
+    }
+    if (metodo === "DELETE") { existe = false; return route.fulfill({ status: 204 }) }
+    return route.fallback()
+  })
+  await page.route("**/juntas/1/sello-recibo/imagen", route => route.fulfill({ status: 200, contentType: "image/png", body: bytesPng }))
+  await page.goto("/cobros/caja?junta=1")
+  await page.getByRole("tab", { name: "Recibos emitidos" }).click()
+  await page.getByRole("button", { name: "Cargar firma o sello", exact: true }).click()
+  const dialogo = page.getByRole("dialog")
+  await dialogo.getByLabel("Archivo PNG de la firma o sello").setInputFiles({ name: "sello.png", mimeType: "image/png", buffer: bytesPng })
+  await expect(dialogo).toContainText("Imagen válida")
+  const zona = dialogo.getByLabel("Archivo PNG de la firma o sello").locator("xpath=following-sibling::div[1]")
+  const medidas = await dialogo.boundingBox()
+  await dialogo.getByRole("button", { name: "Eliminar imagen" }).click()
+  expect((await dialogo.boundingBox())!.height).toBeCloseTo(medidas!.height, 0)
+  expect((await zona.boundingBox())!.height).toBeCloseTo(176, 0)
+  await expect(dialogo.getByText("Elige un archivo PNG o arrástralo aquí")).toBeVisible()
+  await dialogo.getByLabel("Archivo PNG de la firma o sello").setInputFiles({ name: "sello.png", mimeType: "image/png", buffer: bytesPng })
+  await expect(dialogo).toContainText("Imagen válida")
+  await dialogo.getByRole("button", { name: "Cambiar imagen" }).hover()
+  await dialogo.getByRole("button", { name: "Guardar", exact: true }).click()
+  await expect(dialogo.getByRole("alert")).toHaveText("La imagen tiene fondo (respuesta del servidor)")
+  rechazar = false
+  await dialogo.getByRole("button", { name: "Guardar", exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  expect(subido).toMatchObject({ tipo: "image/png" })
+  expect(subido!.bytes).toBeGreaterThan(0)
+  await expect(page.getByRole("status").filter({ hasText: "Sello cargado" })).toBeVisible()
+  await page.getByRole("button", { name: "Quitar la firma o sello", exact: true }).click()
+  await page.getByRole("button", { name: "Quitar", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Cargar firma o sello", exact: true })).toBeVisible()
+  expect(existe).toBe(false)
+})
+
+test("T10 el sello se monta sobre el total y Compartir ofrece alternativa sin compartir nativo", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  const bytesPng = Buffer.from(await page.evaluate(() => {
+    const lienzo = document.createElement("canvas"); lienzo.width = 100; lienzo.height = 60
+    const ctx = lienzo.getContext("2d")!; ctx.strokeStyle = "#1d4ed8"; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(50, 30, 40, 22, 0, 0, Math.PI * 2); ctx.stroke()
+    return lienzo.toDataURL("image/png").split(",")[1]!
+  }), "base64")
+  await page.route("**/juntas/1/sello-recibo", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ existe: true, actualizadaEn: "2026-11-22T12:00:00-06:00", ancho: 100, alto: 60, tamanoBytes: 500 }) }))
+  await page.route("**/juntas/1/sello-recibo/imagen", route => route.fulfill({ status: 200, contentType: "image/png", body: bytesPng }))
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.addInitScript(() => { Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true }) })
+  await page.goto("/cobros/cargos?junta=1")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  const recibo = page.getByRole("article", { name: "Recibo", exact: true })
+  const sello = recibo.getByRole("img", { name: "Firma o sello de la junta" })
+  await expect(sello).toBeVisible()
+  const total = recibo.getByText("Total cobrado", { exact: true }).locator("xpath=..")
+  const [caja, cuadro] = [await sello.boundingBox(), await total.boundingBox()]
+  // Montado en la esquina inferior derecha del total: parte de él cae dentro del recuadro, sobresale por abajo y por la derecha,
+  // y su centro queda en la mitad inferior derecha, no en medio.
+  expect(caja!.y).toBeLessThan(cuadro!.y + cuadro!.height)
+  expect(caja!.y + caja!.height).toBeGreaterThan(cuadro!.y + cuadro!.height)
+  expect(caja!.x + caja!.width).toBeGreaterThan(cuadro!.x + cuadro!.width)
+  expect(caja!.x + caja!.width).toBeLessThan(cuadro!.x + cuadro!.width + 48)
+  expect(caja!.x + caja!.width / 2).toBeGreaterThan(cuadro!.x + cuadro!.width / 2)
+  expect(caja!.y + caja!.height / 2).toBeGreaterThan(cuadro!.y + cuadro!.height / 2)
+  // Girado 25°.
+  await expect(sello).toHaveCSS("rotate", "25deg")
+  // Semitransparente y sin ocupar espacio: ni nombre ni rol bajo el sello.
+  await expect(sello).toHaveCSS("opacity", "0.6")
+  await expect(sello).toHaveCSS("position", "absolute")
+  // El recibo es blanco con tinta oscura aunque el tema sea oscuro.
+  await page.evaluate(() => document.documentElement.classList.add("dark"))
+  await expect(recibo).toHaveCSS("background-color", /^(rgb\(255, 255, 255\)|oklch\(1 0 0\))$/)
+  await expect(recibo.getByRole("heading", { level: 3 })).toHaveCSS("color", /^(rgb\(10, 10, 10\)|oklch\(0\.145 0 0\))$/)
+  await page.getByRole("button", { name: "Compartir", exact: true }).click()
+  const compartir = page.getByRole("dialog", { name: "Compartir recibo" })
+  await expect(compartir.getByRole("button", { name: "WhatsApp" })).toBeVisible()
+  await expect(compartir.getByRole("button", { name: "Correo" })).toBeVisible()
+  await expect(compartir.getByRole("button", { name: "Telegram" })).toBeVisible()
+  await expect(compartir.getByRole("button", { name: "Gmail" })).toBeVisible()
+  await expect(compartir.getByRole("button", { name: "Mensajes" })).toHaveCount(0)
+  await expect(compartir.getByRole("button", { name: "Copiar solo la imagen" })).toBeVisible()
+  const popup = page.waitForEvent("popup")
+  await compartir.getByRole("button", { name: "WhatsApp" }).click()
+  // La ventana se abre en el clic y navega cuando termina la copia de la imagen.
+  await (await popup).waitForURL(/whatsapp\.com|wa\.me/, { waitUntil: "commit" })
+  // Antes de abrir la app se copió la imagen del recibo, y el aviso se ve por encima del diálogo.
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Imagen copiada" })).toBeVisible()
+  await expect(page.locator("[data-sonner-toaster]").first()).toHaveCSS("z-index", "999999999")
+  expect(await page.evaluate(async () => (await navigator.clipboard.read())[0]!.types)).toContain("image/png")
+})
+
+test("T10 con compartir nativo el botón abre la hoja del sistema con la imagen adjunta, sin diálogo", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __compartido?: { archivos: number; nombre?: string; tipo?: string; titulo?: string } }
+    Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true })
+    Object.defineProperty(navigator, "share", { value: async (d: ShareData) => { w.__compartido = { archivos: d.files?.length ?? 0, nombre: d.files?.[0]?.name, tipo: d.files?.[0]?.type, titulo: d.title } }, configurable: true })
+  })
+  await page.goto("/cobros/cargos?junta=1")
+  await elegirEnCaja(page)
+  await page.getByLabel("Monto", { exact: true }).fill("25.00")
+  await page.getByRole("button", { name: /Registrar pago y emitir recibo/ }).click()
+  await expect(page.getByRole("article", { name: "Recibo", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Compartir", exact: true }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __compartido?: unknown }).__compartido)).toMatchObject({ archivos: 1, tipo: "image/png", nombre: expect.stringMatching(/^recibo-SIS-\d+\.png$/) })
+  await expect(page.getByRole("dialog", { name: "Compartir recibo" })).toHaveCount(0)
+})

@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 const FUNCIONES = [
   {
     titulo: "Abonados y conexiones",
-    texto: "Fichas de abonados y conexiones, historial de estados, talonarios y reclamos.",
+    texto: "Fichas de abonados y conexiones, historial de estados y reclamos.",
     icono: UsersIcon,
   },
   {

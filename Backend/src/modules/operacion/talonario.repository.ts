@@ -35,7 +35,7 @@ export class TalonarioRepository {
       JOIN public.sectores se ON se.sector_id=co.sector_id AND se.junta_id=co.junta_id
       LEFT JOIN public.calles ca ON ca.calle_id=co.calle_id AND ca.sector_id=co.sector_id
       LEFT JOIN public.tipos_tarifa t ON t.tipo_tarifa_id=public.fn_tarifa_conexion(co.conexion_id) AND t.junta_id=co.junta_id
-      LEFT JOIN public.tarifas tf ON tf.tipo_tarifa_id=t.tipo_tarifa_id AND public.fn_hoy()>=tf.vigente_desde
+      LEFT JOIN public.tarifas tf ON tf.tipo_tarifa_id=t.tipo_tarifa_id AND tf.estado='activa' AND public.fn_hoy()>=tf.vigente_desde
         AND (tf.vigente_hasta IS NULL OR public.fn_hoy()<=tf.vigente_hasta)
       WHERE co.junta_id=$1 AND co.conexion_id=$2`, [juntaId, conexionId, requestedYear ?? null])).rows[0];
     if (!base) throw new AppError('NOT_FOUND', 'La conexión no existe en esta junta');

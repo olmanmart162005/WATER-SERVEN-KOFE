@@ -1,3 +1,4 @@
+import { CargandoLogo } from "@/components/cargando-logo"
 import * as React from "react"
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router"
 import { Button } from "@/components/ui/button"
@@ -52,14 +53,21 @@ export function useAuth() {
   if (!value) throw new Error("useAuth requiere AuthProvider")
   return value
 }
+/** Guardia de la administración general: solo superadministradores. El servidor vuelve a verificarlo en cada petición. */
+export function RequireSuperadmin() {
+  const auth = useAuth()
+  if (auth.loading) return <CargandoLogo nombre="la sesión" />
+  if (!auth.session?.user.superadmin) return <div className="p-6" role="alert">Solo el superadministrador puede entrar a la administración general.</div>
+  return <Outlet />
+}
 export function RequireAuth({ permission }: { permission?: string }) {
   const auth = useAuth()
   const location = useLocation()
-  if (auth.loading) return <p className="p-6 text-muted-foreground" role="status">Comprobando sesión…</p>
+  if (auth.loading) return <CargandoLogo nombre="la sesión" />
   if (auth.error && !auth.session) return <div className="space-y-3 p-6"><p role="alert">{auth.error}</p><Button onClick={auth.retry}>Reintentar conexión</Button></div>
   if (!auth.session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   if (auth.session.user.mustChangePassword) return <Navigate to="/cambiar-contrasena" replace />
-  if (permission && auth.contextLoading) return <p className="p-6 text-muted-foreground" role="status">Cargando junta…</p>
-  if (permission && !auth.can(permission)) return <div className="p-6" role="alert">No tenés permisos para acceder a esta sección en la junta seleccionada.</div>
+  if (permission && auth.contextLoading) return <CargandoLogo nombre="la junta" />
+  if (permission && !auth.can(permission)) return <div className="p-6" role="alert">No tienes permisos para acceder a esta sección en la junta seleccionada.</div>
   return <Outlet />
 }

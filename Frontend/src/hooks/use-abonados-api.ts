@@ -1,25 +1,22 @@
 import { useCallback, useEffect, useState } from "react"
 import { z } from "zod"
 import { useAuth } from "@/components/auth-provider"
-import { useAccionJunta, useModulo, type FuenteDemo } from "@/hooks/use-modulo"
+import { useAccionJunta, useModulo } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
 import { moduloAusente, useRevisionModulos, type Consulta } from "@/lib/modulos/fuente"
 import { conexionesListaSchema, conexionDetalleSchema, type ConexionDetalleApi } from "@/lib/modulos/contratos-operacion"
-
-const fuente: FuenteDemo<never, never> = { almacen: null, proyectar: () => { throw new Error("Fuente exclusivamente API") } }
 
 /** Conserva las listas al paginar y descarta el contexto anterior usando el patrón de módulos. */
 export function useOperacion<T>(permiso: string, sub: string | null, schema: z.ZodType<T>, consulta?: Consulta) {
   const auth = useAuth()
   const path = sub && auth.juntaId && auth.can(permiso) ? `/juntas/${auth.juntaId}${sub}` : null
-  return useModulo({ path, identityKey: `${auth.identityKey}:${auth.juntaId}`, schema, fuente, consulta })
+  return useModulo({ path, identityKey: `${auth.identityKey}:${auth.juntaId}`, schema, consulta })
 }
 
 /** Valida la respuesta antes de publicar éxito e invalidar los recursos de la junta. */
 export function useMutacionOperacion() {
-  const ejecutar = useAccionJunta(null)
+  const ejecutar = useAccionJunta()
   return useCallback(<T,>(sub: string, method: "POST" | "PATCH", body: object, schema: z.ZodType<T>) => ejecutar({
-    esDemo: false,
     real: async base => schema.parse(await api(`${base}${sub}`, { method, body: jsonBody(body) })),
   }), [ejecutar])
 }

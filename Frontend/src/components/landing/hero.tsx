@@ -1,10 +1,12 @@
-import { motion, type Variants } from "motion/react"
+import { motion, useReducedMotion, type Variants } from "motion/react"
 import * as React from "react"
 import { useNavigate } from "react-router"
 
 import { LaserFlow } from "@/components/landing/laser-flow"
 
+import { Backlight } from "@/components/ui/backlight"
 import { Badge } from "@/components/ui/badge"
+import { HeroVideoDialog } from "@/components/ui/hero-video-dialog"
 import { ShimmerButton } from "@/components/ui/shimmer-button"
 
 const container: Variants = {
@@ -20,8 +22,16 @@ const scaleIn: Variants = {
   visible: { opacity: 1, scale: 1, transition: { duration: 0.5, ease: "easeOut" } },
 }
 
-const ALT =
-  "Dashboard de una junta: abonados, conexiones morosas, pagos recibidos y reporte de morosidad"
+const ALT = "Ver el video de Water Seven con sonido: gestión de juntas de agua"
+/** Fracción del alto del video que se recorta en el hero (centrada, arriba y abajo a partes iguales). */
+const RECORTE_ALTO = 0.2
+/** Un video por tema (claro/oscuro), cada uno con la portada de su primer fotograma. */
+const VIDEOS = {
+  light: { src: "/landing/hero-light.mp4", poster: "/landing/hero-poster-light.jpg" },
+  dark: { src: "/landing/hero-dark.mp4", poster: "/landing/hero-poster-dark.jpg" },
+} as const
+/** Autoplay permitido por los navegadores solo si va sin sonido; en bucle y sin controles (el diálogo los trae). */
+const VIDEO_BASE = { muted: true, loop: true, playsInline: true, preload: "auto", "aria-hidden": true, tabIndex: -1 } as const
 
 /** Funde los cuatro bordes del haz para que el canvas nunca se vea recortado. */
 const FADE: React.CSSProperties = {
@@ -64,6 +74,9 @@ export function HeroSection() {
   const navigate = useNavigate()
   const frameRef = React.useRef<HTMLDivElement>(null)
   const { color, dark } = useAccent()
+  const reducirMovimiento = useReducedMotion()
+  const video = VIDEOS[dark ? "dark" : "light"]
+  const [proporcion, setProporcion] = React.useState(5 / 4)
   return (
     <motion.section
       id="inicio"
@@ -113,28 +126,31 @@ export function HeroSection() {
         <ShimmerButton onClick={() => navigate("/registro")}>Crear cuenta</ShimmerButton>
       </motion.div>
 
-      <motion.figure variants={scaleIn} className="relative z-10">
-        <div
-          ref={frameRef}
-          className="relative overflow-hidden rounded-xl border bg-card shadow-2xl"
-        >
-          <img
-            src="/landing/dashboard-light.png"
-            alt={ALT}
-            width={2160}
-            height={1350}
-            className="block w-full dark:hidden"
-          />
-          <img
-            src="/landing/dashboard-dark.png"
-            alt={ALT}
-            width={2160}
-            height={1350}
-            className="hidden w-full dark:block"
-          />
-        </div>
+      <motion.figure variants={scaleIn} className="relative z-10 w-full">
+        <Backlight glow={<video key={video.src} {...VIDEO_BASE} {...video} autoPlay={!reducirMovimiento} className="object-cover" />}>
+          <div
+            ref={frameRef}
+            className="relative overflow-hidden rounded-xl border bg-card shadow-2xl"
+          >
+            <HeroVideoDialog videoSrc={video.src} thumbnailSrc={video.poster} thumbnailAlt={ALT}>
+              <div className="w-full" style={{ aspectRatio: proporcion / (1 - RECORTE_ALTO) }}>
+                <video
+                  key={video.src}
+                  {...VIDEO_BASE}
+                  {...video}
+                  autoPlay={!reducirMovimiento}
+                  onLoadedMetadata={(e) => {
+                    const { videoWidth, videoHeight } = e.currentTarget
+                    if (videoWidth && videoHeight) setProporcion(videoWidth / videoHeight)
+                  }}
+                  className="block size-full object-cover"
+                />
+              </div>
+            </HeroVideoDialog>
+          </div>
+        </Backlight>
         <figcaption className="mt-3 text-center text-sm text-muted-foreground">
-          El panel de una junta, con sus indicadores y el reporte de morosidad.
+          Water Seven en movimiento. Haz clic para verlo completo, con sonido.
         </figcaption>
       </motion.figure>
     </motion.section>

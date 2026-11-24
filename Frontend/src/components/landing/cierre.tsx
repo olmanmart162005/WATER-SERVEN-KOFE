@@ -33,7 +33,7 @@ const PASOS = [
   {
     titulo: "Parámetros",
     texto:
-      "Meses de mora para suspender, día de vencimiento, moneda y costos de reconexión, pegue, multa y reposición de talonario.",
+      "Meses de mora para suspender, día de vencimiento, moneda y costos de reconexión, pegue y multa.",
   },
   {
     titulo: "Tarifas y catálogos",
@@ -68,7 +68,7 @@ const PREGUNTAS = [
     icono: SettingsIcon,
     pregunta: "¿Qué parámetros puedo configurar?",
     respuesta:
-      "Los meses de mora para suspender, el día de vencimiento mensual, la moneda, el costo de reconexión y de pegue, la multa por inasistencia y la reposición de talonario. Se editan en cualquier momento desde la junta.",
+      "Los meses de mora para suspender, el día de vencimiento mensual, la moneda, el costo de reconexión y de pegue, y la multa por inasistencia. Se editan en cualquier momento desde la junta.",
   },
 ]
 

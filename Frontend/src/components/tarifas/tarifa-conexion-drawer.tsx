@@ -3,7 +3,6 @@ import { avisarExito } from "@/lib/avisar"
 
 import { useAuth } from "@/components/auth-provider"
 import { FormDrawer } from "@/components/catalogo-drawers"
-import { DemoBadge } from "@/components/demo-badge"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { Badge } from "@/components/ui/badge"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -11,7 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAccionJunta, useModuloJunta } from "@/hooks/use-modulo"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { api, jsonBody } from "@/lib/api"
-import { fuenteConexionTarifaDetalle } from "@/lib/demo/fuentes"
 import { conexionTarifaDetalleSchema } from "@/lib/modulos/contratos"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
 
@@ -25,15 +23,19 @@ function Dato({ titulo, children }: { titulo: string; children: React.ReactNode 
 /** Tarifa que aplica a una conexión y de dónde sale; con permiso, permite fijar o quitar una excepción de tarifa. */
 export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conexionId: number; open: boolean; onOpenChange: (open: boolean) => void }) {
   const auth = useAuth()
-  const fuente = React.useMemo(() => fuenteConexionTarifaDetalle(), [])
-  const detalle = useModuloJunta({ permiso: "catalogos.ver", sub: `/conexiones-tarifa/${conexionId}`, schema: esquema, fuente })
-  const opciones = useOpcionesCatalogo(detalle.esDemo)
-  const ejecutar = useAccionJunta(null)
+  const detalle = useModuloJunta({ permiso: "catalogos.ver", sub: `/conexiones-tarifa/${conexionId}`, schema: esquema })
+  const opciones = useOpcionesCatalogo()
+  const ejecutar = useAccionJunta()
   const [eleccion, setEleccion] = React.useState<string | null>(null)
   const d = detalle.data
   const puedeEditar = auth.can("catalogos.editar")
   const actual = d?.tieneExcepcion && d.tipoTarifaId !== null ? String(d.tipoTarifaId) : SIN_EXCEPCION
   const valor = eleccion ?? actual
+  // Qué tarifa volverá a aplicarse al quitar la excepción: se dice antes de confirmar, no después.
+  const sinExcepcion = d?.tarifaSinExcepcion
+  const etiquetaSinExcepcion = sinExcepcion === undefined ? "Sin excepción (usa la tarifa del abonado)"
+    : sinExcepcion === null ? "Sin excepción (ningún tipo activo corresponde al perfil del abonado)"
+    : `Sin excepción: ${sinExcepcion.tipoTarifaNombre}${sinExcepcion.montoVigente ? `, ${lempiras(sinExcepcion.montoVigente)}` : ""}`
   return (
     <FormDrawer
       open={open}
@@ -45,13 +47,11 @@ export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conex
       onSubmit={async () => {
         const tipoTarifaId = valor === SIN_EXCEPCION ? null : Number(valor)
         await ejecutar({
-          esDemo: detalle.esDemo,
           real: (base) => api(`${base}/conexiones/${conexionId}/excepcion-tarifa`, { method: "PATCH", body: jsonBody({ tipoTarifaId }) }),
         })
         avisarExito(tipoTarifaId === null ? "Excepción quitada" : "Excepción aplicada")
       }}
     >
-      {detalle.esDemo && <div><DemoBadge /></div>}
       <EstadoModulo origen={detalle.origen} error={detalle.error} nombre="la tarifa de la conexión" onReintentar={detalle.reload}>
         {d === null ? <p role="alert">No se encontró la conexión en esta junta.</p> : (
           <>
@@ -69,11 +69,16 @@ export function TarifaConexionDrawer({ conexionId, open, onOpenChange }: { conex
               <Select value={valor} onValueChange={setEleccion} disabled={!puedeEditar}>
                 <SelectTrigger id="excepcion-tarifa"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SIN_EXCEPCION}>Sin excepción (usa la tarifa del abonado)</SelectItem>
+                  <SelectItem value={SIN_EXCEPCION}>{etiquetaSinExcepcion}</SelectItem>
                   {opciones.tipos.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.nombre}</SelectItem>)}
                 </SelectContent>
               </Select>
               <FieldDescription>{puedeEditar ? "La excepción cambia solo esta conexión. Queda registrada en la bitácora." : "Tu cuenta puede consultar la tarifa, pero no cambiarla."}</FieldDescription>
+              {d.tieneExcepcion && valor === SIN_EXCEPCION && sinExcepcion !== undefined && (
+                <FieldDescription role="status">
+                  {sinExcepcion ? `Al quitar la excepción, esta conexión volverá a la tarifa ${sinExcepcion.tipoTarifaNombre}${sinExcepcion.montoVigente ? ` (${lempiras(sinExcepcion.montoVigente)} al mes)` : ""}.` : "Al quitar la excepción, la conexión quedará sin tarifa: ningún tipo activo corresponde al perfil del abonado."}
+                </FieldDescription>
+              )}
             </Field>
           </>
         )}

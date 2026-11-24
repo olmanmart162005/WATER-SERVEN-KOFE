@@ -16,6 +16,19 @@ const anulacion = z.object({ por: id, en: instante, motivo: z.string() }).nullab
 
 export const lista = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), total: entero })
 
+/* Dashboard: contrato Frontend 2026-11-14T21-48-15; tarjetas y morosos a hoy. */
+export const dashboardRespuestaSchema = z.object({
+  mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  indicadores: z.object({ abonados: entero, conexionesMorosas: entero, debenSuspenderse: entero, deudaMensualidades: dinero }),
+  pagosPorDia: z.array(z.object({ fecha, total: dinero })),
+  morosos: z.array(z.object({
+    conexionId: id, conexion: z.string(), abonado: z.string(), calle: z.string().nullable(),
+    estado: z.enum(["activa", "suspendida"]), meses: entero, deuda: dinero,
+    marca: z.enum(["debe_suspenderse", "ya_suspendida"]).nullable(),
+  })).max(10),
+})
+export type Dashboard = z.infer<typeof dashboardRespuestaSchema>
+
 const estadoRegistro = z.enum(["activo", "inactivo"])
 export const tipoCargoSchema = z.enum(["mensualidad", "reconexion", "pegue", "multa"])
 export type TipoCargo = z.infer<typeof tipoCargoSchema>
@@ -40,6 +53,13 @@ export const metodoPagoSchema = z.enum(["efectivo", "transferencia", "deposito",
 export type MetodoPago = z.infer<typeof metodoPagoSchema>
 export const estadoVerificacionSchema = z.enum(["no_requerida", "pendiente", "verificado", "rechazado"])
 
+/** Cuenta donde entró el cobro: el número llega enmascarado («•••• 0123»), nunca completo. */
+export const cuentaDelPagoSchema = z.object({
+  tipo: z.enum(["caja", "corriente", "ahorro"]), alias: z.string().nullable(), banco: z.string().nullable(), numeroEnmascarado: z.string().nullable(),
+})
+/** Quién registró el cobro: solo nombre, apellido y rol vigente en la junta del pago. */
+export const registradoPorSchema = z.object({ primerNombre: z.string(), primerApellido: z.string(), rol: z.string().nullable() })
+
 export const pagoSchema = z.object({
   pagoId: id, conexionId: id, conexionCodigo: z.string(), abonadoNombre: z.string(),
   numeroRecibo: z.string(), serie: z.string(), fechaPago: fecha, total: dinero,
@@ -47,6 +67,7 @@ export const pagoSchema = z.object({
   estado: z.enum(["registrado", "anulado"]), estadoVerificacion: estadoVerificacionSchema,
   cuentaId: id.nullable(), descripcion: z.string().nullable(), usuarioId: id, fechaRegistro: instante,
   verificadoPor: id.nullable(), verificadoEn: instante.nullable(), anulado: anulacion,
+  cuenta: cuentaDelPagoSchema.nullable().default(null), registradoPor: registradoPorSchema.nullable().default(null),
 })
 export type Pago = z.infer<typeof pagoSchema>
 
@@ -194,6 +215,8 @@ export const conexionTarifaDetalleSchema = conexionTarifaSchema.extend({
   tipoTarifaNombre: z.string().nullable(), requiereTerceraEdad: z.boolean().nullable(), requiereCisterna: z.boolean().nullable(),
   vigenteDesde: fecha.nullable(), vigenteHasta: fecha.nullable(), origen: z.enum(["excepcion", "abonado"]),
   edadTerceraEdadJunta: entero,
+  /** Tarifa que volvería a aplicar al elegir «Sin excepción» (perfil de tercera edad y cisterna); null = ningún tipo activo corresponde. */
+  tarifaSinExcepcion: z.object({ tipoTarifaId: id, tarifa: z.string(), tipoTarifaNombre: z.string(), montoVigente: dinero.nullable() }).nullable().optional(),
 })
 export type ConexionTarifaDetalle = z.infer<typeof conexionTarifaDetalleSchema>
 

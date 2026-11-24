@@ -28,6 +28,8 @@ export const estadoCatalogoSchema = z.preprocess(value => {
   if ('activa' in result && !('activo' in result)) {result.activo=result.activa;delete result.activa;}
   return result;
 }, z.strictObject({activo:z.boolean()}));
+/** Cancelar una tarifa cargada por error (sin cargos emitidos). Es definitivo: no se reactiva. */
+export const cancelarTarifaSchema = z.strictObject({ cancelada: z.literal(true), motivo: z.string().trim().min(1).max(200) });
 export type SectorInput = z.infer<typeof sectorSchema>;
 export type UpdateSectorInput = z.infer<typeof updateSectorSchema>;
 export type CalleInput = z.infer<typeof calleSchema>;
@@ -37,3 +39,4 @@ export type UpdateTipoTarifaInput = z.infer<typeof updateTipoTarifaSchema>;
 export type TarifaInput = z.infer<typeof tarifaSchema>;
 export type UpdateTarifaInput = z.infer<typeof updateTarifaSchema>;
 export type EstadoCatalogoInput = z.infer<typeof estadoCatalogoSchema>;
+export type CancelarTarifaInput = z.infer<typeof cancelarTarifaSchema>;

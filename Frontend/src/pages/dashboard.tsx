@@ -1,17 +1,53 @@
+import * as React from "react"
+
 import { ChartAreaInteractive } from "@/components/chart-area-interactive"
-import { DataTable, type Morosidad } from "@/components/data-table"
-import { SectionCards } from "@/components/section-cards"
+import { DataTable } from "@/components/data-table"
+import { IndicadoresJunta } from "@/components/dashboard/indicadores-junta"
+import { PendientesHoy } from "@/components/dashboard/pendientes-hoy"
+import { ReglasJunta } from "@/components/reglas-junta"
+import { useAuth } from "@/components/auth-provider"
+import { EstadoModulo } from "@/components/modulo-estado"
+import { useApiResource } from "@/hooks/use-api-resource"
+import { useModuloJunta } from "@/hooks/use-modulo"
+import { dashboardRespuestaSchema } from "@/lib/modulos/contratos"
+import { ultimosPeriodos } from "@/lib/modulos/formato"
+import { hoyLocal, type ApiConfiguracion } from "@/lib/operaciones-api"
 
-import data from "@/app/dashboard/data.json"
-
+/**
+ * Resumen de la junta, sin tarjetas: reglas vigentes, indicadores a hoy, pendientes del día, pagos del mes elegido y
+ * los morosos con más deuda. Cada bloque depende de los permisos de la cuenta: sin `cobros.ver` se ve el aviso y,
+ * si la cuenta lo permite, las reglas de la junta y los reclamos abiertos.
+ */
 export default function DashboardPage() {
+  const auth = useAuth()
+  const [hoy] = React.useState(hoyLocal)
+  const meses = React.useMemo(() => ultimosPeriodos(hoy, 12).map((p) => p.slice(0, 7)), [hoy])
+  // `null` = el mes actual de la junta (el servidor lo calcula con fn_hoy); un mes elegido se envía como ?mes=AAAA-MM.
+  const [mesElegido, setMesElegido] = React.useState<string | null>(null)
+  const config = useApiResource<ApiConfiguracion>(auth.juntaId && auth.can("juntas.ver") ? `/juntas/${auth.juntaId}/configuracion` : null, auth.identityKey).data ?? null
+  const dashboard = useModuloJunta({
+    permiso: "cobros.ver", sub: "/dashboard", schema: dashboardRespuestaSchema,
+    consulta: mesElegido && mesElegido !== meses[0] ? { mes: mesElegido } : undefined,
+  })
+  const datos = dashboard.data
+
   return (
-    <>
-      <SectionCards />
-      <div className="px-4 lg:px-6">
-        <ChartAreaInteractive />
+    <div className="flex flex-1 flex-col gap-6 px-4 lg:px-6">
+      <div className="space-y-1 pt-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Resumen de la junta</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">Las cifras son a la fecha de hoy; los pagos corresponden al mes que elijas.</p>
       </div>
-      <DataTable data={data as Morosidad[]} />
-    </>
+      <ReglasJunta config={config} />
+      <EstadoModulo origen={dashboard.origen} error={dashboard.error} nombre="el dashboard" onReintentar={dashboard.reload}>
+        {datos && <IndicadoresJunta indicadores={datos.indicadores} umbralMeses={config?.mesesSuspension ?? null} />}
+      </EstadoModulo>
+      <PendientesHoy debenSuspenderse={datos?.indicadores.debenSuspenderse ?? null} />
+      {datos && (
+        <>
+          <ChartAreaInteractive mes={datos.mes} pagos={datos.pagosPorDia} meses={meses} onMes={setMesElegido} />
+          <DataTable data={datos.morosos} puedeSuspender={auth.can("cobros.suspender")} />
+        </>
+      )}
+    </div>
   )
 }

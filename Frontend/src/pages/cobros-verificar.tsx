@@ -1,16 +1,18 @@
+import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
-import { BanknoteIcon, ClipboardCheckIcon, EyeIcon, LandmarkIcon, ReceiptTextIcon } from "lucide-react"
+import { BanknoteIcon, ClipboardCheckIcon, EyeIcon, LandmarkIcon, ReceiptTextIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
-import { Buscador, Indicador, PiePaginacion } from "@/components/cobros/bloques"
+import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
 import { ReciboDrawer } from "@/components/cobros/recibo-drawer"
 import { useAuth } from "@/components/auth-provider"
 import { EstadoModulo } from "@/components/modulo-estado"
+import { EstadoVacio } from "@/components/estado-vacio"
+import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
+import { AccionesFila } from "@/components/acciones-fila"
+import { filaClicable } from "@/lib/fila-clicable"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Input } from "@/components/ui/input"
-import { Field, FieldLabel } from "@/components/ui/field"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { api } from "@/lib/api"
 import { pagosPorVerificarRespuestaSchema, type PagosPorVerificarRespuesta } from "@/lib/modulos/contratos"
 import { moduloAusente, useRevisionModulos } from "@/lib/modulos/fuente"
@@ -71,28 +73,37 @@ function VerificarPage() {
   const subtotal=lista.data?.resumen
   const resumen={total:lempiras(subtotal?.total??"0.00"),depositos:lempiras(subtotal?.depositos.total??"0.00"),nDepositos:subtotal?.depositos.cantidad??0,transferencias:lempiras(subtotal?.transferencias.total??"0.00"),nTransferencias:subtotal?.transferencias.cantidad??0}
   const visibles=items
+  const filtrosActivos=pestana!=="todos"||busqueda.trim()!==""||desde!==""||hasta!==""
   const abrir = (id: number) => { setSeleccion((s) => ({ id, clave: (s?.clave ?? 0) + 1 })); setAbierto(true) }
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-muted-foreground">
+    <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
+      <div className="space-y-1 pt-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Pagos por verificar</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">
           Depósitos y transferencias registrados que esperan comprobación antes de darse por cobrados.
         </p>
       </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2" role="search" aria-label="Filtros de pagos por verificar">
-          <Tabs value={pestana} onValueChange={(v) => { setPestana(v as Pestana); setPagina(0) }}>
-            <TabsList>
-              <TabsTrigger value="todos">Todos <Badge variant="secondary">{subtotal?.cantidad??0}</Badge></TabsTrigger>
-              <TabsTrigger value="deposito">Depósitos <Badge variant="secondary">{resumen.nDepositos}</Badge></TabsTrigger>
-              <TabsTrigger value="transferencia">Transferencias <Badge variant="secondary">{resumen.nTransferencias}</Badge></TabsTrigger>
-            </TabsList>
-          </Tabs>
-          <Buscador etiqueta="Buscar pago" placeholder="Recibo, conexión o referencia…" valor={busqueda} onCambio={(v) => { setBusqueda(v); setPagina(0) }} />
-          <Field><FieldLabel htmlFor="pagos-desde">Desde</FieldLabel><Input id="pagos-desde" type="date" value={desde} onChange={event=>{setDesde(event.target.value);setPagina(0)}}/></Field>
-          <Field><FieldLabel htmlFor="pagos-hasta">Hasta</FieldLabel><Input id="pagos-hasta" type="date" min={desde||undefined} value={hasta} onChange={event=>{setHasta(event.target.value);setPagina(0)}}/></Field>
-        </div>
+      {/* Banda de filtrado con rayado, igual que en Administración. */}
+      <BandaFiltros etiqueta="Filtros de pagos por verificar">
+        <Tabs value={pestana} onValueChange={(v) => { setPestana(v as Pestana); setPagina(0) }}>
+          <TabsList>
+            <TabsTrigger value="todos">Todos <Badge variant="secondary">{subtotal?.cantidad??0}</Badge></TabsTrigger>
+            <TabsTrigger value="deposito">Depósitos <Badge variant="secondary">{resumen.nDepositos}</Badge></TabsTrigger>
+            <TabsTrigger value="transferencia">Transferencias <Badge variant="secondary">{resumen.nTransferencias}</Badge></TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
+          <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput aria-label="Buscar pago" placeholder="Recibo, conexión o referencia…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+        </InputGroup>
+        <label htmlFor="pagos-desde" className="text-xs text-muted-foreground">Desde</label>
+        <CampoFecha id="pagos-desde" className="w-44 bg-background" value={desde} onChange={fecha=>{setDesde(fecha);setPagina(0)}}/>
+        <label htmlFor="pagos-hasta" className="text-xs text-muted-foreground">Hasta</label>
+        <CampoFecha id="pagos-hasta" className="w-44 bg-background" min={desde||undefined} value={hasta} onChange={fecha=>{setHasta(fecha);setPagina(0)}}/>
+      </BandaFiltros>
+
       <EstadoModulo origen={lista.origen} error={lista.error} nombre="los pagos por verificar" onReintentar={lista.reload}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Indicador titulo="Total pendiente" valor={resumen.total} detalle={`${subtotal?.cantidad??0} operaciones en espera`} icono={ClipboardCheckIcon} />
@@ -100,43 +111,47 @@ function VerificarPage() {
           <Indicador titulo="Transferencias" valor={resumen.transferencias} detalle={`${resumen.nTransferencias} pagos`} icono={BanknoteIcon} />
         </div>
 
-
-
-        <Card className="py-0">
-          <div aria-busy={lista.actualizando}>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Recibo</TableHead><TableHead>Fecha</TableHead><TableHead>Conexión</TableHead><TableHead>Método</TableHead>
-                  <TableHead>Referencia</TableHead><TableHead className="text-right">Monto</TableHead><TableHead>Espera</TableHead>
-                  <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibles.length === 0 && (
-                  <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
-                    {items.length === 0 ? "No hay pagos pendientes de verificar." : "Ningún pago coincide con los filtros."}
-                  </TableCell></TableRow>
-                )}
-                {visibles.map((p) => (
-                  <TableRow key={p.pagoId}>
-                    <TableCell className="font-mono text-sm">{p.numeroRecibo}</TableCell>
-                    <TableCell>{fechaCorta(p.fechaPago)}</TableCell>
-                    <TableCell className="font-mono text-sm">{p.conexion}</TableCell>
-                    <TableCell><Badge variant="outline">{ETIQUETA_METODO[p.metodo]}</Badge></TableCell>
-                    <TableCell className="font-mono text-sm">{p.referenciaComprobante ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{lempiras(p.total)}</TableCell>
-                    <TableCell><Badge variant={p.diasPendiente >= 3 ? "destructive" : "secondary"}>{p.diasPendiente === 0 ? "Hoy" : `${p.diasPendiente} d`}</Badge></TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" onClick={() => abrir(p.pagoId)}><EyeIcon /> Revisar<span className="sr-only"> el recibo {p.numeroRecibo}</span></Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+        <div className="overflow-hidden rounded-xl border bg-card" aria-busy={lista.actualizando}>
+          <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+            Pagos en espera <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{lista.data?.total??0}</span>
           </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Recibo</TableHead><TableHead>Fecha</TableHead><TableHead>Conexión</TableHead><TableHead>Método</TableHead>
+                <TableHead>Referencia</TableHead><TableHead className="text-right">Monto</TableHead><TableHead>Espera</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* El vacío va dentro de la tabla: la pantalla siempre muestra la tabla, también sin pagos. */}
+              {visibles.length === 0 && (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={8} className="p-0 whitespace-normal">
+                    {filtrosActivos
+                      ? <EstadoVacio icono={SearchXIcon} titulo="Ningún pago coincide con los filtros." descripcion="Prueba con otra búsqueda, otro método o cambia las fechas." />
+                      : <EstadoVacio icono={ClipboardCheckIcon} titulo="No hay pagos pendientes de verificar." descripcion="Los depósitos y transferencias que se registren en Caja aparecerán aquí." />}
+                  </TableCell>
+                </TableRow>
+              )}
+              {visibles.map((p) => (
+                <TableRow key={p.pagoId} {...filaClicable(() => abrir(p.pagoId))}>
+                  <TableCell className="font-mono text-sm">{p.numeroRecibo}</TableCell>
+                  <TableCell>{fechaCorta(p.fechaPago)}</TableCell>
+                  <TableCell className="font-mono text-sm">{p.conexion}</TableCell>
+                  <TableCell><Badge variant="outline">{ETIQUETA_METODO[p.metodo]}</Badge></TableCell>
+                  <TableCell className="font-mono text-sm">{p.referenciaComprobante ?? "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{lempiras(p.total)}</TableCell>
+                  <TableCell><Badge variant={p.diasPendiente >= 3 ? "destructive" : "secondary"}>{p.diasPendiente === 0 ? "Hoy" : `${p.diasPendiente} d`}</Badge></TableCell>
+                  <TableCell className="text-right">
+                    <AccionesFila nombre={`el recibo ${p.numeroRecibo}`} acciones={[{ etiqueta: "Revisar pago", icono: EyeIcon, onSelect: () => abrir(p.pagoId) }]} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
           <PiePaginacion total={lista.data?.total??0} pagina={pagina} porPagina={porPagina} nombre="pagos" onPagina={setPagina} onPorPagina={setPorPagina} />
-        </Card>
+        </div>
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><ReceiptTextIcon className="size-4" aria-hidden="true" /> Aprobar deja el pago verificado; rechazarlo lo marca como rechazado. Cada decisión queda en la bitácora.</p>
       </EstadoModulo>
 

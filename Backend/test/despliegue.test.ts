@@ -31,7 +31,7 @@ async function deployed(env: NodeJS.ProcessEnv = {}) {
 
 it('D1: prefijo opcional en toda la API y documentación, health siempre raíz', async () => {
   const app = await deployed({ API_PREFIX: '/api' });
-  expect((await app.inject('/health')).json()).toEqual({ status: 'ok' });
+  expect((await app.inject('/health')).json()).toMatchObject({ status: 'ok', version: expect.any(String) });
   expect((await app.inject('/api/health')).statusCode).toBe(404);
   const access = await f.token();
   expect((await app.inject({ url: '/api/juntas', headers: { authorization: `Bearer ${access}` } })).statusCode).toBe(200);
@@ -141,7 +141,7 @@ it('D6: cookie con prefijo acepta el origen público configurado y rechaza otro 
 
 it('D8: buildApp integra salud, API, SPA y cookie prefijada sin servidor ni base externa', async () => {
   const app = await deployed({ API_PREFIX: '/api', FRONTEND_DIST: await frontend(), TRUST_PROXY: 'true' });
-  expect((await app.inject('/health')).json()).toEqual({ status: 'ok' });
+  expect((await app.inject('/health')).json()).toMatchObject({ status: 'ok', version: expect.any(String) });
   const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { login: 'demo.admin_a', password } });
   expect(login.statusCode).toBe(200);
   expect(login.cookies[0]!.path).toBe('/api/auth');

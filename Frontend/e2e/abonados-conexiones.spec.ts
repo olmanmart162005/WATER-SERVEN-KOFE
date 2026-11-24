@@ -1,6 +1,6 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
 import { createRequire } from "node:module"
-import { demoPassword,syntheticAbonado } from "./fixtures"
+import { demoPassword,syntheticAbonado, reiniciarDatos, vaciarTablas } from "./fixtures"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
 import { SecurityRepository } from "../../Backend/src/security/repository"
@@ -31,9 +31,9 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => { try { await app?.close() } finally { await db?.close() } })
 test.beforeEach(async ({ page, request }) => {
-  await db.exec("TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE")
+  await reiniciarDatos(db)
   await seedDevelopmentFixture(db, hash)
-  await db.exec("TRUNCATE public.categorias_financieras,public.mapeo_cargo_categoria RESTART IDENTITY CASCADE")
+  await vaciarTablas(db, "public.categorias_financieras,public.mapeo_cargo_categoria")
   await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias) VALUES($1,$2,$3)", [1, "caja", "Caja de prueba"])
   const categoria = (await db.query<{ id: number }>("INSERT INTO categorias_financieras(nombre,tipo) VALUES($1,$2) RETURNING categoria_id AS id", ["Ingresos de prueba", "ingreso"])).rows[0]!
   for (const tipo of ["mensualidad", "reconexion", "pegue", "multa"]) await db.query("INSERT INTO mapeo_cargo_categoria(tipo_cargo,categoria_id) VALUES($1,$2)", [tipo, categoria.id])
@@ -94,7 +94,7 @@ test("V24/V29 alta con nombres separados y error que conserva el formulario", as
   await expect(dialog.getByLabel("Primer nombre", { exact: false })).toHaveValue("Ana")
   await expect(dialog.getByLabel('DNI *',{exact:true})).toHaveValue('0801195012345')
   await expect(dialog.getByLabel('Correo *',{exact:true})).toHaveValue('ana.sintetica@example.test')
-  await expect(dialog.getByLabel("Fecha de nacimiento", { exact: true })).toHaveValue("1950-01-01")
+  await expect(dialog.getByLabel("Fecha de nacimiento", { exact: true })).toHaveValue("01/01/1950")
   await page.unroute("**/juntas/1/abonados")
   await dialog.getByRole("button", { name: "Guardar abonado", exact: true }).click()
   await expect(dialog).toBeHidden()
@@ -102,6 +102,123 @@ test("V24/V29 alta con nombres separados y error que conserva el formulario", as
   expect((await db.query("SELECT primer_nombre,segundo_nombre,primer_apellido,segundo_apellido FROM abonados")).rows).toEqual([{ primer_nombre: "Ana", segundo_nombre: "Maria", primer_apellido: "Lopez", segundo_apellido: "Perez" }])
   await page.reload()
   await expect(page.getByRole("row").filter({ hasText: "Ana Maria Lopez Perez" })).toBeVisible()
+})
+
+test("M-05 formularios en drawer: confirma antes de descartar cambios sin guardar", async ({ page }) => {
+  await entrar(page)
+  const dialog = page.getByRole("dialog")
+  const confirmacion = page.getByRole("alertdialog")
+  // Sin cambios, cerrar no pregunta (Cancelar y Esc).
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  await dialog.getByLabel("Primer nombre *", { exact: true }).focus()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  await expect(confirmacion).toHaveCount(0)
+  // Con cambios: Esc, clic fuera y Cancelar preguntan; «Seguir editando» conserva lo escrito.
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  const nombre = dialog.getByLabel("Primer nombre *", { exact: true })
+  await nombre.fill("Cambio sin guardar")
+  await page.keyboard.press("Escape")
+  await expect(confirmacion).toContainText("¿Descartar los cambios?")
+  await confirmacion.getByRole("button", { name: "Seguir editando", exact: true }).click()
+  await expect(confirmacion).toHaveCount(0)
+  await expect(nombre).toHaveValue("Cambio sin guardar")
+  await page.mouse.click(30, 300)
+  await expect(confirmacion).toContainText("¿Descartar los cambios?")
+  await confirmacion.getByRole("button", { name: "Seguir editando", exact: true }).click()
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(confirmacion).toContainText("Tienes cambios sin guardar")
+  // «Descartar cambios» cierra y el formulario siguiente parte vacío.
+  await confirmacion.getByRole("button", { name: "Descartar cambios", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  await expect(dialog.getByLabel("Primer nombre *", { exact: true })).toHaveValue("")
+  // Escribir y volver al valor original no cuenta como cambio.
+  await dialog.getByLabel("Primer nombre *", { exact: true }).fill("x")
+  await dialog.getByLabel("Primer nombre *", { exact: true }).fill("")
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(confirmacion).toHaveCount(0)
+})
+
+test("M-10 DNI: mismo formato enmascarado en el padrón, la ficha y la edición", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Dni", primerApellido: "Oculto", dni: "0801199012345", tipoTarifaId: tipoId })
+  await entrar(page)
+  await page.goto(`/abonados?junta=1&ver=${abonado.abonadoId}`)
+  const ficha = page.getByRole("dialog")
+  await expect(ficha.getByText("0801-••••-•••••", { exact: true })).toBeVisible()
+  await ficha.getByRole("button", { name: "Cerrar", exact: true }).click()
+  await expect(page.getByRole("row").filter({ hasText: "Dni Oculto" })).toContainText("0801-••••-•••••")
+  await page.getByRole("button", { name: "Acciones de Dni Oculto", exact: true }).click(); await page.getByRole("menuitem", { name: "Editar datos", exact: true }).click()
+  await expect(page.getByRole("dialog")).toContainText("DNI actual: 0801-••••-•••••")
+  // En ninguna pantalla aparece el DNI completo.
+  expect(await page.locator("body").innerText()).not.toContain("0801199012345")
+  expect(await page.locator("body").innerText()).not.toMatch(/\b\d{13}\b/)
+})
+
+test("M-03 fecha de nacimiento: selector visual, límites 1900 a hoy y aviso inmediato", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Primer nombre *", { exact: true }).fill("Fecha")
+  await dialog.getByLabel("Primer apellido *", { exact: true }).fill("Limites")
+  await dialog.getByLabel("DNI *", { exact: true }).fill("0801199012345")
+  await dialog.getByLabel("Correo *", { exact: true }).fill("fecha.limites@example.test")
+  await dialog.getByRole("combobox", { name: /Tipo de tarifa/ }).click()
+  await page.getByRole("option").first().click()
+  const nacimiento = dialog.getByLabel("Fecha de nacimiento", { exact: true })
+  const guardar = dialog.getByRole("button", { name: "Guardar abonado", exact: true })
+  await expect(guardar).toBeEnabled()
+  // Futura: el aviso aparece al escribir, sin guardar, y no se puede guardar.
+  await nacimiento.fill("01/01/2099")
+  await expect(dialog.getByRole("alert").filter({ hasText: "no puede ser futura" })).toBeVisible()
+  await expect(nacimiento).toHaveAttribute("aria-invalid", "true")
+  await expect(guardar).toBeDisabled()
+  // Anterior a 1900.
+  await nacimiento.fill("31/12/1899")
+  await expect(dialog.getByRole("alert").filter({ hasText: "anterior al 1 de enero de 1900" })).toBeVisible()
+  await expect(guardar).toBeDisabled()
+  // Texto que no es una fecha: se avisa al salir del campo.
+  await nacimiento.fill("32/13/1990")
+  await nacimiento.blur()
+  await expect(dialog.getByRole("alert").filter({ hasText: "día/mes/año" })).toBeVisible()
+  await expect(guardar).toBeDisabled()
+  // Válida escrita: sin aviso y se puede guardar.
+  await nacimiento.fill("15/06/1950")
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  await expect(guardar).toBeEnabled()
+  // Selector visual: los días futuros no se pueden elegir y elegir uno válido llena el campo.
+  await dialog.getByRole("button", { name: "Abrir calendario", exact: true }).click()
+  const calendario = page.getByRole("grid")
+  await expect(calendario).toBeVisible()
+  const hoy = new Date()
+  // Mes y año se eligen dentro del mismo recuadro (sin listas nativas, que se cerraban al abrirse dentro del drawer).
+  const botonAnio = page.getByRole("button", { name: "Elegir año", exact: true })
+  const botonMes = page.getByRole("button", { name: "Elegir mes", exact: true })
+  await botonAnio.click()
+  const anios = page.getByRole("group", { name: "Años", exact: true })
+  await expect(anios).toBeVisible()
+  await page.getByRole("button", { name: "Años anteriores", exact: true }).click()
+  await expect(anios.getByRole("button", { name: "1938", exact: true })).toBeVisible()
+  await anios.getByRole("button", { name: "1940", exact: true }).click()
+  const meses = page.getByRole("group", { name: "Meses", exact: true })
+  await expect(meses).toBeVisible()
+  await meses.getByRole("button", { name: "mar", exact: true }).click()
+  await expect(calendario).toBeVisible()
+  await expect(botonAnio).toContainText("1940")
+  await expect(botonMes).toContainText("marzo")
+  await page.getByRole("button", { name: "Mes siguiente", exact: true }).click()
+  await expect(botonMes).toContainText("abril")
+  await page.getByRole("button", { name: "Mes anterior", exact: true }).click()
+  await page.getByRole("button", { name: "Mes anterior", exact: true }).click()
+  await expect(botonMes).toContainText("febrero")
+  await expect(calendario.getByRole("button", { name: new RegExp(`${hoy.getFullYear() + 1}`) })).toHaveCount(0)
+  await calendario.getByRole("gridcell").filter({ hasText: /^10$/ }).first().getByRole("button").click()
+  await expect(nacimiento).toHaveValue("10/02/1940")
+  await expect(guardar).toBeEnabled()
 })
 
 test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ page, request }) => {
@@ -122,7 +239,7 @@ test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ p
   await page.getByRole("textbox", { name: "Buscar abonado", exact: true }).fill("Persona4")
   await consulta
   await expect(page.getByRole("row").filter({ hasText: "Persona4 Real" }).getByLabel("Conexiones no canceladas 0", { exact: true })).toHaveText("0")
-  await page.getByRole("button", { name: "Editar Persona4 Real", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de Persona4 Real", exact: true }).click(); await page.getByRole("menuitem", { name: "Editar datos", exact: true }).click()
   const dialog = page.getByRole("dialog")
   const original=(await db.query<{dni:string}>("SELECT dni FROM abonados WHERE primer_nombre='Persona4'")).rows[0]!.dni
   await expect(dialog.getByLabel('DNI (corregir)',{exact:true})).toHaveValue('')
@@ -136,18 +253,18 @@ test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ p
   await expect(dialog).toBeHidden()
   expect((await db.query("SELECT telefono FROM abonados WHERE primer_nombre=$1", ["Persona4"])).rows).toEqual([{ telefono: "99992222" }])
   expect((await db.query("SELECT dni,correo FROM abonados WHERE primer_nombre='Persona4'")).rows[0]).toEqual({dni:original,correo:'editado@example.test'})
-  await page.getByRole("button", { name: "Desactivar Persona4 Real", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de Persona4 Real", exact: true }).click(); await page.getByRole("menuitem", { name: "Desactivar abonado", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("row").filter({ hasText: "Persona4 Real" })).toContainText("Inactivo")
-  await page.getByRole("button", { name: "Ver Persona4 Real", exact: true }).click()
+  await page.getByRole("row", { name: /Persona4 Real/ }).click()
   await expect(dialog).toContainText("Sin conexiones registradas.")
 })
 
 test("V36/V38 conexión real, activación, suspensión forzada, reconexión pendiente y cancelación", async ({ page, request }) => {
   const abonado = await crear(request, "/abonados", { primerNombre: "Diego", primerApellido: "Real", tipoTarifaId: tipoId })
   await entrar(page)
-  await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+  await page.goto("/conexiones?junta=1")
   await page.getByRole("button", { name: "Nueva conexión", exact: true }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("combobox", { name: "Abonado *", exact: true }).click()
@@ -177,7 +294,12 @@ test("V36/V38 conexión real, activación, suspensión forzada, reconexión pend
   await dialog.getByRole("button", { name: "Confirmar suspensión", exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("la junta suspende desde")
   await dialog.getByRole("switch", { name: "Confirmo suspender sin alcanzar el umbral de mora", exact: true }).click()
-  await dialog.getByRole("button", { name: "Confirmar suspensión forzada", exact: true }).click()
+  // Una suspensión forzada exige motivo: sin él, el botón no deja enviar.
+  const confirmarForzada = dialog.getByRole("button", { name: "Confirmar suspensión forzada", exact: true })
+  await expect(confirmarForzada).toBeDisabled()
+  await dialog.getByLabel("Motivo (obligatorio al forzar)").fill("Solicitud de la junta")
+  await expect(confirmarForzada).toBeEnabled()
+  await confirmarForzada.click()
   await expect(dialog).toBeHidden()
   await page.getByRole("button", { name: "Reconectar", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
@@ -192,7 +314,7 @@ test("V36/V38 conexión real, activación, suspensión forzada, reconexión pend
   expect((await db.query("SELECT estado FROM conexiones WHERE codigo=$1", ["REAL01"])).rows).toEqual([{ estado: "cancelada" }])
 })
 
-test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", async ({ page, request }) => {
+test("V29 cuenta real: el cobro va a Caja con la conexión buscada y la cuenta refleja el pago", async ({ page, request }) => {
   const abonado = await crear(request, "/abonados", { primerNombre: "Cuenta", primerApellido: "Real", tipoTarifaId: tipoId })
   const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "CUENTA01", direccion: "Dirección real", requisitosCompletos: true })
   await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
@@ -201,46 +323,52 @@ test("V15/V29 cuenta y pago real conservan el formulario y muestran el recibo", 
   await entrar(page)
   await page.goto("/abonados/conexiones/CUENTA01?junta=1&tab=cuenta")
   await expect(page.getByRole("table")).toContainText("150.00")
-  await page.getByRole("button", { name: "Registrar pago", exact: true }).click()
-  const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("Monto", { exact: true }).fill("25.50")
-  await page.route("**/juntas/1/pagos", route => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "No se pudo guardar el pago" } }) }) : route.fallback())
-  await dialog.getByRole("button", { name: "Registrar pago", exact: true }).click()
-  await expect(dialog.getByRole("alert")).toContainText("No se pudo guardar")
-  await expect(dialog.getByLabel("Monto", { exact: true })).toHaveValue("25.50")
-  await page.unroute("**/juntas/1/pagos")
-  let envios = 0
-  let liberar!: () => void
-  const gate = new Promise<void>(resolve => { liberar = resolve })
-  await page.route("**/juntas/1/pagos", async route => {
-    if (route.request().method() === "POST") { envios++; await gate }
-    await route.fallback()
-  })
-  try {
-    await dialog.locator("form").evaluate(form => {
-      if (!(form instanceof HTMLFormElement)) throw new Error("Se esperaba el formulario de pago")
-      form.requestSubmit()
-      form.requestSubmit()
-    })
-    await expect.poll(() => envios).toBe(1)
-    await expect(dialog.getByRole("button", { name: "Guardando…", exact: true })).toBeDisabled()
-    liberar()
-    await expect(page.getByRole("article", { name: "Recibo", exact: true })).toContainText("25.50")
-  } finally { liberar() }
-  await dialog.getByRole("button", { name: "Cerrar", exact: true }).click()
+  // El cobro se hace en Caja: el botón lleva allá con el código de la conexión ya buscado.
+  await expect(page.getByRole("button", { name: "Registrar pago", exact: true })).toHaveCount(0)
+  await page.getByRole("link", { name: "Cobrar en Caja", exact: true }).click()
+  await expect(page).toHaveURL(new RegExp("/cobros/caja\\?q=CUENTA01"))
+  await expect(page.getByLabel("Buscar conexión o abonado")).toHaveValue("CUENTA01")
+  await expect(page.getByRole("list", { name: "Resultados de la búsqueda" })).toContainText("CUENTA01")
+  await crear(request, "/pagos", { conexionId: conexion.conexionId, monto: "25.50", metodo: "efectivo" })
+  await page.goto("/abonados/conexiones/CUENTA01?junta=1&tab=cuenta")
   await expect(page.getByRole("table")).toContainText("124.50")
-  const cuenta = page.getByRole("tabpanel", { name: "Estado de cuenta", exact: true })
-  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Total cargado" })).toContainText("150.00")
-  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Total pagado" })).toContainText("25.50")
-  await expect(cuenta.locator('[data-slot="card"]').filter({ hasText: "Saldo pendiente" })).toContainText("124.50")
+  await expect(page.getByLabel("Resumen de la cuenta").locator("div").filter({ hasText: /^Total cargado/ })).toContainText("150.00")
+  await expect(page.getByLabel("Resumen de la cuenta").locator("div").filter({ hasText: /^Total pagado/ })).toContainText("25.50")
+  await expect(page.getByLabel("Resumen de la cuenta").locator("div").filter({ hasText: /^Saldo pendiente/ })).toContainText("124.50")
   expect((await db.query("SELECT total::text AS total FROM pagos")).rows).toEqual([{ total: "25.50" }])
   await page.getByRole("tab", { name: "Historial de estados", exact: true }).click()
   await expect(page.getByRole("tabpanel", { name: "Historial de estados", exact: true })).toContainText("ACTIVAR_CONEXION")
-  for (const tab of ["Asistencias", "Reclamos", "Talonarios"]) {
-    await page.getByRole("tab", { name: tab, exact: true }).click()
-    await expect(page.getByRole("status").filter({ hasText: /no está disponible/ })).toBeVisible()
-    await expect(page.getByRole("button", { name: /Registrar entrega|Nuevo reclamo/ })).toHaveCount(0)
+  await expect(page.getByRole("tab", { name: "Asistencias", exact: true })).toHaveCount(0)
+  await page.getByRole("tab", { name: "Reclamos", exact: true }).click()
+  await expect(page.getByText("Sin reclamos", { exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Nuevo reclamo", exact: true })).toBeVisible()
+  await expect(page.getByRole("tab", { name: "Talonarios", exact: true })).toHaveCount(0)
+})
+
+test("Ficha del abonado: estado de cuenta de sus conexiones dentro del drawer", async ({ page, request }) => {
+  const abonado = await crear(request, "/abonados", { primerNombre: "Estado", primerApellido: "Cuenta", tipoTarifaId: tipoId })
+  for (const codigo of ["EC-01", "EC-02"]) {
+    const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo, direccion: "Dirección real", requisitosCompletos: true })
+    await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
   }
+  const hoy = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Tegucigalpa" }).format(new Date())
+  await crear(request, "/mensualidades/generar", { periodo: `${hoy.slice(0, 7)}-01` }, 200)
+  await entrar(page)
+  await page.goto(`/abonados?junta=1&ver=${abonado.abonadoId}`)
+  const drawer = page.getByRole("dialog")
+  const cuenta = drawer.getByRole("region", { name: "Estado de cuenta", exact: true })
+  // Resumen y cargos de la primera conexión.
+  await expect(cuenta.getByRole("region", { name: "Resumen de la cuenta de EC-01" })).toContainText("150.00")
+  await expect(cuenta.getByRole("region", { name: "Resumen de la cuenta de EC-01" })).toContainText("1 mensualidad adeudada")
+  await expect(cuenta.getByRole("row").filter({ hasText: "Pendiente" })).toContainText("150.00")
+  await expect(cuenta.getByRole("link", { name: /Ver la ficha completa de EC-01/ })).toHaveAttribute("href", /\/abonados\/conexiones\/EC-01\?junta=1/)
+  // Con varias conexiones, el selector cambia la cuenta que se consulta (otra petición de cargos).
+  const otra = page.waitForResponse(r => /\/cargos\?/.test(r.url()) && new URL(r.url()).searchParams.get("conexionId") !== null && r.url().includes("conexionId") && r.status() === 200)
+  await cuenta.getByRole("combobox", { name: "Conexión", exact: true }).click()
+  await page.getByRole("option", { name: /EC-02/ }).click()
+  await otra
+  await expect(cuenta.getByRole("region", { name: "Resumen de la cuenta de EC-02" })).toContainText("150.00")
+  await expect(page.locator('[data-slot="card"]')).toHaveCount(0)
 })
 
 test("S2 historial real ordenado, paginado y con carga, error, reintento y vacío", async ({ page, request }) => {
@@ -253,7 +381,7 @@ test("S2 historial real ordenado, paginado y con carga, error, reintento y vací
     })
     expect(response.status()).toBe(200)
   }
-  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true }, 200)
+  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true, motivo: "Preparación de la prueba" }, 200)
   await entrar(page)
   let liberar!: () => void
   const gate = new Promise<void>(resolve => { liberar = resolve })
@@ -313,22 +441,17 @@ test("V36 pago de reconexión y reconexión efectiva desde el formulario", async
   const abonado = await crear(request, "/abonados", { primerNombre: "Reconectar", primerApellido: "Real", tipoTarifaId: tipoId })
   const conexion = await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "RECON01", direccion: "Dirección real", requisitosCompletos: true })
   await crear(request, `/conexiones/${conexion.conexionId}/activar`, {}, 200)
-  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true }, 200)
+  await crear(request, `/conexiones/${conexion.conexionId}/suspension`, { forzar: true, motivo: "Preparación de la prueba" }, 200)
   await entrar(page)
   await page.goto("/abonados/conexiones/RECON01?junta=1")
   const dialog = page.getByRole("dialog")
   await page.getByRole("button", { name: "Reconectar", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
   await expect(page.getByRole("alert").filter({ hasText: "Reconexión pendiente" })).toBeVisible()
-  await page.getByRole("button", { name: "Registrar pago", exact: true }).click()
-  await dialog.getByLabel("Monto", { exact: true }).fill("200.00")
-  const pago = page.waitForResponse(r => r.url().endsWith("/juntas/1/pagos") && r.request().method() === "POST")
-  await dialog.getByRole("button", { name: "Registrar pago", exact: true }).click()
-  const registrado = await pago
-  expect(registrado.status()).toBe(201)
-  expect(registrado.request().headers()["idempotency-key"]).toBeUndefined()
-  await expect(page.getByRole("article", { name: "Recibo", exact: true })).toContainText("200.00")
-  await dialog.getByRole("button", { name: "Cerrar", exact: true }).click()
+  // El pago de la reconexión se registra en Caja (aquí se registra por API; el flujo de Caja lo cubre cobros-tarifa).
+  const pagoReconexion = await request.post(`${apiBase}/juntas/1/pagos`, { headers: { Authorization: `Bearer ${access}`, "Idempotency-Key": crypto.randomUUID() }, data: { conexionId: conexion.conexionId, monto: "200.00", metodo: "efectivo" } })
+  expect(pagoReconexion.status()).toBe(201)
+  await page.reload()
   await page.getByRole("button", { name: "Reconectar", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar reconexión", exact: true }).click()
   await expect(page.getByRole("alert").filter({ hasText: "Conexión reconectada" })).toBeVisible()
@@ -372,12 +495,12 @@ test("V14 cambio de junta oculta abonados mientras llega la siguiente respuesta"
   await page.route("**/juntas/2/abonados?*", async route => { await gate; await route.fallback() })
   try {
     await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Demo Junta B", exact: true }).click()
+    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
     await expect(page.getByRole("status").filter({ hasText: "Cargando los abonados" })).toBeVisible()
     await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)
     liberar()
-    await expect(page.getByText("Ningún abonado coincide con los filtros.", { exact: true })).toBeVisible()
+    await expect(page.getByText("Aún no hay abonados", { exact: true })).toBeVisible()
   } finally { liberar() }
 })
 
@@ -387,17 +510,17 @@ test("V4 rol sin permiso recibe 403 y no puede abrir el padrón", async ({ page,
   const denegado = await request.get(`${apiBase}/juntas/1/abonados`, { headers: { Authorization: `Bearer ${token}` } })
   expect(denegado.status()).toBe(403)
   await entrar(page, "demo.tesorero")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos")
   await expect(page.getByRole("button", { name: "Nuevo abonado", exact: true })).toHaveCount(0)
   await page.goto("/abonados/conexiones/NO-EXISTE?junta=1")
-  await expect(page.getByRole("alert")).toContainText("No tenés permisos")
+  await expect(page.getByRole("alert")).toContainText("No tienes permisos")
 })
 
 test("V40 desactivar abonado con conexión muestra el conflicto del servidor", async ({ page, request }) => {
   const abonado = await crear(request, "/abonados", { primerNombre: "Conectado", primerApellido: "Real", tipoTarifaId: tipoId })
   await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "VIVO01", direccion: "Dirección real" })
   await entrar(page)
-  await page.getByRole("button", { name: "Desactivar Conectado Real", exact: true }).click()
+  await page.getByRole("button", { name: "Acciones de Conectado Real", exact: true }).click(); await page.getByRole("menuitem", { name: "Desactivar abonado", exact: true }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("conexiones")
@@ -425,7 +548,7 @@ test("V20 teclado recorre el formulario y las pestañas", async ({ page, request
   await page.keyboard.press("ArrowRight")
   await expect(page.getByRole("tab", { name: "Estado de cuenta", exact: true })).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press("End")
-  await expect(page.getByRole("tab", { name: "Talonarios", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expect(page.getByRole("tab", { name: "Reclamos", exact: true })).toHaveAttribute("aria-selected", "true")
 })
 
 test("V29 el padrón muestra la tarifa aplicada por el servidor según el perfil", async ({ page, request }) => {
@@ -434,7 +557,7 @@ test("V29 el padrón muestra la tarifa aplicada por el servidor según el perfil
   const abonado = await crear(request, "/abonados", { primerNombre: "Perfil", primerApellido: "Real", tipoTarifaId: tipoId })
   await crear(request, "/conexiones", { abonadoId: abonado.abonadoId, sectorId, codigo: "PERFIL01", direccion: "Dirección real", tieneCisterna: true })
   await entrar(page)
-  await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+  await page.goto("/conexiones?junta=1")
   await expect(page.getByRole("row").filter({ hasText: "PERFIL01" })).toContainText("Cisterna real")
 })
 
@@ -465,7 +588,7 @@ for (const width of [375, 768, 1024, 1440]) {
       await page.getByRole("dialog").getByRole("combobox", { name: /Tipo de tarifa/ }).scrollIntoViewIfNeeded()
       await captura("formulario-abonado-final")
       await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click()
-      await page.getByRole("tab", { name: "Conexiones", exact: true }).click()
+      await page.goto("/conexiones?junta=1")
       await expect(page.getByRole("row").filter({ hasText: "VISUAL01" })).toContainText("75.00")
       await expect(page.getByRole("row").filter({ hasText: "VISUAL01" })).toContainText("Tercera real")
       await captura("conexiones")

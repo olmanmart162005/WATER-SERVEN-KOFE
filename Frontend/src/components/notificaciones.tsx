@@ -1,22 +1,12 @@
-import { useSyncExternalStore } from "react"
-import { Toaster } from "sileo"
-import "sileo/styles.css"
-
+import { Toaster } from "@/components/ui/sonner"
 import { useTheme } from "@/components/theme-provider"
 
-const consulta = "(prefers-color-scheme: dark)"
-const suscribir = (cb: () => void) => { const m = window.matchMedia(consulta); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb) }
-const sistemaOscuro = () => window.matchMedia(consulta).matches
-
 /**
- * Notificaciones de la aplicación (librería sileo). Se montan una sola vez; las pantallas usan `avisar`
- * (`@/lib/avisar`). La ficha toma el color de la tarjeta del tema claro u oscuro; los colores de estado y la
- * tipografía se definen en `index.css` (sección «Notificaciones»).
+ * Notificaciones de la aplicación (sonner, componente de shadcn). Se montan una sola vez; las pantallas usan `avisar`
+ * (`@/lib/avisar`). Siguen el tema de la aplicación (claro, oscuro o el del sistema) y sus colores salen de los tokens
+ * del tema; sonner ya las muestra por encima de diálogos y paneles.
  */
 export function Notificaciones() {
   const { mode } = useTheme()
-  const sistema = useSyncExternalStore(suscribir, sistemaOscuro, () => false)
-  const oscuro = mode === "dark" || (mode === "system" && sistema)
-  // sileo nombra el tema al revés (usa «dark» para fichas claras), por eso se invierte.
-  return <Toaster position="top-center" offset={{ top: 16 }} theme={oscuro ? "light" : "dark"} options={{ fill: oscuro ? "oklch(0.235 0 0)" : "oklch(1 0 0)", roundness: 16 }} />
+  return <Toaster position="top-center" richColors closeButton theme={mode} />
 }

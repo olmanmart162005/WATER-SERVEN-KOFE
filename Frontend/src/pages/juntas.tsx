@@ -1,3 +1,4 @@
+import { CargandoLista } from "@/components/estados-carga"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 import { SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ArrowRightIcon, DropletIcon, EllipsisVerticalIcon, PlusIcon, SearchIcon, SlidersHorizontalIcon, PencilIcon, PowerIcon, ShieldCheckIcon } from "lucide-react"
@@ -13,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { avisarError, avisarExito } from "@/lib/avisar"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { JuntasNavbar } from "@/components/juntas-navbar"
+import { MenuAdministracion } from "@/components/menu-administracion"
 import { JuntaDrawer } from "@/components/junta-drawer"
 import { api, jsonBody } from "@/lib/api"
 
@@ -56,11 +58,13 @@ export default function JuntasPage() {
       <GridPattern squares={[[1, 14], [3, 12], [2, 10], [5, 13], [6, 9], [8, 11], [4, 7], [9, 14], [11, 12], [7, 6]]} />
     </div>
     <JuntasNavbar onError={setError} />
+    <MenuAdministracion />
+    <div className={root ? "lg:pl-64" : undefined}>
     <main className="relative mx-auto min-h-[calc(100svh-4.5rem)] flex w-[min(100%,calc(30vw+44.8rem))] flex-col gap-8 px-[0.84rem] py-10">
       {/* Líneas verticales que se desvanecen hacia abajo. */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 -z-10 w-px bg-border [mask-image:linear-gradient(to_bottom,transparent_0%,black_22%,black_55%,transparent_95%)]" />
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-px bg-border [mask-image:linear-gradient(to_bottom,transparent_0%,black_22%,black_55%,transparent_95%)]" />
-      <div className="space-y-2"><h1 className="text-3xl font-semibold tracking-tight">Mis juntas</h1><p className="text-muted-foreground">Seleccioná la junta con la que vas a trabajar.</p></div>
+      <div className="space-y-2"><h1 className="text-3xl font-semibold tracking-tight">Mis juntas</h1><p className="text-muted-foreground">Selecciona la junta con la que vas a trabajar.</p></div>
       {/* Banda de filtrado: rayado diagonal, bordes superior e inferior a todo el ancho y laterales del contenido. */}
       <div role="search" aria-label="Filtrar juntas" className="relative left-1/2 w-screen -translate-x-1/2 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)]">
         <div className="mx-auto flex w-[min(100%,calc(30vw+44.8rem))] flex-wrap items-center gap-x-3 gap-y-2 px-[0.84rem] py-3">
@@ -78,7 +82,7 @@ export default function JuntasPage() {
       </div>
       {(error || auth.error) && <p role="alert" className="text-destructive">{error || auth.error}</p>}
       {auth.error && <Button onClick={auth.reloadJuntas}>Reintentar</Button>}
-      {auth.contextLoading ? <p role="status">Cargando juntas…</p> : vista === "filas" ? <div className="overflow-hidden rounded-xl border bg-card">
+      {auth.contextLoading ? <CargandoLista nombre="juntas" /> : vista === "filas" ? <div className="overflow-hidden rounded-xl border bg-card">
         <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">Juntas <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{visibles.length}</span></div>
         <div aria-hidden="true" className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_7rem_8rem_2.5rem] items-center gap-4 border-b px-4 py-2 text-sm text-muted-foreground md:grid"><span>Junta</span><span>Tu rol</span><span>Estado</span><span>Acceso</span><span /></div>
         <ul role="list">{visibles.map((junta) => {
@@ -117,9 +121,9 @@ export default function JuntasPage() {
           </CardContent>
         </Card>
       })}</div>}
-      {!auth.contextLoading && !auth.error && auth.juntas.length === 0 && <EstadoVacio icono={DropletIcon} titulo="Aún no tenés juntas asignadas" descripcion="Consultá a un administrador para que te asigne una junta activa." />}
-      {!auth.contextLoading && auth.juntas.length > 0 && visibles.length === 0 && <EstadoVacio icono={SearchXIcon} titulo="Ninguna junta coincide" descripcion="Probá con otra búsqueda o quitá los filtros." accion={<Button variant="outline" onClick={() => { setSearch(""); setEstadoF("todas") }}>Limpiar filtros</Button>} />}
+      {!auth.contextLoading && !auth.error && auth.juntas.length === 0 && <EstadoVacio icono={DropletIcon} titulo="Aún no tienes juntas asignadas" descripcion="Consulta a un administrador para que te asigne una junta activa." />}
+      {!auth.contextLoading && auth.juntas.length > 0 && visibles.length === 0 && <EstadoVacio icono={SearchXIcon} titulo="Ninguna junta coincide" descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={() => { setSearch(""); setEstadoF("todas") }}>Limpiar filtros</Button>} />}
       {editor && <JuntaDrawer key={`${editor.id}:${editor.modo}`} open onOpenChange={open=>{if(!open)setEditor(null)}} juntaId={editor.id} modo={editor.modo} onSaved={()=>{auth.reloadJuntas();setMessage(editor.id?"Cambios guardados":"Junta creada")}}/>}
-    </main>
+    </main></div>
   </div>
 }

@@ -11,12 +11,29 @@ export async function restoreDevelopmentViews(db: DevelopmentDatabase, ddl: stri
   // El SQL inicial ya está ordenado por dependencias. Las definiciones vienen del esquema vigente.
   const order = [...ddl.matchAll(/^CREATE VIEW "public"\."([^"]+)"/gm)].map(match => match[1]!);
   const ordered = [...order, ...views.map(view => view.name).filter(name => !order.includes(name))];
-  for (const name of ordered) {
+  const sentencias = ordered.map(name => {
     const view = views.find(view => view.name === name);
     if (!view?.query) throw new Error(`Vista DBA sin definición vigente: ${name}`);
     const query = dialect.sqlToQuery(view.query);
     if (query.params.length) throw new Error(`Vista DBA parametrizada: ${name}`);
-    await db.exec(`CREATE VIEW public."${name.replaceAll('"', '""')}" AS ${query.sql}`);
+    return { name, sql: `CREATE VIEW public."${name.replaceAll('"', '""')}" AS ${query.sql}` };
+  });
+  // Las vistas que no están en el SQL inicial llegan en el orden alfabético de las exportaciones de schema.ts, que no
+  // respeta dependencias (vw_conciliaciones usa vw_conciliaciones_vigencia). Se crean por rondas: una vista cuya
+  // dependencia aún no existe (42P01) se reintenta en la siguiente; si una ronda no avanza, se lanza el error real.
+  let pendientes = sentencias;
+  while (pendientes.length) {
+    const fallidas: typeof pendientes = [];
+    let ultimoError: unknown;
+    for (const vista of pendientes) {
+      try { await db.exec(vista.sql); }
+      catch (error) {
+        if ((error as { code?: string }).code !== '42P01') throw error;
+        fallidas.push(vista); ultimoError = error;
+      }
+    }
+    if (fallidas.length === pendientes.length) throw ultimoError;
+    pendientes = fallidas;
   }
 }
 
@@ -28,11 +45,16 @@ export async function restoreDevelopmentMetadata(db: DevelopmentDatabase, ddl: s
     if (!is(table, PgTable)) continue;
     const config = getTableConfig(table);
     const present = ddl.includes(`CREATE TABLE "${config.name}"`);
-    const existing = present ? (await db.query<{ column_name: string;is_nullable:string }>(
-      "SELECT column_name,is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name=$1", [config.name])).rows : [];
+    const existing = present ? (await db.query<{ column_name: string;is_nullable:string;is_generated:string }>(
+      "SELECT column_name,is_nullable,is_generated FROM information_schema.columns WHERE table_schema='public' AND table_name=$1", [config.name])).rows : [];
     const fields = config.columns.map(column => {
       let field = `${quote(column.name)} ${column.getSQLType()}`;
       if (column.generatedIdentity) field += ' GENERATED ALWAYS AS IDENTITY';
+      else if (column.generated) {
+        const expression = typeof column.generated.as === 'function' ? column.generated.as() : column.generated.as;
+        if (!is(expression, SQL)) throw new Error(`Columna generada sin expresión SQL: ${config.name}.${column.name}`);
+        field += ` GENERATED ALWAYS AS (${dialect.sqlToQuery(expression).sql}) STORED`;
+      }
       else if (column.default !== undefined) {
         const value = is(column.default, SQL) ? dialect.sqlToQuery(column.default).sql
           : typeof column.default === 'string' ? `'${column.default.replaceAll("'", "''")}'` : String(column.default);
@@ -45,6 +67,11 @@ export async function restoreDevelopmentMetadata(db: DevelopmentDatabase, ddl: s
     if (present) {
       for (const [index, column] of config.columns.entries()) {
         if (!existing.some(item => item.column_name === column.name)) await db.exec(`ALTER TABLE public.${quote(config.name)} ADD COLUMN ${fields[index]}`);
+        else if (column.generated && existing.some(item => item.column_name === column.name && item.is_generated === 'NEVER')) {
+          // Solo reconstrucción desechable, antes de restaurar vistas: reemplaza la columna plana del SQL inicial.
+          await db.exec(`ALTER TABLE public.${quote(config.name)} DROP COLUMN ${quote(column.name)}`);
+          await db.exec(`ALTER TABLE public.${quote(config.name)} ADD COLUMN ${fields[index]}`);
+        }
         else if(column.notNull&&existing.some(item=>item.column_name===column.name&&item.is_nullable==='YES')) await db.exec(`ALTER TABLE public.${quote(config.name)} ALTER COLUMN ${quote(column.name)} SET NOT NULL`);
       }
     } else {

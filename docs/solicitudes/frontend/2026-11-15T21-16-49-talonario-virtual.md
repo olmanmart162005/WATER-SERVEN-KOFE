@@ -3,7 +3,8 @@
 - De (área / persona): Backend / Codex por solicitud del responsable
 - Para (área): Frontend
 - Urgencia: media
-- Estado: pendiente
+- Estado: atendida
+- Resolución: 2026-11-16T08:24:44-06:00. Talonario anual integrado en conexión, 12 cupones/estimados, recibos, totales API e impresión del navegador. Asistencias retirada. 3/3 E2E (375px claro/oscuro, impresión, año y permisos) y 3/3 Backend. Implementado y verificado localmente; CI remoto, despliegue y aceptación QA pendientes.
 
 ## Qué se necesita
 

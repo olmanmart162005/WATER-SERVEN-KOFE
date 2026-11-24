@@ -1,3 +1,4 @@
+import { cambiosDeConjunto } from '../audit/cambios.js';
 import { AppError } from '../errors/app-error.js';
 import { knownPermissions } from './policy.js';
 import type { SecurityTx,User } from './repository.js';
@@ -29,5 +30,5 @@ export async function replaceRolePermissions(tx:SecurityTx,actor:User,roleId:num
   if (!added.length && !removed.length) return;
   await tx.rows('DELETE FROM roles_permisos rp USING permisos p WHERE rp.permiso_id=p.permiso_id AND rp.rol_id=$1 AND p.codigo=ANY($2::text[])',[roleId,removed]);
   await tx.rows('INSERT INTO roles_permisos(rol_id,permiso_id) SELECT $1,permiso_id FROM permisos WHERE codigo=ANY($2::text[])',[roleId,added]);
-  await tx.audit(actor.id,role.juntaId,'ASIGNAR_PERMISOS_ROL','roles',roleId,{added,removed});
+  await tx.audit(actor.id,role.juntaId,'ASIGNAR_PERMISOS_ROL','roles',roleId,{added,removed,cambios:cambiosDeConjunto('permiso',previous,codes)});
 }

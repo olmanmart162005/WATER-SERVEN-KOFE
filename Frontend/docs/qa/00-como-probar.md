@@ -15,31 +15,27 @@ npm --prefix Frontend run dev -- --port 5174 --strictPort
 - Creá `Frontend/.env.local` con una sola línea: `VITE_API_URL=http://localhost:3001` (el archivo está ignorado por git).
 - Abrí **http://localhost:5174**. Usá siempre ese puerto: la API de demostración solo acepta ese origen y bloquea los demás (se vería «No se pudo conectar con el servidor»).
 - Iniciá sesión con `demo.root`. La contraseña está en `Backend/.local/security-demo-development/credentials.json`, campo `password`. **No la pegues** en chats, capturas ni reportes.
-- `demo.root` es **superadmin**: ve todos los módulos aunque los permisos nuevos (`cobros.*`, `finanzas.*`, `servicio.*`) todavía no existan en Backend. Una cuenta que no sea superadmin **no verá** esos módulos hasta que Backend los defina.
+- `demo.root` es superadmin; las demás cuentas acceden únicamente por permisos asignados en la base local. El catálogo vigente incluye cobros, finanzas, servicio, reclamos e invitaciones.
 
 > Si algo no arranca, consultá el README del repositorio. Si el puerto 5174 está ocupado, cerrá el proceso anterior en lugar de cambiar de puerto.
 
-## 2. Qué es la «demostración»
+## 2. Datos de la API y estados
 
-| Aspecto | Comportamiento |
-|---|---|
-| Cuándo aparece | Cuando la API responde que la ruta del módulo no existe (`404 NOT_FOUND «Ruta no encontrada»`) y solo en desarrollo |
-| Cómo se ve | Insignia **«Datos de demostración»** en cada pantalla del módulo |
-| Qué guarda | Todo queda en **memoria del navegador**. Nada se envía al servidor |
-| Aviso al guardar | Toast **«Modo demostración: no se guardó en el servidor»**. Nunca debe decir «guardado» |
-| Reinicio | **F5** (recargar) y **cambiar de junta** vuelven los datos al estado inicial |
-| Entre pantallas | Los cambios se conservan al navegar: un pago en Caja aparece en el Libro, en Morosos y en los Informes |
-| Errores reales | Un error 401/403/5xx o de red **no** activa la demostración: se muestra el error y «Reintentar» |
-| Producción | La demostración no existe en una compilación de producción |
+Todas las pantallas operativas consultan y guardan en la API. No hay respaldo de datos ficticios en el navegador. El servidor local utiliza PGlite y conserva los cambios; F5 vuelve a consultar lo persistido.
 
-## 3. Los datos dependen de la fecha
+- Ruta realmente ausente (404 NOT_FOUND «Ruta no encontrada») → «no disponible» y reintento.
+- 401/403/404 de recurso/5xx/red → error seguro, sin datos inventados. Formularios conservan edición.
+- Cambio de junta → descarta datos y formularios del contexto anterior.
+- Caja conserva UUID y cuerpo después de incertidumbre de red; repetir recupera el recibo, sin cobrar dos veces.
+- Reclamos: tipo distribucion pendiente de ampliar varchar(10) en referencia DBA (B49); contrato y prueba fallida visibles, continuación autorizada por el responsable.
+- Invitaciones: correo local en Backend/.local/mail durante E2E; no copiar enlaces personales a reportes.
+- Foto: E2E usa almacenamiento en memoria; URL temporal renueva y ausencia de almacenamiento muestra iniciales sin afectar otros módulos.
 
-Los datos de ejemplo se generan **a partir de «hoy»** (últimos 10 meses). Los valores concretos de los documentos están calculados para el **12 de noviembre de 2026**. Reglas para leerlos:
+## 3. Preparación de escenarios
 
-- **Antes del día 15 del mes** (vencimiento de la mensualidad): el cargo del mes en curso todavía no está vencido. **Después del 15**, ese cargo cuenta como vencido: en Cargos «Vencidos» pasa de 10 cargos / L 1,130.00 a **14 / L 1,520.00** y Morosos de 4 a **5 conexiones**.
-- **Cambio de mes**: se desplazan los períodos, los números de recibo y la antigüedad de los pagos por verificar. Por eso los documentos identifican las filas por **código de conexión** (A0052, A0071…) y no por número de recibo.
-- **Finanzas** (saldos, libro, informes) coincide con los documentos entre el **12 y el 27 de noviembre de 2026**; después se suman gastos del mes (salario del día 28).
-- Si probás en otra fecha, validá las **reglas** y las **relaciones** (por ejemplo, «ingresos del informe = ingresos del libro») en lugar de los importes exactos. Si necesitás los valores de otra fecha, pedíselos al equipo de Frontend.
+Los importes, fechas y códigos de los documentos de módulos son escenarios de prueba que QA debe preparar en la API/base local. No son filas que aparezcan automáticamente. Usar una instancia PGlite aislada por ejecución y verificar las relaciones contra las respuestas API; una recarga no restablece datos.
+
+Las pruebas Playwright generan una carpeta UUID por corrida y siembran sus propios escenarios. No compartir credenciales ni usar Neon. Para repetir un flujo manual, preparar otro conjunto de datos local y dejar constancia de la fecha civil de Honduras; no asumir los números de un ejemplo histórico.
 
 ## 4. Cómo reportar un defecto (RULES §9)
 
@@ -50,7 +46,7 @@ Un defecto se reporta al **carril dueño** (Frontend o Backend); QA no lo corrig
 3. **Esperado** (citá el criterio de aceptación, por ejemplo `COB-CAJ-04`) y **obtenido**.
 4. **Evidencia**: captura o texto del mensaje.
 5. **Entorno**: navegador, ancho de pantalla, tema claro u oscuro, fecha en que probaste.
-6. Si el problema desaparece al recargar o es de datos de demostración, indicalo.
+6. Indicá si el problema cambia al recargar y adjuntá la respuesta API segura.
 
 ## 5. Pruebas transversales (aplican a **toda** pantalla nueva)
 
@@ -67,7 +63,7 @@ Un defecto se reporta al **carril dueño** (Frontend o Backend); QA no lo corrig
 | TRV-09 | Móvil | A ancho de teléfono no hay desbordes de la página; las tablas se desplazan dentro de su tarjeta |
 | TRV-10 | Tema oscuro | Todos los textos (rojo de alerta, ámbar, verde) se leen con contraste suficiente |
 | TRV-11 | Cambio de junta | Al cambiar de junta **no** quedan datos ni drawers de la anterior |
-| TRV-12 | Recarga | F5 devuelve la demostración al estado inicial |
+| TRV-12 | Recarga | F5 conserva lo persistido y vuelve a consultar la API |
 | TRV-13 | Importes | Siempre con símbolo `L`, separador de miles y **dos decimales** (`L 1,520.00`); nunca `NaN` ni decimales de más |
 | TRV-14 | Fechas | Formato `dd/mm/aaaa`; las horas, en la hora de Honduras (UTC−6) |
 | TRV-15 | Menú lateral | Cada módulo se despliega en línea como lista; el módulo y la pantalla actuales se ven marcados |

@@ -8,7 +8,10 @@ export class TarifaConexionService {
   async detail(juntaId: number, conexionId: number) {
     const row = await this.repository.detail(juntaId,conexionId);
     if (!row) throw new AppError('NOT_FOUND','La conexión no existe en esta junta');
-    return row;
+    // Tarifa que aplicaría al quitar la excepción: la del perfil (tercera edad y cisterna), como fn_tarifa_conexion sin excepción.
+    const { sinExcepcionTipoId, sinExcepcionTarifa, sinExcepcionNombre, sinExcepcionMonto, ...detail } = row;
+    return { ...detail, tarifaSinExcepcion: sinExcepcionTipoId === null ? null
+      : { tipoTarifaId: sinExcepcionTipoId, tarifa: sinExcepcionTarifa, tipoTarifaNombre: sinExcepcionNombre, montoVigente: sinExcepcionMonto } };
   }
   async update(juntaId: number, conexionId: number, tipoTarifaId: number | null) {
     const row = await this.repository.lock(juntaId,conexionId);

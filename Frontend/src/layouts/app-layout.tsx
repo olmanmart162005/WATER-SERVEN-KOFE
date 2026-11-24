@@ -6,27 +6,27 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 
 const TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
-  "/roles-y-permisos": "Roles y permisos",
-  "/solicitudes-registro": "Solicitudes de registro",
   "/abonados": "Abonados y conexiones",
+  "/conexiones": "Abonados y conexiones · Conexiones",
+  "/reclamos": "Abonados y conexiones · Reclamos",
+  "/configuracion": "Administración · Configuración de la junta",
+  "/suspensiones": "Abonados y conexiones · Suspensiones",
   "/catalogos": "Catálogos · Sectores",
   "/catalogos/calles": "Catálogos · Calles",
   "/catalogos/tipos": "Catálogos · Tipos de tarifa",
   "/catalogos/tarifas": "Catálogos · Tarifas",
   "/calendario": "Calendario de distribución",
   "/cobros/cargos": "Cobros · Cargos y facturación",
-  "/cobros/emision": "Cobros · Emisión masiva de mensualidades",
+  "/cobros/emision": "Cobros · Generar mensualidades",
   "/cobros/caja": "Cobros · Caja y ventanilla",
   "/cobros/verificar": "Cobros · Pagos por verificar",
-  "/cobros/morosos": "Cobros · Morosos y suspensiones",
   "/tarifas/conexiones": "Tarifas · Tarifa aplicada por conexión",
-  "/servicio/interrupciones": "Servicio · Interrupciones y cortes de agua",
-  "/servicio/mantenimientos": "Servicio · Mantenimientos",
   "/finanzas/cuentas": "Finanzas · Cuentas y fondos",
-  "/finanzas/movimientos": "Finanzas · Libro de movimientos",
-  "/finanzas/saldos": "Finanzas · Saldos de corte",
-  "/finanzas/categorias": "Finanzas · Categorías y mapeo",
+  "/finanzas/saldos": "Finanzas · Cierre de cuentas",
+  "/finanzas/categorias": "Finanzas · Categorías y destino contable",
   "/finanzas/informes": "Finanzas · Informes y resúmenes",
+  "/finanzas/conciliacion": "Finanzas · Conciliación",
+  "/finanzas/conciliacion/nueva": "Finanzas · Nueva conciliación",
   "/mi-perfil": "Mi perfil",
   "/bitacora": "Bitácora",
   "/usuarios": "Usuarios · Miembros de la junta",
@@ -51,7 +51,7 @@ export default function AppLayout() {
         <SiteHeader
           title={
             TITLES[pathname] ??
-            (pathname.startsWith("/abonados") ? "Abonados y conexiones" : "")
+            (pathname.startsWith("/abonados") ? "Abonados y conexiones" : pathname.startsWith("/finanzas/conciliacion/") ? "Finanzas · Detalle de la conciliación" : pathname.startsWith("/finanzas/cuentas/") ? "Finanzas · Movimientos de la cuenta" : "")
           }
         />
         <div className="flex flex-1 flex-col">

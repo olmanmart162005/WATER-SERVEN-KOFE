@@ -17,7 +17,7 @@ it('S2 bitácora filtra registro y tabla, pagina y conserva permisos y aislamien
   const { conexionId } = await conexionActiva(f, admin, ids);
   const otra = await conexionActiva(f, admin, ids, { abonado: {}, conexion: { codigo: 'OTRA' } });
   await f.req('PATCH', `/juntas/1/conexiones/${conexionId}`, admin, { observaciones: 'Cambio registrado' });
-  await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, admin, { forzar: true });
+  await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, admin, { forzar: true, motivo: 'Prueba' });
   const filtro = `registroId=${conexionId}&tabla=conexiones`;
   const eventos = (await f.req('GET', `/juntas/1/bitacora?${filtro}`, admin)).json();
   expect(eventos.map((evento: { accion: string }) => evento.accion))
@@ -32,7 +32,7 @@ it('S2 bitácora filtra registro y tabla, pagina y conserva permisos y aislamien
   await f.req('GET', `/juntas/1/bitacora?${filtro}`, await f.token('demo.admin_b'), undefined, 403);
   await f.req('GET', `/juntas/1/bitacora?${filtro}`, await f.token('demo.tesorero'), undefined, 403);
   await f.req('GET', `/bitacora?${filtro}`, admin, undefined, 403);
-  for (const id of ['0', '-1', '1.5', 'abc', '2147483648']) {
+  for (const id of ['0', '-1', '1.5', 'abc', '9223372036854775808']) {
     await f.req('GET', `/juntas/1/bitacora?registroId=${id}`, admin, undefined, 400);
   }
   await f.db.query("UPDATE usuarios SET estado='inactivo' WHERE usuario_id=$1", [2]);
@@ -152,7 +152,7 @@ it('V4/V23/V7: permisos, aislamiento entre juntas y auditoría de transiciones',
 it('reconexión pendiente crea cargo textual y audita el intento sin duplicar auditoría DBA', async () => {
   const access = await f.token();
   const { conexionId } = await conexionActiva(f, access, ids);
-  await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, access, { forzar: true });
+  await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, access, { forzar: true, motivo: 'Prueba' });
   const result = (await f.req('POST', `/juntas/1/conexiones/${conexionId}/reconexion`, access, {})).json();
   expect(result).toMatchObject({ reconectada: false, deudaMensualidades: '0.00', saldoReconexion: '200.00' });
   const trail = (await f.db.query<{ accion: string }>("SELECT accion FROM bitacora WHERE accion IN ('CONEXION_SUSPENDIDA','INTENTAR_RECONEXION','CONEXION_RECONECTADA') ORDER BY bitacora_id")).rows;
@@ -166,11 +166,11 @@ it('V7: fallo de auditoría revierte suspensión y cargo de intento de reconexi�
     IF NEW.accion IN ('CONEXION_SUSPENDIDA','INTENTAR_RECONEXION') THEN RAISE EXCEPTION 'audit unavailable'; END IF; RETURN NEW; END; $$;
     CREATE TRIGGER reject_connection_audit BEFORE INSERT ON bitacora FOR EACH ROW EXECUTE FUNCTION reject_connection_audit();`);
   try {
-    await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, access, { forzar: true }, 409);
+    await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, access, { forzar: true, motivo: 'Prueba' }, 409);
     expect((await f.req('GET', `/juntas/1/conexiones/${conexionId}`, access)).json().estado).toBe('activa');
     expect((await f.db.query('SELECT 1 FROM suspensiones')).rows).toHaveLength(0);
   } finally { await f.db.exec('DROP TRIGGER reject_connection_audit ON bitacora; DROP FUNCTION reject_connection_audit();'); }
-  await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, access, { forzar: true });
+  await f.req('POST', `/juntas/1/conexiones/${conexionId}/suspension`, access, { forzar: true, motivo: 'Prueba' });
   await f.db.exec(`CREATE FUNCTION reject_attempt_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
     IF NEW.accion='INTENTAR_RECONEXION' THEN RAISE EXCEPTION 'audit unavailable'; END IF; RETURN NEW; END; $$;
     CREATE TRIGGER reject_attempt_audit BEFORE INSERT ON bitacora FOR EACH ROW EXECUTE FUNCTION reject_attempt_audit();`);

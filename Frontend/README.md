@@ -14,7 +14,7 @@ npm run setup
 npm --prefix Backend run dev:security-demo
 ```
 
-Creá `Frontend/.env.local` a partir de `.env.example` si todavía no existe. La demo usa:
+Crea `Frontend/.env.local` a partir de `.env.example` si todavía no existe. La demo usa:
 
 ```dotenv
 VITE_API_URL=http://localhost:3001
@@ -26,7 +26,7 @@ En otra terminal, desde la raíz:
 npm --prefix Frontend run dev -- --host localhost --port 5174 --strictPort
 ```
 
-Abrí http://localhost:5174/login. Los archivos `.env.local` y las credenciales generadas están excluidos de Git.
+Abre http://localhost:5174/login. Los archivos `.env.local` y las credenciales generadas están excluidos de Git.
 
 ## Scripts
 
@@ -48,18 +48,18 @@ En CI se rechazan pruebas marcadas con `test.only` y se genera un reporte HTML. 
 
 El access token se conserva en memoria y la cookie HttpOnly restaura la sesión al recargar. Los menús y las rutas reflejan permisos; el backend verifica la autorización en cada operación.
 
-La selección de junta establece el contexto. Las pantallas de juntas/configuración, catálogos, calendario de distribución y bitácora ya consumen la API, con accesos según permisos y sin datos simulados en esas pantallas. Calendario permite programar/editar/cancelar turnos por fecha y generarlos desde el ciclo DBA; la ejecución real de turnos queda fuera de esta integración. Abonados y pagos también quedan fuera. El [contrato de seguridad](../docs/GUIA_TECNICA.md#seguridad) y la [guía manual](../docs/GUIA_TECNICA.md#pruebas-manuales) describen los flujos disponibles.
+La selección de junta establece el contexto. Las pantallas de juntas/configuración, catálogos, calendario de distribución y bitácora ya consumen la API, con accesos según permisos y sin datos simulados en esas pantallas. Calendario permite programar/editar/cancelar turnos por fecha y generarlos desde el ciclo DBA; la ejecución real de turnos queda fuera de esta integración. Abonados, conexiones, cobros, finanzas, servicio, dashboard, reclamos, talonario virtual, invitaciones y foto de perfil consumen la API según permisos. B49 está resuelta: la referencia corregida por DBA permite alta y edición con distribucion sin truncar. El [contrato de seguridad](../docs/GUIA_TECNICA.md#seguridad) y la [guía manual](../docs/GUIA_TECNICA.md#pruebas-manuales) describen los flujos disponibles.
 
 ## Módulos de Cobros, Finanzas, Tarifas y Servicio (documentación para QA)
 
-Las pantallas de **Cobros** (cargos, emisión masiva, caja, pagos por verificar, morosos), **Finanzas** (cuentas, libro de movimientos, saldos de corte, categorías y mapeo, informes), **Tarifa por conexión** e **Interrupciones y Mantenimientos** se construyen contra un contrato acordado con Backend ([`docs/solicitudes/backend/`](../docs/solicitudes/backend/)). Mientras Backend no publica esos endpoints, **solo en desarrollo** muestran datos de demostración en memoria, con la insignia «Datos de demostración»; nada se envía al servidor y no existen en una compilación de producción (excepción temporal a SPEC V29, tarea T32).
+Las pantallas de Cobros, Finanzas, Tarifa por conexión y Servicio usan exclusivamente la API real. No existe respaldo de datos en memoria del navegador ni insignia de demostración. Una ruta realmente ausente muestra «no disponible»; errores y formularios ofrecen recuperación sin inventar datos. Talonario imprime con el navegador; invitaciones reciben enlaces por correo y foto requiere almacenamiento configurado (iniciales si falta).
 
 Qué hace cada pantalla, sus flujos, reglas, criterios de aceptación y casos de prueba están en **[`docs/`](docs/README.md)**. Empezá por [Cómo probar](docs/qa/00-como-probar.md).
 
 ## Modelo DBA vigente
 
 Cada cuenta pertenece a una sola junta. Los formularios separan primer/segundo nombre y primer/segundo
-apellido. La edición de roles muestra capacidades de solo lectura; no hay catálogo mutable de permisos.
+apellido. La matriz de permisos de roles se edita según los privilegios del actor; el catálogo de códigos es de solo lectura y lo carga el DBA.
 Superadmin administra la plataforma y admin_jN administra usuarios de N. Tesorero, secretario,
 fontanero, cobrador y códigos desconocidos no tienen administración de usuarios/roles.
 
