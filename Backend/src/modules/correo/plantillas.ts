@@ -119,6 +119,40 @@ ${parrafo('Debes cambiar la contraseña al entrar.', 'margin:0;')}`;
   };
 }
 
+/** Fecha y hora en Honduras, legible («24 de noviembre de 2026, 10:30 a. m.»); si el valor no es un instante válido, se usa tal cual. */
+function fechaHoraHonduras(instante: string): string {
+  const fecha = new Date(instante);
+  if (Number.isNaN(fecha.getTime())) return instante;
+  return new Intl.DateTimeFormat('es-HN', { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Tegucigalpa' }).format(fecha);
+}
+
+/**
+ * Invitación a una junta existente. El token solo viaja dentro del enlace; quien invita, la junta y el mensaje opcional
+ * (texto libre del actor) se escapan. La persona elige su propia contraseña al aceptar.
+ */
+export function correoInvitacion(datos: { actor: string; junta: string; enlace: string; expiraEn: string; mensaje?: string | null; origen: string }): CorreoRenderizado {
+  const vence = fechaHoraHonduras(datos.expiraEn);
+  const mensaje = datos.mensaje?.trim() || null;
+  const ficha = `<table class="w7-ficha" role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 24px 0;border:1px solid ${C.borde};">
+${filaDato('Junta', escaparHtml(datos.junta))}
+${divisorH(3)}
+${filaDato('Invita', escaparHtml(datos.actor))}
+${divisorH(3)}
+${filaDato('Vence', escaparHtml(vence))}
+</table>`;
+  const nota = mensaje ? parrafo(`<strong class="w7-texto" style="color:${C.texto};">Mensaje:</strong> ${escaparHtml(mensaje)}`) : '';
+  const cuerpo = `${parrafo(`${escaparHtml(datos.actor)} te invita a unirte a ${escaparHtml(datos.junta)} en Water Seven.`)}
+${ficha}
+${nota}
+${boton(datos.enlace, 'Aceptar invitación')}
+${parrafo('Al aceptar eliges tu propia contraseña. No compartas este enlace: es personal y sirve una sola vez.', 'margin:0;')}`;
+  return {
+    text: `${datos.actor} te invita a unirte a ${datos.junta} en Water Seven.\nVence: ${vence}\n${mensaje ? `Mensaje: ${mensaje}\n` : ''}Acepta la invitación: ${datos.enlace}\nAl aceptar eliges tu propia contraseña. No compartas este enlace.`,
+    html: layout({ origen: datos.origen, titulo: 'Te invitaron a una junta', precabecera: `${datos.actor} te invita a ${datos.junta}. Vence el ${vence}.`, cuerpo,
+      pie: pie(`Si el botón no funciona, copia este enlace en tu navegador:<br>${escaparHtml(datos.enlace)}<br><br>Si no esperabas esta invitación, ignora este correo.`) }),
+  };
+}
+
 export function correoRecuperacion(datos: { enlace: string; minutos: number; origen: string }): CorreoRenderizado {
   const minutos = Math.max(1, Math.round(datos.minutos));
   const cuerpo = `${parrafo(`Para cambiar tu contraseña, abre este enlace antes de ${minutos} minutos.`)}
