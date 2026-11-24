@@ -497,7 +497,7 @@ test("T10 sello en el servidor: se carga, un rechazo del servidor se muestra tal
   expect(existe).toBe(false)
 })
 
-test("T10 el sello se monta sobre el total y Compartir ofrece alternativa sin compartir nativo", async ({ page, request }) => {
+test("T10 el sello se monta abajo a la derecha, debajo del total y sin tapar datos, y Compartir ofrece alternativa sin compartir nativo", async ({ page, request }) => {
   await datosReales(request)
   await entrar(page)
   const bytesPng = Buffer.from(await page.evaluate(() => {
@@ -516,21 +516,24 @@ test("T10 el sello se monta sobre el total y Compartir ofrece alternativa sin co
   const recibo = page.getByRole("article", { name: "Recibo", exact: true })
   const sello = recibo.getByRole("img", { name: "Firma o sello de la junta" })
   await expect(sello).toBeVisible()
-  const total = recibo.getByText("Total cobrado", { exact: true }).locator("xpath=..")
-  const [caja, cuadro] = [await sello.boundingBox(), await total.boundingBox()]
-  // Montado en la esquina inferior derecha del total: parte de él cae dentro del recuadro, sobresale por abajo y por la derecha,
-  // y su centro queda en la mitad inferior derecha, no en medio.
-  expect(caja!.y).toBeLessThan(cuadro!.y + cuadro!.height)
-  expect(caja!.y + caja!.height).toBeGreaterThan(cuadro!.y + cuadro!.height)
-  expect(caja!.x + caja!.width).toBeGreaterThan(cuadro!.x + cuadro!.width)
-  expect(caja!.x + caja!.width).toBeLessThan(cuadro!.x + cuadro!.width + 48)
-  expect(caja!.x + caja!.width / 2).toBeGreaterThan(cuadro!.x + cuadro!.width / 2)
-  expect(caja!.y + caja!.height / 2).toBeGreaterThan(cuadro!.y + cuadro!.height / 2)
-  // Girado 25°.
+  // Extensión real del texto (no de la columna que lo contiene).
+  const rectTexto = (loc: ReturnType<Page["locator"]>) => loc.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = r.getBoundingClientRect(); return { x: c.x, width: c.width } })
+  const caja = (await sello.boundingBox())!
+  const total = (await recibo.getByText("Total cobrado", { exact: true }).locator("xpath=..").boundingBox())!
+  const estado = await rectTexto(recibo.getByText(/^Estado: /))
+  const generado = await rectTexto(recibo.getByText(/^Documento generado el /))
+  const hoja = (await recibo.boundingBox())!
+  // Montado en la esquina inferior derecha, debajo del total (no sobre el monto) y a la derecha del estado y del pie, dentro del recibo.
+  expect(caja.y).toBeGreaterThanOrEqual(total.y + total.height)
+  expect(caja.x).toBeGreaterThanOrEqual(estado.x + estado.width)
+  expect(caja.x).toBeGreaterThanOrEqual(generado.x + generado.width)
+  expect(caja.x + caja.width / 2).toBeGreaterThan(hoja.x + hoja.width / 2)
+  expect(caja.y + caja.height).toBeLessThanOrEqual(hoja.y + hoja.height)
+  // Tamaño doble del anterior (112 px de alto), fuera del flujo, girado 25° y semitransparente.
+  expect(await sello.evaluate((e) => (e as HTMLImageElement).offsetHeight)).toBeGreaterThanOrEqual(110)
+  await expect(sello.locator("xpath=..")).toHaveCSS("position", "absolute")
   await expect(sello).toHaveCSS("rotate", "25deg")
-  // Semitransparente y sin ocupar espacio: ni nombre ni rol bajo el sello.
-  await expect(sello).toHaveCSS("opacity", "0.6")
-  await expect(sello).toHaveCSS("position", "absolute")
+  await expect(sello).toHaveCSS("opacity", "0.45")
   // El recibo es blanco con tinta oscura aunque el tema sea oscuro.
   await page.evaluate(() => document.documentElement.classList.add("dark"))
   await expect(recibo).toHaveCSS("background-color", /^(rgb\(255, 255, 255\)|oklch\(1 0 0\))$/)

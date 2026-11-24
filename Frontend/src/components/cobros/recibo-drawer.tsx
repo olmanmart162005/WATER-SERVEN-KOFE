@@ -30,11 +30,13 @@ type Modo = "ver" | "anular" | "rechazar"
  * Muestra el mismo modelo que se exporta como PNG.
  */
 export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
+  // Con sello, el texto de la zona inferior deja libre el lado derecho (ver la zona inferior más abajo).
+  const reserva = modelo.sello ? "pr-32 @sm/recibo:pr-44" : ""
   const logoJunta = modelo.junta.logoBase64 ? `data:image/png;base64,${modelo.junta.logoBase64}` : null
   return (
     // Un recibo es un documento impreso: siempre se ve blanco, con tinta oscura, sea cual sea el tema. Se fijan aquí los valores del tema claro
     // para que todo lo de adentro (texto, líneas, tabla) los herede y no se oscurezca en modo oscuro.
-    <article aria-label="Recibo" className="relative overflow-hidden rounded-lg border bg-background text-sm break-words text-foreground [color-scheme:light] [--background:oklch(1_0_0)] [--border:oklch(0.922_0_0)] [--destructive:oklch(0.577_0.245_27.325)] [--foreground:oklch(0.145_0_0)] [--muted-foreground:oklch(0.556_0_0)] [--muted:oklch(0.97_0_0)]">
+    <article aria-label="Recibo" className="@container/recibo relative shrink-0 overflow-hidden rounded-lg border bg-background text-sm break-words text-foreground [color-scheme:light] [--background:oklch(1_0_0)] [--border:oklch(0.922_0_0)] [--destructive:oklch(0.577_0.245_27.325)] [--foreground:oklch(0.145_0_0)] [--muted-foreground:oklch(0.556_0_0)] [--muted:oklch(0.97_0_0)]">
       <div className="h-2 bg-primary" aria-hidden="true" />
       <div className="flex flex-col gap-5 p-5">
         <header className="flex items-start justify-between gap-4">
@@ -98,12 +100,13 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
           <div className="relative min-w-44 border-[1.5px] border-foreground px-4 py-2 text-right">
             <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Total cobrado</p>
             <p className="font-mono text-2xl leading-tight font-bold tabular-nums">{modelo.total}</p>
-            {/* El sello va montado en la esquina inferior derecha del total, semitransparente y fuera del flujo: no ocupa espacio ni deja huecos. */}
-            {modelo.sello && <img src={modelo.sello} alt="Firma o sello de la junta" className="pointer-events-none absolute -right-4 -bottom-8 z-10 h-20 max-w-56 rotate-25 object-contain opacity-60 mix-blend-multiply" />}
           </div>
         </div>
 
-        <div className="space-y-1 text-xs">
+        {/* Zona inferior (estado y pie). Con sello, este va en su esquina inferior derecha, debajo del total: el texto de esa zona
+            deja libre ese lado (el pie se apila a la izquierda) y la zona tiene la altura que el sello necesita. Sin sello, no cambia nada. */}
+        <div className={modelo.sello ? "relative flex min-h-32 flex-col gap-5 @sm/recibo:min-h-44" : "contents"}>
+        <div className={`space-y-1 text-xs ${reserva}`}>
           <p className={modelo.anulado ? "font-medium text-destructive" : "text-muted-foreground"}>
             Estado: {modelo.anulado ? "Anulado" : "Registrado"} · Verificación: {modelo.verificacion}
           </p>
@@ -111,19 +114,25 @@ export function ReciboDocumento({ modelo }: { modelo: ModeloRecibo }) {
           {modelo.nota && <p className="text-muted-foreground">Nota: {modelo.nota}</p>}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <div className="flex items-center gap-2.5">
+        <footer className={modelo.sello ? "flex flex-col items-start gap-3 border-t pt-4" : "flex flex-wrap items-center justify-between gap-3 border-t pt-4"}>
+          <div className={`flex items-center gap-2.5 ${reserva}`}>
             <LogoWater7 className="size-7 text-foreground" />
             <div>
               <p className="text-sm leading-tight font-bold">Emitido por Water Seven{modelo.version && ` · versión ${modelo.version}`}</p>
               <p className="text-[11px] text-muted-foreground">Sistema de gestión para juntas de agua · {ENLACE_PLATAFORMA}</p>
             </div>
           </div>
-          <div className="text-left text-[11px] text-muted-foreground">
+          <div className={`text-left text-[11px] text-muted-foreground ${reserva}`}>
             <p>Documento generado el {modelo.generado}</p>
             <p>Comprobante de pago: conserve este recibo.</p>
           </div>
         </footer>
+        {modelo.sello && (
+          <div className="pointer-events-none absolute right-0 bottom-0 flex h-32 w-32 items-center justify-center @sm/recibo:h-44 @sm/recibo:w-44">
+            <img src={modelo.sello} alt="Firma o sello de la junta" className="h-20 w-28 rotate-25 object-contain opacity-45 mix-blend-multiply @sm/recibo:h-28 @sm/recibo:w-40" />
+          </div>
+        )}
+        </div>
       </div>
       {modelo.anulado && (
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex -rotate-12 items-center justify-center text-7xl font-extrabold tracking-widest text-destructive/15">ANULADO</span>

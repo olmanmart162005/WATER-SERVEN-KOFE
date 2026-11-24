@@ -56,7 +56,7 @@ export const ENLACE_PLATAFORMA = "water-7.site";
 const mayuscula = (texto: string) =>
   texto.charAt(0).toUpperCase() + texto.slice(1);
 
-/** Arma el modelo del recibo. El sello o firma (si hay) va montado en la esquina del total, sin ocupar espacio. */
+/** Arma el modelo del recibo. El sello o firma (si hay) va en la esquina inferior derecha, debajo del total: el texto de esa zona deja libre ese lado. */
 export function armarRecibo(
   pago: PagoDetalle,
   junta: DatosJunta,
@@ -339,26 +339,10 @@ function dibujar(
   letras.forEach((l, i) =>
     texto(l, MARGEN, y + 44 + i * 20, `italic 400 15px ${SANS}`),
   );
-  // Sello montado en la esquina inferior derecha del total y semitransparente. No suma altura: no ocupa espacio ni deja huecos.
-  if (img.sello) {
-    const k = Math.min(
-      200 / img.sello.naturalWidth,
-      92 / img.sello.naturalHeight,
-    );
-    const wS = img.sello.naturalWidth * k,
-      hS = img.sello.naturalHeight * k;
-    ctx.save();
-    ctx.globalCompositeOperation = "multiply";
-    ctx.globalAlpha = 0.6;
-    // Girado 25° alrededor de su centro.
-    ctx.translate(ANCHO - MARGEN + 16 - wS / 2, yCaja + 62 + 60 - hS / 2);
-    ctx.rotate((25 * Math.PI) / 180);
-    ctx.drawImage(img.sello, -wS / 2, -hS / 2, wS, hS);
-    ctx.restore();
-  }
   y += Math.max(62, 44 + letras.length * 20) + 24;
 
-  // --- Estado y nota
+  // --- Estado y nota (con sello, el texto deja libre el lado derecho)
+  const anchoTexto = img.sello ? ancho - 210 : ancho;
   const estado = m.anulado ? "Anulado" : "Registrado";
   texto(
     `Estado: ${estado}  ·  Verificación: ${m.verificacion}`,
@@ -373,7 +357,7 @@ function dibujar(
     for (const l of ajustar(
       ctx,
       `Anulado el ${m.anulado.fecha}. Motivo: ${m.anulado.motivo}`,
-      ancho,
+      anchoTexto,
     )) {
       y += 18;
       texto(l, MARGEN, y, `400 13px ${SANS}`, "#dc2626");
@@ -382,7 +366,7 @@ function dibujar(
   if (m.nota) {
     ctx.font = `400 13px ${SANS}`;
     y += 10;
-    for (const l of ajustar(ctx, `Nota: ${m.nota}`, ancho)) {
+    for (const l of ajustar(ctx, `Nota: ${m.nota}`, anchoTexto)) {
       y += 18;
       texto(l, MARGEN, y, `400 13px ${SANS}`, GRIS);
     }
@@ -408,23 +392,47 @@ function dibujar(
     `400 11.5px ${SANS}`,
     GRIS,
   );
-  texto(
-    `Documento generado el ${m.generado}`,
-    ANCHO - MARGEN,
-    y + 14,
-    `400 11.5px ${SANS}`,
-    GRIS,
-    "right",
-  );
-  texto(
-    "Comprobante de pago: conserve este recibo.",
-    ANCHO - MARGEN,
-    y + 31,
-    `400 11.5px ${SANS}`,
-    GRIS,
-    "right",
-  );
-  y += 58;
+  if (img.sello) {
+    // Con sello, las dos líneas de la derecha pasan debajo de las de la izquierda para dejar libre ese lado.
+    texto(`Documento generado el ${m.generado}`, MARGEN + 38, y + 52, `400 11.5px ${SANS}`, GRIS);
+    texto("Comprobante de pago: conserve este recibo.", MARGEN + 38, y + 69, `400 11.5px ${SANS}`, GRIS);
+    y += 58 + 38;
+  } else {
+    texto(
+      `Documento generado el ${m.generado}`,
+      ANCHO - MARGEN,
+      y + 14,
+      `400 11.5px ${SANS}`,
+      GRIS,
+      "right",
+    );
+    texto(
+      "Comprobante de pago: conserve este recibo.",
+      ANCHO - MARGEN,
+      y + 31,
+      `400 11.5px ${SANS}`,
+      GRIS,
+      "right",
+    );
+    y += 58;
+  }
+
+  if (img.sello) {
+    // Sello en la esquina inferior derecha, debajo del total, semitransparente y girado 25° alrededor de su centro.
+    // La zona (desde debajo del total hasta el final) tiene al menos la altura que el sello necesita.
+    const arriba = yCaja + 62 + 12;
+    y = Math.max(y, arriba + 214);
+    const k = Math.min(210 / img.sello.naturalWidth, 150 / img.sello.naturalHeight);
+    const wS = img.sello.naturalWidth * k,
+      hS = img.sello.naturalHeight * k;
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = 0.45;
+    ctx.translate(ANCHO - MARGEN - 105, (arriba + y) / 2);
+    ctx.rotate((25 * Math.PI) / 180);
+    ctx.drawImage(img.sello, -wS / 2, -hS / 2, wS, hS);
+    ctx.restore();
+  }
 
   if (m.anulado) {
     ctx.save();
