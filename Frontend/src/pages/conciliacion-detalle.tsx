@@ -14,7 +14,7 @@ import { useModuloJunta } from "@/hooks/use-modulo"
 import { avisarError } from "@/lib/avisar"
 import { api } from "@/lib/api"
 import { fechaCorta } from "@/lib/catalogos"
-import { bancoTexto, cuentaTexto, dineroConciliacion as dinero, enlaceRegenerar, etiquetaEstado, varianteEstado } from "@/lib/conciliaciones"
+import { bancoTexto, cuentaEnmascarada, cuentaTexto, dineroConciliacion as dinero, enlaceRegenerar, etiquetaEstado, varianteEstado } from "@/lib/conciliaciones"
 import { aCentavos, centavosATexto, sumarDinero } from "@/lib/modulos/dinero"
 import {
   bigIntTextoSchema, cabeceraConciliacionSchema, detalleConciliacionRespuestaSchema, type LineaDetalle,
@@ -52,7 +52,7 @@ export default function ConciliacionDetallePage() {
         if (filas.length >= pagina.total || pagina.items.length === 0) break
       }
       const encabezado = ["Banco", "Cuenta", "Fecha", "Concepto", "Debe", "Haber", "Saldo"]
-      const texto = [encabezado, ...filas.map((f) => [bancoTexto(f.banco), f.cuenta, fechaCorta(f.fecha), f.concepto, f.debe, f.haber, f.saldo])]
+      const texto = [encabezado, ...filas.map((f) => [bancoTexto(f.banco), cuentaEnmascarada(f.cuenta), fechaCorta(f.fecha), f.concepto, f.debe, f.haber, f.saldo])]
         .map((fila) => fila.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n")
       const url = URL.createObjectURL(new Blob(["﻿" + texto], { type: "text/csv;charset=utf-8" }))
       const a = document.createElement("a")

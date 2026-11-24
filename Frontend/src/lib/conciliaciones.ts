@@ -25,7 +25,12 @@ export const textoSaldoReal = (valor: string) => {
 
 /** La caja no pertenece a un banco: la API entrega banco null y se muestra «Caja». */
 export const bancoTexto = (banco: string | null) => banco ?? "Caja"
-export const cuentaTexto = (c: { banco: string | null; cuenta: string }) => `${bancoTexto(c.banco)} · ${c.cuenta}`
+/**
+ * Oculta cualquier número de cuenta (seis o más dígitos seguidos) dejando solo los últimos cuatro: «21000012341» → «•••• 2341».
+ * El servidor entrega en `cuenta` el número o, si no lo hay, el nombre corto; el número completo no debe verse en ninguna pantalla ni archivo.
+ */
+export const cuentaEnmascarada = (texto: string) => texto.replace(/\d{6,}/g, (n) => `•••• ${n.slice(-4)}`)
+export const cuentaTexto = (c: { banco: string | null; cuenta: string }) => `${bancoTexto(c.banco)} · ${cuentaEnmascarada(c.cuenta)}`
 
 /** Resta un día a una fecha civil AAAA-MM-DD sin pasar por la zona horaria. */
 export const diaAnterior = (fecha: string) => {

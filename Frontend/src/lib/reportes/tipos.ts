@@ -14,6 +14,8 @@ export type ReporteTabla = {
   cifras: { titulo: string; valor: string }[]
   /** Filtros aplicados, una frase por línea, para imprimirlos en la hoja. */
   filtros: string[]
+  /** Aclaración que siempre se imprime bajo los filtros (p. ej. cómo se cuentan las filas); no va en el CSV. */
+  nota?: string
 }
 
 export const totalDeFilas = (reporte: ReporteTabla) => reporte.grupos.reduce((suma, grupo) => suma + grupo.filas.length, 0)

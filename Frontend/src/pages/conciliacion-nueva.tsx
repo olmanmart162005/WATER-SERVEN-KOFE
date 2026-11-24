@@ -18,9 +18,10 @@ import { useGenerarConciliacion } from "@/hooks/use-conciliaciones"
 import { useCuentas } from "@/hooks/use-finanzas"
 import { useModuloJunta } from "@/hooks/use-modulo"
 import { ApiError } from "@/lib/api"
+import { numeroEnmascarado } from "@/lib/finanzas-cuentas"
 import { avisarExito } from "@/lib/avisar"
 import { fechaCorta } from "@/lib/catalogos"
-import { cuentaTexto, diaAnterior, dineroConciliacion as dinero, diferenciaDinero, explicarMotivoPeriodo, hoyHonduras, textoSaldoReal } from "@/lib/conciliaciones"
+import { cuentaEnmascarada, cuentaTexto, diaAnterior, dineroConciliacion as dinero, diferenciaDinero, explicarMotivoPeriodo, hoyHonduras, textoSaldoReal } from "@/lib/conciliaciones"
 import { movimientosRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, centavosATexto, lempiras, sumarDinero } from "@/lib/modulos/dinero"
 import { bigIntTextoSchema, previaConciliacionRespuestaSchema, type PreviaCuenta } from "@/lib/modulos/contratos-conciliaciones"
@@ -45,7 +46,7 @@ const PROBLEMAS = {
 const PALABRA_CONFIRMAR = "CONCILIAR"
 const primeroDelMes = (fecha: string) => `${fecha.slice(0, 8)}01`
 const nombreCuenta = (c: { banco: string | null; alias: string | null; numeroCuenta: string | null; tipo: string }) =>
-  c.tipo === "caja" ? `Caja${c.alias ? ` · ${c.alias}` : ""}` : `${c.banco ?? "Banco"} · ${c.alias ?? c.numeroCuenta ?? ""}`
+  c.tipo === "caja" ? `Caja${c.alias ? ` · ${cuentaEnmascarada(c.alias)}` : ""}` : `${c.banco ?? "Banco"} · ${c.alias ? cuentaEnmascarada(c.alias) : numeroEnmascarado(c.numeroCuenta) ?? ""}`
 const cuadra = (valor: string) => aCentavos(valor) === 0n
 
 /**
@@ -281,7 +282,7 @@ export default function ConciliacionNuevaPage() {
               : <ul className="divide-y border-y">{[...bloqueantes, ...informativos].map((x, i) => (
                 <li key={`${x.problema}-${x.movimientoId ?? x.pagoId ?? x.cuentaId}-${i}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                   {x.bloquea ? <AlertTriangleIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" /> : <CheckCircle2Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                  <div className="min-w-0 flex-1 text-sm"><p className="font-medium">{x.concepto} · {lempiras(x.monto)}</p><p className="text-muted-foreground">{x.fecha ? `${fechaCorta(x.fecha)} · ` : ""}{x.cuenta} · {PROBLEMAS[x.problema]}</p></div>
+                  <div className="min-w-0 flex-1 text-sm"><p className="font-medium">{x.concepto} · {lempiras(x.monto)}</p><p className="text-muted-foreground">{x.fecha ? `${fechaCorta(x.fecha)} · ` : ""}{cuentaEnmascarada(x.cuenta)} · {PROBLEMAS[x.problema]}</p></div>
                   <Badge variant={x.bloquea ? "destructive" : "outline"}>{x.bloquea ? "Bloquea" : "Aviso"}</Badge>
                 </li>
               ))}</ul>}
@@ -299,7 +300,7 @@ export default function ConciliacionNuevaPage() {
                 const real = realDe(c)
                 const escrito = (saldoReal[c.cuentaId] ?? "").trim()
                 const dif = real === null ? null : diferenciaDinero(real, c.saldoFinal)
-                const etiqueta = esCaja(c) ? `Efectivo contado (arqueo) de ${c.cuenta}` : `Saldo real de ${cuentaTexto(c)}`
+                const etiqueta = esCaja(c) ? `Efectivo contado (arqueo) de ${cuentaEnmascarada(c.cuenta)}` : `Saldo real de ${cuentaTexto(c)}`
                 const errorSaldo = escrito !== "" && real === null ? "Escribe un monto válido, por ejemplo 1234.50 (máximo 2 decimales)." : escrito === "" ? "Escribe el saldo para continuar." : null
                 const idError = `saldo-real-error-${c.cuentaId}`
                 return (
@@ -312,7 +313,7 @@ export default function ConciliacionNuevaPage() {
                       {errorSaldo && <FieldError id={idError} className={escrito === "" ? "text-muted-foreground" : undefined}>{errorSaldo}</FieldError>}
                     </Field>
                     <div className={`flex items-baseline justify-between gap-2 text-sm font-medium tabular-nums sm:flex-col sm:items-start lg:items-end ${dif && !cuadra(dif) ? "text-destructive" : "text-success"}`}><span className="text-xs font-normal text-muted-foreground lg:sr-only">Diferencia</span><span>{dif === null ? "—" : cuadra(dif) ? "Cuadra" : lempiras(dif)}</span></div>
-                    <Field className="sm:col-span-2 lg:col-span-1"><span className="text-xs text-muted-foreground lg:sr-only" aria-hidden="true">Nota (opcional)</span><Input aria-label={`Nota de ${c.cuenta}`} maxLength={200} value={notas[c.cuentaId] ?? ""} onChange={(e) => setNotas((n) => ({ ...n, [c.cuentaId]: e.target.value }))} /></Field>
+                    <Field className="sm:col-span-2 lg:col-span-1"><span className="text-xs text-muted-foreground lg:sr-only" aria-hidden="true">Nota (opcional)</span><Input aria-label={`Nota de ${cuentaEnmascarada(c.cuenta)}`} maxLength={200} value={notas[c.cuentaId] ?? ""} onChange={(e) => setNotas((n) => ({ ...n, [c.cuentaId]: e.target.value }))} /></Field>
                   </li>
                 )
               })}

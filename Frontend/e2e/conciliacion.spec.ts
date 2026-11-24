@@ -247,3 +247,57 @@ test("Conciliación: el saldo real inválido se marca en su propia fila y no des
   await expect(siguiente).toBeDisabled()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test("Fase 3 QA (DEF-007): el número de una cuenta bancaria nunca se ve completo en el asistente, el detalle ni el CSV", async ({ page }) => {
+  const NUMERO = "21000012341"
+  await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,banco,numero_cuenta,saldo_inicial) VALUES($1,$2,$3,$4,$5)", [1, "corriente", "Banco Atlántida", NUMERO, 0])
+  await entrar(page)
+  await page.goto("/finanzas/conciliacion/nueva?junta=1")
+  const siguiente = page.getByRole("button", { name: "Siguiente", exact: true })
+  const sinNumero = async () => {
+    await expect(page.locator("body")).not.toContainText(NUMERO)
+    // Tampoco en nombres accesibles ni en valores de los campos.
+    expect(await page.evaluate((n) => [...document.querySelectorAll<HTMLElement>("[aria-label],input,[role=combobox]")].some((e) => (e.getAttribute("aria-label") ?? "").includes(n) || (e as HTMLInputElement).value?.includes?.(n)), NUMERO)).toBe(false)
+  }
+  // Paso 1: el selector de banco y las cuentas del origen.
+  await page.getByRole("radio", { name: "Todas las cuentas de un banco" }).click()
+  await page.getByRole("combobox", { name: "Banco", exact: true }).click()
+  await page.getByRole("option", { name: "Banco Atlántida", exact: true }).click()
+  await expect(siguiente).toBeEnabled()
+  await sinNumero()
+  // Paso 2 (saldos iniciales): se ve el final del número, nunca completo.
+  await siguiente.click()
+  await expect(page.getByRole("heading", { name: "¿Con cuánto empezamos?" })).toBeVisible()
+  await expect(page.getByRole("cell", { name: /Banco Atlántida · •••• 2341/ })).toBeVisible()
+  await sinNumero()
+  await siguiente.click() // paso 3
+  await sinNumero()
+  await siguiente.click() // paso 4 (movimientos)
+  await expect(page.getByRole("heading", { name: "Movimientos del periodo" })).toBeVisible()
+  await sinNumero()
+  await siguiente.click() // paso 5 (saldo real)
+  await expect(page.getByRole("heading", { name: "¿Cuánto hay de verdad?" })).toBeVisible()
+  const saldo = page.getByRole("textbox", { name: /^Saldo real de Banco Atlántida · •••• 2341$/ })
+  await saldo.fill("0.00")
+  await sinNumero()
+  await siguiente.click() // paso 6
+  await sinNumero()
+  // Se concilia y se revisa el detalle y el archivo exportado.
+  const generar = page.waitForResponse(r => r.url().endsWith("/juntas/1/conciliaciones") && r.request().method() === "POST")
+  await confirmarCierre(page)
+  expect((await generar).status()).toBe(201)
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(page.getByText(/Banco Atlántida · •••• 2341/).first()).toBeVisible()
+  await sinNumero()
+  const descarga = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Exportar a Excel" }).click()
+  const archivo = await (await descarga).createReadStream()
+  let csv = ""
+  for await (const trozo of archivo!) csv += trozo.toString("utf-8")
+  expect(csv).toContain("•••• 2341")
+  expect(csv).not.toContain(NUMERO)
+  // El historial tampoco lo muestra.
+  await page.getByRole("link", { name: "Historial de conciliaciones" }).click()
+  await expect(page.getByText(/•••• 2341/).first()).toBeVisible()
+  await sinNumero()
+})
