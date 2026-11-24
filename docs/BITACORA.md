@@ -1,5 +1,10 @@
 # Bitácora
 
+### 2026-11-24 · Frontend · Plan de acción para el informe de QA del 23 de noviembre
+- Qué: plan detallado (sin ejecutar) para resolver por Frontend los 10 defectos (DEF-007 a DEF-016) y las 16 mejoras (M-19 a M-34) del informe. Se verificó cada hallazgo contra el código: ya resueltos DEF-008, M-19, M-20, M-33 y M-34 (falta reprueba); pendientes en Frontend DEF-007, DEF-010, DEF-014, DEF-015, DEF-016 y las mejoras de experiencia; DEF-009, DEF-011, DEF-012, DEF-013, SUS-02 y M-28 necesitan además a Backend/DBA. Incluye 7 fases, 5 solicitudes de traspaso por preparar y 5 decisiones para el responsable.
+- Archivo: `docs/analisis/frontend/2026-11-24T04-38-51-plan-correccion-informe-qa-23-noviembre.md`. No se creó ninguna solicitud ni se cambió código.
+- Pidió: responsable del proyecto.
+
 ### 2026-11-24 · Frontend · Cierre de cuentas: modal de peligro con palabra de confirmación y errores junto a su campo
 - Qué: «Registrar saldo» en **Cierre de cuentas** (saldo de corte, único por cuenta y fecha y sin edición, V59) ya no guarda al enviar: abre un modal de peligro que avisa que el cierre es **permanente** (no se edita ni se borra desde la aplicación; corregirlo requiere a Backend y al DBA), resume cuenta, fecha y saldo, y pide **escribir CERRAR** (sin distinguir mayúsculas; Enter confirma) para habilitar «Cerrar cuenta». Cancelar vuelve al formulario con sus datos y no envía nada. Un error del servidor ligado a un campo (p. ej. fecha repetida) cierra el modal y se marca en ese campo; cualquier otro se muestra dentro del modal, bajo la palabra, y permite reintentar.
 - Errores junto a su campo: fecha vacía o futura bajo «Fecha de corte» y saldo inválido bajo «Saldo real» (antes solo se ponía el borde rojo). El texto de la página ya no tiene tope de ancho.
