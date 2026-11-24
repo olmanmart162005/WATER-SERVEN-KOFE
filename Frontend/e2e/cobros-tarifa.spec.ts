@@ -253,8 +253,32 @@ test("V29 cargos reales, pago desde Caja, recibo y excepción de tarifa persisti
   expect(tarifa.request().postDataJSON()).toEqual({ tipoTarifaId: datos.excepcionId })
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("75.00")
-  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("EXC")
+  // La tarifa se muestra con su nombre, no con su código interno (DEF-016).
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("Especial real")
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).not.toContainText(/EXC/)
   expect((await db.query("SELECT tipo_tarifa_id AS id FROM conexiones WHERE conexion_id=$1", [datos.conexionId])).rows).toEqual([{ id: datos.excepcionId }])
+})
+
+test("Fase 5 QA (DEF-016): la tarifa se muestra con su nombre y no con su código en tabla, resumen, ficha, Caja, emisión y reporte", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await page.goto("/tarifas/conexiones?junta=1")
+  const fila = page.getByRole("row").filter({ hasText: "C-REAL" })
+  await expect(fila).toContainText("General real")
+  await expect(fila).not.toContainText(/GEN/)
+  const resumen = page.getByRole("complementary", { name: "Resumen tarifario" })
+  await expect(resumen).toContainText("General real")
+  await expect(resumen).not.toContainText(/GEN/)
+  await fila.click()
+  await expect(page.getByRole("dialog")).toContainText("General real")
+  await expect(page.getByRole("dialog")).not.toContainText(/GEN/)
+  await page.keyboard.press("Escape")
+  await page.goto("/cobros/emision?junta=1")
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).toContainText("General real")
+  await expect(page.getByRole("row").filter({ hasText: "C-REAL" })).not.toContainText(/GEN/)
+  await elegirEnCaja(page)
+  await expect(page.getByRole("dialog")).toContainText("Tarifa General real")
+  await expect(page.getByRole("dialog")).not.toContainText(/GEN/)
 })
 
 test("M-14 emisión: el selector de períodos incluye diciembre y muestra las mensualidades registradas", async ({ page, request }) => {

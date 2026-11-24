@@ -18,6 +18,7 @@ import { Separator } from "@/components/ui/separator"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
+import { useNombreDeTarifa } from "@/hooks/use-nombre-tarifa"
 import { useOpcionesCatalogo } from "@/hooks/use-opciones-catalogo"
 import { conexionesTarifaRespuestaSchema } from "@/lib/modulos/contratos"
 import { aCentavos, porcentajeDinero, fechaCorta, lempiras } from "@/lib/modulos/formato"
@@ -45,6 +46,7 @@ export default function TarifasConexionesPage() {
     schema: conexionesTarifaRespuestaSchema,
   })
   const opciones = useOpcionesCatalogo()
+  const nombreTarifa = useNombreDeTarifa()
   const datos = conexiones.data
   const filtrosActivos = busqueda !== "" || tarifa !== "todas" || excepcion !== "todas" || perfil !== "todos" || sector !== "todos"
   const alElegir = (poner: (valor: string) => void) => (valor: string) => { poner(valor); setPagina(0) }
@@ -150,7 +152,7 @@ export default function TarifasConexionesPage() {
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap gap-1">
-                                {c.tarifa ? <Badge variant="outline"><TextoConPopover texto={c.tarifa} className="max-w-32" /></Badge> : <Badge variant="destructive">Sin tarifa</Badge>}
+                                {c.tarifa ? <Badge variant="outline"><TextoConPopover texto={nombreTarifa(c.tarifa, c.tipoTarifaId) ?? c.tarifa} className="max-w-32" /></Badge> : <Badge variant="destructive">Sin tarifa</Badge>}
                                 {c.tieneExcepcion && <Badge>Excepción</Badge>}
                               </div>
                             </TableCell>
@@ -180,10 +182,10 @@ export default function TarifasConexionesPage() {
                     return (
                       <li key={t.tarifa} className="flex flex-col gap-1.5">
                         <div className="flex items-baseline justify-between gap-2 text-sm">
-                          <span className="min-w-0 font-medium"><TextoConPopover texto={t.tarifa} /></span>
+                          <span className="min-w-0 font-medium"><TextoConPopover texto={nombreTarifa(t.tarifa) ?? t.tarifa} /></span>
                           <span className="shrink-0 tabular-nums">{lempiras(t.montoTotal)}</span>
                         </div>
-                        <Progress value={parte} aria-label={`${t.tarifa}: ${parte}% de la proyección`} />
+                        <Progress value={parte} aria-label={`${nombreTarifa(t.tarifa) ?? t.tarifa}: ${parte}% de la proyección`} />
                         <p className="text-xs text-muted-foreground">{t.conexiones} conexiones{t.montoMensual ? ` · ${lempiras(t.montoMensual)} c/u` : ""}</p>
                       </li>
                     )

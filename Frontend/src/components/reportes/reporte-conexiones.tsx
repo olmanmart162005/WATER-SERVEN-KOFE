@@ -17,6 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useCargaCompleta } from "@/hooks/use-carga-completa"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useJuntaRecibo } from "@/hooks/use-junta-recibo"
+import { useNombreDeTarifa } from "@/hooks/use-nombre-tarifa"
 import { useVersionSistema } from "@/hooks/use-version-sistema"
 import { fechaHora12 } from "@/lib/hora-honduras"
 import { conexionesTarifaRespuestaSchema, morososRespuestaSchema } from "@/lib/modulos/contratos"
@@ -63,6 +64,7 @@ export function ReporteConexiones({ open, onOpenChange, inicial }: {
   })
   // La tarifa por conexión aporta el nombre del abonado, la tarifa y el monto; sin `catalogos.ver` el reporte sale sin esas columnas.
   const tarifas = useCargaCompleta({ permiso: "catalogos.ver", sub: esMora ? null : "/conexiones-tarifa", schema: conexionesTarifaRespuestaSchema, consulta: {} })
+  const nombreTarifa = useNombreDeTarifa()
   const mora = useCargaCompleta({
     permiso: "cobros.ver", sub: esMora ? "/morosos" : null, schema: morososRespuestaSchema,
     consulta: { q: busqueda || undefined, sectorId: cfg.sectorId === "todos" ? undefined : cfg.sectorId, candidataSuspension: cfg.contenido === "suspender" ? true : undefined },
@@ -71,8 +73,8 @@ export function ReporteConexiones({ open, onOpenChange, inicial }: {
   const contexto = React.useMemo<ContextoConexiones>(() => ({
     sector: (id) => sectores.find((s) => Number(s.id) === id)?.nombre ?? `Sector #${id}`,
     calle: (id) => (id === null ? "—" : (calles.find((c) => Number(c.id) === id)?.nombre ?? "—")),
-    tarifas: tarifas.estado === "listo" ? new Map(tarifas.filas.map((t) => [t.conexionId, t])) : null,
-  }), [sectores, calles, tarifas.estado, tarifas.filas])
+    tarifas: tarifas.estado === "listo" ? new Map(tarifas.filas.map((t) => [t.conexionId, { ...t, tarifa: nombreTarifa(t.tarifa, t.tipoTarifaId) }])) : null,
+  }), [sectores, calles, tarifas.estado, tarifas.filas, nombreTarifa])
 
   const estadoTodas = conexiones.estado === "error" || tarifas.estado === "error" ? "error"
     : conexiones.estado === "cargando" || tarifas.estado === "cargando" ? "cargando" : "listo"
