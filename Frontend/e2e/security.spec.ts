@@ -1,7 +1,7 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
 import { readFile, readdir } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
-import { demoPassword, demoDirectory, aviso, irAAdministracion } from "./fixtures"
+import { demoPassword, demoDirectory, aviso, irAAdministracion, irARoles } from "./fixtures"
 
 const apiBase = "http://localhost:3101"
 const origin = "http://localhost:5184"
@@ -105,7 +105,7 @@ test("V14/V20: superadmin cambia junta sin mostrar registros del contexto anteri
   }
   await expect(page.getByRole("row").filter({ hasText: "demo.admin_b@example.test" })).toBeVisible()
   await expect(page.getByRole("row").filter({ hasText: "demo.admin_a@example.test" })).toHaveCount(0)
-  await irAAdministracion(page, "Roles y permisos")
+  await irARoles(page)
   await expect(page.getByRole("button", { name: "Nuevo rol", exact: true })).toBeVisible()
 })
 
@@ -241,7 +241,7 @@ test("V15: perfil guarda el nombre en la API y lo conserva al recargar", async (
 
 test("V23/V24: superadmin crea un rol de su junta sin privilegios implícitos", async ({page})=>{
   await signIn(page,"demo.root");await enterA(page)
-  await irAAdministracion(page,"Roles y permisos")
+  await irARoles(page)
   await page.getByRole("button",{name:"Nuevo rol",exact:true}).click()
   const code=unique().replaceAll(".","_").toUpperCase(),name=`Rol ${code}`
   await expect(page.getByLabel("Código del rol",{exact:true})).toHaveCount(0)

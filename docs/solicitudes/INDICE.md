@@ -19,7 +19,7 @@ Actualizado: 2026-11-23. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-18T23-05-51-restricciones-unicas-y-tiempos-de-pago.md` | 2026-11-18 | media | atendida | 2026-11-18 — revisión de solo lectura del DBA, sin cambios. |
 | `dba/2026-11-19T13-26-20-bitacora-cambios-antes-y-despues.md` | 2026-11-19 | media | en curso | 2026-11-19 — el DBA respondió (script 025 para pagos, anulación, suspensión y reconexión; sin cambio en fn_registrar_pago; índices: no por ahora, volver a medir hacia 50 000 eventos). 2026-11-22 — comprobado en solo lectura: 025 aplicado en development; QA y production pendientes. Se cierra como atendida cuando esté en las tres ramas. |
 | `dba/2026-11-22T22-10-00-conciliaciones-funcion-estado-y-reportes.md` | 2026-11-22 | media | en curso | 2026-11-23 — núcleo 027 aplicado en development; lo pendiente continúa en dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md. |
-| `dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md` | 2026-11-23 | alta | en curso | 2026-11-23 — 028 en development cubre D1–D4, D6 y D7; pendientes D5 (orden de locks) y D8 (qa/production). |
+| `dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md` | 2026-11-23 | alta | en curso | 2026-11-23 — 028 en development cubre D1–D4, D6 y D7; 2026-11-24 D8 atendido (026–028 en qa y production); pendiente D5 (orden de locks). |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -35,6 +35,7 @@ Actualizado: 2026-11-23. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `backend/2026-11-18T09-27-39-cobrador-en-recibos.md` | 2026-11-18 | baja | atendida | 2026-11-19 — implementada localmente: `registradoPor {primerNombre, primerApellido, rol\|null}` en alta, detalle y lista de pagos, con el rol vigente activo en la junta del pago (decisión del responsable: rol vigente por ahora, sin DBA). La instantánea del rol al cobrar queda diferida (columnas en `pagos`, solicitud al DBA para después). Contrato publicado en `frontend/2026-11-19T03-45-00-contrato-registrado-por-en-recibos.md`. |
 | `backend/2026-11-22T21-45-00-dni-completo-en-reportes-de-abonados.md` | 2026-11-22 | baja | pendiente | — |
 | `backend/2026-11-22T22-12-00-api-conciliaciones.md` | 2026-11-22 | media | atendida | 2026-11-23 — API (PR #50/#51, SQL 028) y Frontend conectados; implementado localmente, CI y QA pendientes. |
+| `backend/2026-11-23T23-40-00-fixture-vistas-conciliaciones-y-truncate-en-e2e.md` | 2026-11-23 | alta | atendida | 2026-11-24 — resuelta por el PR #53: vistas por rondas (B64) y reinicio con `session_replication_role` local (B62) en Backend y en las 11 E2E. |
 
 ## Para Frontend
 | Archivo | Fecha | Urgencia | Estado | Resolución |

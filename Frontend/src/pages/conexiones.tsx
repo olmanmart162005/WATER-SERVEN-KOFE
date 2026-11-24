@@ -1,5 +1,5 @@
 import * as React from "react"
-import { EyeIcon, PauseCircleIcon, PlugIcon, PlugZapIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
+import { EyeIcon, FileTextIcon, PauseCircleIcon, PlugIcon, PlugZapIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { ConexionDrawer } from "@/components/abonado-drawers"
 import { useCatalogos } from "@/components/catalogos-provider"
@@ -9,6 +9,7 @@ import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { FranjaResumen, MasFiltros, PiePaginacion } from "@/components/cobros/bloques"
 import { ReconectarDrawer, SuspenderDrawer } from "@/components/cobros/suspension-drawers"
+import { ReporteConexiones } from "@/components/reportes/reporte-conexiones"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -81,6 +82,7 @@ export default function ConexionesPage() {
   const [pagina, setPagina] = React.useState(0)
   const [porPagina, setPorPagina] = React.useState(8)
   const [nueva, setNueva] = React.useState({ abierto: false, clave: 0 })
+  const [reporte, setReporte] = React.useState({ abierto: false, clave: 0 })
   const [pedido, setPedido] = React.useState<(Pedido & { clave: number }) | null>(null)
   const [pedidoAbierto, setPedidoAbierto] = React.useState(false)
   const search = useDebounced(busqueda.trim(), 300)
@@ -112,7 +114,10 @@ export default function ConexionesPage() {
             Conexiones de agua de la junta, con su abonado, su tarifa y su saldo. Para ver cuáles deben, usa el filtro «En mora».
           </p>
         </div>
-        {auth.can("conexiones.crear") && <Button onClick={() => setNueva((d) => ({ abierto: true, clave: d.clave + 1 }))}><PlusIcon /> Nueva conexión</Button>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setReporte((r) => ({ abierto: true, clave: r.clave + 1 }))}><FileTextIcon /> Reportes</Button>
+          {auth.can("conexiones.crear") && <Button onClick={() => setNueva((d) => ({ abierto: true, clave: d.clave + 1 }))}><PlusIcon /> Nueva conexión</Button>}
+        </div>
       </div>
 
       {/* Búsqueda y atajos de mora a la vista; estado y sector en «Más filtros». */}
@@ -263,6 +268,10 @@ export default function ConexionesPage() {
         </EstadoModulo>
       )}
 
+      {reporte.clave > 0 && (
+        <ReporteConexiones key={reporte.clave} open={reporte.abierto} onOpenChange={(abierto) => setReporte((r) => ({ ...r, abierto }))}
+          inicial={{ contenido: enMora ? (mora === "suspender" ? "suspender" : "mora") : "todas", busqueda: busqueda.trim(), estado: estado as "todos", sectorId: sector }} />
+      )}
       {nueva.clave > 0 && <ConexionDrawer key={nueva.clave} open={nueva.abierto} onOpenChange={(abierto) => setNueva((d) => ({ ...d, abierto }))} />}
       {pedido?.tipo === "suspender" && <SuspenderDrawer key={pedido.clave} open={pedidoAbierto} onOpenChange={setPedidoAbierto} moroso={pedido.moroso} />}
       {pedido?.tipo === "reconectar" && (

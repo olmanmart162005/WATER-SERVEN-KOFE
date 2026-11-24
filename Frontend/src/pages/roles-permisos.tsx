@@ -25,9 +25,8 @@ const SIN_ADMIN = "Sin administración de usuarios"
 
 export default function RolesPermisosPage(){
  const auth=useAuth();const store=useRoles()
- // Administración general: no hay una junta «activa»; la persona elige de cuál quiere ver y editar los roles.
- const [juntaElegida,setJuntaElegida]=useState<number|null>(null)
- const juntaId=juntaElegida??auth.juntaId??auth.juntas.find(j=>j.active)?.id??null
+ // Los roles son de cada junta: esta pantalla muestra siempre los de la junta activa.
+ const juntaId=auth.juntaId
  const [editor,setEditor]=useState<{role:ApiRole|null;juntaId:number|null}|null>(null)
  const [reporteAbierto,setReporteAbierto]=useState(false)
  const setMessage=(texto:string|null)=>{if(texto)avisarExito(texto)}
@@ -38,7 +37,7 @@ export default function RolesPermisosPage(){
  const [vista,setVista]=useState<"tarjetas"|"filas">(()=>{try{return localStorage.getItem("vista-roles")==="tarjetas"?"tarjetas":"filas"}catch{return"filas"}})
  const cambiarVista=(v:"tarjetas"|"filas")=>{setVista(v);try{localStorage.setItem("vista-roles",v)}catch{/* sin almacenamiento: solo en esta sesión */}}
  const roles=store.roles.filter(role=>role.juntaId===juntaId)
-  const manager=Boolean(auth.session?.user.superadmin)
+  const manager=Boolean(auth.session?.user.superadmin)||auth.can("roles.crear")
  const filtro=search.trim().toLowerCase()
  const visibles=roles
   .filter(r=>(!filtro||[r.name,r.description??""].some(v=>v.toLowerCase().includes(filtro)))&&(estado==="todos"||(estado==="activos")===r.active)&&(capacidad==="todas"||(capacidad==="con")===(r.permissions.length>0)))
@@ -56,12 +55,7 @@ export default function RolesPermisosPage(){
  const editar=(role:ApiRole)=><AccionesFila nombre={`el rol ${role.name}`} acciones={[{etiqueta:"Editar rol",icono:PencilIcon,onSelect:()=>setEditor({role,juntaId})}]} />
  const abrirRol=(role:ApiRole)=>setEditor({role,juntaId})
  return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
-  <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">Roles y permisos</h1><p className="max-w-3xl text-sm text-muted-foreground">Los roles pertenecen a cada junta. Elige la junta cuyos roles quieres ver o editar; los permisos se asignan a cada rol.</p></div>
-  <div className="flex max-w-xs flex-col gap-1.5"><label htmlFor="junta-roles" className="text-sm font-medium">Junta</label>
-   <Select value={juntaId?String(juntaId):""} onValueChange={v=>{setJuntaElegida(Number(v));setEditor(null);setReporteAbierto(false)}}>
-    <SelectTrigger id="junta-roles" className="bg-background"><SelectValue placeholder="Elige una junta" /></SelectTrigger>
-    <SelectContent>{auth.juntas.map(j=><SelectItem key={j.id} value={String(j.id)}>{j.name}{j.active?"":" (inactiva)"}</SelectItem>)}</SelectContent>
-   </Select></div>
+  <div className="space-y-1 pt-1"><h1 className="text-2xl font-semibold tracking-tight">Roles y permisos</h1><p className="max-w-3xl text-sm text-muted-foreground">Cada junta tiene sus propios roles y permisos. Los permisos se asignan a cada rol.</p></div>
   {/* Banda de filtrado con rayado, igual que en juntas y miembros. */}
   <div role="search" aria-label="Filtrar roles" className="-mx-4 border-y bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--foreground)_4%,transparent)_5px_6px)] lg:-mx-6">
    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 lg:px-6">
@@ -86,7 +80,7 @@ export default function RolesPermisosPage(){
       <ToggleGroupItem value="tarjetas" aria-label="Vista de tarjetas"><LayoutGridIcon /></ToggleGroupItem>
       <ToggleGroupItem value="filas" aria-label="Vista de filas"><ListIcon /></ToggleGroupItem>
      </ToggleGroup>
-     {manager&&auth.can("roles.ver")&&<Button variant="outline" disabled={!juntaId} onClick={()=>setReporteAbierto(true)}>Reportes</Button>}
+     {Boolean(auth.session?.user.superadmin)&&auth.can("roles.ver")&&<Button variant="outline" disabled={!juntaId} onClick={()=>setReporteAbierto(true)}>Reportes</Button>}
      {manager&&<Button disabled={!juntaId||store.loading} onClick={()=>setEditor({role:null,juntaId})}><PlusIcon />Nuevo rol</Button>}
     </div>
    </div>
