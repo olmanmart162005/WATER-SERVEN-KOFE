@@ -56,7 +56,7 @@ export const ENLACE_PLATAFORMA = "water-7.site";
 const mayuscula = (texto: string) =>
   texto.charAt(0).toUpperCase() + texto.slice(1);
 
-/** Arma el modelo del recibo. El sello o firma (si hay) va en la esquina inferior derecha, debajo del total: el texto de esa zona deja libre ese lado. */
+/** Arma el modelo del recibo. El sello o firma (si hay) se monta a la izquierda, sobre el valor en letras y el estado; nunca sobre el recuadro del total. */
 export function armarRecibo(
   pago: PagoDetalle,
   junta: DatosJunta,
@@ -341,8 +341,21 @@ function dibujar(
   );
   y += Math.max(62, 44 + letras.length * 20) + 24;
 
-  // --- Estado y nota (con sello, el texto deja libre el lado derecho)
-  const anchoTexto = img.sello ? ancho - 210 : ancho;
+  // --- Estado y nota
+  if (img.sello) {
+    // Sello a la izquierda, sobre el valor en letras y el estado (nunca sobre el recuadro del total, a la derecha),
+    // semitransparente y girado 25° alrededor de su centro.
+    const k = Math.min(224 / img.sello.naturalWidth, 160 / img.sello.naturalHeight);
+    const wS = img.sello.naturalWidth * k,
+      hS = img.sello.naturalHeight * k;
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = 0.3;
+    ctx.translate(MARGEN + 110, (yCaja + y) / 2);
+    ctx.rotate((25 * Math.PI) / 180);
+    ctx.drawImage(img.sello, -wS / 2, -hS / 2, wS, hS);
+    ctx.restore();
+  }
   const estado = m.anulado ? "Anulado" : "Registrado";
   texto(
     `Estado: ${estado}  ·  Verificación: ${m.verificacion}`,
@@ -357,7 +370,7 @@ function dibujar(
     for (const l of ajustar(
       ctx,
       `Anulado el ${m.anulado.fecha}. Motivo: ${m.anulado.motivo}`,
-      anchoTexto,
+      ancho,
     )) {
       y += 18;
       texto(l, MARGEN, y, `400 13px ${SANS}`, "#dc2626");
@@ -366,7 +379,7 @@ function dibujar(
   if (m.nota) {
     ctx.font = `400 13px ${SANS}`;
     y += 10;
-    for (const l of ajustar(ctx, `Nota: ${m.nota}`, anchoTexto)) {
+    for (const l of ajustar(ctx, `Nota: ${m.nota}`, ancho)) {
       y += 18;
       texto(l, MARGEN, y, `400 13px ${SANS}`, GRIS);
     }
@@ -392,47 +405,23 @@ function dibujar(
     `400 11.5px ${SANS}`,
     GRIS,
   );
-  if (img.sello) {
-    // Con sello, las dos líneas de la derecha pasan debajo de las de la izquierda para dejar libre ese lado.
-    texto(`Documento generado el ${m.generado}`, MARGEN + 38, y + 52, `400 11.5px ${SANS}`, GRIS);
-    texto("Comprobante de pago: conserve este recibo.", MARGEN + 38, y + 69, `400 11.5px ${SANS}`, GRIS);
-    y += 58 + 38;
-  } else {
-    texto(
-      `Documento generado el ${m.generado}`,
-      ANCHO - MARGEN,
-      y + 14,
-      `400 11.5px ${SANS}`,
-      GRIS,
-      "right",
-    );
-    texto(
-      "Comprobante de pago: conserve este recibo.",
-      ANCHO - MARGEN,
-      y + 31,
-      `400 11.5px ${SANS}`,
-      GRIS,
-      "right",
-    );
-    y += 58;
-  }
-
-  if (img.sello) {
-    // Sello en la esquina inferior derecha, debajo del total, semitransparente y girado 25° alrededor de su centro.
-    // La zona (desde debajo del total hasta el final) tiene al menos la altura que el sello necesita.
-    const arriba = yCaja + 62 + 12;
-    y = Math.max(y, arriba + 214);
-    const k = Math.min(210 / img.sello.naturalWidth, 150 / img.sello.naturalHeight);
-    const wS = img.sello.naturalWidth * k,
-      hS = img.sello.naturalHeight * k;
-    ctx.save();
-    ctx.globalCompositeOperation = "multiply";
-    ctx.globalAlpha = 0.45;
-    ctx.translate(ANCHO - MARGEN - 105, (arriba + y) / 2);
-    ctx.rotate((25 * Math.PI) / 180);
-    ctx.drawImage(img.sello, -wS / 2, -hS / 2, wS, hS);
-    ctx.restore();
-  }
+  texto(
+    `Documento generado el ${m.generado}`,
+    ANCHO - MARGEN,
+    y + 14,
+    `400 11.5px ${SANS}`,
+    GRIS,
+    "right",
+  );
+  texto(
+    "Comprobante de pago: conserve este recibo.",
+    ANCHO - MARGEN,
+    y + 31,
+    `400 11.5px ${SANS}`,
+    GRIS,
+    "right",
+  );
+  y += 58;
 
   if (m.anulado) {
     ctx.save();

@@ -1,19 +1,20 @@
 import * as React from "react"
-import { BadgePercentIcon, EyeIcon, HandCoinsIcon, PlugZapIcon, RotateCcwIcon, SearchIcon, SearchXIcon, SnowflakeIcon, UsersIcon } from "lucide-react"
+import { EyeIcon, PlugZapIcon, RotateCcwIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
-import { Indicador, PiePaginacion } from "@/components/cobros/bloques"
+import { FranjaResumen, PiePaginacion } from "@/components/cobros/bloques"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
 import { AccionesFila } from "@/components/acciones-fila"
 import { filaClicable } from "@/lib/fila-clicable"
 import { TarifaConexionDrawer } from "@/components/tarifas/tarifa-conexion-drawer"
+import { TextoConPopover } from "@/components/texto-con-popover"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useModuloJunta } from "@/hooks/use-modulo"
@@ -63,12 +64,15 @@ export default function TarifasConexionesPage() {
       <EstadoModulo origen={conexiones.origen} error={conexiones.error} nombre="la tarifa por conexión" onReintentar={conexiones.reload}>
         {datos && (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Indicador titulo="Conexiones facturables" valor={String(datos.resumen.conexiones)} detalle="Conexiones activas" icono={UsersIcon} />
-              <Indicador titulo="Proyección mensual" valor={lempiras(datos.resumen.proyeccionMensual)} detalle="Si todas pagan su mensualidad" icono={HandCoinsIcon} />
-              <Indicador titulo="Con excepción" valor={String(datos.resumen.conExcepcion)} detalle="Tarifa propia de la conexión" icono={BadgePercentIcon} />
-              <Indicador titulo="Tercera edad · Cisterna" valor={`${datos.resumen.terceraEdad} · ${datos.resumen.conCisterna}`} detalle="Conexiones con ese perfil" icono={SnowflakeIcon} />
-            </div>
+            <FranjaResumen
+              etiqueta="Resumen de tarifas por conexión"
+              cifras={[
+                { titulo: "Conexiones facturables", valor: String(datos.resumen.conexiones), detalle: "Conexiones activas" },
+                { titulo: "Proyección mensual", valor: lempiras(datos.resumen.proyeccionMensual), detalle: "Si todas pagan su mensualidad" },
+                { titulo: "Con excepción", valor: String(datos.resumen.conExcepcion), detalle: "Tarifa propia de la conexión" },
+                { titulo: "Tercera edad · Cisterna", valor: `${datos.resumen.terceraEdad} · ${datos.resumen.conCisterna}`, detalle: "Conexiones con ese perfil" },
+              ]}
+            />
 
             {/* Banda de filtrado con rayado, igual que en Administración. */}
             <BandaFiltros etiqueta="Filtros de tarifa por conexión">
@@ -109,33 +113,35 @@ export default function TarifasConexionesPage() {
               <Button variant="outline" className="bg-background" onClick={limpiar} disabled={!filtrosActivos}><RotateCcwIcon /> Limpiar</Button>
             </BandaFiltros>
 
-            <div className="grid flex-1 gap-4 lg:grid-cols-[1fr_20rem]">
+            <div className="grid flex-1 gap-6 @5xl/main:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="flex min-w-0 flex-col gap-4">
                 {datos.items.length === 0 ? (
                   filtrosActivos
                     ? <EstadoVacio icono={SearchXIcon} titulo="Ninguna conexión coincide" descripcion="Prueba con otra búsqueda o quita los filtros." accion={<Button variant="outline" onClick={limpiar}>Limpiar filtros</Button>} />
                     : <EstadoVacio icono={PlugZapIcon} titulo="Aún no hay conexiones" descripcion="Todavía no hay conexiones en esta junta. Cuando se registren, aparecerán aquí con su tarifa." />
                 ) : (
-                  <div className="overflow-hidden rounded-xl border bg-card" aria-busy={conexiones.actualizando}>
-                    <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+                  <section aria-label="Conexiones" aria-busy={conexiones.actualizando}>
+                    <div className="flex items-center gap-2 pb-2 text-sm font-medium">
                       Conexiones <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{datos.total}</span>
                     </div>
+                    <Separator />
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Conexión</TableHead><TableHead>Abonado</TableHead><TableHead>Nacimiento</TableHead><TableHead>Edad</TableHead>
-                          <TableHead>Perfil</TableHead><TableHead>Tarifa</TableHead><TableHead className="text-right">Monto</TableHead>
-                          <TableHead className="text-right">Acciones</TableHead>
+                          <TableHead>Conexión</TableHead><TableHead>Abonado</TableHead>
+                          <TableHead className="hidden @6xl/main:table-cell">Nacimiento</TableHead><TableHead className="hidden @6xl/main:table-cell">Edad</TableHead>
+                          <TableHead className="hidden @3xl/main:table-cell">Perfil</TableHead><TableHead>Tarifa</TableHead><TableHead className="text-right">Monto</TableHead>
+                          <TableHead className="text-right"><span className="sr-only @xl/main:not-sr-only">Acciones</span></TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {datos.items.map((c) => (
                           <TableRow key={c.conexionId} {...filaClicable(() => abrir(c.conexionId))}>
                             <TableCell className="font-mono text-sm">{c.codigo}</TableCell>
-                            <TableCell className="font-medium">{c.abonado}</TableCell>
-                            <TableCell className="tabular-nums">{c.fechaNacimiento ? fechaCorta(c.fechaNacimiento) : "—"}</TableCell>
-                            <TableCell className="tabular-nums">{c.edad ?? "—"}</TableCell>
-                            <TableCell>
+                            <TableCell className="w-full max-w-0 font-medium"><TextoConPopover texto={c.abonado} /></TableCell>
+                            <TableCell className="hidden tabular-nums @6xl/main:table-cell">{c.fechaNacimiento ? fechaCorta(c.fechaNacimiento) : "—"}</TableCell>
+                            <TableCell className="hidden tabular-nums @6xl/main:table-cell">{c.edad ?? "—"}</TableCell>
+                            <TableCell className="hidden @3xl/main:table-cell">
                               <div className="flex flex-wrap gap-1">
                                 {c.esTerceraEdad && <Badge variant="secondary">Tercera edad</Badge>}
                                 {c.tieneCisterna && <Badge variant="secondary">Cisterna</Badge>}
@@ -144,7 +150,7 @@ export default function TarifasConexionesPage() {
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap gap-1">
-                                {c.tarifa ? <Badge variant="outline">{c.tarifa}</Badge> : <Badge variant="destructive">Sin tarifa</Badge>}
+                                {c.tarifa ? <Badge variant="outline"><TextoConPopover texto={c.tarifa} className="max-w-32" /></Badge> : <Badge variant="destructive">Sin tarifa</Badge>}
                                 {c.tieneExcepcion && <Badge>Excepción</Badge>}
                               </div>
                             </TableCell>
@@ -157,34 +163,33 @@ export default function TarifasConexionesPage() {
                       </TableBody>
                     </Table>
                     <PiePaginacion total={datos.total} pagina={pagina} porPagina={porPagina} nombre="conexiones" onPagina={setPagina} onPorPagina={setPorPagina} />
-                  </div>
+                  </section>
                 )}
               </div>
 
-              <Card className="h-fit">
-                <CardHeader>
-                  <CardTitle>Resumen tarifario</CardTitle>
-                  <CardDescription>Proyección mensual de las conexiones activas.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
-                  <p className="text-3xl font-semibold tabular-nums">{lempiras(datos.resumen.proyeccionMensual)}</p>
-                  <ul className="flex flex-col gap-3" aria-label="Proyección por tarifa">
-                    {datos.resumen.porTarifa.map((t) => {
-                      const parte = proyeccion > 0 ? Number(porcentajeDinero(aCentavos(t.montoTotal), proyeccion)) : 0
-                      return (
-                        <li key={t.tarifa} className="flex flex-col gap-1.5">
-                          <div className="flex items-baseline justify-between gap-2 text-sm">
-                            <span className="font-medium">{t.tarifa}</span>
-                            <span className="tabular-nums">{lempiras(t.montoTotal)}</span>
-                          </div>
-                          <Progress value={parte} aria-label={`${t.tarifa}: ${parte}% de la proyección`} />
-                          <p className="text-xs text-muted-foreground">{t.conexiones} conexiones{t.montoMensual ? ` · ${lempiras(t.montoMensual)} c/u` : ""}</p>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </CardContent>
-              </Card>
+              <aside aria-label="Resumen tarifario" className="flex h-fit flex-col gap-4 border-t pt-4 @5xl/main:border-t-0 @5xl/main:border-l @5xl/main:pt-0 @5xl/main:pl-6">
+                <div>
+                  <h2 className="text-sm font-medium">Resumen tarifario</h2>
+                  <p className="text-xs text-muted-foreground">Proyección mensual de las conexiones activas.</p>
+                </div>
+                <Separator />
+                <p className="text-3xl font-semibold tabular-nums">{lempiras(datos.resumen.proyeccionMensual)}</p>
+                <ul className="flex flex-col gap-3" aria-label="Proyección por tarifa">
+                  {datos.resumen.porTarifa.map((t) => {
+                    const parte = proyeccion > 0 ? Number(porcentajeDinero(aCentavos(t.montoTotal), proyeccion)) : 0
+                    return (
+                      <li key={t.tarifa} className="flex flex-col gap-1.5">
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="min-w-0 font-medium"><TextoConPopover texto={t.tarifa} /></span>
+                          <span className="shrink-0 tabular-nums">{lempiras(t.montoTotal)}</span>
+                        </div>
+                        <Progress value={parte} aria-label={`${t.tarifa}: ${parte}% de la proyección`} />
+                        <p className="text-xs text-muted-foreground">{t.conexiones} conexiones{t.montoMensual ? ` · ${lempiras(t.montoMensual)} c/u` : ""}</p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </aside>
             </div>
           </>
         )}

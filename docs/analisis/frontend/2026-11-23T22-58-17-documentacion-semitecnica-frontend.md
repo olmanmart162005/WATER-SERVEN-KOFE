@@ -250,7 +250,7 @@ Las direcciones antiguas (`/solicitudes-registro`, `/roles-y-permisos`, `/usuari
 - **Generar mensualidades:** vista previa de la emisión y confirmación antes de escribir; la repetición no duplica.
 - **Cargos:** lista con filtros y resumen; detalle con aplicaciones de pago y anulación con motivo.
 - **Caja y recibos:** registro de cobros con reintento seguro (llave de idempotencia), recibo con diseño contable (datos de la junta, rubros, total con valor en letras, firma o **sello**, versión del sistema), descarga como imagen, **compartir** con la hoja nativa del sistema donde exista y un diálogo propio donde no.
-- **Sello de la junta:** una imagen PNG por junta que se carga y se valida en el servidor; el recibo la muestra abajo a la derecha, debajo del total y sin tapar ningún dato, semitransparente y girada, y el recibo se ve siempre sobre fondo blanco aunque el tema sea oscuro.
+- **Sello de la junta:** una imagen PNG por junta que se carga y se valida en el servidor; el recibo la muestra a la izquierda, sobre el valor en letras y el estado (nunca sobre el recuadro del total), semitransparente y girada, y el recibo se ve siempre sobre fondo blanco aunque el tema sea oscuro.
 - **Pagos por verificar:** cola paginada de los pagos pendientes de verificación, con indicadores calculados por el servidor.
 
 ### Catálogos y calendario
