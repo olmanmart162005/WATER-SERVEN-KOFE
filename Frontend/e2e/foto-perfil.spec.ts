@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test"
 import { createRequire } from "node:module"
-import { demoPassword } from "./fixtures"
+import { demoPassword, reiniciarDatos } from "./fixtures"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
 import { SecurityRepository } from "../../Backend/src/security/repository"
@@ -30,7 +30,7 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => { try { app?.server.closeAllConnections(); await app?.close() } finally { await db?.close() } })
 test.beforeEach(async ({ page }) => {
-  await db.exec("TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE")
+  await reiniciarDatos(db)
   await seedDevelopmentFixture(db, hash)
   almacenamiento.reset()
   await page.route("https://memoria.example.test/**", route => { const clave = new URL(route.request().url()).pathname.slice(1); const objeto = almacenamiento.objetos.get(clave); return objeto ? route.fulfill({ contentType: objeto.tipo, body: objeto.bytes }) : route.fulfill({ status: 404 }) })

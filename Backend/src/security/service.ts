@@ -5,7 +5,7 @@ import { AppError } from '../errors/app-error.js';
 import { AccessTokens, hashPassword, randomToken, tokenHash, verifyPassword } from './crypto.js';
 import { knownPermissions } from './policy.js';
 import { deriveRoleCode, isProtectedRoleCode } from './role-code.js';
-import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type User, userColumns } from './repository.js';
+import { publicUser, SecurityRepository, type Identity, type SecurityTx, type Session, type TransactionOptions, type User, userColumns } from './repository.js';
 
 export interface ResetMailer { sendReset(email: string, token: string): Promise<void> }
 export type SecuritySettings = { accessSeconds: number; sessionSeconds: number; idleSeconds: number; resetSeconds: number };
@@ -40,7 +40,8 @@ export class SecurityService {
       session.revokedAt || session.expiresAt.getTime() <= now.getTime() ||
       session.lastUsed.getTime() + this.settings.idleSeconds * 1000 <= now.getTime()) throw unauthenticated();
   }
-  async withActor<T>(identity: Identity, work: (tx: SecurityTx, user: User) => Promise<T>, allowPasswordChange = false): Promise<T> {
+  async withActor<T>(identity: Identity, work: (tx: SecurityTx, user: User) => Promise<T>, allowPasswordChange = false,
+    opciones: Omit<TransactionOptions, 'detalleDuplicado'> = {}): Promise<T> {
     return this.repository.transaction(async (tx) => {
       const now = this.now();
       tx.auditIp = identity.ip ?? null;
@@ -50,7 +51,7 @@ export class SecurityService {
       if (user.mustChangePassword && !allowPasswordChange) throw new AppError('FORBIDDEN', 'Debe cambiar su contraseña antes de continuar');
       await tx.rows('UPDATE public.auth_sesiones SET ultimo_uso=$2 WHERE sesion_id=$1', [identity.sessionId, now]);
       return work(tx, user);
-    }, { detalleDuplicado: true });
+    }, { ...opciones, detalleDuplicado: true });
   }
   async authorize(identity: Identity, juntaId: number, permission: string) {
     return this.withActor(identity, async (tx, user) => {

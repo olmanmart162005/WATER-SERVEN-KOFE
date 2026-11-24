@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test"
-import { demoPassword,syntheticAbonado } from "./fixtures"
+import { demoPassword,syntheticAbonado, reiniciarDatos, vaciarTablas } from "./fixtures"
 import { createRequire } from "node:module"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
@@ -29,10 +29,10 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => { try { await app?.close() } finally { await db?.close() } })
 test.beforeEach(async ({ page }) => {
-  await db.exec("TRUNCATE public.usuarios,public.juntas,public.roles RESTART IDENTITY CASCADE")
+  await reiniciarDatos(db)
   await seedDevelopmentFixture(db, hash)
   // Catálogos financieros auxiliares. Sus endpoints pertenecen a otro módulo.
-  await db.exec("TRUNCATE public.categorias_financieras,public.mapeo_cargo_categoria RESTART IDENTITY CASCADE")
+  await vaciarTablas(db, "public.categorias_financieras,public.mapeo_cargo_categoria")
   await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias) VALUES($1,$2,$3)", [1, "caja", "Caja de prueba"])
   const categoria = (await db.query<{ id: number }>("INSERT INTO categorias_financieras(nombre,tipo) VALUES($1,$2) RETURNING categoria_id AS id", ["Mensualidades", "ingreso"])).rows[0]!
   await db.query("INSERT INTO mapeo_cargo_categoria(tipo_cargo,categoria_id) VALUES($1,$2)", ["mensualidad", categoria.id])

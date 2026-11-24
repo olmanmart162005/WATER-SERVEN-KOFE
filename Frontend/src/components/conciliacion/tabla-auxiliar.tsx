@@ -1,30 +1,22 @@
 import * as React from "react"
 
-import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { fechaCorta, moneda } from "@/lib/catalogos"
-import type { FilaReporte } from "@/lib/conciliacion-mock"
+import { fechaCorta } from "@/lib/catalogos"
+import { aCentavos, centavosATexto, lempiras, sumarDinero } from "@/lib/modulos/dinero"
+import type { LineaDetalle } from "@/lib/modulos/contratos-conciliaciones"
+import { bancoTexto, cuentaTexto } from "@/lib/conciliaciones"
 
-const cifra = (n: number) => (n === 0 ? "—" : moneda(n))
-
-/** Aviso de que la pantalla muestra datos de ejemplo (propuesta de diseño: nada se guarda). */
-export function AvisoEjemplo() {
-  return (
-    <div role="note" className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
-      <Badge variant="outline">Datos de ejemplo</Badge>
-      Propuesta de diseño: las cifras son inventadas para mostrar cómo se vería y nada de lo que hagas aquí se guarda.
-    </div>
-  )
-}
+const cifra = (valor: string) => (aCentavos(valor) === 0n ? "—" : lempiras(valor))
 
 /**
  * Reporte «auxiliar de bancos»: Banco, Cuenta, Fecha, Concepto, Debe, Haber y Saldo, en ese orden. El saldo inicial va en
- * Debe. Una cuenta tras otra, cada una con su subtotal; al final, los totales del reporte.
+ * Debe. Una cuenta tras otra, cada una con su subtotal; al final, los totales de las líneas mostradas. Dinero en centavos
+ * enteros (RULES §7.2).
  */
-export function TablaAuxiliar({ filas }: { filas: FilaReporte[] }) {
+export function TablaAuxiliar({ filas }: { filas: LineaDetalle[] }) {
   const cuentas = [...new Set(filas.map((f) => f.cuentaId))]
-  const totalDebe = filas.reduce((a, f) => a + f.debe, 0)
-  const totalHaber = filas.reduce((a, f) => a + f.haber, 0)
+  const totalDebe = sumarDinero(filas.map((f) => f.debe))
+  const totalHaber = sumarDinero(filas.map((f) => f.haber))
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
       <Table>
@@ -37,26 +29,26 @@ export function TablaAuxiliar({ filas }: { filas: FilaReporte[] }) {
         <TableBody>
           {cuentas.map((id) => {
             const delaCuenta = filas.filter((f) => f.cuentaId === id)
-            const debe = delaCuenta.reduce((a, f) => a + f.debe, 0)
-            const haber = delaCuenta.reduce((a, f) => a + f.haber, 0)
+            const debe = sumarDinero(delaCuenta.map((f) => f.debe))
+            const haber = sumarDinero(delaCuenta.map((f) => f.haber))
             return (
               <React.Fragment key={id}>
-                {delaCuenta.map((f, i) => (
-                  <TableRow key={`${id}-${i}`} className={f.tipo === "saldo_inicial" ? "bg-muted/40" : undefined}>
-                    <TableCell>{f.banco}</TableCell>
+                {delaCuenta.map((f) => (
+                  <TableRow key={f.linea} className={f.tipoLinea === "saldo_inicial" ? "bg-muted/40" : undefined}>
+                    <TableCell>{bancoTexto(f.banco)}</TableCell>
                     <TableCell className="tabular-nums">{f.cuenta}</TableCell>
                     <TableCell className="tabular-nums">{fechaCorta(f.fecha)}</TableCell>
-                    <TableCell className={f.tipo === "saldo_inicial" ? "font-medium" : undefined}>{f.concepto}</TableCell>
+                    <TableCell className={f.tipoLinea === "saldo_inicial" ? "font-medium" : undefined}>{f.concepto}</TableCell>
                     <TableCell className="text-right tabular-nums">{cifra(f.debe)}</TableCell>
                     <TableCell className="text-right tabular-nums">{cifra(f.haber)}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">{moneda(f.saldo)}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{lempiras(f.saldo)}</TableCell>
                   </TableRow>
                 ))}
                 <TableRow className="border-b-2 bg-muted/20 font-medium hover:bg-muted/20">
-                  <TableCell colSpan={4} className="text-right text-muted-foreground">Subtotal de {delaCuenta[0]!.banco} · {delaCuenta[0]!.cuenta}</TableCell>
-                  <TableCell className="text-right tabular-nums">{moneda(debe)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{moneda(haber)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{moneda(debe - haber)}</TableCell>
+                  <TableCell colSpan={4} className="text-right text-muted-foreground">Subtotal de {cuentaTexto(delaCuenta[0]!)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{lempiras(centavosATexto(debe))}</TableCell>
+                  <TableCell className="text-right tabular-nums">{lempiras(centavosATexto(haber))}</TableCell>
+                  <TableCell className="text-right tabular-nums">{lempiras(centavosATexto(debe - haber))}</TableCell>
                 </TableRow>
               </React.Fragment>
             )
@@ -65,9 +57,9 @@ export function TablaAuxiliar({ filas }: { filas: FilaReporte[] }) {
         <TableFooter>
           <TableRow>
             <TableCell colSpan={4} className="text-right">Totales del reporte</TableCell>
-            <TableCell className="text-right tabular-nums">{moneda(totalDebe)}</TableCell>
-            <TableCell className="text-right tabular-nums">{moneda(totalHaber)}</TableCell>
-            <TableCell className="text-right tabular-nums">{moneda(totalDebe - totalHaber)}</TableCell>
+            <TableCell className="text-right tabular-nums">{lempiras(centavosATexto(totalDebe))}</TableCell>
+            <TableCell className="text-right tabular-nums">{lempiras(centavosATexto(totalHaber))}</TableCell>
+            <TableCell className="text-right tabular-nums">{lempiras(centavosATexto(totalDebe - totalHaber))}</TableCell>
           </TableRow>
         </TableFooter>
       </Table>

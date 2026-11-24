@@ -253,6 +253,34 @@
       ]
     },
     {
+      "name": "fk_conciliaciones_idempotencia_conciliacion",
+      "table_name": "conciliaciones_idempotencia",
+      "target": "conciliaciones",
+      "definition": "FOREIGN KEY (conciliacion_id, junta_id) REFERENCES conciliaciones(conciliacion_id, junta_id) ON DELETE RESTRICT",
+      "columns_from": [
+        "conciliacion_id",
+        "junta_id"
+      ],
+      "columns_to": [
+        "conciliacion_id",
+        "junta_id"
+      ]
+    },
+    {
+      "name": "fk_conciliaciones_idempotencia_usuario",
+      "table_name": "conciliaciones_idempotencia",
+      "target": "usuarios",
+      "definition": "FOREIGN KEY (usuario_id, junta_id) REFERENCES usuarios(usuario_id, junta_id)",
+      "columns_from": [
+        "usuario_id",
+        "junta_id"
+      ],
+      "columns_to": [
+        "usuario_id",
+        "junta_id"
+      ]
+    },
+    {
       "name": "fk_conciliaciones_saldos_reales_cabecera",
       "table_name": "conciliaciones_saldos_reales",
       "target": "conciliaciones",
