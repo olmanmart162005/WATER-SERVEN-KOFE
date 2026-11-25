@@ -183,7 +183,7 @@ test("M-02 reporte: hereda filtros, aplica fechas y categoría, y exporta e impr
 
   await page.evaluate(() => { window.print = () => {} })
   await dialogo.getByRole("button", { name: "Imprimir", exact: true }).click()
-  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte" })).toContainText("Reporte fuga Alfa")
+  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte", includeHidden: true })).toContainText("Reporte fuga Alfa")
   await page.emulateMedia({ media: "print" })
   await expect(page.locator("[data-reporte-impresion]")).toContainText("Categoría: Reclamo")
   await page.emulateMedia({ media: "screen" })
@@ -259,21 +259,6 @@ test("M-02 permisos: sin reclamos.ver no aparece «Reclamos» en el menú y la r
   expect(peticiones).toEqual([])
 })
 
-test("M-02 V14: cambiar de junta descarta la lista global antes de que llegue la siguiente respuesta", async ({ page }) => {
-  await crear("Solo de la junta A")
-  await entrar(page, "demo.root")
-  await expect(page.getByText("Solo de la junta A", { exact: true })).toBeVisible()
-  let liberar!: () => void
-  const pendiente = new Promise<void>(resolve => { liberar = resolve })
-  let retenida!: () => void
-  const interceptada = new Promise<void>(resolve => { retenida = resolve })
-  await page.route("**/juntas/2/reclamos?*", async route => { retenida(); await pendiente; await route.fallback() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await interceptada
-    await expect(page.getByText("Solo de la junta A", { exact: true })).toHaveCount(0)
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-  } finally { liberar() }
-  await expect(page.getByText("Sin reclamos", { exact: true })).toBeVisible()
-})
+// Retirado: «V14 cambio de junta» en este módulo. Una cuenta pertenece a una sola junta y el superadmin (el único que cambiaba de junta) ya no entra a los módulos;
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora, catálogos).
+

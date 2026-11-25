@@ -81,6 +81,57 @@ async function elegirEnCaja(page: Page) {
   await expect(page.getByLabel("Monto", { exact: true })).not.toHaveValue("")
 }
 
+test("Fase 5: los datos inválidos del cobro se explican junto al campo y bloquean el registro", async ({ page, request }) => {
+  await datosReales(request)
+  await entrar(page)
+  await elegirEnCaja(page)
+  const monto = page.getByLabel("Monto", { exact: true })
+  const registrar = page.getByRole("button", { name: /Registrar pago y emitir recibo/ })
+  const alerta = (texto: string) => page.getByRole("dialog").getByRole("alert").filter({ hasText: texto })
+  await monto.fill("abc")
+  await expect(monto).toHaveValue("")
+  await monto.fill("0")
+  await expect(alerta("mayor que cero")).toBeVisible()
+  await expect(registrar).toBeDisabled()
+  await monto.fill("150,5")
+  await expect(alerta("la coma solo separa miles")).toBeVisible()
+  await expect(registrar).toBeDisabled()
+  await monto.fill("17.50")
+  await expect(registrar).toBeEnabled()
+  // Con otro método la referencia es obligatoria y no basta con espacios.
+  await page.getByRole("radio", { name: "Transferencia" }).click()
+  await expect(alerta("exige la referencia")).toBeVisible()
+  await expect(registrar).toBeDisabled()
+  await page.getByLabel("Referencia del comprobante").fill("   ")
+  await expect(alerta("solo con espacios")).toBeVisible()
+  await page.getByLabel("Referencia del comprobante").fill("REF-100")
+  await expect(registrar).toBeEnabled()
+  // Efectivo recibido menor que el monto: se avisa, sin bloquear el cobro.
+  await page.getByRole("radio", { name: "Efectivo" }).click()
+  await page.getByLabel("Efectivo recibido (opcional)").fill("10")
+  await expect(page.getByRole("dialog").getByText("El efectivo recibido es menor que el monto a cobrar.")).toBeVisible()
+  await expect(registrar).toBeEnabled()
+})
+
+test("Fase 5: las mensualidades anticipadas fuera de 1 a 24 se explican junto al campo", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/cobros/emision?junta=1")
+  await page.getByRole("button", { name: "Cargos anticipados", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  const meses = dialog.getByLabel("Mensualidades a crear")
+  const alerta = (texto: string) => dialog.getByRole("alert").filter({ hasText: texto })
+  await expect(alerta("1 a 24")).toHaveCount(0)
+  await meses.fill("0")
+  await expect(alerta("1 a 24")).toBeVisible()
+  await meses.fill("25")
+  await expect(alerta("1 a 24")).toBeVisible()
+  await meses.fill("abc")
+  await expect(meses).toHaveValue("")
+  await expect(alerta("Este dato es obligatorio")).toBeVisible()
+  await meses.fill("12")
+  await expect(dialog.getByRole("alert").filter({ hasText: /1 a 24|obligatorio/ })).toHaveCount(0)
+})
+
 test("V63 Caja: respuesta perdida tras persistir reutiliza clave y cuerpo, un pago y mismo recibo", async ({ page, request }) => {
   await datosReales(request)
   await entrar(page)
@@ -369,26 +420,8 @@ test("V29 pagos por verificar filtra también después de los primeros cien", as
   await expect(page.getByRole("row").filter({ hasText: "Comprobante 100" })).toBeVisible()
 })
 
-test("V14 cambiar junta descarta la conexión, el formulario y los drawers", async ({ page, request }) => {
-  await datosReales(request)
-  await entrar(page, "demo.root")
-  await elegirEnCaja(page)
-  await page.getByLabel("Monto", { exact: true }).fill("12.35")
-  // El drawer es modal: para cambiar de junta se cierra primero, y no debe quedar nada del cobro.
-  await page.keyboard.press("Escape")
-  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
-  await expect(page.getByRole("dialog")).toHaveCount(0)
-  let liberar!: () => void
-  const pendiente = new Promise<void>(resolve => { liberar = resolve })
-  await page.route("**/juntas/2/cobros/conexiones?*", async route => { await pendiente; await route.fallback() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await expect(page.getByLabel("Monto", { exact: true })).toHaveCount(0)
-    await expect(page.getByText("Real Abonado", { exact: true })).toHaveCount(0)
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-  } finally { liberar() }
-})
+// Retirado: «V14 cambio de junta» en este módulo. Una cuenta pertenece a una sola junta y el superadmin (el único que cambiaba de junta) ya no entra a los módulos;
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora, catálogos).
 
 test("V4 una cuenta sin permisos no entra a Cobros ni Tarifa", async ({ page }) => {
   await entrar(page, "demo.tesorero")

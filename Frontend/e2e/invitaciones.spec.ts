@@ -52,6 +52,40 @@ async function invitar(page: Page, email: string) {
   await expect(page.getByText(email, { exact: true }).first()).toBeVisible()
 }
 
+test("La vista previa de la invitación usa el diseño de la plantilla del correo y su botón no se puede pulsar", async ({ page }) => {
+  await entrar(page)
+  await invitar(page, "plantilla.correo@example.test")
+  const vista = page.getByRole("figure", { name: "Vista previa del correo de invitación" })
+  await expect(vista).toBeVisible()
+  await expect(vista.getByRole("heading", { name: /^Invitación a / })).toBeVisible()
+  await expect(vista).toContainText("plantilla.correo@example.test")
+  await expect(vista).toContainText("Vas a elegir tu propio nombre de usuario y tu contraseña")
+  await expect(vista).toContainText("Propiedad de los alumnos de Seminario de Software III Parcial de la UNICAH")
+  const boton = vista.getByRole("button", { name: "Aceptar invitación", exact: true })
+  await expect(boton).toHaveAttribute("aria-disabled", "true")
+  await expect(boton).toHaveCSS("pointer-events", "none")
+  // El enlace personal nunca llega al navegador: la vista previa no trae ningún enlace.
+  await expect(vista.getByRole("link")).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 1700 })
+  await vista.screenshot({ path: process.env.CAPTURA_VISTA_PREVIA ?? "test-results/vista-previa-correo.png" })
+})
+
+test("Fase 2: un correo sin dominio se señala junto al campo y no deja enviar la invitación", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: "Invitar usuario", exact: true }).first().click()
+  const dialogo = page.getByRole("dialog")
+  const correo = dialogo.getByLabel("Correo de la persona", { exact: true })
+  const enviar = dialogo.getByRole("button", { name: "Enviar invitación", exact: true })
+  await dialogo.getByRole("checkbox").first().check()
+  await correo.fill("ana@correo")
+  await expect(dialogo.getByRole("alert").filter({ hasText: "correo válido" })).toBeVisible()
+  await expect(correo).toHaveAttribute("aria-invalid", "true")
+  await expect(enviar).toBeDisabled()
+  await correo.fill("ana@correo.com")
+  await expect(dialogo.getByRole("alert").filter({ hasText: "correo válido" })).toHaveCount(0)
+  await expect(enviar).toBeEnabled()
+})
+
 test("Invitaciones: invitar, correo local, aceptar sin sesión y entrar con cuenta nueva", async ({ page, browser }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Invitar usuario", exact: true }).first().click()
@@ -196,7 +230,7 @@ test("Reporte de invitaciones: hereda filtros y exporta e imprime los mismos res
 
   await page.evaluate(() => { window.print = () => {} })
   await dialogo.getByRole("button", { name: "Imprimir", exact: true }).click()
-  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte" })).toContainText("reporte.beta@example.test")
+  await expect(page.locator("[data-reporte-impresion]").getByRole("article", { name: "Reporte", includeHidden: true })).toContainText("reporte.beta@example.test")
   await page.emulateMedia({ media: "print" })
   await expect(page.locator("[data-reporte-impresion]")).toContainText("Estado: Pendiente")
   await page.emulateMedia({ media: "screen" })
@@ -208,6 +242,8 @@ test("Reporte de invitaciones: opciones móviles y orientación de la hoja", asy
   await entrar(page)
   await invitar(page, "reporte.movil@example.test")
   await page.setViewportSize({ width: 390, height: 844 })
+  // En móvil la invitación recién enviada abre su detalle: se vuelve a la lista, donde está «Reportes».
+  await page.getByRole("button", { name: "Invitaciones", exact: true }).click()
   await page.getByRole("button", { name: "Reportes", exact: true }).click()
   const dialogo = page.getByRole("dialog", { name: "Reporte de invitaciones" })
   const hoja = dialogo.getByRole("article", { name: "Reporte" })
@@ -225,8 +261,10 @@ test("Reporte de invitaciones: opciones móviles y orientación de la hoja", asy
   const vertical = (await hoja.boundingBox())!.width
   await dialogo.getByRole("radio", { name: "Horizontal", exact: true }).click()
   await expect.poll(async () => (await hoja.boundingBox())!.width).toBeGreaterThan(vertical + 40)
+  const horizontal = (await hoja.boundingBox())!.width
   await dialogo.getByRole("radio", { name: "Vertical", exact: true }).click()
-  await expect.poll(async () => (await hoja.boundingBox())!.width).toBe(vertical)
+  // Vuelve a ser la hoja estrecha: no se compara al píxel porque la barra de desplazamiento de la vista previa mueve entre 7 y 20 px según la altura.
+  await expect.poll(async () => (await hoja.boundingBox())!.width).toBeLessThan(horizontal - 40)
 })
 
 test("Reporte de invitaciones: muestra error de carga y permite reintentar", async ({ page }) => {

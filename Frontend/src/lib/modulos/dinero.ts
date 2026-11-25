@@ -8,12 +8,25 @@ export const lempiras = (valor: string) => {
   return `${negativo ? "-" : ""}L ${miles}.${decimales.padEnd(2, "0").slice(0, 2)}`
 }
 
-/** Texto decimal de un importe escrito por la persona («1500», «1,500.5», «12.30») o null si no es válido. */
-export const aDinero = (texto: string) => {
-  const limpio = texto.trim().replace(/,/g, "")
-  if (!/^\d{1,9}(\.\d{1,2})?$/.test(limpio)) return null
-  const [enteros, decimales = ""] = limpio.split(".")
-  return `${enteros.replace(/^0+(?=\d)/, "")}.${decimales.padEnd(2, "0")}`
+/** Enteros que caben en las columnas del DBA: numeric(12,2) = 10 (montos, tarifas, costos) y numeric(14,2) = 12 (saldos de cuenta). */
+export const ENTEROS_MONTO = 10
+export const ENTEROS_SALDO = 12
+
+/**
+ * Texto decimal de un importe escrito por la persona («1500», «1,500.5», «12.30») o null si no es válido. Es la única regla de dinero
+ * del Frontend. El punto es el decimal; la coma solo separa miles y en su sitio («1,500» sí; «150,50» no, porque se leería como 15 050
+ * en vez de 150.50). Sin signo salvo `negativo`; hasta `enteros` cifras enteras y dos decimales.
+ */
+export const aDinero = (texto: string, { negativo = false, enteros = ENTEROS_MONTO }: { negativo?: boolean; enteros?: number } = {}) => {
+  let limpio = texto.trim()
+  const menos = negativo && limpio.startsWith("-")
+  if (menos) limpio = limpio.slice(1)
+  if (!/^\d+(\.\d{1,2})?$/.test(limpio) && !/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(limpio)) return null
+  const [parteEntera, decimales = ""] = limpio.replace(/,/g, "").split(".")
+  const entera = parteEntera.replace(/^0+(?=\d)/, "")
+  if (entera.length > enteros) return null
+  const valor = `${entera}.${decimales.padEnd(2, "0")}`
+  return menos && valor !== "0.00" ? `-${valor}` : valor
 }
 
 /** Importe de dos decimales («110.00») → centavos enteros (11000), sin aritmética de coma flotante. */

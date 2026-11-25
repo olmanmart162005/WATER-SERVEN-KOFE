@@ -236,6 +236,29 @@ test("V29/V30/V31: tipo y tarifa inicial se guardan y una nueva tarifa cierra la
   await expect(page.getByRole("row").filter({ hasText: nombre })).toContainText("110.50")
 })
 
+test("Fase 4: los datos inválidos de sectores y tipos de tarifa se explican junto al campo", async ({ page }) => {
+  await signIn(page)
+  await catalogos(page)
+  await page.getByRole("button", { name: "Nuevo sector", exact: true }).first().click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Nombre del sector", { exact: false }).fill("   ")
+  await expect(dialog.getByText("no puede quedar solo con espacios")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Crear sector", exact: true })).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  await irA(page, "Catálogos", "Tipos de tarifa")
+  await page.getByRole("button", { name: "Nuevo tipo", exact: true }).first().click()
+  await dialog.getByLabel("Nombre", { exact: false }).fill("   ")
+  await expect(dialog.getByText("no puede quedar solo con espacios")).toBeVisible()
+  await dialog.getByLabel("Tarifa mensual").fill("abc")
+  await expect(dialog.getByLabel("Tarifa mensual")).toHaveValue("")
+  await dialog.getByLabel("Tarifa mensual").fill("150,50")
+  await expect(dialog.getByText("punto decimal")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Crear tipo", exact: true })).toBeDisabled()
+})
+
 test("M-08: una tarifa programada se corrige y se cancela con motivo; el 409 del servidor conserva el formulario", async ({ page }) => {
   const nombre = unique()
   const year = new Date().getFullYear()
@@ -333,27 +356,8 @@ test("V29: superadmin crea junta, edita datos/configuracion y cambia estado", as
   await expect(page.getByRole("button", { name: `Entrar a ${nombre}`, exact: true })).toBeEnabled()
 })
 
-test("V14/V29: cambiar junta descarta catalogos previos mientras espera la respuesta", async ({ page, request }) => {
-  const access = await token(request), nombreA = unique(), nombreB = unique()
-  await sector(request, access, 1, nombreA)
-  await sector(request, access, 2, nombreB)
-  await signIn(page, "demo.root")
-  await catalogos(page)
-  await expect(page.getByRole("row").filter({ hasText: nombreA })).toBeVisible()
-  let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route("**/juntas/2/sectores", async route => { await gate; await route.continue() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await expect(page.getByText("Cargando catálogos…", { exact: true })).toBeVisible()
-    await expect(page.getByRole("row").filter({ hasText: nombreA })).toHaveCount(0)
-    release()
-    await expect(page.getByRole("row").filter({ hasText: nombreB })).toBeVisible()
-    await expect(page.getByRole("row").filter({ hasText: nombreA })).toHaveCount(0)
-  } finally { release() }
-})
-
+// Retirado: «V14 cambio de junta» de Catálogos. Los catálogos ahora son un módulo (cerrado al superadmin, que era el único que cambiaba de junta);
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora).
 test("V29: bitacora real filtra, pagina y exporta sin registros ficticios", async ({ page, request }) => {
   const access = await token(request)
   for (let index = 0; index < 27; index++) await sector(request, access, 1, unique())

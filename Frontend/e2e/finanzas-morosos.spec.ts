@@ -34,7 +34,8 @@ test.beforeEach(async ({ page }) => {
   await seedDevelopmentFixture(db, hash)
   // Catálogos financieros auxiliares. Sus endpoints pertenecen a otro módulo.
   await vaciarTablas(db, "public.categorias_financieras,public.mapeo_cargo_categoria")
-  await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias) VALUES($1,$2,$3)", [1, "caja", "Caja de prueba"])
+  // Fecha de apertura antigua: el cierre de un mes ya terminado solo lista cuentas que existían entonces (DEF-012).
+  await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias,fecha_apertura,saldo_inicial) VALUES($1,$2,$3,'2000-01-01',1000)", [1, "caja", "Caja de prueba"])
   const categoria = (await db.query<{ id: number }>("INSERT INTO categorias_financieras(nombre,tipo) VALUES($1,$2) RETURNING categoria_id AS id", ["Mensualidades", "ingreso"])).rows[0]!
   await db.query("INSERT INTO mapeo_cargo_categoria(tipo_cargo,categoria_id) VALUES($1,$2)", ["mensualidad", categoria.id])
   await page.route("http://localhost:3101/**", route => route.continue({ url: route.request().url().replace("http://localhost:3101", apiBase) }))
@@ -134,6 +135,10 @@ test("Finanzas detalle de cuenta: gasto con cuenta fija, error recuperable y fil
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Cuenta de donde sale", exact: true })).toBeDisabled()
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Cuenta de donde sale", exact: true })).toContainText("Caja de prueba")
   await page.getByLabel("Monto", { exact: true }).fill("12.50")
+  // Fase 6: una descripción de solo espacios se explica junto al campo y bloquea el registro.
+  await page.getByLabel("Descripción", { exact: true }).fill("   ")
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "solo con espacios" })).toBeVisible()
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Registrar gasto", exact: true })).toBeDisabled()
   await page.getByLabel("Descripción", { exact: true }).fill("Gasto persistido E2E")
   await errorConserva(page, "movimientos", "Registrar gasto", "Descripción", "Gasto persistido E2E")
   await expect(page.getByRole("row").filter({ hasText: "Gasto persistido E2E" })).toContainText("12.50")
@@ -178,7 +183,8 @@ test("Finanzas saldos: corte real, conflicto conserva importe y filtro de fecha"
   await expect(page.getByRole("row").filter({ hasText: "Caja de prueba" })).toContainText("55.25")
 })
 
-test("Finanzas destino de los cargos: el superadmin lo cambia en el modal y queda guardado", async ({ page }) => {
+// PENDIENTE de decisión: crear categorías y cambiar el destino es solo del superadmin, que ya no entra a Finanzas (bloqueo de superadmin).
+test.fixme("Finanzas destino de los cargos: el superadmin lo cambia en el modal y queda guardado", async ({ page }) => {
   const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
   const categoria = await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Ingreso destino E2E", tipo: "ingreso" } })
   expect(categoria.statusCode).toBe(201)
@@ -197,7 +203,7 @@ test("Finanzas destino de los cargos: el superadmin lo cambia en el modal y qued
   expect(mapeo.find((m: { tipoCargo: string }) => m.tipoCargo === "mensualidad")).toMatchObject({ categoria: "Ingreso destino E2E" })
 })
 
-test("Finanzas categorías: superadmin crea, conserva conflicto y filtra el catálogo real", async ({ page }) => {
+test.fixme("Finanzas categorías: superadmin crea, conserva conflicto y filtra el catálogo real", async ({ page }) => {
   await entrar(page, "demo.root")
   await page.goto("/finanzas/categorias?junta=1")
   await page.getByRole("button", { name: "Nueva categoría", exact: true }).first().click()
@@ -298,55 +304,8 @@ test("Finanzas informes: cifras reales por ejercicio y recuperación de error", 
   await expect(page.getByRole("row").filter({ hasText: `T${trimestreActual} ${hoy().slice(0, 4)}` })).toContainText("45.67")
 })
 
-for (const [path, endpoint, dato, boton] of [
-  ["finanzas/cuentas", "cuentas-bancarias", "Caja contexto", "Nueva cuenta"],
-  ["finanzas/saldos", "saldos-bancarios", "Caja contexto", "Registrar saldo"],
-  ["abonados?mora=mora", "morosos", "MORA-1", "Nuevo abonado"],
-]) {
-  test(`V14 ${path}: cambio de junta descarta lista antes de responder`, async ({ page }) => {
-    const cuenta = await crear("/cuentas-bancarias", { tipo: "caja", alias: "Caja contexto", saldoInicial: "100.00" })
-    // Una cuenta abierta hoy no aparece en el cierre de un mes ya terminado (DEF-012): se le quita la fecha de apertura para que exista siempre.
-    await db.query("UPDATE cuentas_bancarias SET fecha_apertura = NULL WHERE cuenta_id = $1", [cuenta.cuentaId])
-    const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
-    const categoria = (await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Categoría contexto", tipo: "egreso" } })).json()
-    await crear("/movimientos", { cuentaId: cuenta.cuentaId, categoriaId: categoria.categoriaId, monto: "10.00", descripcion: "Gasto contexto" })
-    await seedConexion(db, { juntaId: 1, codigo: "MORA-1", mesesVencidos: 3 })
-    await entrar(page, "demo.root")
-    await page.goto(path.includes("?") ? `/${path}&junta=1` : `/${path}?junta=1`)
-    await expect(page.getByText(dato, { exact: true }).first()).toBeVisible()
-    await page.getByRole("button", { name: boton, exact: true }).first().click()
-    await expect(page.getByRole("dialog")).toBeVisible()
-    await page.keyboard.press("Escape")
-    await expect(page.getByRole("dialog")).toBeHidden()
-    let liberar!: () => void
-    const pendiente = new Promise<void>(resolve => { liberar = resolve })
-    let retenida!: () => void
-    const interceptada = new Promise<void>(resolve => { retenida = resolve })
-    const patron = `**/juntas/2/${endpoint}**`
-    await page.route(patron, async route => { retenida(); await pendiente; await route.fallback() })
-    try {
-      await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-      await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-      await interceptada
-      await expect(page.getByText(dato, { exact: true })).toHaveCount(0)
-      await expect(page.getByRole("status").filter({ hasText: /Cargando/ }).first()).toBeVisible()
-    } finally { liberar() }
-  })
-}
-
-test("V14 detalle de cuenta: cambio de junta descarta los movimientos de la cuenta anterior", async ({ page }) => {
-  const cuenta = await crear("/cuentas-bancarias", { tipo: "caja", alias: "Caja contexto", saldoInicial: "100.00" })
-  const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
-  const categoria = (await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Categoría contexto detalle", tipo: "egreso" } })).json()
-  await crear("/movimientos", { cuentaId: cuenta.cuentaId, categoriaId: categoria.categoriaId, monto: "10.00", descripcion: "Gasto contexto" })
-  await entrar(page, "demo.root")
-  await page.goto(`/finanzas/cuentas/${cuenta.cuentaId}?junta=1`)
-  await expect(page.getByText("Gasto contexto", { exact: true }).first()).toBeVisible()
-  await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-  await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-  await expect(page.getByText("Gasto contexto", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("No encontramos esta cuenta.", { exact: true })).toBeVisible()
-})
+// Los recorridos «V14 cambio de junta» de Cuentas, Saldos, Abonados con mora y detalle de cuenta se retiraron: una cuenta pertenece a una sola junta y
+// el superadmin (único que cambiaba de junta) ya no entra a los módulos. V14 sigue cubierto en las pantallas administrativas (security, bitácora, catálogos).
 
 test("Mora en Abonados: la búsqueda alcanza registros posteriores a cien sin barrer páginas", async ({ page }) => {
   for (let i = 0; i < 101; i++) await seedConexion(db, { juntaId: 1, codigo: `M-${String(i).padStart(3, "0")}`, mesesVencidos: 1 })
@@ -369,7 +328,7 @@ test("Finanzas responsivo: sin scroll horizontal a 360 y 768 px, y el texto larg
   const categoria = (await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Categoría con un nombre bastante largo de reparaciones", tipo: "egreso" } })).json()
   const descripcion = "Compra de tubería, accesorios y pegamento para la reparación de la línea principal del sector norte"
   await crear("/movimientos", { cuentaId: cuenta.cuentaId, categoriaId: categoria.categoriaId, monto: "10.00", descripcion })
-  await entrar(page, "demo.root")
+  await entrar(page)
   const desborde = () => page.evaluate(() => {
     const doc = document.documentElement
     const anchos = [...document.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && ["auto", "scroll"].includes(getComputedStyle(e).overflowX)).length
@@ -462,15 +421,11 @@ test("Fase 1 QA: el número de cuenta solo acepta dígitos y el nombre repetido 
   const dialog = page.getByRole("dialog")
   const crearCuenta = dialog.getByRole("button", { name: "Crear cuenta", exact: true })
   await dialog.getByLabel("Banco", { exact: true }).fill("Banco QA")
-  // CUE-04: letras en el número de cuenta.
+  // CUE-04: las letras y los guiones ni siquiera se pueden escribir en el número de cuenta (también al pegar).
   const numero = dialog.getByLabel("Número de cuenta", { exact: true })
-  await numero.fill("ABC-letras")
+  await numero.fill("ABC-123 x9")
+  await expect(numero).toHaveValue("1239")
   const errorNumero = dialog.locator("#numero-cuenta-error")
-  await expect(errorNumero).toContainText("solo números")
-  const caja = (await numero.boundingBox())!, msg = (await errorNumero.boundingBox())!
-  expect(msg.y).toBeGreaterThanOrEqual(caja.y + caja.height - 1)
-  expect(msg.y - (caja.y + caja.height)).toBeLessThan(40)
-  await expect(crearCuenta).toBeDisabled()
   await numero.fill("123456789012")
   await expect(errorNumero).toHaveCount(0)
   await expect(crearCuenta).toBeEnabled()
@@ -486,6 +441,8 @@ test("Fase 1 QA: el número de cuenta solo acepta dígitos y el nombre repetido 
   await dialog.getByLabel("Banco", { exact: true }).blur()
   await expect(dialog.locator("#banco-cuenta-error")).toContainText("Escribe el nombre del banco")
   await dialog.getByLabel("Saldo inicial").fill("abc")
+  await expect(dialog.getByLabel("Saldo inicial")).toHaveValue("")
+  await dialog.getByLabel("Saldo inicial").fill("150,50")
   await expect(dialog.locator("#saldo-inicial-error")).toContainText("saldo válido")
 })
 
@@ -509,7 +466,10 @@ test("Fase 1 QA: un gasto mayor al saldo bloquea la caja y solo avisa en una cue
   await expect(error).toHaveCount(0)
   await monto.fill("0")
   await expect(error).toContainText("mayor que 0")
+  // Las letras no se pueden escribir; una coma mal puesta sí se señala.
   await monto.fill("12x")
+  await expect(monto).toHaveValue("12")
+  await monto.fill("12,5")
   await expect(error).toContainText("monto válido")
   // En una cuenta bancaria el exceso solo se advierte (puede haber sobregiro).
   await page.keyboard.press("Escape")
@@ -524,6 +484,7 @@ test("Fase 1 QA: dos cuentas con el mismo nombre se distinguen por tipo y últim
   // Dos cuentas con el mismo nombre (ya no se pueden crear por la API: son datos anteriores a la regla), sin fecha de apertura.
   await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias,saldo_inicial) VALUES(1,'caja','Gemela QA',10)")
   await db.query("INSERT INTO cuentas_bancarias(junta_id,tipo,alias,banco,numero_cuenta,saldo_inicial) VALUES(1,'corriente','Gemela QA','Banco Gemelo','777700009012',20)")
+  await db.query("UPDATE cuentas_bancarias SET fecha_apertura = NULL WHERE alias = 'Gemela QA'")
   await entrar(page)
   await page.goto("/finanzas/saldos?junta=1")
   const filas = page.getByRole("row").filter({ hasText: "Gemela QA" })

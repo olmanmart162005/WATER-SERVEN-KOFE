@@ -80,7 +80,7 @@ export default function CobrosEmisionPage() {
         </Select>
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput aria-label="Buscar en el padrón" placeholder="Buscar por código o abonado…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+          <InputGroupInput aria-label="Buscar en el padrón" maxLength={100} placeholder="Buscar por código o abonado…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         <MasFiltros activos={validacion === "todas" ? 0 : 1} onLimpiar={() => { setValidacion("todas"); setPagina(0) }}>
           <div className="flex flex-col gap-1.5">

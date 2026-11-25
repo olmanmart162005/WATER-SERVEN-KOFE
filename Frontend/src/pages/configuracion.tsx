@@ -8,6 +8,8 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { api, jsonBody } from "@/lib/api"
+import { aDinero } from "@/lib/modulos/dinero"
+import { errorCorreo, errorTelefono, normalizarTelefono, soloDigitos, soloDinero, soloTelefono } from "@/lib/validaciones"
 import { avisarExito } from "@/lib/avisar"
 import type { ApiConfiguracion, ApiJunta } from "@/lib/operaciones-api"
 import { TituloModulo } from "@/components/ayuda-tutorial"
@@ -59,7 +61,7 @@ function DatosJunta({ inicial, editable, alGuardar }: { inicial: ApiJunta; edita
     { clave: "personeriaJuridica", etiqueta: "Personería jurídica", max: 100 }, { clave: "telefono", etiqueta: "Teléfono", max: 20 }, { clave: "correo", etiqueta: "Correo", max: 120 },
   ] as const
   const { ocupado, error, enviar } = useGuardado(async () => {
-    await api(`/juntas/${inicial.id}`, { method: "PATCH", body: jsonBody({ ...form, nombre: form.nombre.trim(), correo: form.correo.trim() || null }) })
+    await api(`/juntas/${inicial.id}`, { method: "PATCH", body: jsonBody({ ...form, nombre: form.nombre.trim(), telefono: normalizarTelefono(form.telefono) || null, correo: form.correo.trim() || null }) })
   }, () => { avisarExito("Datos de la junta guardados"); alGuardar() })
   return (
     <form onSubmit={enviar} aria-busy={ocupado}>
@@ -68,17 +70,18 @@ function DatosJunta({ inicial, editable, alGuardar }: { inicial: ApiJunta; edita
           {campos.map((c) => (
             <Field key={c.clave}>
               <FieldLabel htmlFor={`junta-${c.clave}`}>{c.etiqueta}</FieldLabel>
-              <Input id={`junta-${c.clave}`} type={c.clave === "correo" ? "email" : "text"} maxLength={c.max} value={form[c.clave]} onChange={(e) => setForm({ ...form, [c.clave]: e.target.value })} />
+              <Input id={`junta-${c.clave}`} type={c.clave === "correo" ? "email" : "text"} maxLength={c.max} aria-invalid={c.clave === "correo" ? Boolean(errorCorreo(form.correo)) : c.clave === "telefono" ? Boolean(errorTelefono(form.telefono)) : undefined} value={form[c.clave]} onChange={(e) => setForm({ ...form, [c.clave]: c.clave === "telefono" ? soloTelefono(e.target.value) : e.target.value })} />
+              {c.clave === "telefono" && errorTelefono(form.telefono) && <FieldDescription role="alert" className="text-destructive">{errorTelefono(form.telefono)}</FieldDescription>}
+              {c.clave === "correo" && errorCorreo(form.correo) && <FieldDescription role="alert" className="text-destructive">{errorCorreo(form.correo)}</FieldDescription>}
             </Field>
           ))}
-          {editable && <PieDeFormulario ocupado={ocupado} error={error} valido={form.nombre.trim().length > 0} etiqueta="Guardar datos" />}
+          {editable && <PieDeFormulario ocupado={ocupado} error={error} valido={form.nombre.trim().length > 0 && !errorCorreo(form.correo) && !errorTelefono(form.telefono)} etiqueta="Guardar datos" />}
         </FieldGroup>
       </fieldset>
     </form>
   )
 }
 
-const DINERO = /^\d{1,10}(\.\d{1,2})?$/
 const ENTERO = /^\d+$/
 
 function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiConfiguracion; juntaId: number; editable: boolean; alGuardar: () => void }) {
@@ -87,12 +90,12 @@ function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiCo
   })
   const mesesOk = ENTERO.test(form.mesesSuspension) && Number(form.mesesSuspension) >= 1 && Number(form.mesesSuspension) <= 32767
   const diaOk = ENTERO.test(form.diaVencimientoMes) && Number(form.diaVencimientoMes) >= 1 && Number(form.diaVencimientoMes) <= 28
-  const reconexionOk = DINERO.test(form.costoReconexion)
-  const pegueOk = DINERO.test(form.costoPegue)
+  const reconexionOk = aDinero(form.costoReconexion) !== null
+  const pegueOk = aDinero(form.costoPegue) !== null
   const { ocupado, error, enviar } = useGuardado(async () => {
     await api(`/juntas/${juntaId}/configuracion`, {
       method: "PUT",
-      body: jsonBody({ mesesSuspension: Number(form.mesesSuspension), diaVencimientoMes: Number(form.diaVencimientoMes), moneda: inicial.moneda, costoReconexion: form.costoReconexion, costoPegue: form.costoPegue }),
+      body: jsonBody({ mesesSuspension: Number(form.mesesSuspension), diaVencimientoMes: Number(form.diaVencimientoMes), moneda: inicial.moneda, costoReconexion: aDinero(form.costoReconexion) ?? form.costoReconexion, costoPegue: aDinero(form.costoPegue) ?? form.costoPegue }),
     })
   }, () => { avisarExito("Reglas de cobro guardadas"); alGuardar() })
   const invalido = (ok: boolean, tocado: string) => tocado !== "" && !ok
@@ -102,14 +105,16 @@ function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiCo
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="config-meses">Meses de mora para suspender *</FieldLabel>
-            <Input id="config-meses" type="number" min={1} max={32767} inputMode="numeric" value={form.mesesSuspension} aria-invalid={invalido(mesesOk, form.mesesSuspension)} onChange={(e) => setForm({ ...form, mesesSuspension: e.target.value })} />
+            <Input id="config-meses" inputMode="numeric" maxLength={5} value={form.mesesSuspension} aria-invalid={invalido(mesesOk, form.mesesSuspension)} onChange={(e) => setForm({ ...form, mesesSuspension: soloDigitos(e.target.value) })} />
+            {!mesesOk && <FieldDescription role="alert" className="text-destructive">{form.mesesSuspension === "" ? "Este dato es obligatorio." : "Escribe un número de meses entre 1 y 32767."}</FieldDescription>}
             <FieldDescription>
               Una conexión con {mesesOk ? form.mesesSuspension : "N"} {form.mesesSuspension === "1" ? "mes adeudado" : "meses adeudados"} pasa a «A suspender» en Abonados y en el Dashboard.
             </FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="config-dia">Día de vencimiento mensual (1-28) *</FieldLabel>
-            <Input id="config-dia" type="number" min={1} max={28} inputMode="numeric" value={form.diaVencimientoMes} aria-invalid={invalido(diaOk, form.diaVencimientoMes)} onChange={(e) => setForm({ ...form, diaVencimientoMes: e.target.value })} />
+            <Input id="config-dia" inputMode="numeric" maxLength={2} value={form.diaVencimientoMes} aria-invalid={invalido(diaOk, form.diaVencimientoMes)} onChange={(e) => setForm({ ...form, diaVencimientoMes: soloDigitos(e.target.value) })} />
+            {!diaOk && <FieldDescription role="alert" className="text-destructive">{form.diaVencimientoMes === "" ? "Este dato es obligatorio." : "Escribe un día del 1 al 28."}</FieldDescription>}
             <FieldDescription>Las mensualidades vencen este día de cada mes; después de esa fecha cuentan como mora.</FieldDescription>
           </Field>
           <Field>
@@ -118,12 +123,14 @@ function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiCo
           </Field>
           <Field>
             <FieldLabel htmlFor="config-costoReconexion">Costo de reconexión (L) *</FieldLabel>
-            <Input id="config-costoReconexion" inputMode="decimal" value={form.costoReconexion} aria-invalid={invalido(reconexionOk, form.costoReconexion)} onChange={(e) => setForm({ ...form, costoReconexion: e.target.value.replace(",", ".") })} />
+            <Input id="config-costoReconexion" inputMode="decimal" maxLength={16} value={form.costoReconexion} aria-invalid={invalido(reconexionOk, form.costoReconexion)} onChange={(e) => setForm({ ...form, costoReconexion: soloDinero(e.target.value) })} />
+            {!reconexionOk && <FieldDescription role="alert" className="text-destructive">{form.costoReconexion === "" ? "Este dato es obligatorio." : "Escribe un monto con hasta dos decimales, por ejemplo 150.00 (la coma solo separa miles)."}</FieldDescription>}
             <FieldDescription>Se carga al reconectar una conexión suspendida.</FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="config-costoPegue">Costo de pegue (L) *</FieldLabel>
-            <Input id="config-costoPegue" inputMode="decimal" value={form.costoPegue} aria-invalid={invalido(pegueOk, form.costoPegue)} onChange={(e) => setForm({ ...form, costoPegue: e.target.value.replace(",", ".") })} />
+            <Input id="config-costoPegue" inputMode="decimal" maxLength={16} value={form.costoPegue} aria-invalid={invalido(pegueOk, form.costoPegue)} onChange={(e) => setForm({ ...form, costoPegue: soloDinero(e.target.value) })} />
+            {!pegueOk && <FieldDescription role="alert" className="text-destructive">{form.costoPegue === "" ? "Este dato es obligatorio." : "Escribe un monto con hasta dos decimales, por ejemplo 150.00 (la coma solo separa miles)."}</FieldDescription>}
             <FieldDescription>Cargo por conectar una conexión nueva. Hasta dos decimales.</FieldDescription>
           </Field>
           {editable && <PieDeFormulario ocupado={ocupado} error={error} valido={mesesOk && diaOk && reconexionOk && pegueOk} etiqueta="Guardar reglas" />}

@@ -1,3 +1,4 @@
+import { soloDinero } from "@/lib/validaciones"
 import { ErrorCampo } from "@/components/error-campo"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
@@ -13,7 +14,7 @@ import { useAccionJunta } from "@/hooks/use-modulo"
 import { api, jsonBody } from "@/lib/api"
 import type { Categoria } from "@/lib/modulos/contratos"
 import { etiquetaDeCuenta } from "@/lib/finanzas-cuentas"
-import { fechaCorta, lempiras } from "@/lib/modulos/formato"
+import { aDinero, ENTEROS_SALDO, fechaCorta, lempiras } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 
 /** Registro de un saldo de corte: el saldo real de una cuenta en una fecha (extracto o arqueo). Uno por cuenta y fecha. */
@@ -29,7 +30,8 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
   const [cuentaId, setCuentaId] = React.useState(cuentaInicial ? String(cuentaInicial) : "")
   const [fecha, setFecha] = React.useState(fechaInicial ?? hoy)
   const [saldo, setSaldo] = React.useState("")
-  const saldoValido = /^-?\d{1,11}(\.\d{1,2})?$/.test(saldo.trim())
+  const saldoNormalizado = aDinero(saldo, { negativo: true, enteros: ENTEROS_SALDO })
+  const saldoValido = saldoNormalizado !== null
   const nombreCuenta = (() => { const c = cuentas.data?.find((x) => String(x.cuentaId) === cuentaId); return c ? etiquetaDeCuenta(c) : "la cuenta" })()
   // Errores junto a su campo: aparecen cuando el dato escrito ya es inválido.
   const errorFecha = fecha === "" ? "Elige la fecha de corte." : fecha > hoy ? "La fecha de corte no puede ser futura." : null
@@ -47,11 +49,10 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
         descripcion: <>El saldo real de {nombreCuenta} al {fecha ? fechaCorta(fecha) : "—"} quedará registrado de forma permanente. Después no se puede editar ni borrar desde la aplicación: para corregirlo hay que pedir ayuda al equipo de Backend y al DBA.</>,
         palabra: "CERRAR",
         etiqueta: "Cerrar cuenta",
-        resumen: [["Cuenta", nombreCuenta], ["Fecha de corte", fecha ? fechaCorta(fecha) : "—"], ["Saldo real", saldoValido ? lempiras(saldo.trim()) : "—"]],
+        resumen: [["Cuenta", nombreCuenta], ["Fecha de corte", fecha ? fechaCorta(fecha) : "—"], ["Saldo real", saldoNormalizado !== null ? lempiras(saldoNormalizado) : "—"]],
       }}
       onSubmit={async () => {
-        const [enteros, decimales = ""] = saldo.trim().split(".")
-        const valor = `${enteros}.${decimales.padEnd(2, "0")}`
+        const valor = saldoNormalizado ?? saldo.trim()
         await ejecutar({
           real: (base) => api(`${base}/saldos-bancarios`, { method: "POST", body: jsonBody({ cuentaId: Number(cuentaId), fechaCorte: fecha, saldo: valor }) }),
         })
@@ -77,7 +78,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
       </Field>
       <Field>
         <FieldLabel htmlFor="monto-saldo">Saldo real</FieldLabel>
-        <Input id="monto-saldo" inputMode="decimal" placeholder="0.00" value={saldo} onChange={(e) => setSaldo(e.target.value)} aria-invalid={Boolean(errorSaldo)} aria-describedby={errorSaldo ? "monto-saldo-error" : undefined} />
+        <Input id="monto-saldo" inputMode="decimal" maxLength={18} placeholder="0.00" value={saldo} onChange={(e) => setSaldo(soloDinero(e.target.value, true))} aria-invalid={Boolean(errorSaldo)} aria-describedby={errorSaldo ? "monto-saldo-error" : undefined} />
         {errorSaldo ? <FieldError id="monto-saldo-error">{errorSaldo}</FieldError> : <FieldDescription>Puede ser negativo (sobregiro).</FieldDescription>}
       </Field>
     </FormDrawer>

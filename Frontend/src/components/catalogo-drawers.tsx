@@ -1,3 +1,5 @@
+import { esTextoVacio, soloDinero } from "@/lib/validaciones"
+import { aDinero } from "@/lib/modulos/dinero"
 import { ErrorCampo, ErrorServidor, useErrorServidor } from "@/components/error-campo"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
@@ -210,7 +212,8 @@ export function CampoEstado({
   )
 }
 
-export const aNumero = (texto: string) => /^\d{1,10}([.,]\d{1,2})?$/.test(texto.trim()) ? Number(texto.replace(",", ".")) : Number.NaN
+/** Monto de una tarifa como número, con la misma regla de dinero que el resto (la coma solo separa miles) o NaN. */
+export const aNumero = (texto: string) => { const dinero = aDinero(texto); return dinero === null ? Number.NaN : Number(dinero) }
 
 // Cada drawer se remonta con una `key` nueva cada vez que se abre (lo hace la página),
 // así el formulario siempre parte de los datos correctos y conserva la animación de cierre.
@@ -251,6 +254,7 @@ export function SectorDrawer({
         <FieldLabel htmlFor="sector-nombre">Nombre del sector *</FieldLabel>
         <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "sector-nombre-error" : undefined} />
         {repetido && <FieldError id="sector-nombre-error">Ya existe un sector con ese nombre en la junta</FieldError>}
+        {nombre !== "" && esTextoVacio(nombre) && <FieldError id="sector-nombre-vacio">Escribe un nombre: no puede quedar solo con espacios.</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <CampoEstado id="sector-activo" etiqueta="Sector activo" checked={activo} onChange={setActivo} />
@@ -297,6 +301,7 @@ export function CalleDrawer({
         <FieldLabel htmlFor="calle-nombre">Nombre de la calle *</FieldLabel>
         <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "calle-nombre-error" : undefined} />
         {repetido && <FieldError id="calle-nombre-error">Ya existe una calle con ese nombre en este sector</FieldError>}
+        {nombre !== "" && esTextoVacio(nombre) && <FieldError id="calle-nombre-vacio">Escribe un nombre: no puede quedar solo con espacios.</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <Field>
@@ -379,6 +384,7 @@ export function TipoDrawer({
         <FieldLabel htmlFor="tipo-nombre">Nombre *</FieldLabel>
         <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "tipo-nombre-error" : undefined} />
         {repetido && <FieldError id="tipo-nombre-error">Ya existe un tipo de tarifa con ese nombre en la junta</FieldError>}
+        {nombre !== "" && esTextoVacio(nombre) && <FieldError id="tipo-nombre-vacio">Escribe un nombre: no puede quedar solo con espacios.</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <Field>
@@ -404,7 +410,7 @@ export function TipoDrawer({
                 value={monto}
                 aria-invalid={Boolean(errorMonto)}
                 aria-describedby={errorMonto ? "tipo-monto-error" : undefined}
-                onChange={(e) => setMonto(e.target.value)}
+                onChange={(e) => setMonto(soloDinero(e.target.value))}
               />
             </InputGroup>
             {errorMonto && <FieldError id="tipo-monto-error">{errorMonto}</FieldError>}
@@ -493,7 +499,7 @@ export function TarifaDrawer({
             value={monto}
             aria-invalid={Boolean(errorMonto)}
             aria-describedby={errorMonto ? "tarifa-monto-error" : undefined}
-            onChange={(e) => setMonto(e.target.value)}
+            onChange={(e) => setMonto(soloDinero(e.target.value))}
           />
         </InputGroup>
         {errorMonto && <FieldError id="tarifa-monto-error">{errorMonto}</FieldError>}

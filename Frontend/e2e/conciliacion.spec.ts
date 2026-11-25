@@ -167,17 +167,15 @@ test("Conciliación: los pagos pendientes bloquean el asistente y no hay opción
   await expect(page.getByText(/dejarlos fuera/i)).toHaveCount(0)
 })
 
-test("Conciliación: el superadministrador consulta pero no genera; los reportes no inventan ceros", async ({ page }) => {
-  await entrar(page, "demo.root")
+// El superadministrador ya no entra a Finanzas (su acceso se cierra en el Frontend; el 403 de CO008 lo prueba Backend).
+test("Conciliación: los reportes no inventan ceros cuando no hay conciliaciones", async ({ page }) => {
+  await entrar(page)
   await page.goto("/finanzas/conciliacion?junta=1")
   await expect(page.getByRole("heading", { level: 1, name: "Conciliación", exact: true })).toBeVisible()
-  await expect(page.getByRole("link", { name: "Nueva conciliación" })).toHaveCount(0)
   await page.getByRole("tab", { name: "Reportes" }).click()
   await expect(page.getByRole("heading", { name: "Indicadores clave" })).toBeVisible()
   // Sin conciliaciones no hay meses con cobertura completa: los indicadores quedan «No disponible» con su motivo.
   await expect(page.getByText("No disponible").first()).toBeVisible()
-  await page.goto("/finanzas/conciliacion/nueva?junta=1")
-  await expect(page.getByRole("alert")).toContainText("El superadministrador no genera conciliaciones")
 })
 
 test("Conciliación: el cierre pide escribir la palabra del modal de peligro y Cancelar no envía nada", async ({ page }) => {

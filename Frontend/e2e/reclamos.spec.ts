@@ -54,9 +54,24 @@ async function elegir(page: Page, campo: string, opcion: string) {
   await page.getByRole("dialog").getByLabel(campo, { exact: true }).click()
   await page.getByRole("option", { name: opcion, exact: true }).click()
 }
+test("Fase 8: un rango de fechas invertido se avisa junto al filtro y se corrige al ordenarlo", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: /Más filtros/ }).click()
+  await page.getByLabel("Desde", { exact: true }).fill("2026-11-20")
+  await page.getByLabel("Hasta", { exact: true }).fill("2026-11-10")
+  await expect(page.getByRole("alert").filter({ hasText: "«desde» no puede ser posterior a «hasta»" })).toBeVisible()
+  await expect(page.getByLabel("Hasta", { exact: true })).toHaveAttribute("aria-invalid", "true")
+  await page.getByLabel("Hasta", { exact: true }).fill("2026-11-25")
+  await expect(page.getByRole("alert").filter({ hasText: "«desde» no puede ser posterior a «hasta»" })).toHaveCount(0)
+})
+
 test("Reclamos: alta y edición abierta persistidas, respuesta y estado final", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
+  // Fase 7: una descripción de solo espacios se explica junto al campo y bloquea el registro.
+  await page.getByRole("dialog").getByLabel("Descripción", { exact: true }).fill("   ")
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "solo con espacios" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Registrar reclamo", exact: true })).toBeDisabled()
   await page.getByRole("dialog").getByLabel("Descripción", { exact: true }).fill("Fuga persistida")
   await page.getByRole("button", { name: "Registrar reclamo", exact: true }).click()
   await expect(page.getByRole("dialog")).toBeHidden()
@@ -71,6 +86,11 @@ test("Reclamos: alta y edición abierta persistidas, respuesta y estado final", 
   await expect(page.getByRole("dialog")).toBeHidden()
   await page.getByRole("button", { name: "Ver reclamo #1", exact: true }).click()
   await elegir(page, "Estado", "Resuelto")
+  // Resolver exige respuesta: se dice por qué no se puede guardar (vacía o solo espacios).
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "es obligatoria para resolver o rechazar" })).toBeVisible()
+  await page.getByLabel("Respuesta", { exact: true }).fill("   ")
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "solo con espacios" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Guardar respuesta", exact: true })).toBeDisabled()
   await page.getByLabel("Respuesta", { exact: true }).fill("Agua restablecida")
   await page.getByRole("button", { name: "Guardar respuesta", exact: true }).click()
   await expect(page.getByRole("dialog")).toBeHidden()
@@ -202,30 +222,8 @@ for (const permiso of ["ninguno", "ver", "crear", "responder"] as const) {
   })
 }
 
-test("V14 Reclamos: cambio de junta descarta lista y formulario con respuesta siguiente retenida", async ({ page }) => {
-  await crear("Solo de junta A")
-  await entrar(page, "demo.root")
-  await expect(page.getByText("Solo de junta A", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
-  await page.getByLabel("Descripción", { exact: true }).fill("Borrador privado A")
-  await page.getByRole("button", { name: "Cancelar", exact: true }).click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
-  let liberar!: () => void
-  const pendiente = new Promise<void>(resolve => { liberar = resolve })
-  let retenida!: () => void
-  const interceptada = new Promise<void>(resolve => { retenida = resolve })
-  await page.route("**/juntas/2/conexiones**", async route => { retenida(); await pendiente; await route.fallback() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await interceptada
-    await expect(page.getByText("Solo de junta A", { exact: true })).toHaveCount(0)
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-  } finally { liberar() }
-  await expect(page.getByText("Sin reclamos", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
-  await expect(page.getByLabel("Descripción", { exact: true })).toHaveValue("")
-})
+// Retirado: «V14 cambio de junta» en este módulo. Una cuenta pertenece a una sola junta y el superadmin (el único que cambiaba de junta) ya no entra a los módulos;
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora, catálogos).
 
 for (const mode of ["light", "dark"] as const) {
   test(`Reclamos: campos nuevos 375px ${mode}, teclado y movimiento reducido`, async ({ page }, testInfo) => {

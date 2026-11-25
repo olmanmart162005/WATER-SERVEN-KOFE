@@ -125,7 +125,7 @@ export default function ConexionesPage() {
       <BandaFiltros etiqueta="Filtros de conexiones">
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
-          <InputGroupInput aria-label="Buscar conexión" placeholder="Código o dirección…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+          <InputGroupInput aria-label="Buscar conexión" maxLength={80} placeholder="Código o dirección…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         {puedeVerMora && (
           <Tabs value={mora} onValueChange={(v) => { setMora(v as Mora); setPagina(0) }}>

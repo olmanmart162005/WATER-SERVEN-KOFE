@@ -1,3 +1,4 @@
+import { rangoInvertido, MENSAJE_RANGO } from "@/lib/validaciones"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { ChevronRightIcon, FileTextIcon, MessageSquareIcon, PencilIcon, PlusIcon, SearchIcon, SearchXIcon } from "lucide-react"
@@ -132,9 +133,10 @@ function PanelReclamos({ conexion, reporteAbierto, onReporteOpenChange }: {
           {(["desde", "hasta"] as const).map((clave) => (
             <div key={clave} className="flex flex-col gap-1.5">
               <Label htmlFor={`reclamos-${clave}`} className="text-xs text-muted-foreground">{clave === "desde" ? "Desde" : "Hasta"}</Label>
-              <CampoFecha id={`reclamos-${clave}`} value={filtros[clave]} onChange={(fecha) => { setFiltros((f) => ({ ...f, [clave]: fecha })); setPagina(0) }} />
+              <CampoFecha id={`reclamos-${clave}`} value={filtros[clave]} aria-invalid={rangoInvertido(filtros.desde, filtros.hasta)} onChange={(fecha) => { setFiltros((f) => ({ ...f, [clave]: fecha })); setPagina(0) }} />
             </div>
           ))}
+          {rangoInvertido(filtros.desde, filtros.hasta) && <p role="alert" className="w-full text-sm text-destructive">{MENSAJE_RANGO}</p>}
         </MasFiltros>
         {filtrosActivos && <Button variant="ghost" onClick={limpiar}>Limpiar</Button>}
         {global && onReporteOpenChange && auth.can("reclamos.ver") && (

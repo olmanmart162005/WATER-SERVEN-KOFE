@@ -1,7 +1,7 @@
-/** Normaliza dinero escrito como texto, sin convertirlo a Number ni realizar cálculos. */
+import { aDinero } from "@/lib/modulos/dinero"
+
+/** Importe positivo escrito como texto, con la regla única de dinero (`aDinero`); sin convertirlo a Number ni calcular. */
 export function normalizarImporte(value: string): string | null {
-  const clean = value.trim().replace(/,/g, "")
-  if (!/^\d{1,10}(\.\d{1,2})?$/.test(clean) || !/[1-9]/.test(clean)) return null
-  const [integer, fraction = ""] = clean.split(".")
-  return `${integer.replace(/^0+(?=\d)/, "")}.${fraction.padEnd(2, "0")}`
+  const importe = aDinero(value)
+  return importe !== null && /[1-9]/.test(importe) ? importe : null
 }

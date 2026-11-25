@@ -218,6 +218,7 @@ export function ReciboDrawer({ pagoId, open, onOpenChange }: {
                     <Field>
                       <FieldLabel htmlFor="motivo-anulacion-pago">Motivo de la anulación</FieldLabel>
                       <Textarea id="motivo-anulacion-pago" value={motivo} maxLength={200} required disabled={ocupado} onChange={(e) => setMotivo(e.target.value)} />
+                      {motivo !== "" && !motivo.trim() && <FieldDescription role="alert" className="text-destructive">Escribe el motivo: no puede quedar solo con espacios.</FieldDescription>}
                       <FieldDescription>Los cargos que cubría vuelven a mostrar su saldo y los ingresos del pago se anulan.</FieldDescription>
                     </Field>
                   </form>

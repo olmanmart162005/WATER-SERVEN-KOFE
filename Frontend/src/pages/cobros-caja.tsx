@@ -55,7 +55,7 @@ function RecibosEmitidos({ onVer }: { onVer: (id: number) => void }) {
       <BandaFiltros etiqueta="Filtros de recibos">
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput aria-label="Buscar recibo" placeholder="Recibo, conexión, abonado o referencia…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+          <InputGroupInput aria-label="Buscar recibo" maxLength={80} placeholder="Recibo, conexión, abonado o referencia…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         <Tabs value={estado} onValueChange={(v) => { setEstado(v as keyof typeof ESTADOS_RECIBO); setPagina(0) }}>
           <TabsList aria-label="Estado del recibo">

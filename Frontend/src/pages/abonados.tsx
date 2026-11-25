@@ -117,7 +117,7 @@ export default function AbonadosPage() {
       <BandaFiltros etiqueta="Filtros de abonados">
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
-          <InputGroupInput aria-label="Buscar abonado" placeholder="Buscar por nombre o DNI…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+          <InputGroupInput aria-label="Buscar abonado" maxLength={80} placeholder="Buscar por nombre o DNI…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         {puedeVerMora && (
           <Tabs value={mora} onValueChange={(v) => { setMora(v as Mora); setPagina(0) }}>

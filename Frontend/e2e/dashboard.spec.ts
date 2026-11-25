@@ -180,8 +180,8 @@ test("Dashboard: cobros.ver sin cobros.suspender no ofrece suspender", async ({ 
   await expect(page.getByRole("button", { name: "Suspender", exact: true })).toHaveCount(0)
 })
 
-/** Módulos con video publicado (los 10 del manual de usuario; sectores y calles comparten el suyo). */
-const CON_VIDEO = new Set(["Abonados", "Sectores", "Tarifas", "Bitácora", "Roles y permisos"])
+/** Módulos con video publicado entre los que recorre la prueba (los 23 del manual de usuario; sectores y calles comparten el suyo). Solo «Resumen de la junta» no tiene. */
+const CON_VIDEO = new Set(["Abonados", "Conexiones", "Caja", "Cuentas y fondos", "Cierre de cuentas", "Conciliación", "Sectores", "Tarifas", "Bitácora", "Miembros de la junta", "Roles y permisos"])
 
 test("Tutorial: cada módulo principal tiene un botón «?» junto a su título que abre el modal y devuelve el foco", async ({ page }) => {
   // El reproductor de YouTube no se carga en la prueba: solo se comprueba qué se incrusta.
@@ -226,6 +226,23 @@ test("Tutorial: cada módulo principal tiene un botón «?» junto a su título 
     await expect(modal).toBeHidden()
     await expect(boton).toBeFocused()
   }
+})
+
+test("Tutorial: los 23 videos del manual están publicados con un identificador válido y solo tres módulos siguen sin video", async ({ page }) => {
+  await entrar(page)
+  const { conVideo, sinVideo, invalidos } = await page.evaluate(async () => {
+    const { TUTORIALES, idDeYoutube } = await import("/src/lib/tutoriales.ts")
+    const entradas = Object.entries(TUTORIALES) as [string, { video: string | null }][]
+    return {
+      conVideo: entradas.filter(([, t]) => t.video !== null).map(([k]) => k).sort(),
+      sinVideo: entradas.filter(([, t]) => t.video === null).map(([k]) => k).sort(),
+      invalidos: entradas.filter(([, t]) => t.video !== null && idDeYoutube(t.video) === null).map(([k]) => k),
+    }
+  })
+  expect(invalidos).toEqual([])
+  expect(sinVideo).toEqual(["cuentas-plataforma", "dashboard", "solicitudes-registro"])
+  // 23 filas del manual; sectores y calles comparten un mismo video, así que son 24 módulos con video.
+  expect(conVideo).toHaveLength(24)
 })
 
 test("Tutorial: el enlace de YouTube se reconoce en todos sus formatos y solo se aceptan identificadores válidos", async ({ page }) => {
@@ -322,18 +339,18 @@ test("Superadmin: entra a las juntas y ve su parte administrativa, pero el dashb
   // Entra por la parte administrativa (nunca por el dashboard).
   await expect(page).toHaveURL(/\/usuarios/)
   const menu = page.locator('[data-sidebar="sidebar"]').first()
-  for (const [grupo, enlace] of [["Usuarios", "Miembros de la junta"], ["Usuarios", "Invitaciones"], ["Usuarios", "Roles y permisos"], [null, "Configuración de la junta"], ["Catálogos", "Sectores"], [null, "Bitácora"]] as const) {
+  for (const [grupo, enlace] of [["Usuarios", "Miembros de la junta"], ["Usuarios", "Invitaciones"], ["Usuarios", "Roles y permisos"], [null, "Configuración de la junta"], [null, "Bitácora"]] as const) {
     await irA(page, grupo, enlace)
     await expect(page.getByRole("heading", { level: 1 }).last()).toBeVisible()
   }
   // El menú no ofrece el dashboard ni los módulos operativos.
-  for (const nombre of ["Dashboard", "Abonados y conexiones", "Tarifa por conexión", "Cobros", "Finanzas"]) {
+  for (const nombre of ["Dashboard", "Abonados y conexiones", "Catálogos", "Tarifa por conexión", "Cobros", "Finanzas"]) {
     await expect(menu.getByRole("link", { name: nombre, exact: true })).toHaveCount(0)
     await expect(menu.getByRole("button", { name: nombre, exact: true })).toHaveCount(0)
   }
   await expect(menu.getByText("Módulos", { exact: true })).toHaveCount(0)
   // Escribir la dirección de cualquier pantalla de esas secciones lo devuelve a «Mis juntas», con o sin ?junta=.
-  const cerradas = ["/dashboard", "/abonados", "/conexiones", "/reclamos", "/suspensiones", "/cobros/caja", "/cobros/cargos", "/cobros/emision", "/cobros/verificar",
+  const cerradas = ["/dashboard", "/catalogos", "/catalogos/calles", "/catalogos/tipos", "/catalogos/tarifas", "/abonados", "/conexiones", "/reclamos", "/suspensiones", "/cobros/caja", "/cobros/cargos", "/cobros/emision", "/cobros/verificar",
     "/tarifas/conexiones", "/finanzas/cuentas", "/finanzas/cuentas/1", "/finanzas/saldos", "/finanzas/categorias", "/finanzas/conciliacion", "/finanzas/conciliacion/nueva", "/finanzas/informes",
     "/abonados/conexiones/C-001"]
   consultas.length = 0
@@ -400,6 +417,14 @@ test("Menú lateral: el buscador no revela pantallas para las que la cuenta no t
     await buscador.fill(texto)
     await expect(menu.getByRole("status")).toContainText("Ninguna opción coincide")
   }
+})
+
+test("Menú: Catálogos vive dentro de Módulos, no de Administración", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/dashboard?junta=1")
+  const grupo = (nombre: string) => page.locator('[data-sidebar="group"]').filter({ has: page.getByText(nombre, { exact: true }) })
+  await expect(grupo("Módulos").getByRole("button", { name: "Catálogos", exact: true })).toBeVisible()
+  await expect(grupo("Administración").getByRole("button", { name: "Catálogos", exact: true })).toHaveCount(0)
 })
 
 test("Calendario retirado: ya no está en el menú, ni en la búsqueda, ni en el dashboard, y su dirección vieja lleva al inicio", async ({ page }) => {

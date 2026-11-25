@@ -1,4 +1,5 @@
-﻿import { useState } from "react"
+﻿import { errorTelefono, normalizarTelefono, soloTelefono } from "@/lib/validaciones"
+import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 
 import { CargandoFormulario } from "@/components/estados-carga"
@@ -101,7 +102,7 @@ export function SignupForm() {
           value={form[c.key] ?? ""}
           aria-invalid={msg ? true : undefined}
           aria-describedby={[c.ayuda ? `${id}-ayuda` : "", msg ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
-          onChange={(e) => { setForm((previo) => ({ ...previo, [c.key]: e.target.value })); if (msg) setErrores((previo) => { const { [c.key]: _, ...resto } = previo; return resto }) }}
+          onChange={(e) => { setForm((previo) => ({ ...previo, [c.key]: c.key === "telefono" ? soloTelefono(e.target.value) : e.target.value })); if (msg) setErrores((previo) => { const { [c.key]: _, ...resto } = previo; return resto }) }}
         />
         {c.ayuda && <FieldDescription id={`${id}-ayuda`}>{c.ayuda}</FieldDescription>}
         {msg && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{msg}</p>}
@@ -121,9 +122,11 @@ export function SignupForm() {
           junta: { nombre: form.juntaNombre ?? "", direccion: opcional("direccion"), telefono: opcional("telefono"), correo: opcional("juntaCorreo") },
           solicitante: { primerNombre: form.primerNombre ?? "", segundoNombre: opcional("segundoNombre"), primerApellido: form.primerApellido ?? "", segundoApellido: opcional("segundoApellido"), correo: form.correo ?? "" },
         })
-        if (!parsed.success) {
+        const telefonoMal = errorTelefono(opcional("telefono") ?? "")
+        if (!parsed.success || telefonoMal) {
           const nuevos: Record<string, string> = {}
-          for (const issue of parsed.error.issues) {
+          if (telefonoMal) nuevos.telefono = telefonoMal
+          for (const issue of parsed.success ? [] : parsed.error.issues) {
             const key = CAMPO_DE_RUTA[issue.path.join(".")]
             if (key && !nuevos[key]) nuevos[key] = mensajeDe(todos.find((c) => c.key === key), issue.code)
           }
@@ -134,7 +137,7 @@ export function SignupForm() {
         setErrores({})
         setBusy(true)
         try {
-          await publicApi<{ message: string }>("/registro-juntas", { method: "POST", body: jsonBody(parsed.data) })
+          await publicApi<{ message: string }>("/registro-juntas", { method: "POST", body: jsonBody({ ...parsed.data, junta: { ...parsed.data.junta, telefono: parsed.data.junta.telefono ? normalizarTelefono(parsed.data.junta.telefono) : undefined } }) })
           navigate("/registro/enviada", { state: { correo: parsed.data.solicitante.correo } })
         } catch (reason) {
           if (reason instanceof ApiError && reason.status === 404) setUnavailable(true)

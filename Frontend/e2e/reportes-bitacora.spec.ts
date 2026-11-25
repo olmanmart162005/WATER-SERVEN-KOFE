@@ -94,14 +94,18 @@ test("reporte de Bitácora hereda filtros, omite datos sensibles y permite CSV, 
   const respuestaAccion = page.waitForResponse((response) =>
     response.url().includes("/juntas/1/bitacora?") && new URL(response.url()).searchParams.get("accion") === "LOGIN",
   )
-  await page.getByRole("combobox", { name: "Acción de bitácora" }).click()
-  await page.getByRole("option", { name: "Inicio de sesión", exact: true }).click()
+  // La lista se recarga al elegir el módulo y puede cerrar el selector abierto: se reintenta abrirlo y elegir (sin pausas fijas).
+  await expect(async () => {
+    await page.keyboard.press("Escape")
+    await page.getByRole("combobox", { name: "Acción de bitácora" }).click()
+    await page.getByRole("option", { name: "Inicio de sesión", exact: true }).click({ timeout: 3000 })
+  }).toPass({ timeout: 20_000 })
   await respuestaAccion
 
   await page.getByRole("button", { name: "Reportes", exact: true }).click()
   const dialogo = page.getByRole("dialog", { name: "Reporte de Bitácora" })
   const hoja = dialogo.getByRole("article", { name: "Reporte" })
-  await expect(dialogo.getByLabel("Persona", { exact: true })).toHaveValue("Ana Pérez")
+  await expect(dialogo.getByRole("textbox", { name: "Persona", exact: true })).toHaveValue("Ana Pérez")
   await expect(dialogo.getByRole("combobox", { name: "Módulo del reporte" })).toContainText("Seguridad")
   await expect(dialogo.getByRole("combobox", { name: "Acción del reporte" })).toContainText("Inicio de sesión")
   await expect(hoja.getByRole("row")).toHaveCount(2)
@@ -140,9 +144,15 @@ test("reporte de Bitácora hereda filtros, omite datos sensibles y permite CSV, 
 })
 
 test("reporte de Bitácora muestra el error de carga y permite reintentar", async ({ page }) => {
-  const api = await simularBitacora(page)
+  await simularBitacora(page)
   await entrar(page)
-  api.fallarProximoResumen()
+  // El reporte ya no usa el resumen: recorre la lista de 100 en 100, así que la falla se inyecta en esa petición (la pantalla ya cargó antes).
+  let fallaReporte = true
+  await page.route((url) => new URL(url).pathname === "/juntas/1/bitacora" && new URL(url).searchParams.get("limit") === "100", (route) => {
+    if (!fallaReporte) return route.fallback()
+    fallaReporte = false
+    return route.fulfill({ status: 503, json: { error: { code: "UNAVAILABLE", message: "Error simulado en el reporte" } } })
+  })
   await page.getByRole("button", { name: "Reportes", exact: true }).click()
   const dialogo = page.getByRole("dialog", { name: "Reporte de Bitácora" })
   await expect(dialogo.getByRole("alert")).toContainText("Error simulado en el reporte")

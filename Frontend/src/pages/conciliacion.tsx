@@ -1,3 +1,4 @@
+import { rangoInvertido, MENSAJE_RANGO } from "@/lib/validaciones"
 import * as React from "react"
 import { EyeIcon, PlusIcon, SearchXIcon } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router"
@@ -52,8 +53,9 @@ export default function ConciliacionPage() {
       ]} />}
       <div className="flex flex-wrap items-end gap-3">
         <Field className="w-48"><FieldLabel htmlFor="estado-conciliacion">Estado</FieldLabel><Select value={estado} onValueChange={v => { setEstado(v as EstadoConciliacion | "todas"); setOffset(0) }}><SelectTrigger id="estado-conciliacion"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todas">Todas</SelectItem>{Object.entries(etiquetaEstado).map(([v,t]) => <SelectItem key={v} value={v}>{t}</SelectItem>)}</SelectContent></Select></Field>
-        <Field className="w-40"><FieldLabel htmlFor="conc-desde">Desde</FieldLabel><Input id="conc-desde" type="date" value={desde} onChange={e => { setDesde(e.target.value); setOffset(0) }} /></Field>
-        <Field className="w-40"><FieldLabel htmlFor="conc-hasta">Hasta</FieldLabel><Input id="conc-hasta" type="date" value={hasta} onChange={e => { setHasta(e.target.value); setOffset(0) }} /></Field>
+        <Field className="w-40"><FieldLabel htmlFor="conc-desde">Desde</FieldLabel><Input id="conc-desde" type="date" aria-invalid={rangoInvertido(desde, hasta)} value={desde} onChange={e => { setDesde(e.target.value); setOffset(0) }} /></Field>
+        <Field className="w-40"><FieldLabel htmlFor="conc-hasta">Hasta</FieldLabel><Input id="conc-hasta" type="date" aria-invalid={rangoInvertido(desde, hasta)} value={hasta} onChange={e => { setHasta(e.target.value); setOffset(0) }} /></Field>
+        {rangoInvertido(desde, hasta) && <p role="alert" className="w-full text-sm text-destructive">{MENSAJE_RANGO}</p>}
       </div>
       <EstadoModulo origen={recurso.origen} error={recurso.error} nombre="las conciliaciones" onReintentar={recurso.reload}>
         {recurso.actualizando && <p role="status">Actualizando conciliaciones…</p>}

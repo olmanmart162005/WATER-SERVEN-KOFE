@@ -81,7 +81,7 @@ export default function TarifasConexionesPage() {
             <BandaFiltros etiqueta="Filtros de tarifa por conexión">
               <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
                 <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-                <InputGroupInput aria-label="Buscar conexión" placeholder="Buscar por código o abonado…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+                <InputGroupInput aria-label="Buscar conexión" maxLength={100} placeholder="Buscar por código o abonado…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
               </InputGroup>
               <label htmlFor="tarifa-conexiones" className="text-xs text-muted-foreground">Tarifa</label>
               <Select value={tarifa} onValueChange={alElegir(setTarifa)}>

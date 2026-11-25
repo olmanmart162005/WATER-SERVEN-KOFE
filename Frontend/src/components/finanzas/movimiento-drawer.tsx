@@ -86,6 +86,7 @@ export function MovimientoDrawer({ movimientoId, open, onOpenChange }: { movimie
                     <Field>
                       <FieldLabel htmlFor="motivo-anulacion-movimiento">Motivo de la anulación</FieldLabel>
                       <Textarea id="motivo-anulacion-movimiento" value={motivo} maxLength={200} required disabled={ocupado} onChange={(e) => setMotivo(e.target.value)} />
+                      {motivo !== "" && !motivo.trim() && <FieldDescription role="alert" className="text-destructive">Escribe el motivo: no puede quedar solo con espacios.</FieldDescription>}
                       <FieldDescription>El gasto deja de contar en el saldo de la cuenta y queda registrado en la bitácora.</FieldDescription>
                     </Field>
                     {error && <p role="alert" className="text-destructive">{error}</p>}
