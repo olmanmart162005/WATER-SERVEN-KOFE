@@ -1,3 +1,4 @@
+import { soloDinero } from "@/lib/validaciones"
 import * as React from "react"
 import { AlertTriangleIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircle2Icon, CheckIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router"
@@ -310,7 +311,7 @@ export default function ConciliacionNuevaPage() {
                     <div className="flex items-baseline justify-between gap-2 text-sm sm:flex-col sm:items-start lg:items-end"><span className="text-xs text-muted-foreground lg:sr-only">Saldo según el libro</span><span className="tabular-nums">{lempiras(c.saldoFinal)}</span></div>
                     <Field data-invalid={escrito !== "" ? real === null : false}>
                       <span className="text-xs text-muted-foreground lg:sr-only" aria-hidden="true">{esCaja(c) ? "Efectivo contado" : "Saldo real"}</span>
-                      <Input aria-label={etiqueta} inputMode="decimal" className="text-right tabular-nums" placeholder="0.00" value={saldoReal[c.cuentaId] ?? ""} aria-invalid={escrito !== "" && real === null} aria-describedby={errorSaldo ? idError : undefined} onChange={(e) => { setSaldoReal((x) => ({ ...x, [c.cuentaId]: e.target.value })); setErrores((er) => ({ ...er, saldos: undefined })) }} />
+                      <Input aria-label={etiqueta} inputMode="decimal" className="text-right tabular-nums" placeholder="0.00" value={saldoReal[c.cuentaId] ?? ""} aria-invalid={escrito !== "" && real === null} aria-describedby={errorSaldo ? idError : undefined} onChange={(e) => { setSaldoReal((x) => ({ ...x, [c.cuentaId]: soloDinero(e.target.value, true) })); setErrores((er) => ({ ...er, saldos: undefined })) }} />
                       {errorSaldo && <FieldError id={idError} className={escrito === "" ? "text-muted-foreground" : undefined}>{errorSaldo}</FieldError>}
                     </Field>
                     <div className={`flex items-baseline justify-between gap-2 text-sm font-medium tabular-nums sm:flex-col sm:items-start lg:items-end ${dif && !cuadra(dif) ? "text-destructive" : "text-success"}`}><span className="text-xs font-normal text-muted-foreground lg:sr-only">Diferencia</span><span>{dif === null ? "—" : cuadra(dif) ? "Cuadra" : lempiras(dif)}</span></div>

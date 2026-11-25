@@ -1,4 +1,4 @@
-import { errorCorreo } from "@/lib/validaciones"
+import { errorCorreo, errorTelefono, normalizarTelefono, soloDigitos, soloDinero, soloTelefono } from "@/lib/validaciones"
 import { ErrorCampo } from "@/components/error-campo"
 import { CargandoFormulario } from "@/components/estados-carga"
 import * as React from "react"
@@ -15,19 +15,19 @@ type Props={open:boolean;onOpenChange:(open:boolean)=>void;juntaId:number|null;m
 function DatosJunta({initial,...props}:Props&{initial:ApiJunta|null}){
  const [form,setForm]=React.useState({nombre:initial?.nombre??"",direccion:initial?.direccion??"",personeriaJuridica:initial?.personeriaJuridica??"",telefono:initial?.telefono??"",correo:initial?.correo??""})
  const fields=[{key:"nombre",label:"Nombre de la junta",max:150},{key:"direccion",label:"Dirección",max:250},{key:"personeriaJuridica",label:"Personería jurídica",max:100},{key:"telefono",label:"Teléfono",max:20},{key:"correo",label:"Correo",max:120}] as const
- return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} titulo={initial?"Editar junta":"Nueva junta"} descripcion={initial?"Actualiza los datos generales de la junta.":"Crea la junta y configura sus parámetros y usuarios después."} etiquetaGuardar={initial?"Guardar cambios":"Crear junta"} valido={form.nombre.trim().length>0&&!errorCorreo(form.correo)} onSubmit={async()=>{
-  await api(initial?`/juntas/${initial.id}`:"/juntas",{method:initial?"PATCH":"POST",body:jsonBody({...form,nombre:form.nombre.trim(),correo:form.correo.trim()||null})});props.onSaved()
- }}>{fields.map(f=><Field key={f.key}><FieldLabel htmlFor={`junta-${f.key}`}>{f.label}{f.key==="nombre"?" *":""}</FieldLabel><Input id={`junta-${f.key}`} type={f.key==="correo"?"email":"text"} maxLength={f.max} value={form[f.key]} onChange={e=>setForm({...form,[f.key]:e.target.value})}/>{f.key==="nombre"&&<ErrorCampo campo="nombre"/>}{f.key==="correo"&&errorCorreo(form.correo)&&<FieldDescription role="alert" className="text-destructive">{errorCorreo(form.correo)}</FieldDescription>}</Field>)}</FormDrawer>
+ return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} titulo={initial?"Editar junta":"Nueva junta"} descripcion={initial?"Actualiza los datos generales de la junta.":"Crea la junta y configura sus parámetros y usuarios después."} etiquetaGuardar={initial?"Guardar cambios":"Crear junta"} valido={form.nombre.trim().length>0&&!errorCorreo(form.correo)&&!errorTelefono(form.telefono)} onSubmit={async()=>{
+  await api(initial?`/juntas/${initial.id}`:"/juntas",{method:initial?"PATCH":"POST",body:jsonBody({...form,nombre:form.nombre.trim(),telefono:normalizarTelefono(form.telefono)||null,correo:form.correo.trim()||null})});props.onSaved()
+ }}>{fields.map(f=><Field key={f.key}><FieldLabel htmlFor={`junta-${f.key}`}>{f.label}{f.key==="nombre"?" *":""}</FieldLabel><Input id={`junta-${f.key}`} type={f.key==="correo"?"email":"text"} maxLength={f.max} value={form[f.key]} onChange={e=>setForm({...form,[f.key]:f.key==="telefono"?soloTelefono(e.target.value):e.target.value})}/>{f.key==="nombre"&&<ErrorCampo campo="nombre"/>}{f.key==="telefono"&&errorTelefono(form.telefono)&&<FieldDescription role="alert" className="text-destructive">{errorTelefono(form.telefono)}</FieldDescription>}{f.key==="correo"&&errorCorreo(form.correo)&&<FieldDescription role="alert" className="text-destructive">{errorCorreo(form.correo)}</FieldDescription>}</Field>)}</FormDrawer>
 }
 function ConfiguracionJunta({initial,...props}:Props&{initial:ApiConfiguracion}){
  const [form,setForm]=React.useState({...initial,mesesSuspension:String(initial.mesesSuspension),diaVencimientoMes:String(initial.diaVencimientoMes)})
  const amounts=[{key:"costoReconexion",label:"Costo de reconexión"},{key:"costoPegue",label:"Costo de pegue"}] as const
  const valido=/^\d+$/.test(form.mesesSuspension)&&Number(form.mesesSuspension)>=1&&Number(form.mesesSuspension)<=32767&&/^\d+$/.test(form.diaVencimientoMes)&&Number(form.diaVencimientoMes)>=1&&Number(form.diaVencimientoMes)<=28&&amounts.every(f=>/^\d{1,10}(\.\d{1,2})?$/.test(form[f.key]))
  return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} titulo="Configurar junta" descripcion="Parámetros de cobro y servicio de esta junta." etiquetaGuardar="Guardar configuración" valido={valido} onSubmit={async()=>{await api(`/juntas/${props.juntaId}/configuracion`,{method:"PUT",body:jsonBody({...form,mesesSuspension:Number(form.mesesSuspension),diaVencimientoMes:Number(form.diaVencimientoMes)})});props.onSaved()}}>
-  <Field><FieldLabel htmlFor="config-meses">Meses de mora para suspender *</FieldLabel><Input id="config-meses" type="number" min={1} max={32767} value={form.mesesSuspension} onChange={e=>setForm({...form,mesesSuspension:e.target.value})}/></Field>
-  <Field><FieldLabel htmlFor="config-dia">Día de vencimiento mensual (1-28) *</FieldLabel><Input id="config-dia" type="number" min={1} max={28} value={form.diaVencimientoMes} onChange={e=>setForm({...form,diaVencimientoMes:e.target.value})}/></Field>
+  <Field><FieldLabel htmlFor="config-meses">Meses de mora para suspender *</FieldLabel><Input id="config-meses" inputMode="numeric" maxLength={5} value={form.mesesSuspension} onChange={e=>setForm({...form,mesesSuspension:soloDigitos(e.target.value)})}/></Field>
+  <Field><FieldLabel htmlFor="config-dia">Día de vencimiento mensual (1-28) *</FieldLabel><Input id="config-dia" inputMode="numeric" maxLength={2} value={form.diaVencimientoMes} onChange={e=>setForm({...form,diaVencimientoMes:soloDigitos(e.target.value)})}/></Field>
   <Field><FieldLabel htmlFor="config-moneda">Moneda</FieldLabel><Input id="config-moneda" value="HNL" readOnly/></Field>
-  {amounts.map(f=><Field key={f.key}><FieldLabel htmlFor={`config-${f.key}`}>{f.label} (L) *</FieldLabel><Input id={`config-${f.key}`} inputMode="decimal" value={form[f.key]} onChange={e=>setForm({...form,[f.key]:e.target.value.replace(",",".")})}/></Field>)}
+  {amounts.map(f=><Field key={f.key}><FieldLabel htmlFor={`config-${f.key}`}>{f.label} (L) *</FieldLabel><Input id={`config-${f.key}`} inputMode="decimal" maxLength={16} value={form[f.key]} onChange={e=>setForm({...form,[f.key]:soloDinero(e.target.value)})}/></Field>)}
  </FormDrawer>
 }
 export function JuntaDrawer(props:Props){

@@ -1,3 +1,4 @@
+import { VistaPreviaCorreo } from "@/components/invitaciones/vista-previa-correo"
 import { errorCorreo } from "@/lib/validaciones"
 import { AyudaTutorial } from "@/components/ayuda-tutorial"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
@@ -91,7 +92,6 @@ function Detalle({ inv, junta, nombreRol, colorDe, onReenviar, onRevocar, onCopi
   const Icono = ICONO[inv.estado]
   const abierta = inv.estado === "pendiente"
   const roles = inv.roleIds.map(nombreRol)
-  const cuerpo = `Hola,\n\n${inv.invitadaPor} te invitó a unirte a ${junta} en Water Seven${roles.length ? ` con ${roles.length > 1 ? "los roles" : "el rol"} ${roles.join(", ")}` : ""}.${inv.mensaje ? `\n\n«${inv.mensaje}»` : ""}\n\nAcepta la invitación antes del ${fechaLarga(inv.expiraEn)}. Vas a elegir tu propio nombre de usuario y tu contraseña; nadie más la conoce.`
   const eventos = [
     { titulo: "Invitación enviada", fecha: inv.creadaEn, texto: `Enviada por ${inv.invitadaPor} a ${inv.email}.` },
     ...(inv.envios > 1 ? [{ titulo: `Reenviada (${inv.envios - 1} ${inv.envios - 1 === 1 ? "vez" : "veces"})`, fecha: inv.ultimoEnvioEn ?? inv.creadaEn, texto: "Cada reenvío genera un enlace nuevo e invalida el anterior." }] : []),
@@ -125,14 +125,7 @@ function Detalle({ inv, junta, nombreRol, colorDe, onReenviar, onRevocar, onCopi
         </div>
       </div>
       <div className="space-y-4 p-3">
-        <div className="rounded-lg border border-border/60 bg-muted/20 p-4">
-          <div className="mb-4 flex items-start gap-3">
-            <Avatar className="size-9 shrink-0"><AvatarFallback>WS</AvatarFallback></Avatar>
-            <div className="flex-1"><div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">Water Seven</span><span className="shrink-0 text-xs text-muted-foreground">{fechaCorta(inv.creadaEn)}</span></div><div className="text-xs text-muted-foreground">Invitación de la junta</div></div>
-          </div>
-          <div className="text-sm whitespace-pre-wrap text-foreground/80">{cuerpo}</div>
-          <p className="mt-4 text-xs text-muted-foreground">El enlace personal se envía únicamente por correo; no se muestra ni se copia desde este panel.</p>
-        </div>
+        <VistaPreviaCorreo junta={junta} invitadaPor={inv.invitadaPor} correo={inv.email} roles={roles} mensaje={inv.mensaje || null} vence={fechaLarga(inv.expiraEn)} />
         <ol className="space-y-3" aria-label="Historial de la invitación">
           {eventos.map((ev) => <li key={ev.titulo} className="flex gap-3"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" /><div><p className="text-sm font-medium">{ev.titulo} <span className="font-normal text-muted-foreground">· {fechaLarga(ev.fecha)}</span></p><p className="text-xs text-muted-foreground">{ev.texto}</p></div></li>)}
         </ol>

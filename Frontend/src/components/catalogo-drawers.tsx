@@ -1,3 +1,4 @@
+import { soloDinero } from "@/lib/validaciones"
 import { aDinero } from "@/lib/modulos/dinero"
 import { ErrorCampo, ErrorServidor, useErrorServidor } from "@/components/error-campo"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
@@ -406,7 +407,7 @@ export function TipoDrawer({
                 value={monto}
                 aria-invalid={Boolean(errorMonto)}
                 aria-describedby={errorMonto ? "tipo-monto-error" : undefined}
-                onChange={(e) => setMonto(e.target.value)}
+                onChange={(e) => setMonto(soloDinero(e.target.value))}
               />
             </InputGroup>
             {errorMonto && <FieldError id="tipo-monto-error">{errorMonto}</FieldError>}
@@ -495,7 +496,7 @@ export function TarifaDrawer({
             value={monto}
             aria-invalid={Boolean(errorMonto)}
             aria-describedby={errorMonto ? "tarifa-monto-error" : undefined}
-            onChange={(e) => setMonto(e.target.value)}
+            onChange={(e) => setMonto(soloDinero(e.target.value))}
           />
         </InputGroup>
         {errorMonto && <FieldError id="tarifa-monto-error">{errorMonto}</FieldError>}

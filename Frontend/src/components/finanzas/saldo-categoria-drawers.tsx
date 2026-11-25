@@ -1,3 +1,4 @@
+import { soloDinero } from "@/lib/validaciones"
 import { ErrorCampo } from "@/components/error-campo"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
@@ -77,7 +78,7 @@ export function SaldoDrawer({ open, onOpenChange, cuentaInicial, fechaInicial }:
       </Field>
       <Field>
         <FieldLabel htmlFor="monto-saldo">Saldo real</FieldLabel>
-        <Input id="monto-saldo" inputMode="decimal" maxLength={18} placeholder="0.00" value={saldo} onChange={(e) => setSaldo(e.target.value)} aria-invalid={Boolean(errorSaldo)} aria-describedby={errorSaldo ? "monto-saldo-error" : undefined} />
+        <Input id="monto-saldo" inputMode="decimal" maxLength={18} placeholder="0.00" value={saldo} onChange={(e) => setSaldo(soloDinero(e.target.value, true))} aria-invalid={Boolean(errorSaldo)} aria-describedby={errorSaldo ? "monto-saldo-error" : undefined} />
         {errorSaldo ? <FieldError id="monto-saldo-error">{errorSaldo}</FieldError> : <FieldDescription>Puede ser negativo (sobregiro).</FieldDescription>}
       </Field>
     </FormDrawer>

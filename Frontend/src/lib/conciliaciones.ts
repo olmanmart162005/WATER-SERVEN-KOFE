@@ -1,4 +1,4 @@
-import { aCentavos, centavosATexto, lempiras } from "@/lib/modulos/dinero"
+import { aCentavos, aDinero, centavosATexto, ENTEROS_SALDO, lempiras } from "@/lib/modulos/dinero"
 import type { EstadoConciliacion, ItemHistorial, OrigenConciliacion } from "@/lib/modulos/contratos-conciliaciones"
 
 /** Parámetros del asistente para rehacer una conciliación: mismo origen y periodo, con la versión que se reemplaza. */
@@ -16,12 +16,7 @@ export const varianteEstado = { vigente: "outline", desactualizada: "secondary",
 export const dineroConciliacion = (valor: string | null | undefined) => valor == null ? "No disponible" : lempiras(valor)
 export const diferenciaDinero = (real: string, libro: string) => centavosATexto(aCentavos(real) - aCentavos(libro))
 export const hoyHonduras = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Tegucigalpa" }).format(new Date())
-export const textoSaldoReal = (valor: string) => {
-  const s = valor.trim().replace(/,/g, "")
-  if (!/^-?\d{1,12}(\.\d{1,2})?$/.test(s)) return null
-  const [entero, decimal = ""] = s.split(".")
-  return `${entero}.${decimal.padEnd(2, "0")}`
-}
+export const textoSaldoReal = (valor: string) => aDinero(valor, { negativo: true, enteros: ENTEROS_SALDO })
 
 /** La caja no pertenece a un banco: la API entrega banco null y se muestra «Caja». */
 export const bancoTexto = (banco: string | null) => banco ?? "Caja"

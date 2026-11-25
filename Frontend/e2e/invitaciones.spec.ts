@@ -52,6 +52,24 @@ async function invitar(page: Page, email: string) {
   await expect(page.getByText(email, { exact: true }).first()).toBeVisible()
 }
 
+test("La vista previa de la invitación usa el diseño de la plantilla del correo y su botón no se puede pulsar", async ({ page }) => {
+  await entrar(page)
+  await invitar(page, "plantilla.correo@example.test")
+  const vista = page.getByRole("figure", { name: "Vista previa del correo de invitación" })
+  await expect(vista).toBeVisible()
+  await expect(vista.getByRole("heading", { name: /^Invitación a / })).toBeVisible()
+  await expect(vista).toContainText("plantilla.correo@example.test")
+  await expect(vista).toContainText("Vas a elegir tu propio nombre de usuario y tu contraseña")
+  await expect(vista).toContainText("Propiedad de los alumnos de Seminario de Software III Parcial de la UNICAH")
+  const boton = vista.getByRole("button", { name: "Aceptar invitación", exact: true })
+  await expect(boton).toHaveAttribute("aria-disabled", "true")
+  await expect(boton).toHaveCSS("pointer-events", "none")
+  // El enlace personal nunca llega al navegador: la vista previa no trae ningún enlace.
+  await expect(vista.getByRole("link")).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 1700 })
+  await vista.screenshot({ path: process.env.CAPTURA_VISTA_PREVIA ?? "test-results/vista-previa-correo.png" })
+})
+
 test("Fase 2: un correo sin dominio se señala junto al campo y no deja enviar la invitación", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Invitar usuario", exact: true }).first().click()

@@ -109,39 +109,14 @@ test("V14/V20: superadmin cambia junta sin mostrar registros del contexto anteri
   await expect(page.getByRole("button", { name: "Nuevo rol", exact: true })).toBeVisible()
 })
 
-test("V15/V21: crea cuenta, conserva errores de red y exige cambiar contraseña temporal", async ({ page }) => {
+test("V15/V21: una cuenta con contraseña temporal debe cambiarla; Miembros ofrece Invitaciones y ya no «Nuevo usuario»", async ({ page, request }) => {
+  // El alta de miembros ya no se hace desde la pantalla: va por invitación. La cuenta se crea por la API (la que usaría un administrador).
+  const { username } = await createAccount(request)
   await signIn(page)
   await enterA(page)
-  await page.getByRole("button", { name: "Nuevo usuario", exact: true }).click()
-  const username = unique()
-  await page.getByLabel("Primer nombre", { exact: true }).fill("Persona")
-  await page.getByLabel("Primer apellido", { exact: true }).fill("Prueba")
-  await page.getByLabel("Correo", { exact: true }).fill(`${username}@example.test`)
-  await page.getByLabel("DNI", { exact: true }).fill(String(8200000000000n+BigInt(Date.now()%100000000000)))
-  await page.getByLabel("Nombre de usuario", { exact: true }).fill(username)
-  await page.getByRole("checkbox", { name: "Tesorero demo", exact: true }).check()
-  await page.getByLabel("Contraseña temporal", { exact: true }).fill(temporary)
-  await page.route("**/juntas/1/usuarios", (route) => route.request().method() === "POST" ? route.abort() : route.continue())
-  await page.getByRole("button", { name: "Registrar usuario", exact: true }).click()
-  await expect(page.getByRole("alert").filter({ hasText: "No se pudo conectar" })).toContainText("No se pudo conectar")
-  await expect(page.getByLabel("Nombre de usuario", { exact: true })).toHaveValue(username)
-  await page.unroute("**/juntas/1/usuarios")
-  let releaseReload!: () => void
-  const reloadGate = new Promise<void>((resolve) => { releaseReload = resolve })
-  await page.route("**/juntas/1/usuarios*", async (route) => {
-    if (route.request().method() === "GET") await reloadGate
-    await route.continue()
-  })
-  try {
-    await page.getByRole("button", { name: "Registrar usuario", exact: true }).click()
-    // La confirmación y la carga de la tabla comparten role=status deliberadamente.
-    await expect(page.getByRole("status").filter({ hasText: "Cargando usuarios…" })).toBeVisible()
-    await expect(aviso(page,"Usuario registrado")).toContainText("Usuario registrado")
-  } finally {
-    releaseReload()
-  }
-  await expect(page.getByText("Cargando usuarios…", { exact: true })).toHaveCount(0)
-  await page.unroute("**/juntas/1/usuarios*")
+  await expect(page.getByRole("button", { name: "Nuevo usuario", exact: true })).toHaveCount(0)
+  await page.getByRole("link", { name: "Invitaciones", exact: true }).first().click()
+  await expect(page).toHaveURL(/\/usuarios\/invitaciones/)
   await signOut(page)
   await signIn(page, username, temporary)
   await expect(page.getByText("Actualiza tu contraseña temporal para continuar.")).toBeVisible()
@@ -160,41 +135,8 @@ test("V15/V21: crea cuenta, conserva errores de red y exige cambiar contraseña 
   await expect(page.getByRole("button", { name: "Nuevo usuario", exact: true })).toHaveCount(0)
 })
 
-test("M-09: un dato duplicado se señala junto a su campo, con el foco y sin mensaje general", async ({ page, request }) => {
-  const existente = await createAccount(request)
-  await signIn(page)
-  await enterA(page)
-  await page.getByRole("button", { name: "Nuevo usuario", exact: true }).click()
-  const dialog = page.getByRole("dialog")
-  const nuevo = unique()
-  await dialog.getByLabel("Primer nombre", { exact: true }).fill("Persona")
-  await dialog.getByLabel("Primer apellido", { exact: true }).fill("Duplicada")
-  await dialog.getByLabel("DNI", { exact: true }).fill(String(8300000000000n + BigInt(Date.now() % 100000000000)))
-  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(nuevo)
-  await dialog.getByLabel("Correo", { exact: true }).fill(existente.email)
-  await dialog.getByRole("checkbox", { name: "Tesorero demo", exact: true }).check()
-  await dialog.getByLabel("Contraseña temporal", { exact: true }).fill(temporary)
-  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
-  // Correo repetido: el aviso está en el campo Correo, que recibe el foco y queda marcado; no hay otro aviso general.
-  const correo = dialog.getByLabel("Correo", { exact: true })
-  await expect(dialog.getByRole("alert")).toHaveCount(1)
-  await expect(dialog.getByRole("alert")).toHaveText("El correo ya pertenece a una cuenta")
-  await expect(correo).toBeFocused()
-  await expect(correo).toHaveAttribute("aria-invalid", "true")
-  await expect(dialog.getByLabel("Nombre de usuario", { exact: true })).toHaveValue(nuevo)
-  // Al corregirlo, el aviso se quita.
-  await correo.fill(`${nuevo}@example.test`)
-  await expect(dialog.getByRole("alert")).toHaveCount(0)
-  await expect(correo).not.toHaveAttribute("aria-invalid", "true")
-  // Nombre de usuario repetido: ahora el aviso va en ese campo.
-  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(existente.username)
-  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
-  await expect(dialog.getByRole("alert")).toHaveText("El nombre de usuario ya está en uso")
-  await expect(dialog.getByLabel("Nombre de usuario", { exact: true })).toBeFocused()
-  await dialog.getByLabel("Nombre de usuario", { exact: true }).fill(nuevo)
-  await dialog.getByRole("button", { name: "Registrar usuario", exact: true }).click()
-  await expect(dialog).toBeHidden()
-})
+// Retirado: «M-09 dato duplicado en Nuevo usuario». El alta directa de cuentas desde Miembros de la junta se quitó (ahora es por invitación);
+// los duplicados al aceptar una invitación los cubre el Backend (invitaciones-integration) y los del alta por API, duplicados.test.
 
 test("V15: recupera una cuenta desde el correo local y el formulario real", async ({ page, request }) => {
   const account = await createAccount(request)

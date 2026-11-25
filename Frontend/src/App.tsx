@@ -87,7 +87,7 @@ export default function App() {
             <Route path="suspensiones" element={<SuspensionesPage />} />
           </Route>
           </Route>
-          <Route element={<RequireAuth permission="catalogos.ver" />}><Route path="catalogos" element={<CatalogosPage />} /><Route path="catalogos/calles" element={<CatalogosPage />} /><Route path="catalogos/tipos" element={<CatalogosPage />} /><Route path="catalogos/tarifas" element={<CatalogosPage />} /></Route>
+          <Route element={<BloquearSuperadmin />}><Route element={<RequireAuth permission="catalogos.ver" />}><Route path="catalogos" element={<CatalogosPage />} /><Route path="catalogos/calles" element={<CatalogosPage />} /><Route path="catalogos/tipos" element={<CatalogosPage />} /><Route path="catalogos/tarifas" element={<CatalogosPage />} /></Route></Route>
           {/* El Calendario de distribución se retiró: su dirección vieja lleva al inicio. */}
           <Route path="calendario" element={<Navigate to="/dashboard" replace />} />
           <Route element={<BloquearSuperadmin />}>

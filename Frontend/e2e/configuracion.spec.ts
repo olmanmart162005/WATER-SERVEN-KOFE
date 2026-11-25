@@ -64,7 +64,12 @@ test("M-04 administración: la entrada del menú abre la configuración de la ju
 
   await regla(page, "Meses de mora para suspender *").fill("4")
   await regla(page, "Día de vencimiento mensual (1-28) *").fill("10")
+  // La coma ya no se toma como decimal (es la regla única de dinero): «50,00» se marca inválido y el guardado se bloquea.
   await regla(page, "Costo de reconexión (L) *").fill("50,00")
+  await expect(regla(page, "Costo de reconexión (L) *")).toHaveAttribute("aria-invalid", "true")
+  await expect(page.getByRole("button", { name: "Guardar reglas", exact: true })).toBeDisabled()
+  await regla(page, "Costo de reconexión (L) *").fill("50.00")
+  await expect(page.getByRole("button", { name: "Guardar reglas", exact: true })).toBeEnabled()
   await regla(page, "Costo de pegue (L) *").fill("120.50")
   const respuesta = page.waitForResponse(r => r.url().endsWith("/juntas/1/configuracion") && r.request().method() === "PUT")
   await page.getByRole("button", { name: "Guardar reglas", exact: true }).click()

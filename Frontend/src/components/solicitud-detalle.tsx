@@ -1,4 +1,4 @@
-import { errorDni } from "@/lib/validaciones"
+import { errorDni, soloDigitos } from "@/lib/validaciones"
 import * as React from "react"
 import { BuildingIcon, CheckIcon, ClockIcon, MailIcon, MapPinIcon, PhoneIcon, UserIcon, XIcon } from "lucide-react"
 
@@ -91,7 +91,7 @@ export function SolicitudDetalle({ id, onClose, onSaved }: { id: number; onClose
                 <form className="flex flex-col gap-4 border-t pt-4" onSubmit={resolver}>
                   <FieldDescription>{mode === "aprobacion" ? "Confirma la aprobación: se crean la junta y su administrador, con cambio obligatorio de contraseña. La clave temporal se envía por correo." : "Confirma el rechazo indicando un motivo. No se crea ninguna cuenta ni junta."}</FieldDescription>
                   {mode === "aprobacion"
-                    ? <Field><FieldLabel htmlFor="aprobacion-dni">DNI del administrador</FieldLabel><Input id="aprobacion-dni" aria-invalid={Boolean(errorDni(dni))} required inputMode="numeric" pattern="[0-9]{13}" maxLength={13} disabled={busy} value={dni} onChange={(e) => setDni(e.target.value)} />{errorDni(dni) ? <FieldDescription role="alert" className="text-destructive">{errorDni(dni)}</FieldDescription> : <FieldDescription>13 dígitos, sin guiones.</FieldDescription>}</Field>
+                    ? <Field><FieldLabel htmlFor="aprobacion-dni">DNI del administrador</FieldLabel><Input id="aprobacion-dni" aria-invalid={Boolean(errorDni(dni))} required inputMode="numeric" pattern="[0-9]{13}" maxLength={13} disabled={busy} value={dni} onChange={(e) => setDni(soloDigitos(e.target.value))} />{errorDni(dni) ? <FieldDescription role="alert" className="text-destructive">{errorDni(dni)}</FieldDescription> : <FieldDescription>13 dígitos, sin guiones.</FieldDescription>}</Field>
                     : <Field><FieldLabel htmlFor="rechazo-motivo">Motivo del rechazo</FieldLabel><Textarea id="rechazo-motivo" required maxLength={200} disabled={busy} value={motivo} onChange={(e) => setMotivo(e.target.value)} /><FieldDescription>{motivo.length}/200</FieldDescription></Field>}
                   {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                   <div className="flex flex-wrap gap-2">

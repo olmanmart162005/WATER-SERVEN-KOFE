@@ -80,6 +80,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           ],
         },
         { title: "Configuración de la junta", url: "/configuracion", icon: SlidersHorizontalIcon, allowed: auth.can("juntas.ver") },
+        { title: "Bitácora", url: "/bitacora", icon: HistoryIcon, allowed: auth.can("bitacora.ver") },
+      ],
+    },
+    {
+      titulo: "Módulos",
+      entradas: [
+        // Los catálogos (sectores, calles, tipos y tarifas) son la base del padrón y del cobro: viven con los módulos operativos.
         {
           title: "Catálogos", icon: ListIcon,
           hijos: [
@@ -89,12 +96,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             { title: "Tarifas", url: "/catalogos/tarifas", icon: CircleDollarSignIcon, allowed: catalogos },
           ],
         },
-        { title: "Bitácora", url: "/bitacora", icon: HistoryIcon, allowed: auth.can("bitacora.ver") },
-      ],
-    },
-    {
-      titulo: "Módulos",
-      entradas: [
         {
           title: "Abonados y conexiones", icon: UserPlusIcon,
           hijos: [

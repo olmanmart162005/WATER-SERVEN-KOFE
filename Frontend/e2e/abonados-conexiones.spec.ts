@@ -69,6 +69,40 @@ async function entrar(page: Page, user = "demo.admin_a") {
   await page.goto("/abonados?junta=1")
 }
 
+test("Fase 3: los datos inválidos del abonado y de la conexión se explican en español junto al campo", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  const guardar = dialog.getByRole("button", { name: "Guardar abonado", exact: true })
+  await dialog.getByLabel("Primer nombre", { exact: false }).fill("   ")
+  await expect(dialog.getByRole("alert").filter({ hasText: "no puede quedar solo con espacios" })).toBeVisible()
+  await dialog.getByLabel("Correo", { exact: false }).fill("ana@correo")
+  await expect(dialog.getByRole("alert").filter({ hasText: "correo válido" })).toBeVisible()
+  // Las letras y los guiones no se pueden escribir en el DNI (tampoco al pegar): solo quedan los dígitos.
+  await dialog.getByLabel("DNI", { exact: false }).fill("0801-1999 abc")
+  await expect(dialog.getByLabel("DNI", { exact: false })).toHaveValue("08011999")
+  await expect(dialog.getByRole("alert").filter({ hasText: "13 dígitos" })).toBeVisible()
+  await dialog.getByLabel("Teléfono", { exact: true }).fill("1234-5678")
+  await expect(dialog.getByRole("alert").filter({ hasText: "teléfono de Honduras" })).toBeVisible()
+  await dialog.getByLabel("Teléfono", { exact: true }).fill("tel: 9999-2222 ext")
+  await expect(dialog.getByLabel("Teléfono", { exact: true })).toHaveValue(" 9999-2222 ")
+  await dialog.getByLabel("Teléfono", { exact: true }).fill("+504 9999 2222")
+  await expect(dialog.getByRole("alert").filter({ hasText: "teléfono de Honduras" })).toHaveCount(0)
+  // Ningún texto crudo de Zod en inglés llega a la pantalla.
+  await expect(dialog).not.toContainText(/Too small|Invalid|expected string/)
+  await expect(guardar).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
+
+  await page.goto("/conexiones?junta=1")
+  await page.getByRole("button", { name: "Nueva conexión", exact: true }).click()
+  await dialog.getByLabel("Código *", { exact: true }).fill("   ")
+  await expect(dialog.getByRole("alert").filter({ hasText: "código de la conexión" })).toBeVisible()
+  await dialog.getByLabel("Dirección *", { exact: true }).fill("   ")
+  await expect(dialog.getByRole("alert").filter({ hasText: "Escribe la dirección" })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Crear conexión", exact: true })).toBeDisabled()
+})
+
 test("V24/V29 alta con nombres separados y error que conserva el formulario", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
@@ -251,7 +285,7 @@ test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ p
   expect(response.status()).toBe(200)
   expect(response.request().postDataJSON()).not.toHaveProperty('dni')
   await expect(dialog).toBeHidden()
-  expect((await db.query("SELECT telefono FROM abonados WHERE primer_nombre=$1", ["Persona4"])).rows).toEqual([{ telefono: "99992222" }])
+  expect((await db.query("SELECT telefono FROM abonados WHERE primer_nombre=$1", ["Persona4"])).rows).toEqual([{ telefono: "9999-2222" }])
   expect((await db.query("SELECT dni,correo FROM abonados WHERE primer_nombre='Persona4'")).rows[0]).toEqual({dni:original,correo:'editado@example.test'})
   await page.getByRole("button", { name: "Acciones de Persona4 Real", exact: true }).click(); await page.getByRole("menuitem", { name: "Desactivar abonado", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()

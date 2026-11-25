@@ -1,7 +1,7 @@
 import { CargandoInvitaciones, CargandoTabla } from "@/components/estados-carga"
 import { lazy, Suspense, useState } from "react"
-import { useLocation } from "react-router"
-import { PlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, SearchIcon, PencilIcon, PowerIcon, ShieldCheckIcon, UserIcon, FileTextIcon } from "lucide-react"
+import { Link, useLocation } from "react-router"
+import { MailPlusIcon, SearchXIcon, ArrowDownAZIcon, LayoutGridIcon, ListIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, CircleOffIcon, SearchIcon, PencilIcon, PowerIcon, ShieldCheckIcon, UserIcon, FileTextIcon } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useRoles } from "@/components/roles-provider"
 import { UsuarioDrawer, type UserEditMode, type UserRow } from "@/components/usuario-drawer"
@@ -145,7 +145,7 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
             <SelectContent><SelectItem value="todos">Todos los roles</SelectItem>{roles.allowedRoles.map((role) => <SelectItem key={role.id} value={String(role.id)}>{role.name}</SelectItem>)}</SelectContent>
           </Select></>}
         {!globalView && auth.can("usuarios.ver") && <Button variant="outline" onClick={abrirReporte}><FileTextIcon />Reportes</Button>}
-        {auth.can("usuarios.crear") && canAssign && <Button disabled={busy || roles.loading} onClick={() => open("create")}><PlusIcon />Nuevo usuario</Button>}
+        {!globalView && (auth.can("invitaciones.ver") || auth.can("invitaciones.crear")) && <Button asChild><Link to="/usuarios/invitaciones"><MailPlusIcon />Invitaciones</Link></Button>}
         <ToggleGroup type="single" variant="outline" value={vistaLista} onValueChange={(v) => { if (v) cambiarVista(v as "tarjetas" | "filas") }} aria-label="Tipo de vista" className="ml-auto bg-background">
           <ToggleGroupItem value="tarjetas" aria-label="Vista de tarjetas"><LayoutGridIcon /></ToggleGroupItem>
           <ToggleGroupItem value="filas" aria-label="Vista de filas"><ListIcon /></ToggleGroupItem>
@@ -183,10 +183,9 @@ function UsuariosVista({ vista }: { vista: "members" | "invitaciones" | "global"
     {detalle && <UsuarioDetalle key={detalle.id} open onOpenChange={(value) => { if (!value) setDetalle(null) }} row={detalle} titulo={globalView ? "Cuenta de la plataforma" : "Miembro de la junta"} perfil={rolesDe(detalle)}
       acciones={accionesDe(detalle).map((a) => ({ ...a, onSelect: () => { setDetalle(null); a.onSelect() } }))} />}
     {editor && editor.juntaId === auth.juntaId && <UsuarioDrawer key={`${contextKey}:${editor.mode}:${editor.row?.id ?? "new"}`} open onOpenChange={(value) => { if (!value) setEditor(null) }} usuario={editor.row} mode={editor.mode} roles={assignable} onGuardar={async (value) => {
-      if (editor.mode === "create") await api(`/juntas/${editor.juntaId}/usuarios`, { method: "POST", body: jsonBody({ ...(value.dni ? {dni:value.dni} : {}), firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, password: value.password, roleIds: value.roleIds }) })
-      else if (editor.mode === "roles") await api(`/juntas/${editor.juntaId}/usuarios/${editor.row!.id}/roles`, { method: "PUT", body: jsonBody({ roleIds: value.roleIds }) })
+      if (editor.mode === "roles") await api(`/juntas/${editor.juntaId}/usuarios/${editor.row!.id}/roles`, { method: "PUT", body: jsonBody({ roleIds: value.roleIds }) })
       else await api(globalView ? `/usuarios/${editor.row!.id}` : `/juntas/${editor.juntaId}/usuarios/${editor.row!.id}`, { method: "PATCH", body: jsonBody({ ...(value.dni ? {dni:value.dni} : {}), firstName: value.firstName, middleName: value.middleName, lastName: value.lastName, secondLastName: value.secondLastName, username: value.username, email: value.email, active: value.active }) })
-      setMessage(editor.mode === "create" ? "Usuario registrado. Deberá cambiar su contraseña en el primer ingreso." : "Cambios guardados")
+      setMessage("Cambios guardados")
       reload()
     }} />}
     {reporteAbierto && !globalView && !invitaciones && <ReporteUsuarios key={claveReporte} open onOpenChange={setReporteAbierto} inicial={{

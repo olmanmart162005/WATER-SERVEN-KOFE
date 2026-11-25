@@ -1,3 +1,4 @@
+import { soloDinero } from "@/lib/validaciones"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
@@ -195,7 +196,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                     <div className="relative">
                       <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-2xl font-semibold text-muted-foreground">L</span>
                       <Input
-                        id="monto-pago" inputMode="decimal" maxLength={16} placeholder="0.00" autoComplete="off" value={monto} onChange={(e) => setMontoEscrito(e.target.value)}
+                        id="monto-pago" inputMode="decimal" maxLength={16} placeholder="0.00" autoComplete="off" value={monto} onChange={(e) => setMontoEscrito(soloDinero(e.target.value))}
                         aria-invalid={monto !== "" && !montoTexto} className="h-14 pl-9 text-3xl font-semibold tabular-nums md:text-3xl"
                       />
                     </div>
@@ -219,7 +220,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   {metodo === "efectivo" ? (
                     <Field>
                       <FieldLabel htmlFor="efectivo-recibido">Efectivo recibido (opcional)</FieldLabel>
-                      <Input id="efectivo-recibido" inputMode="decimal" maxLength={16} placeholder="0.00" autoComplete="off" value={recibido} onChange={(e) => setRecibido(e.target.value)} />
+                      <Input id="efectivo-recibido" inputMode="decimal" maxLength={16} placeholder="0.00" autoComplete="off" value={recibido} onChange={(e) => setRecibido(soloDinero(e.target.value))} />
                       {cambio !== null && (
                         <p className="flex items-baseline justify-between border-t pt-2 text-sm">
                           <span className="text-muted-foreground">Cambio a entregar</span>

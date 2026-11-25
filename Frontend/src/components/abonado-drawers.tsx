@@ -1,3 +1,4 @@
+import { errorCorreo, errorDni, errorTelefono, esTextoVacio, normalizarTelefono, soloDigitos, soloTelefono } from "@/lib/validaciones"
 import { ErrorCampo } from "@/components/error-campo"
 import { CampoFecha } from "@/components/campo-fecha"
 import { hoyLocal } from "@/lib/operaciones-api"
@@ -73,11 +74,20 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
   const set = <K extends keyof AbonadoForm>(campo: K, value: AbonadoForm[K]) => setForm(f => ({ ...f, [campo]: value }))
   const input = {
     ...form, segundoNombre: form.segundoNombre.trim() || null, segundoApellido: form.segundoApellido.trim() || null,
-    dni: item&&!form.dni.trim()?undefined:form.dni.trim(), telefono: form.telefono.trim() || null, correo: form.correo.trim(),
+    dni: item&&!form.dni.trim()?undefined:form.dni.trim(), telefono: normalizarTelefono(form.telefono) || null, correo: form.correo.trim(),
     fechaNacimiento: form.fechaNacimiento || null,
   }
   const validacion = (item?abonadoUpdateSchema:abonadoInputSchema).safeParse(input)
   const errores = new Map(validacion.success ? [] : validacion.error.issues.map(issue => [String(issue.path[0]), issue.message]))
+  /** Mensaje en español del campo inválido (los textos de Zod salen en inglés): formato propio para correo y DNI, y «solo espacios» para el resto. */
+  const mensajeDe = (campo: keyof AbonadoForm): string | null => {
+    if (campo === "telefono") return errorTelefono(form.telefono)
+    if (!errores.has(campo)) return null
+    const escrito = String(form[campo] ?? "")
+    if (campo === "correo") return errorCorreo(escrito)
+    if (campo === "dni") return errorDni(escrito)
+    return esTextoVacio(escrito) ? "Escribe este dato: no puede quedar solo con espacios." : "Revisa este dato."
+  }
   const campos = [
     ["primerNombre", "Primer nombre *", 150], ["segundoNombre", "Segundo nombre", 150],
     ["primerApellido", "Primer apellido *", 150], ["segundoApellido", "Segundo apellido", 150],
@@ -92,7 +102,7 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
       descripcion="Datos personales del abonado."
       etiquetaGuardar={item ? "Guardar cambios" : "Guardar abonado"}
 
-      valido={validacion.success && !fechaConError}
+      valido={validacion.success && !fechaConError && !errorTelefono(form.telefono)}
       onSubmit={() => onGuardar((item?abonadoUpdateSchema:abonadoInputSchema).parse(input))}
     >
       {campos.map(([campo, etiqueta, max]) => (
@@ -111,8 +121,8 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
                 pattern={campo==='dni'?'[0-9]{13}':undefined}
 
                 value={form[campo]}
-                onChange={e => set(campo, e.target.value)}
-                aria-invalid={Boolean(form[campo] && errores.has(campo))}
+                onChange={e => set(campo, campo === "dni" ? soloDigitos(e.target.value) : soloTelefono(e.target.value))}
+                aria-invalid={Boolean(form[campo] && (errores.has(campo) || (campo === "telefono" && errorTelefono(form.telefono))))}
               />
             </InputGroup>
           ) : <Input
@@ -127,7 +137,7 @@ export function AbonadoDrawer({ open, onOpenChange, item, onGuardar }: DrawerBas
             onChange={e => set(campo, e.target.value)}
             aria-invalid={Boolean(form[campo] && errores.has(campo))}
           />}
-          {form[campo] && errores.has(campo) && <FieldDescription>{errores.get(campo)}</FieldDescription>}
+          {form[campo] && mensajeDe(campo) && <FieldDescription role="alert" className="text-destructive">{mensajeDe(campo)}</FieldDescription>}
           {campo === "dni" && <ErrorCampo campo="dni" />}
         </Field>
       ))}
@@ -303,6 +313,7 @@ export function ConexionDrawer({ open, onOpenChange, item = null }: DrawerBase &
           required
           onChange={e => set("codigo", e.target.value)}
         />
+        {form.codigo !== "" && esTextoVacio(form.codigo) && <FieldDescription role="alert" className="text-destructive">Escribe el código de la conexión: no puede quedar solo con espacios.</FieldDescription>}
         <ErrorCampo campo="codigo" />
       </Field>
       <Field>
@@ -315,6 +326,7 @@ export function ConexionDrawer({ open, onOpenChange, item = null }: DrawerBase &
           required
           onChange={e => set("direccion", e.target.value)}
         />
+        {form.direccion !== "" && esTextoVacio(form.direccion) && <FieldDescription role="alert" className="text-destructive">Escribe la dirección: no puede quedar solo con espacios.</FieldDescription>}
       </Field>
       <Field>
         <FieldLabel htmlFor="cx-sector">Sector *</FieldLabel>

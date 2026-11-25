@@ -417,15 +417,11 @@ test("Fase 1 QA: el número de cuenta solo acepta dígitos y el nombre repetido 
   const dialog = page.getByRole("dialog")
   const crearCuenta = dialog.getByRole("button", { name: "Crear cuenta", exact: true })
   await dialog.getByLabel("Banco", { exact: true }).fill("Banco QA")
-  // CUE-04: letras en el número de cuenta.
+  // CUE-04: las letras y los guiones ni siquiera se pueden escribir en el número de cuenta (también al pegar).
   const numero = dialog.getByLabel("Número de cuenta", { exact: true })
-  await numero.fill("ABC-letras")
+  await numero.fill("ABC-123 x9")
+  await expect(numero).toHaveValue("1239")
   const errorNumero = dialog.locator("#numero-cuenta-error")
-  await expect(errorNumero).toContainText("solo números")
-  const caja = (await numero.boundingBox())!, msg = (await errorNumero.boundingBox())!
-  expect(msg.y).toBeGreaterThanOrEqual(caja.y + caja.height - 1)
-  expect(msg.y - (caja.y + caja.height)).toBeLessThan(40)
-  await expect(crearCuenta).toBeDisabled()
   await numero.fill("123456789012")
   await expect(errorNumero).toHaveCount(0)
   await expect(crearCuenta).toBeEnabled()
@@ -441,6 +437,8 @@ test("Fase 1 QA: el número de cuenta solo acepta dígitos y el nombre repetido 
   await dialog.getByLabel("Banco", { exact: true }).blur()
   await expect(dialog.locator("#banco-cuenta-error")).toContainText("Escribe el nombre del banco")
   await dialog.getByLabel("Saldo inicial").fill("abc")
+  await expect(dialog.getByLabel("Saldo inicial")).toHaveValue("")
+  await dialog.getByLabel("Saldo inicial").fill("150,50")
   await expect(dialog.locator("#saldo-inicial-error")).toContainText("saldo válido")
 })
 
@@ -464,7 +462,10 @@ test("Fase 1 QA: un gasto mayor al saldo bloquea la caja y solo avisa en una cue
   await expect(error).toHaveCount(0)
   await monto.fill("0")
   await expect(error).toContainText("mayor que 0")
+  // Las letras no se pueden escribir; una coma mal puesta sí se señala.
   await monto.fill("12x")
+  await expect(monto).toHaveValue("12")
+  await monto.fill("12,5")
   await expect(error).toContainText("monto válido")
   // En una cuenta bancaria el exceso solo se advierte (puede haber sobregiro).
   await page.keyboard.press("Escape")

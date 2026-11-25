@@ -1,3 +1,4 @@
+import { soloDigitos, soloDinero } from "@/lib/validaciones"
 import { ErrorCampo } from "@/components/error-campo"
 import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
@@ -83,7 +84,7 @@ export function CuentaDrawer({ open, onOpenChange, cuenta }: {
           </Field>
           <Field>
             <FieldLabel htmlFor="numero-cuenta">Número de cuenta</FieldLabel>
-            <Input id="numero-cuenta" inputMode="numeric" maxLength={30} value={numero} onChange={(e) => setNumero(e.target.value)} onBlur={() => setTocado((t) => ({ ...t, numero: true }))} aria-required="true" aria-invalid={Boolean(errorNumero)} aria-describedby={errorNumero ? "numero-cuenta-error" : undefined} />
+            <Input id="numero-cuenta" inputMode="numeric" maxLength={30} value={numero} onChange={(e) => setNumero(soloDigitos(e.target.value))} onBlur={() => setTocado((t) => ({ ...t, numero: true }))} aria-required="true" aria-invalid={Boolean(errorNumero)} aria-describedby={errorNumero ? "numero-cuenta-error" : undefined} />
             {errorNumero && <FieldError id="numero-cuenta-error">{errorNumero}</FieldError>}
             <ErrorCampo campo="numeroCuenta" />
           </Field>
@@ -92,7 +93,7 @@ export function CuentaDrawer({ open, onOpenChange, cuenta }: {
       {!cuenta && (
         <Field>
           <FieldLabel htmlFor="saldo-inicial">Saldo inicial</FieldLabel>
-          <Input id="saldo-inicial" inputMode="decimal" maxLength={16} value={saldo} onChange={(e) => setSaldo(e.target.value)} aria-invalid={!saldoValido} aria-describedby={errorSaldo ? "saldo-inicial-error" : undefined} />
+          <Input id="saldo-inicial" inputMode="decimal" maxLength={16} value={saldo} onChange={(e) => setSaldo(soloDinero(e.target.value))} aria-invalid={!saldoValido} aria-describedby={errorSaldo ? "saldo-inicial-error" : undefined} />
           {errorSaldo ? <FieldError id="saldo-inicial-error">{errorSaldo}</FieldError> : <FieldDescription>Con cuánto dinero arranca la cuenta en el libro. No se puede cambiar después.</FieldDescription>}
         </Field>
       )}

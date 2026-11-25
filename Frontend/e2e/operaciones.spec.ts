@@ -333,27 +333,8 @@ test("V29: superadmin crea junta, edita datos/configuracion y cambia estado", as
   await expect(page.getByRole("button", { name: `Entrar a ${nombre}`, exact: true })).toBeEnabled()
 })
 
-test("V14/V29: cambiar junta descarta catalogos previos mientras espera la respuesta", async ({ page, request }) => {
-  const access = await token(request), nombreA = unique(), nombreB = unique()
-  await sector(request, access, 1, nombreA)
-  await sector(request, access, 2, nombreB)
-  await signIn(page, "demo.root")
-  await catalogos(page)
-  await expect(page.getByRole("row").filter({ hasText: nombreA })).toBeVisible()
-  let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route("**/juntas/2/sectores", async route => { await gate; await route.continue() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await expect(page.getByText("Cargando catálogos…", { exact: true })).toBeVisible()
-    await expect(page.getByRole("row").filter({ hasText: nombreA })).toHaveCount(0)
-    release()
-    await expect(page.getByRole("row").filter({ hasText: nombreB })).toBeVisible()
-    await expect(page.getByRole("row").filter({ hasText: nombreA })).toHaveCount(0)
-  } finally { release() }
-})
-
+// Retirado: «V14 cambio de junta» de Catálogos. Los catálogos ahora son un módulo (cerrado al superadmin, que era el único que cambiaba de junta);
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora).
 test("V29: bitacora real filtra, pagina y exporta sin registros ficticios", async ({ page, request }) => {
   const access = await token(request)
   for (let index = 0; index < 27; index++) await sector(request, access, 1, unique())
