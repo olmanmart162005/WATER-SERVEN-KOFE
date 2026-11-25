@@ -482,3 +482,9 @@ html { scroll-behavior: smooth; }
     body:has([data-reporte-impresion]) > :not([data-reporte-impresion]) { display: none !important; }
     [data-reporte-impresion] { display: block !important; color: #0a0a0a; }
 }
+
+/* Tabla de los reportes: se reduce de una vez (zoom) para caber, sin partir las palabras. En pantalla la escala sale del ancho
+   disponible; en el papel, de su orientación (carta horizontal o vertical). Ver `HojaReporte`. */
+.reporte-zoom { zoom: var(--z-pantalla, 1); }
+@media print { .reporte-zoom { zoom: var(--z-vertical, 1); } }
+@media print and (orientation: landscape) { .reporte-zoom { zoom: var(--z-horizontal, 1); } }

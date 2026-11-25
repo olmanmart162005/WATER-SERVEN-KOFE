@@ -105,6 +105,11 @@ test("Conexiones: une abonado y sector, filtra por estado, agrupa y exporta CSV 
   expect(csv).toContain("Conexión,Abonado,Dirección,Sector,Tarifa,Estado,Fecha de alta")
   expect(csv).toContain("CX-004,Luis Prueba,Dirección de prueba,El Mirador")
   expect(csv).not.toContain("CX-001")
+  // La columna Tarifa lleva el nombre del tipo de tarifa, no su código interno (DEF-016).
+  const tipo = (await db.query<{ codigo: string; nombre: string }>("SELECT codigo, nombre FROM tipos_tarifa WHERE junta_id = 1 ORDER BY tipo_tarifa_id LIMIT 1")).rows[0]!
+  expect(tipo.codigo).not.toBe(tipo.nombre)
+  expect(csv).toContain(tipo.nombre)
+  expect(csv).not.toContain(`,${tipo.codigo},`)
 
   await dialogo.getByRole("switch", { name: "Agrupar por sector" }).click()
   csv = await csvDe(page, dialogo, /^conexiones-\d{4}-\d{2}-\d{2}\.csv$/)

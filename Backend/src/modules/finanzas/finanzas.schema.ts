@@ -29,11 +29,14 @@ export const cuentaSchema = z.object({
 });
 export const cuentasRespuestaSchema = z.array(cuentaSchema);
 
+/** El número de cuenta bancaria solo lleva dígitos (QA DEF-010): sin letras, espacios ni guiones. */
+const numeroCuentaSchema = z.string().trim().max(30).regex(/^\d+$/, 'El número de cuenta solo puede tener dígitos');
+
 export const createCuentaSchema = z.strictObject({
   alias: z.string().trim().max(60).nullable().optional(),
   tipo: tipoCuentaSchema.default('ahorro'),
   banco: z.string().trim().max(80).nullable().optional(),
-  numeroCuenta: z.string().trim().max(30).nullable().optional(),
+  numeroCuenta: numeroCuentaSchema.nullable().optional(),
   saldoInicial: dinero.optional().default('0.00'),
 }).refine(data => {
   if (data.tipo === 'caja') return true;
@@ -46,7 +49,7 @@ export const createCuentaSchema = z.strictObject({
 export const updateCuentaSchema = z.strictObject({
   alias: z.string().trim().max(60).nullable().optional(),
   banco: z.string().trim().max(80).nullable().optional(),
-  numeroCuenta: z.string().trim().max(30).nullable().optional(),
+  numeroCuenta: numeroCuentaSchema.nullable().optional(),
 }).refine(notEmpty, 'Indique al menos un cambio');
 
 export const estadoCuentaSchema = z.preprocess(val => {

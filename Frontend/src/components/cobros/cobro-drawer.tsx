@@ -1,3 +1,4 @@
+import { soloDinero } from "@/lib/validaciones"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
@@ -5,6 +6,8 @@ import {
   ArrowLeftRightIcon, BanknoteIcon, CircleCheckIcon, CircleDashedIcon, CircleIcon, FileTextIcon, LandmarkIcon, ReceiptTextIcon,
 } from "lucide-react"
 
+import { Link } from "react-router"
+import { useAuth } from "@/components/auth-provider"
 import { CampoEstado } from "@/components/catalogo-drawers"
 import { AccionesRecibo } from "@/components/cobros/acciones-recibo"
 import { ReciboDocumento } from "@/components/cobros/recibo-drawer"
@@ -22,6 +25,7 @@ import { useJuntaRecibo } from "@/hooks/use-junta-recibo"
 import { useSelloRecibo } from "@/hooks/use-sello-recibo"
 import { useVersionSistema } from "@/hooks/use-version-sistema"
 import { useModuloJunta } from "@/hooks/use-modulo"
+import { useNombreDeTarifa } from "@/hooks/use-nombre-tarifa"
 import { cargosRespuestaSchema, type Cargo, type ConexionCobro, type MetodoPago, type PagoDetalle } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CONEXION, ETIQUETA_METODO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
 import { aCentavos, aDinero, centavosATexto, fechaCorta, lempiras, periodoCorto, sumarDinero } from "@/lib/modulos/formato"
@@ -63,6 +67,8 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
   onOtraConexion: () => void
 }) {
   const [hoy] = React.useState(hoyLocal)
+  const nombreTarifa = useNombreDeTarifa()
+  const auth = useAuth()
   const intento = useIntentoCobro()
   const pendientes = useModuloJunta({
     permiso: "cobros.ver", sub: "/cargos",
@@ -162,7 +168,10 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
               )}
             </div>
             <DrawerFooter className="flex-row flex-wrap justify-between border-t">
-              <Button type="button" variant="outline" onClick={onOtraConexion}>Cobrar a otra conexión</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={onOtraConexion}>Cobrar a otra conexión</Button>
+                {auth.can("abonados.ver") && <Button asChild variant="outline"><Link to={`/abonados/conexiones/${encodeURIComponent(conexion.codigo)}?junta=${auth.juntaId}`}>Volver a la ficha de la conexión {conexion.codigo}</Link></Button>}
+              </div>
               <Button type="button" onClick={() => onOpenChange(false)}>Cerrar</Button>
             </DrawerFooter>
           </>
@@ -175,7 +184,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
               </div>
               <DrawerTitle className="text-xl break-words">Cobro a {conexion.abonadoNombre}</DrawerTitle>
               <DrawerDescription className="break-words">
-                {conexion.direccion} · Tarifa {conexion.tarifa ?? "—"}{conexion.montoMensual && ` (${lempiras(conexion.montoMensual)} al mes)`} · DNI {enmascararDni(conexion.dni)}
+                {conexion.direccion} · Tarifa {nombreTarifa(conexion.tarifa) ?? "—"}{conexion.montoMensual && ` (${lempiras(conexion.montoMensual)} al mes)`} · DNI {enmascararDni(conexion.dni)}
               </DrawerDescription>
             </DrawerHeader>
 
@@ -187,14 +196,15 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                     <div className="relative">
                       <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-2xl font-semibold text-muted-foreground">L</span>
                       <Input
-                        id="monto-pago" inputMode="decimal" placeholder="0.00" autoComplete="off" value={monto} onChange={(e) => setMontoEscrito(e.target.value)}
+                        id="monto-pago" inputMode="decimal" maxLength={16} placeholder="0.00" autoComplete="off" value={monto} onChange={(e) => setMontoEscrito(soloDinero(e.target.value))}
                         aria-invalid={monto !== "" && !montoTexto} className="h-14 pl-9 text-3xl font-semibold tabular-nums md:text-3xl"
                       />
                     </div>
                     <FieldDescription>
                       Saldo pendiente <strong className="font-semibold text-foreground tabular-nums">{lempiras(centavosATexto(saldoTotal))}</strong> · {cargos.length} {cargos.length === 1 ? "cargo" : "cargos"}
                     </FieldDescription>
-                    {monto !== "" && !montoTexto && <FieldDescription className="text-destructive">Escribe un importe válido, con hasta dos decimales.</FieldDescription>}
+                    {monto !== "" && !montoTexto && <FieldDescription role="alert" className="text-destructive">Escribe un importe válido, con hasta dos decimales; la coma solo separa miles.</FieldDescription>}
+                    {montoTexto && montoCentavos === 0n && <FieldDescription role="alert" className="text-destructive">El monto debe ser mayor que cero.</FieldDescription>}
                   </Field>
                 </Seccion>
 
@@ -211,7 +221,8 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   {metodo === "efectivo" ? (
                     <Field>
                       <FieldLabel htmlFor="efectivo-recibido">Efectivo recibido (opcional)</FieldLabel>
-                      <Input id="efectivo-recibido" inputMode="decimal" placeholder="0.00" autoComplete="off" value={recibido} onChange={(e) => setRecibido(e.target.value)} />
+                      <Input id="efectivo-recibido" inputMode="decimal" maxLength={16} placeholder="0.00" autoComplete="off" value={recibido} onChange={(e) => setRecibido(soloDinero(e.target.value))} />
+                      {efectivoRecibido && montoCentavos > 0n && aCentavos(efectivoRecibido) < montoCentavos && <FieldDescription role="status" className="text-warning">El efectivo recibido es menor que el monto a cobrar.</FieldDescription>}
                       {cambio !== null && (
                         <p className="flex items-baseline justify-between border-t pt-2 text-sm">
                           <span className="text-muted-foreground">Cambio a entregar</span>
@@ -222,7 +233,8 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   ) : (
                     <Field>
                       <FieldLabel htmlFor="referencia-pago">Referencia del comprobante</FieldLabel>
-                      <Input id="referencia-pago" maxLength={60} autoComplete="off" value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-required="true" />
+                      <Input id="referencia-pago" maxLength={60} autoComplete="off" value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-required="true" aria-invalid={necesitaReferencia} />
+                      {necesitaReferencia && <FieldDescription role="alert" className="text-destructive">{referencia === "" ? "Este método exige la referencia del comprobante." : "Escribe la referencia: no puede quedar solo con espacios."}</FieldDescription>}
                       <FieldDescription>Número de depósito, transferencia o cheque. El pago queda pendiente de verificar.</FieldDescription>
                     </Field>
                   )}

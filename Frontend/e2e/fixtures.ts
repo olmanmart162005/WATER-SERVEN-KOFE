@@ -13,7 +13,7 @@ export const aviso=(page:import("@playwright/test").Page,texto:string|RegExp)=>p
 /** Navega por el menú lateral: abre el grupo si está cerrado y entra al enlace (los módulos con varias pantallas son grupos desplegables). */
 export async function irA(page:import("@playwright/test").Page,grupo:string|null,enlace:string){
  if(grupo){const boton=page.getByRole("button",{name:grupo,exact:true});if((await boton.getAttribute("aria-expanded"))==="false")await boton.click()}
- await page.getByRole("link",{name:enlace,exact:true}).click()
+ await page.locator('[data-sidebar="sidebar"]').first().getByRole("link",{name:enlace,exact:true}).click()
 }
 
 /** Administración general (solo superadmin): se entra por el selector de juntas y de ahí a la pantalla elegida. */

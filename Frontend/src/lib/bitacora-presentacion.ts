@@ -124,6 +124,8 @@ export function describir(e: { accion: string; categoria: CategoriaAccion; tabla
   if (campos.length > 0) return `${cabeza}. Campos modificados: ${lista(campos.map(etiquetaCampo))}.`
   if (Array.isArray(e.detalle.roleIds)) return `${cabeza}. Roles asignados: ${e.detalle.roleIds.length}.`
   if (typeof e.detalle.active === "boolean") return `${cabeza}. Quedó ${e.detalle.active ? "activo" : "inactivo"}.`
+  // Suspensión de una conexión: el servidor entrega el motivo y si fue forzada (sin pasar por el umbral de mora).
+  if (typeof e.detalle.motivo === "string" && e.detalle.motivo !== "") return `${cabeza}. ${e.detalle.forzada === true ? "Suspensión forzada. " : ""}Motivo: ${e.detalle.motivo}.`
   return `${cabeza}.`
 }
 

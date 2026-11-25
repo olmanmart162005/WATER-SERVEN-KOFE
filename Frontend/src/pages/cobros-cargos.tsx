@@ -24,6 +24,7 @@ import { cargosRespuestaSchema } from "@/lib/modulos/contratos"
 import { ETIQUETA_ESTADO_CARGO, ETIQUETA_TIPO_CARGO, VARIANTE_ESTADO_CARGO } from "@/lib/modulos/etiquetas"
 import { fechaCorta, lempiras, periodoCorto, ultimosPeriodos } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 /** Atajos de estado: el plural no se deriva de la etiqueta singular. */
 const PLURAL_ESTADO_CARGO = { pendiente: "Pendientes", parcial: "Parciales", pagado: "Pagados", anulado: "Anulados" } as const
@@ -65,7 +66,7 @@ export default function CobrosCargosPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Cargos</h1>
+        <TituloModulo modulo="cargos">Cargos</TituloModulo>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Registro y control de los rubros exigibles a los abonados: mensualidades, pegues, reconexiones y multas.
         </p>
@@ -75,7 +76,7 @@ export default function CobrosCargosPage() {
       <BandaFiltros etiqueta="Filtros de cargos">
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput aria-label="Buscar cargo" placeholder="Buscar por conexión, abonado o descripción…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+          <InputGroupInput aria-label="Buscar cargo" maxLength={100} placeholder="Buscar por conexión, abonado o descripción…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         <Tabs value={estado} onValueChange={alElegir(setEstado)}>
           <TabsList aria-label="Estado del cargo">

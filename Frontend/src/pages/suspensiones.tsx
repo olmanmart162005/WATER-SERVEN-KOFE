@@ -19,6 +19,7 @@ import { useModuloJunta } from "@/hooks/use-modulo"
 import { filaClicable } from "@/lib/fila-clicable"
 import { suspensionesRespuestaSchema, type Suspension } from "@/lib/modulos/contratos"
 import { fechaCorta } from "@/lib/modulos/formato"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 /** Atajos del historial: la API solo distingue «abiertas» (sin reconexión) del total. */
 const VISTAS = { todas: "Todas", abiertas: "Suspendidas ahora" } as const
@@ -55,7 +56,7 @@ export default function SuspensionesPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Suspensiones</h1>
+          <TituloModulo modulo="suspensiones">Suspensiones</TituloModulo>
           <p className="max-w-3xl text-sm text-muted-foreground">
             Historial de suspensiones del servicio y de sus reconexiones. Para ver a quién corresponde suspender, usa el filtro «A suspender» en Abonados.
           </p>

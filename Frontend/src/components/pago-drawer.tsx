@@ -1,3 +1,4 @@
+import { soloDinero } from "@/lib/validaciones"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { z } from "zod"
@@ -64,7 +65,7 @@ export function PagoDrawer({ open, onOpenChange, conexion, onRegistrado }: {
             autoFocus
             inputMode="decimal"
             value={monto}
-            onChange={e => setMonto(e.target.value)}
+            onChange={e => setMonto(soloDinero(e.target.value))}
             aria-invalid={Boolean(monto && !importe)}
           />
         </InputGroup>

@@ -423,5 +423,39 @@ describe('CatalogosService', () => {
       expect(repo.cambiarEstadoCalendario).toHaveBeenCalledWith(1, 1, false);
     });
   });
-});
 
+  // ==================== NOMBRES REPETIDOS (QA DEF-013) ====================
+  describe('Nombres repetidos', () => {
+    const repetido = (mensaje: string) => ({ code: 'CONFLICT', message: mensaje, details: { campo: 'nombre' } });
+
+    it('un sector no se repite aunque cambien mayúsculas, acentos o espacios, y cuentan los inactivos', async () => {
+      const repo = createMockCatalogosRepository();
+      const service = new CatalogosService(repo);
+      await expect(service.crearSector(1, { nombre: '  SECTOR   centro ' })).rejects.toMatchObject(repetido('Ya existe un sector con ese nombre en la junta'));
+      await expect(service.crearSector(1, { nombre: 'sector norte' })).rejects.toMatchObject(repetido('Ya existe un sector con ese nombre en la junta'));
+      expect(repo.crearSector).not.toHaveBeenCalled();
+    });
+
+    it('al editar un sector se compara con los demás, no consigo mismo', async () => {
+      const repo = createMockCatalogosRepository();
+      const service = new CatalogosService(repo);
+      await service.actualizarSector(1, 1, { nombre: 'SECTOR CENTRO' });
+      await expect(service.actualizarSector(1, 1, { nombre: 'sector norte' })).rejects.toMatchObject(repetido('Ya existe un sector con ese nombre en la junta'));
+    });
+
+    it('una calle solo choca dentro de su sector: el mismo nombre en otro sector se permite', async () => {
+      const repo = createMockCatalogosRepository();
+      const service = new CatalogosService(repo);
+      await expect(service.crearCalle(1, { nombre: ' calle EL comercio ', sectorId: 1 })).rejects.toMatchObject(repetido('Ya existe una calle con ese nombre en el sector'));
+      const otra = await service.crearCalle(1, { nombre: 'Calle El Comercio', sectorId: 2 });
+      expect(otra.nombre).toBe('Calle El Comercio');
+    });
+
+    it('un tipo de tarifa no se repite en la junta', async () => {
+      const repo = createMockCatalogosRepository();
+      const service = new CatalogosService(repo);
+      await expect(service.crearTipoTarifa(1, { nombre: ' GENERAL ' })).rejects.toMatchObject(repetido('Ya existe un tipo de tarifa con ese nombre en la junta'));
+      expect(repo.crearTipoTarifa).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -1,3 +1,6 @@
+import { VistaPreviaCorreo } from "@/components/invitaciones/vista-previa-correo"
+import { errorCorreo } from "@/lib/validaciones"
+import { AyudaTutorial } from "@/components/ayuda-tutorial"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
 import { CargandoLineas, DetalleInvitacionCargando, ListaInvitacionesCargando } from "@/components/estados-carga"
 import { useEffect, useRef, useState } from "react"
@@ -55,10 +58,10 @@ function InvitacionForm({ roles, estadoRoles, onEnviar, onCancel, onOcupado }: {
   const [roleIds, setRoleIds] = useState<number[]>([])
   const [mensaje, setMensaje] = useState("")
   const [dias, setDias] = useState("7")
-  const valid = !estadoRoles.loading && !estadoRoles.error && /^\S+@\S+\.\S+$/.test(email) && roleIds.length > 0 && roleIds.every(id => roles.some(r => r.id === id))
+  const valid = !estadoRoles.loading && !estadoRoles.error && email.trim() !== "" && !errorCorreo(email) && roleIds.length > 0 && roleIds.every(id => roles.some(r => r.id === id))
   return <form className="flex min-h-0 flex-1 flex-col" onSubmit={async (e) => { e.preventDefault(); if (!valid || busy || enviando.current) return; enviando.current = true; setBusy(true); onOcupado(true); setError(null); try { await onEnviar(email.trim().toLowerCase(), roleIds, Number(dias), mensaje.trim()) } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo enviar la invitación.") } finally { enviando.current = false; setBusy(false); onOcupado(false) } }}>
     <div className="flex-1 overflow-y-auto px-4 pb-4"><FieldGroup><fieldset disabled={busy} className="contents">
-      <Field><FieldLabel htmlFor="inv-correo">Correo de la persona</FieldLabel><Input id="inv-correo" type="email" required maxLength={120} autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} /><FieldDescription>Recibirá un enlace para crear su cuenta y elegir su propia contraseña.</FieldDescription></Field>
+      <Field><FieldLabel htmlFor="inv-correo">Correo de la persona</FieldLabel><Input id="inv-correo" aria-invalid={Boolean(errorCorreo(email))} aria-describedby={errorCorreo(email) ? "inv-correo-error" : undefined} type="email" required maxLength={120} autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />{errorCorreo(email) && <FieldDescription id="inv-correo-error" role="alert" className="text-destructive">{errorCorreo(email)}</FieldDescription>}<FieldDescription>Recibirá un enlace para crear su cuenta y elegir su propia contraseña.</FieldDescription></Field>
       <Field><FieldLabel>Roles en esta junta</FieldLabel>{estadoRoles.loading ? <CargandoLineas nombre="roles" /> : estadoRoles.error ? <div><p role="alert" className="text-destructive">{estadoRoles.error}</p><Button type="button" variant="outline" onClick={estadoRoles.reload}>Reintentar roles</Button></div> : roles.length ? roles.map((role) => <label key={role.id} className="flex items-center gap-3 rounded-md border p-3"><Checkbox checked={roleIds.includes(role.id)} onCheckedChange={(c) => setRoleIds((prev) => c ? [...prev, role.id] : prev.filter((id) => id !== role.id))} /><span className="text-sm font-medium">{role.name}</span></label>) : <p className="text-sm text-muted-foreground">No hay roles activos para asignar.</p>}</Field>
       <Field><FieldLabel htmlFor="inv-dias">Vigencia del enlace</FieldLabel><Select value={dias} onValueChange={setDias}><SelectTrigger id="inv-dias" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{["3", "7", "14", "30"].map((d) => <SelectItem key={d} value={d}>{d} días</SelectItem>)}</SelectContent></Select></Field>
       <Field><FieldLabel htmlFor="inv-mensaje">Mensaje (opcional)</FieldLabel><Textarea id="inv-mensaje" maxLength={300} value={mensaje} onChange={(e) => setMensaje(e.target.value)} /><FieldDescription>{mensaje.length}/300</FieldDescription></Field>
@@ -89,7 +92,6 @@ function Detalle({ inv, junta, nombreRol, colorDe, onReenviar, onRevocar, onCopi
   const Icono = ICONO[inv.estado]
   const abierta = inv.estado === "pendiente"
   const roles = inv.roleIds.map(nombreRol)
-  const cuerpo = `Hola,\n\n${inv.invitadaPor} te invitó a unirte a ${junta} en Water Seven${roles.length ? ` con ${roles.length > 1 ? "los roles" : "el rol"} ${roles.join(", ")}` : ""}.${inv.mensaje ? `\n\n«${inv.mensaje}»` : ""}\n\nAcepta la invitación antes del ${fechaLarga(inv.expiraEn)}. Vas a elegir tu propio nombre de usuario y tu contraseña; nadie más la conoce.`
   const eventos = [
     { titulo: "Invitación enviada", fecha: inv.creadaEn, texto: `Enviada por ${inv.invitadaPor} a ${inv.email}.` },
     ...(inv.envios > 1 ? [{ titulo: `Reenviada (${inv.envios - 1} ${inv.envios - 1 === 1 ? "vez" : "veces"})`, fecha: inv.ultimoEnvioEn ?? inv.creadaEn, texto: "Cada reenvío genera un enlace nuevo e invalida el anterior." }] : []),
@@ -123,14 +125,7 @@ function Detalle({ inv, junta, nombreRol, colorDe, onReenviar, onRevocar, onCopi
         </div>
       </div>
       <div className="space-y-4 p-3">
-        <div className="rounded-lg border border-border/60 bg-muted/20 p-4">
-          <div className="mb-4 flex items-start gap-3">
-            <Avatar className="size-9 shrink-0"><AvatarFallback>WS</AvatarFallback></Avatar>
-            <div className="flex-1"><div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">Water Seven</span><span className="shrink-0 text-xs text-muted-foreground">{fechaCorta(inv.creadaEn)}</span></div><div className="text-xs text-muted-foreground">Invitación de la junta</div></div>
-          </div>
-          <div className="text-sm whitespace-pre-wrap text-foreground/80">{cuerpo}</div>
-          <p className="mt-4 text-xs text-muted-foreground">El enlace personal se envía únicamente por correo; no se muestra ni se copia desde este panel.</p>
-        </div>
+        <VistaPreviaCorreo junta={junta} invitadaPor={inv.invitadaPor} correo={inv.email} roles={roles} mensaje={inv.mensaje || null} vence={fechaLarga(inv.expiraEn)} />
         <ol className="space-y-3" aria-label="Historial de la invitación">
           {eventos.map((ev) => <li key={ev.titulo} className="flex gap-3"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" /><div><p className="text-sm font-medium">{ev.titulo} <span className="font-normal text-muted-foreground">· {fechaLarga(ev.fecha)}</span></p><p className="text-xs text-muted-foreground">{ev.texto}</p></div></li>)}
         </ol>
@@ -205,6 +200,7 @@ export function InvitacionesPanel({ roles: todos, junta, estadoRoles }: { roles:
   </>
   const encabezadoLista = <div className="flex items-center gap-3 p-3 pb-0">
     <h2 className="text-xl font-bold">{titulo}</h2>
+    <AyudaTutorial modulo="invitaciones" />
     <div className="ml-auto flex items-center gap-2">
       {auth.can("invitaciones.ver") && <Button variant="outline" size="sm" onClick={() => setReporteAbierto(true)}>Reportes</Button>}
       <Button size="sm" disabled={!auth.can("invitaciones.crear")} onClick={() => setAbierto(true)}><MailPlusIcon />Invitar usuario</Button>

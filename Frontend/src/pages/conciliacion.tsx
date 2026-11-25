@@ -1,3 +1,4 @@
+import { rangoInvertido, MENSAJE_RANGO } from "@/lib/validaciones"
 import * as React from "react"
 import { EyeIcon, PlusIcon, SearchXIcon } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router"
@@ -19,6 +20,7 @@ import { useModuloJunta } from "@/hooks/use-modulo"
 import { fechaCorta } from "@/lib/catalogos"
 import { cuentaTexto, dineroConciliacion as dinero, etiquetaEstado, varianteEstado } from "@/lib/conciliaciones"
 import { historialConciliacionesRespuestaSchema, type EstadoConciliacion } from "@/lib/modulos/contratos-conciliaciones"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 export default function ConciliacionPage() {
   const auth = useAuth()
@@ -36,7 +38,7 @@ export default function ConciliacionPage() {
   const crear = auth.can("finanzas.editar") && !auth.session?.user.superadmin
   return <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1><p className="max-w-2xl text-sm text-muted-foreground">Compara el libro con el dinero real y conserva cada cierre. Una nueva versión reemplaza la anterior sin borrarla.</p></div>
+      <div><TituloModulo modulo="conciliacion">Conciliación</TituloModulo><p className="max-w-2xl text-sm text-muted-foreground">Compara el libro con el dinero real y conserva cada cierre. Una nueva versión reemplaza la anterior sin borrarla.</p></div>
       {crear && <Button asChild><Link to="/finanzas/conciliacion/nueva"><PlusIcon /> Nueva conciliación</Link></Button>}
     </div>
     <Tabs value={vista} onValueChange={v => setParams(previous => { if (v === "reportes") previous.set("vista", v); else previous.delete("vista"); return previous })}>
@@ -51,8 +53,9 @@ export default function ConciliacionPage() {
       ]} />}
       <div className="flex flex-wrap items-end gap-3">
         <Field className="w-48"><FieldLabel htmlFor="estado-conciliacion">Estado</FieldLabel><Select value={estado} onValueChange={v => { setEstado(v as EstadoConciliacion | "todas"); setOffset(0) }}><SelectTrigger id="estado-conciliacion"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todas">Todas</SelectItem>{Object.entries(etiquetaEstado).map(([v,t]) => <SelectItem key={v} value={v}>{t}</SelectItem>)}</SelectContent></Select></Field>
-        <Field className="w-40"><FieldLabel htmlFor="conc-desde">Desde</FieldLabel><Input id="conc-desde" type="date" value={desde} onChange={e => { setDesde(e.target.value); setOffset(0) }} /></Field>
-        <Field className="w-40"><FieldLabel htmlFor="conc-hasta">Hasta</FieldLabel><Input id="conc-hasta" type="date" value={hasta} onChange={e => { setHasta(e.target.value); setOffset(0) }} /></Field>
+        <Field className="w-40"><FieldLabel htmlFor="conc-desde">Desde</FieldLabel><Input id="conc-desde" type="date" aria-invalid={rangoInvertido(desde, hasta)} value={desde} onChange={e => { setDesde(e.target.value); setOffset(0) }} /></Field>
+        <Field className="w-40"><FieldLabel htmlFor="conc-hasta">Hasta</FieldLabel><Input id="conc-hasta" type="date" aria-invalid={rangoInvertido(desde, hasta)} value={hasta} onChange={e => { setHasta(e.target.value); setOffset(0) }} /></Field>
+        {rangoInvertido(desde, hasta) && <p role="alert" className="w-full text-sm text-destructive">{MENSAJE_RANGO}</p>}
       </div>
       <EstadoModulo origen={recurso.origen} error={recurso.error} nombre="las conciliaciones" onReintentar={recurso.reload}>
         {recurso.actualizando && <p role="status">Actualizando conciliaciones…</p>}

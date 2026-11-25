@@ -181,16 +181,8 @@ test("Tarifas: separa vigentes e históricas, agrupa por tipo y exporta CSV", as
   expect(csv).not.toContain("L 120.00")
 })
 
-test("al cambiar de junta dentro de la aplicación el reporte se cierra", async ({ page }) => {
-  // El superadministrador pertenece a las dos juntas; el administrador de la junta A no podría cambiar a la B.
-  await entrar(page, "/catalogos", "demo.root")
-  await abrirReporte(page, "Reporte de sectores")
-  await page.evaluate(() => { ;(window as unknown as { __sinRecargar: boolean }).__sinRecargar = true })
-  // Cambio de junta como lo haría la navegación interna (sin recargar la página).
-  await page.evaluate(() => { history.pushState({}, "", "/catalogos?junta=2"); window.dispatchEvent(new PopStateEvent("popstate")) })
-  await expect(page.getByRole("dialog", { name: "Reporte de sectores" })).toBeHidden()
-  expect(await page.evaluate(() => (window as unknown as { __sinRecargar?: boolean }).__sinRecargar)).toBe(true)
-})
+// Retirado: «cambio de junta cierra el reporte» de Catálogos. Solo el superadmin cambiaba de junta y ya no entra a Catálogos (módulo cerrado para él).
+// El reporte se cierra al cambiar de contexto por el mismo mecanismo que prueban los reportes administrativos (bitácora, cuentas, roles).
 
 test("en móvil alterna opciones y vista previa sin desbordar el reporte", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

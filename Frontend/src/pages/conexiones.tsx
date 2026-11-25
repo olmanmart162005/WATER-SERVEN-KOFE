@@ -24,6 +24,7 @@ import { abonadoSchema, conexionesListaSchema, conexionDetalleSchema, ESTADO_CON
 import { morososRespuestaSchema, conexionTarifaDetalleSchema, type Moroso } from "@/lib/modulos/contratos"
 import { VARIANTE_ESTADO_CONEXION } from "@/lib/modulos/etiquetas"
 import { lempiras } from "@/lib/modulos/formato"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 /** Atajos de mora. «En mora» y «A suspender» consultan el reporte de morosos (la lista de conexiones no trae deuda). */
 const MORA = { todos: "Todas", mora: "En mora", suspender: "A suspender" } as const
@@ -109,7 +110,7 @@ export default function ConexionesPage() {
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Conexiones</h1>
+          <TituloModulo modulo="conexiones">Conexiones</TituloModulo>
           <p className="max-w-3xl text-sm text-muted-foreground">
             Conexiones de agua de la junta, con su abonado, su tarifa y su saldo. Para ver cuáles deben, usa el filtro «En mora».
           </p>
@@ -124,7 +125,7 @@ export default function ConexionesPage() {
       <BandaFiltros etiqueta="Filtros de conexiones">
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
-          <InputGroupInput aria-label="Buscar conexión" placeholder="Código o dirección…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+          <InputGroupInput aria-label="Buscar conexión" maxLength={80} placeholder="Código o dirección…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         {puedeVerMora && (
           <Tabs value={mora} onValueChange={(v) => { setMora(v as Mora); setPagina(0) }}>

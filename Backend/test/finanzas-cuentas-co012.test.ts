@@ -11,6 +11,7 @@ const cuenta = { cuentaId: 15, juntaId: 1, tipo: 'corriente', banco: 'Banco A', 
 function servicioQueFalla(error: unknown) {
   const repo = {
     findCuentaById: async () => cuenta,
+    aliasDeCuentas: async () => [],
     actualizarCuenta: async () => { throw error; },
   } as unknown as FinanzasRepository;
   return new FinanzasService(repo);

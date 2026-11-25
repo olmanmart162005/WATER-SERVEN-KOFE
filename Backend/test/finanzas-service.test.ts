@@ -30,6 +30,7 @@ import {
   type Recaudacion,
 } from '../src/modules/finanzas/finanzas.schema.js';
 import { AppError } from '../src/errors/app-error.js';
+import { createCuentaSchema, updateCuentaSchema } from '../src/modules/finanzas/finanzas.schema.js';
 
 describe('FinanzasService (Unit Tests)', () => {
   let mockRepo: FinanzasRepository;
@@ -206,6 +207,8 @@ describe('FinanzasService (Unit Tests)', () => {
       crearCuenta: vi.fn().mockResolvedValue(mockCuentaActiva),
       actualizarCuenta: vi.fn().mockResolvedValue(mockCuentaActiva),
       cambiarEstadoCuenta: vi.fn().mockResolvedValue(undefined),
+      aliasDeCuentas: vi.fn().mockResolvedValue([{ cuentaId: 10, alias: 'Caja Chica' }, { cuentaId: 12, alias: 'Banco Principal' }]),
+      saldoParaEgreso: vi.fn().mockResolvedValue({ saldo: '850.00', alcanza: true }),
 
       listarMapeosCargos: vi.fn().mockResolvedValue([mockMapeo]),
       findMapeoCargo: vi.fn().mockImplementation(async (tipo: string) => {
@@ -558,6 +561,57 @@ describe('FinanzasService (Unit Tests)', () => {
       expect(res).toHaveLength(1);
       expect(res[0].montoRecaudado).toBe('1250.00');
       expect(mockRepo.obtenerRecaudacionPorConcepto).toHaveBeenCalledWith(1, '2026-01-01', '2026-12-31');
+    });
+  });
+
+  // ==========================================
+  // QA 23/11: nombres de cuenta, número de cuenta y gasto de caja
+  // ==========================================
+  describe('Integridad de cuentas y gastos (informe QA)', () => {
+    it('rechaza crear una cuenta con el nombre de otra aunque cambien mayúsculas, acentos o espacios', async () => {
+      await expect(service.crearCuenta(1, { alias: '  caja   CHICA ', tipo: 'caja', saldoInicial: '0.00' })).rejects.toMatchObject({
+        code: 'CONFLICT', message: 'Ya existe una cuenta con ese nombre en la junta', details: { campo: 'alias' },
+      });
+      expect(mockRepo.crearCuenta).not.toHaveBeenCalled();
+    });
+
+    it('acepta un nombre nuevo y una cuenta sin nombre corto', async () => {
+      await service.crearCuenta(1, { alias: 'Caja de eventos', tipo: 'caja', saldoInicial: '0.00' });
+      await service.crearCuenta(1, { tipo: 'caja', saldoInicial: '0.00' });
+      expect(mockRepo.crearCuenta).toHaveBeenCalledTimes(2);
+    });
+
+    it('al editar compara con las demás cuentas, no consigo misma', async () => {
+      await service.actualizarCuenta(1, 10, { alias: 'CAJA CHICA' });
+      await expect(service.actualizarCuenta(1, 10, { alias: 'banco principal' })).rejects.toMatchObject({ code: 'CONFLICT', details: { campo: 'alias' } });
+    });
+
+    it('el número de cuenta solo admite dígitos al crear y al editar', () => {
+      const ok = { tipo: 'corriente', banco: 'Ficohsa', numeroCuenta: '1234567890' };
+      expect(createCuentaSchema.safeParse(ok).success).toBe(true);
+      for (const malo of ['ABC-letras', '1234 5678', '12-34', '12a']) {
+        expect(createCuentaSchema.safeParse({ ...ok, numeroCuenta: malo }).success, malo).toBe(false);
+        expect(updateCuentaSchema.safeParse({ numeroCuenta: malo }).success, malo).toBe(false);
+      }
+      expect(updateCuentaSchema.safeParse({ numeroCuenta: '99887766' }).success).toBe(true);
+    });
+
+    it('bloquea un gasto mayor al saldo de una caja y deja pasar uno que alcanza', async () => {
+      vi.mocked(mockRepo.saldoParaEgreso).mockResolvedValueOnce({ saldo: '100.00', alcanza: false });
+      await expect(service.registrarGastoManual(1, 5, { categoriaId: 2, cuentaId: 10, monto: '150.00', descripcion: 'Compra', fecha: '2026-10-15' })).rejects.toMatchObject({
+        code: 'CONFLICT', message: 'El efectivo no alcanza: la caja tiene L 100.00', details: { campo: 'monto', saldoDisponible: '100.00' },
+      });
+      expect(mockRepo.crearGastoManual).not.toHaveBeenCalled();
+      await service.registrarGastoManual(1, 5, { categoriaId: 2, cuentaId: 10, monto: '50.00', descripcion: 'Compra', fecha: '2026-10-15' });
+      expect(mockRepo.crearGastoManual).toHaveBeenCalledTimes(1);
+    });
+
+    it('en una cuenta bancaria el gasto no se limita por el saldo (admite sobregiro)', async () => {
+      vi.mocked(mockRepo.findCuentaById).mockResolvedValueOnce({ ...mockCuentaActiva, cuentaId: 12, tipo: 'corriente', banco: 'Ficohsa', numeroCuenta: '1234' });
+      vi.mocked(mockRepo.saldoParaEgreso).mockResolvedValue({ saldo: '10.00', alcanza: false });
+      await service.registrarGastoManual(1, 5, { categoriaId: 2, cuentaId: 12, monto: '500.00', descripcion: 'Compra', fecha: '2026-10-15' });
+      expect(mockRepo.saldoParaEgreso).not.toHaveBeenCalled();
+      expect(mockRepo.crearGastoManual).toHaveBeenCalledTimes(1);
     });
   });
 });

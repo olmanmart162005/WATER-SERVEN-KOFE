@@ -69,6 +69,48 @@ async function entrar(page: Page, user = "demo.admin_a") {
   await page.goto("/abonados?junta=1")
 }
 
+test("Fase 3: los datos inválidos del abonado y de la conexión se explican en español junto al campo", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  const guardar = dialog.getByRole("button", { name: "Guardar abonado", exact: true })
+  await dialog.getByLabel("Primer nombre", { exact: false }).fill("   ")
+  await expect(dialog.getByRole("alert").filter({ hasText: "no puede quedar solo con espacios" })).toBeVisible()
+  await dialog.getByLabel("Correo", { exact: false }).fill("ana@correo")
+  await expect(dialog.getByRole("alert").filter({ hasText: "correo válido" })).toBeVisible()
+  // Las letras y los guiones no se pueden escribir en el DNI (tampoco al pegar): solo quedan los dígitos.
+  await dialog.getByLabel("DNI", { exact: false }).fill("0801-1999 abc")
+  await expect(dialog.getByLabel("DNI", { exact: false })).toHaveValue("08011999")
+  await expect(dialog.getByRole("alert").filter({ hasText: "13 dígitos" })).toBeVisible()
+  await dialog.getByLabel("Teléfono", { exact: true }).fill("1234-5678")
+  await expect(dialog.getByRole("alert").filter({ hasText: "teléfono de Honduras" })).toBeVisible()
+  await dialog.getByLabel("Teléfono", { exact: true }).fill("tel: 9999-2222 ext")
+  await expect(dialog.getByLabel("Teléfono", { exact: true })).toHaveValue(" 9999-2222 ")
+  await dialog.getByLabel("Teléfono", { exact: true }).fill("+504 9999 2222")
+  await expect(dialog.getByRole("alert").filter({ hasText: "teléfono de Honduras" })).toHaveCount(0)
+  // Ningún texto crudo de Zod en inglés llega a la pantalla.
+  await expect(dialog).not.toContainText(/Too small|Invalid|expected string/)
+  await expect(guardar).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
+
+  await page.goto("/conexiones?junta=1")
+  await page.getByRole("button", { name: "Nueva conexión", exact: true }).click()
+  await dialog.getByLabel("Código *", { exact: true }).fill("   ")
+  await expect(dialog.getByRole("alert").filter({ hasText: "código de la conexión" })).toBeVisible()
+  await dialog.getByLabel("Dirección *", { exact: true }).fill("   ")
+  await expect(dialog.getByRole("alert").filter({ hasText: "Escribe la dirección" })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Crear conexión", exact: true })).toBeDisabled()
+})
+
+test("Fase 8: el buscador del padrón no admite más de 80 caracteres", async ({ page }) => {
+  await entrar(page)
+  const buscador = page.getByRole("textbox", { name: "Buscar abonado", exact: true })
+  await buscador.fill("x".repeat(120))
+  await expect(buscador).toHaveValue("x".repeat(80))
+  await expect(page.getByRole("alert")).toHaveCount(0)
+})
+
 test("V24/V29 alta con nombres separados y error que conserva el formulario", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()
@@ -251,7 +293,7 @@ test("V29 padrón pagina y busca en servidor, edita y cambia estado", async ({ p
   expect(response.status()).toBe(200)
   expect(response.request().postDataJSON()).not.toHaveProperty('dni')
   await expect(dialog).toBeHidden()
-  expect((await db.query("SELECT telefono FROM abonados WHERE primer_nombre=$1", ["Persona4"])).rows).toEqual([{ telefono: "99992222" }])
+  expect((await db.query("SELECT telefono FROM abonados WHERE primer_nombre=$1", ["Persona4"])).rows).toEqual([{ telefono: "9999-2222" }])
   expect((await db.query("SELECT dni,correo FROM abonados WHERE primer_nombre='Persona4'")).rows[0]).toEqual({dni:original,correo:'editado@example.test'})
   await page.getByRole("button", { name: "Acciones de Persona4 Real", exact: true }).click(); await page.getByRole("menuitem", { name: "Desactivar abonado", exact: true }).click()
   await dialog.getByRole("button", { name: "Confirmar estado", exact: true }).click()
@@ -328,6 +370,9 @@ test("V29 cuenta real: el cobro va a Caja con la conexión buscada y la cuenta r
   await page.getByRole("link", { name: "Cobrar en Caja", exact: true }).click()
   await expect(page).toHaveURL(new RegExp("/cobros/caja\\?q=CUENTA01"))
   await expect(page.getByLabel("Buscar conexión o abonado")).toHaveValue("CUENTA01")
+  // M-22: la búsqueda coincide con una sola conexión, así que el cobro se abre solo (un clic menos).
+  await expect(page.getByRole("dialog")).toContainText("Cobro a Cuenta Real")
+  await page.keyboard.press("Escape")
   await expect(page.getByRole("list", { name: "Resultados de la búsqueda" })).toContainText("CUENTA01")
   await crear(request, "/pagos", { conexionId: conexion.conexionId, monto: "25.50", metodo: "efectivo" })
   await page.goto("/abonados/conexiones/CUENTA01?junta=1&tab=cuenta")
@@ -486,23 +531,8 @@ test("V38 edición de sector descarta la calle anterior y conserva los identific
   await expect(page.getByText("Calle B", { exact: true })).toBeVisible()
 })
 
-test("V14 cambio de junta oculta abonados mientras llega la siguiente respuesta", async ({ page, request }) => {
-  await crear(request, "/abonados", { primerNombre: "PrivadoA", primerApellido: "Real", tipoTarifaId: tipoId })
-  await entrar(page, "demo.root")
-  await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toBeVisible()
-  let liberar!: () => void
-  const gate = new Promise<void>(resolve => { liberar = resolve })
-  await page.route("**/juntas/2/abonados?*", async route => { await gate; await route.fallback() })
-  try {
-    await page.getByRole("button", { name: "Cambiar de junta", exact: true }).click()
-    await page.getByRole("option", { name: "Demo Junta B", exact: true }).click()
-    await expect(page.getByRole("status").filter({ hasText: "Cargando los abonados" })).toBeVisible()
-    await expect(page.getByRole("row").filter({ hasText: "PrivadoA Real" })).toHaveCount(0)
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-    liberar()
-    await expect(page.getByText("Aún no hay abonados", { exact: true })).toBeVisible()
-  } finally { liberar() }
-})
+// Retirado: «V14 cambio de junta» en este módulo. Una cuenta pertenece a una sola junta y el superadmin (el único que cambiaba de junta) ya no entra a los módulos;
+// V14 sigue cubierto en las pantallas administrativas (security, bitácora, catálogos).
 
 test("V4 rol sin permiso recibe 403 y no puede abrir el padrón", async ({ page, request }) => {
   const login = await request.post(`${apiBase}/auth/login`, { data: { login: "demo.tesorero", password: await demoPassword() } })

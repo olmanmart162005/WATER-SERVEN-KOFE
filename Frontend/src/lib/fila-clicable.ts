@@ -11,7 +11,8 @@ export function filaClicable(abrir: () => void) {
     onKeyDown: (evento: React.KeyboardEvent) => {
       if (evento.target === evento.currentTarget && (evento.key === "Enter" || evento.key === " ")) { evento.preventDefault(); abrir() }
     },
-    className: "cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none",
+    // Con el teclado, la fila enfocada lleva un contorno de 2 px en el color primario (hacia adentro, para que no lo recorte la tabla).
+    className: "cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
   }
 }
 

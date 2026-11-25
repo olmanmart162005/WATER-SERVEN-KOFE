@@ -60,6 +60,18 @@ export function RequireSuperadmin() {
   if (!auth.session?.user.superadmin) return <div className="p-6" role="alert">Solo el superadministrador puede entrar a la administración general.</div>
   return <Outlet />
 }
+/**
+ * Guardia del dashboard y de los módulos operativos de una junta (abonados, conexiones, reclamos, suspensiones, tarifa por conexión,
+ * cobros y finanzas): el superadministrador NO entra. Puede entrar a la junta y ver su parte administrativa (usuarios, invitaciones,
+ * roles, configuración, catálogos y bitácora), pero no la operación. Si llega por un enlace, un marcador o la barra de
+ * direcciones, se le devuelve a «Mis juntas». Es una barrera de la interfaz: el servidor sigue verificando cada petición.
+ */
+export function BloquearSuperadmin() {
+  const auth = useAuth()
+  if (auth.loading) return <CargandoLogo nombre="la sesión" />
+  if (auth.session?.user.superadmin) return <Navigate to="/juntas" replace />
+  return <Outlet />
+}
 export function RequireAuth({ permission }: { permission?: string }) {
   const auth = useAuth()
   const location = useLocation()

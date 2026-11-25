@@ -5,6 +5,26 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ENLACE_PLATAFORMA, type DatosJunta } from "@/lib/recibo"
 import { totalDeFilas, type ReporteTabla } from "@/lib/reportes/tipos"
 
+/** Ancho útil del papel carta (píxeles CSS) con márgenes de 14 mm: horizontal 11 in y vertical 8,5 in. */
+const PAPEL_HORIZONTAL = 950
+const PAPEL_VERTICAL = 710
+/** Margen de seguridad: el ancho se estima por el texto, no se mide, y una tabla que se pase un poco se cortaría. */
+const HOLGURA = 0.94
+
+/**
+ * Ancho estimado (px) que ocupa la tabla en su forma natural: por columna, lo que pida su texto más largo (con tope, porque
+ * el texto largo se parte en líneas) o su encabezado, más el relleno. Sirve para reducir la tabla de una vez, sin partir
+ * palabras, cuando no cabe en el papel o en la vista previa.
+ */
+function anchoNatural(reporte: ReporteTabla) {
+  return reporte.columnas.reduce((suma, columna, k) => {
+    const celdas = reporte.grupos.reduce((mayor, grupo) => grupo.filas.reduce((m, fila) => Math.max(m, (fila[k] ?? "").length), mayor), 0)
+    return suma + Math.max(Math.min(celdas, TOPE_CELDA) * 6.6, Math.min(columna.titulo.length, TOPE_ENCABEZADO) * 8) + 20
+  }, 0)
+}
+const TOPE_CELDA = 26
+const TOPE_ENCABEZADO = 14
+
 /**
  * Hoja de un reporte: documento impreso, siempre blanco con tinta oscura (también en modo oscuro), como el recibo.
  * En móvil, la vista previa presenta las mismas filas como fichas; `maxFilas` solo recorta la vista previa.
@@ -30,6 +50,19 @@ export function HojaReporte({ reporte, junta, emitido, version, maxFilas, trunca
   }, { restantes: maxFilas ?? Number.POSITIVE_INFINITY, grupos: [] })
   const visibles = grupos.filter((grupo, i) => grupo.filas.length > 0 || (grupos.length === 1 && i === 0))
   const mostradas = visibles.reduce((suma, g) => suma + g.filas.length, 0)
+  // Escala de la tabla: en pantalla según el ancho disponible; en el papel, según su orientación (ver «.reporte-zoom» en index.css).
+  const natural = React.useMemo(() => anchoNatural(reporte), [reporte])
+  const contenedor = React.useRef<HTMLDivElement>(null)
+  const [anchoDisponible, setAnchoDisponible] = React.useState(0)
+  React.useEffect(() => {
+    const el = contenedor.current
+    if (!el) return
+    const observador = new ResizeObserver(([entrada]) => setAnchoDisponible(entrada?.contentRect.width ?? 0))
+    observador.observe(el)
+    return () => observador.disconnect()
+  }, [])
+  const escala = (ancho: number) => (ancho > 0 ? Math.min(1, (ancho * HOLGURA) / natural) : 1)
+  const variablesZoom = { "--z-pantalla": escala(anchoDisponible), "--z-horizontal": escala(PAPEL_HORIZONTAL), "--z-vertical": escala(PAPEL_VERTICAL) } as React.CSSProperties
 
   return (
     <article
@@ -58,6 +91,8 @@ export function HojaReporte({ reporte, junta, emitido, version, maxFilas, trunca
         {reporte.filtros.length > 0 && (
           <p className="text-xs text-muted-foreground"><span className="font-semibold text-foreground">Filtros:</span> {reporte.filtros.join(" · ")}</p>
         )}
+
+        {reporte.nota && <p className="text-xs text-muted-foreground">{reporte.nota}</p>}
 
         {reporte.cifras.length > 0 && (
           <dl aria-label="Resumen del reporte" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -96,12 +131,12 @@ export function HojaReporte({ reporte, junta, emitido, version, maxFilas, trunca
           ))}
         </div>
 
-        <div className="hidden sm:block print:block">
-          <Table className="w-full table-auto border-y border-foreground">
+        <div ref={contenedor} style={variablesZoom} className="hidden sm:block print:block">
+          <Table className="reporte-zoom w-max min-w-full table-auto border-y border-foreground">
             <TableHeader>
               <TableRow className="bg-muted/60 hover:bg-muted/60">
                 {reporte.columnas.map((columna) => (
-                  <TableHead key={columna.titulo} className={`h-auto whitespace-normal break-words text-[11px] tracking-wider uppercase ${columna.alinear === "right" ? "text-right" : ""}`}>{columna.titulo}</TableHead>
+                  <TableHead key={columna.titulo} className={`h-auto max-w-[18ch] whitespace-normal break-words text-[11px] tracking-wider uppercase ${columna.alinear === "right" ? "text-right" : ""}`}>{columna.titulo}</TableHead>
                 ))}
               </TableRow>
             </TableHeader>
@@ -117,7 +152,7 @@ export function HojaReporte({ reporte, junta, emitido, version, maxFilas, trunca
                   {grupo.filas.map((fila, j) => (
                     <TableRow key={`${i}-${j}`} className="break-inside-avoid">
                       {fila.map((valor, k) => (
-                        <TableCell key={k} className={`${reporte.columnas[k]?.alinear === "right" ? "text-right tabular-nums" : ""} whitespace-normal break-words`}>{valor}</TableCell>
+                        <TableCell key={k} className={`${reporte.columnas[k]?.alinear === "right" ? "text-right tabular-nums" : ""} max-w-[26ch] whitespace-normal break-words`}>{valor}</TableCell>
                       ))}
                     </TableRow>
                   ))}

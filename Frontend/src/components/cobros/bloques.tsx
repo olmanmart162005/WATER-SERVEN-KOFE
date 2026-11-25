@@ -90,7 +90,7 @@ export function Buscador({ etiqueta, placeholder, valor, onCambio, className, en
   return (
     <InputGroup className={cn("min-w-56 flex-1 sm:max-w-sm", className)}>
       <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-      <InputGroupInput aria-label={etiqueta} autoFocus={enfocar} placeholder={placeholder} value={valor} onChange={(e) => onCambio(e.target.value)} />
+      <InputGroupInput aria-label={etiqueta} maxLength={100} autoFocus={enfocar} placeholder={placeholder} value={valor} onChange={(e) => onCambio(e.target.value)} />
     </InputGroup>
   )
 }

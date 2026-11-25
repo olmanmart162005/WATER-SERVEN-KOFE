@@ -1,4 +1,5 @@
 import { AppError } from '../../errors/app-error.js';
+import { hayNombreRepetido, nombreRepetidoError } from '../../errors/nombres.js';
 import { mapearErrorConciliacion } from '../conciliaciones/conciliaciones.errores.js';
 import type {
   CreateCategoriaInput,
@@ -54,6 +55,8 @@ export interface FinanzasRepository {
   crearCuenta(juntaId: number, d: CreateCuentaInput): Promise<Cuenta>;
   actualizarCuenta(juntaId: number, cuentaId: number, d: UpdateCuentaInput): Promise<Cuenta>;
   cambiarEstadoCuenta(juntaId: number, cuentaId: number, activa: boolean): Promise<void>;
+  aliasDeCuentas(juntaId: number): Promise<{ cuentaId: number; alias: string }[]>;
+  saldoParaEgreso(juntaId: number, cuentaId: number, monto: string): Promise<{ saldo: string; alcanza: boolean } | null>;
 
   // Mapeo de cobros
   listarMapeosCargos(): Promise<Mapeo[]>;
@@ -143,7 +146,17 @@ export class FinanzasService {
     if (d.tipo !== 'caja' && (!d.banco || !d.numeroCuenta)) {
       throw new AppError('BAD_REQUEST', 'Las cuentas bancarias requieren banco y numero de cuenta');
     }
+    await this.verificarAliasLibre(juntaId, d.alias);
     return this.repo.crearCuenta(juntaId, d);
+  }
+
+  /** El nombre corto de una cuenta no se repite en la junta (sin distinguir mayúsculas, acentos ni espacios; cuentan también las inactivas). */
+  private async verificarAliasLibre(juntaId: number, alias: string | null | undefined, excluirCuentaId?: number): Promise<void> {
+    if (!alias || alias.trim() === '') return;
+    const existentes = await this.repo.aliasDeCuentas(juntaId);
+    if (hayNombreRepetido(existentes, alias, (c) => c.alias, (c) => c.cuentaId, excluirCuentaId)) {
+      throw nombreRepetidoError('Ya existe una cuenta con ese nombre en la junta', 'alias');
+    }
   }
 
   async actualizarCuenta(juntaId: number, cuentaId: number, d: UpdateCuentaInput): Promise<Cuenta> {
@@ -155,6 +168,7 @@ export class FinanzasService {
         throw new AppError('BAD_REQUEST', 'Las cuentas bancarias requieren banco y numero de cuenta');
       }
     }
+    if (d.alias !== undefined) await this.verificarAliasLibre(juntaId, d.alias, cuentaId);
     try {
       return await this.repo.actualizarCuenta(juntaId, cuentaId, d);
     } catch (error) {
@@ -226,6 +240,14 @@ export class FinanzasService {
       const hoy = hoyHonduras();
       if (d.fecha > hoy) {
         throw new AppError('BAD_REQUEST', 'La fecha del gasto no puede ser posterior a la fecha actual');
+      }
+    }
+
+    // El efectivo de una caja no puede quedar en negativo (QA DEF-011); en una cuenta bancaria se admite el sobregiro.
+    if (cuenta.tipo === 'caja') {
+      const caja = await this.repo.saldoParaEgreso(juntaId, d.cuentaId, d.monto);
+      if (caja && !caja.alcanza) {
+        throw new AppError('CONFLICT', `El efectivo no alcanza: la caja tiene L ${caja.saldo}`, { campo: 'monto', saldoDisponible: caja.saldo });
       }
     }
 

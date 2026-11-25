@@ -1,3 +1,4 @@
+import { soloDigitos } from "@/lib/validaciones"
 import * as React from "react"
 import { avisarExito } from "@/lib/avisar"
 
@@ -74,7 +75,8 @@ export function AnticiposDrawer({ open, onOpenChange }: {
       {conexion && conexion.estado !== "activa" && <p role="alert" className="text-sm text-destructive">Solo una conexión activa puede generar mensualidades.</p>}
       <Field>
         <FieldLabel htmlFor="meses-anticipados">Mensualidades a crear</FieldLabel>
-        <Input id="meses-anticipados" type="number" inputMode="numeric" min={1} max={24} value={meses} onChange={(e) => setMeses(e.target.value)} />
+        <Input id="meses-anticipados" inputMode="numeric" maxLength={2} value={meses} onChange={(e) => setMeses(soloDigitos(e.target.value))} />
+        {!(Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= 24) && <FieldDescription role="alert" className="text-destructive">{meses === "" ? "Este dato es obligatorio." : "Escribe una cantidad de 1 a 24 mensualidades."}</FieldDescription>}
         <FieldDescription>De 1 a 24. Se crean desde el mes actual a la tarifa vigente.</FieldDescription>
       </Field>
     </FormDrawer>

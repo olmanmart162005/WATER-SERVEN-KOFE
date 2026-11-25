@@ -1,3 +1,4 @@
+import { rangoInvertido, MENSAJE_RANGO } from "@/lib/validaciones"
 import { CampoFecha } from "@/components/campo-fecha"
 import * as React from "react"
 import { BanknoteIcon, ClipboardCheckIcon, EyeIcon, LandmarkIcon, ReceiptTextIcon, SearchIcon, SearchXIcon } from "lucide-react"
@@ -19,6 +20,7 @@ import { moduloAusente, useRevisionModulos } from "@/lib/modulos/fuente"
 import { ETIQUETA_METODO } from "@/lib/modulos/etiquetas"
 import { fechaCorta, lempiras } from "@/lib/modulos/formato"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TituloModulo } from "@/components/ayuda-tutorial"
 
 type Pestana = "todos" | "deposito" | "transferencia"
 
@@ -79,7 +81,7 @@ function VerificarPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 lg:px-6">
       <div className="space-y-1 pt-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Pagos por verificar</h1>
+        <TituloModulo modulo="pagos-por-verificar">Pagos por verificar</TituloModulo>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Depósitos y transferencias registrados que esperan comprobación antes de darse por cobrados.
         </p>
@@ -96,12 +98,13 @@ function VerificarPage() {
         </Tabs>
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput aria-label="Buscar pago" placeholder="Recibo, conexión o referencia…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+          <InputGroupInput aria-label="Buscar pago" maxLength={80} placeholder="Recibo, conexión o referencia…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         <label htmlFor="pagos-desde" className="text-xs text-muted-foreground">Desde</label>
         <CampoFecha id="pagos-desde" className="w-44 bg-background" value={desde} onChange={fecha=>{setDesde(fecha);setPagina(0)}}/>
         <label htmlFor="pagos-hasta" className="text-xs text-muted-foreground">Hasta</label>
-        <CampoFecha id="pagos-hasta" className="w-44 bg-background" min={desde||undefined} value={hasta} onChange={fecha=>{setHasta(fecha);setPagina(0)}}/>
+        <CampoFecha id="pagos-hasta" className="w-44 bg-background" min={desde||undefined} aria-invalid={rangoInvertido(desde,hasta)} value={hasta} onChange={fecha=>{setHasta(fecha);setPagina(0)}}/>
+        {rangoInvertido(desde,hasta)&&<p role="alert" className="w-full text-sm text-destructive">{MENSAJE_RANGO}</p>}
       </BandaFiltros>
 
       <EstadoModulo origen={lista.origen} error={lista.error} nombre="los pagos por verificar" onReintentar={lista.reload}>
