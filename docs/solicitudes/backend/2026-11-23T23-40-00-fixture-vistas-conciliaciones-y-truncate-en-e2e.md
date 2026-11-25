@@ -3,8 +3,8 @@
 - De (área / persona): Frontend (por petición del responsable)
 - Para (área): Backend
 - Urgencia: alta
-- Estado: pendiente
-- Resolución: —
+- Estado: atendida
+- Resolución: 2026-11-24 — resuelta en develop por el PR #53. (1) B64: `restoreDevelopmentViews` crea las vistas por rondas, reintenta 42P01 y lanza el error real si una ronda no avanza; `dev:security-demo` responde `/health` 200. (2) B62: forma aprobada = `SET LOCAL session_replication_role = replica` solo en la transacción del reinicio, con helpers `reiniciarDatosDePrueba` (Backend/test/helpers.ts) y `reiniciarDatos`/`vaciarTablas` (Frontend/e2e/fixtures.ts), ya aplicados en las 11 especificaciones; la inmutabilidad sigue activa durante las pruebas. Las suites que reconstruyen el fixture (p. ej. security V10/V25) fallan si una vista vuelve a crearse antes de su dependencia. E2E: 241 pasan; 9 de reportes de Frontend fallan por otra causa (aviso enviado).
 
 ## Qué se necesita
 Dos defectos aparecieron tras fusionar la referencia 027 (`Backend/src/db/generated-development/` y `Backend/database/reference/`). Comprobados el 2026-11-23 con `npm run dev:security-demo` y con una base PGlite nueva.

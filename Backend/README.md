@@ -362,7 +362,7 @@ Módulo sobre el SQL 027/028 del DBA (PR #50 lecturas, #51 generación). Reglas 
 
 #### [src/modules/correo/plantillas.ts](src/modules/correo/plantillas.ts)
 
-- Genera HTML y texto de aprobación de junta y recuperación.
+- Genera HTML y texto de aprobación de junta, recuperación e invitación (diseño de referencia en docs/plantillas-correo/).
 - Escapa valores dinámicos e incorpora enlaces del flujo correspondiente.
 - Permite revisar el contenido del correo separado del transporte SMTP.
 
@@ -442,7 +442,7 @@ Módulo sobre el SQL 027/028 del DBA (PR #50 lecturas, #51 generación). Reglas 
 
 #### [src/modules/invitaciones/invitaciones.mailer.ts](src/modules/invitaciones/invitaciones.mailer.ts)
 
-- Construye el envío de correos de invitación.
+- Envía la invitación en HTML y texto con la plantilla común; en desarrollo sin SMTP guarda ambos en .local/mail/.
 - Utiliza la configuración del entorno y el enlace de aceptación.
 - Permite investigar entrega y destino del enlace sin publicar tokens.
 
@@ -1285,7 +1285,7 @@ Para entender qué significa cada tabla, estado o regla, consultar el [diccionar
 ### [test/correo-plantillas.test.ts](test/correo-plantillas.test.ts)
 
 - Pruebas automatizadas sobre plantillas de correo.
-- Comprueba aprobación, recuperación, texto alternativo y escape HTML.
+- Comprueba aprobación, recuperación, invitación (enlace solo en botón y respaldo, vence en hora de Honduras), texto alternativo y escape HTML.
 - Permite revisar contenido separado del envío SMTP.
 
 ### [test/cors.test.ts](test/cors.test.ts)
