@@ -52,6 +52,22 @@ async function invitar(page: Page, email: string) {
   await expect(page.getByText(email, { exact: true }).first()).toBeVisible()
 }
 
+test("Fase 2: un correo sin dominio se señala junto al campo y no deja enviar la invitación", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: "Invitar usuario", exact: true }).first().click()
+  const dialogo = page.getByRole("dialog")
+  const correo = dialogo.getByLabel("Correo de la persona", { exact: true })
+  const enviar = dialogo.getByRole("button", { name: "Enviar invitación", exact: true })
+  await dialogo.getByRole("checkbox").first().check()
+  await correo.fill("ana@correo")
+  await expect(dialogo.getByRole("alert").filter({ hasText: "correo válido" })).toBeVisible()
+  await expect(correo).toHaveAttribute("aria-invalid", "true")
+  await expect(enviar).toBeDisabled()
+  await correo.fill("ana@correo.com")
+  await expect(dialogo.getByRole("alert").filter({ hasText: "correo válido" })).toHaveCount(0)
+  await expect(enviar).toBeEnabled()
+})
+
 test("Invitaciones: invitar, correo local, aceptar sin sesión y entrar con cuenta nueva", async ({ page, browser }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Invitar usuario", exact: true }).first().click()
@@ -227,9 +243,10 @@ test("Reporte de invitaciones: opciones móviles y orientación de la hoja", asy
   const vertical = (await hoja.boundingBox())!.width
   await dialogo.getByRole("radio", { name: "Horizontal", exact: true }).click()
   await expect.poll(async () => (await hoja.boundingBox())!.width).toBeGreaterThan(vertical + 40)
+  const horizontal = (await hoja.boundingBox())!.width
   await dialogo.getByRole("radio", { name: "Vertical", exact: true }).click()
-  // Vuelve al ancho de antes con una tolerancia de 10 px: el ajuste de la tabla al papel (Fase 4) puede mover unos píxeles según haya barra de desplazamiento.
-  await expect.poll(async () => Math.abs((await hoja.boundingBox())!.width - vertical)).toBeLessThan(10)
+  // Vuelve a ser la hoja estrecha: no se compara al píxel porque la barra de desplazamiento de la vista previa mueve entre 7 y 20 px según la altura.
+  await expect.poll(async () => (await hoja.boundingBox())!.width).toBeLessThan(horizontal - 40)
 })
 
 test("Reporte de invitaciones: muestra error de carga y permite reintentar", async ({ page }) => {

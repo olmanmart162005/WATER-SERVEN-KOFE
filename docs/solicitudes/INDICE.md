@@ -1,6 +1,6 @@
 # Índice de solicitudes de traspaso
 
-Actualizado: 2026-11-23. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+Actualizado: 2026-11-24. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
 
 ## Para DBA
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -36,6 +36,7 @@ Actualizado: 2026-11-23. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `backend/2026-11-22T21-45-00-dni-completo-en-reportes-de-abonados.md` | 2026-11-22 | baja | pendiente | — |
 | `backend/2026-11-22T22-12-00-api-conciliaciones.md` | 2026-11-22 | media | atendida | 2026-11-23 — API (PR #50/#51, SQL 028) y Frontend conectados; implementado localmente, CI y QA pendientes. |
 | `backend/2026-11-23T23-40-00-fixture-vistas-conciliaciones-y-truncate-en-e2e.md` | 2026-11-23 | alta | pendiente | — |
+| `backend/2026-11-24T16-40-54-usuario-al-aceptar-invitacion-y-campo-en-desbordes.md` | 2026-11-24 | media | pendiente | — |
 
 ## Para Frontend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -67,7 +68,7 @@ Sin solicitudes.
 - rechazada: 1
 - atendida: 31
 - en curso: 2
-- pendiente: 4
+- pendiente: 5
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |
