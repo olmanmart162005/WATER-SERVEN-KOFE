@@ -135,6 +135,10 @@ test("Finanzas detalle de cuenta: gasto con cuenta fija, error recuperable y fil
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Cuenta de donde sale", exact: true })).toBeDisabled()
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Cuenta de donde sale", exact: true })).toContainText("Caja de prueba")
   await page.getByLabel("Monto", { exact: true }).fill("12.50")
+  // Fase 6: una descripción de solo espacios se explica junto al campo y bloquea el registro.
+  await page.getByLabel("Descripción", { exact: true }).fill("   ")
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "solo con espacios" })).toBeVisible()
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Registrar gasto", exact: true })).toBeDisabled()
   await page.getByLabel("Descripción", { exact: true }).fill("Gasto persistido E2E")
   await errorConserva(page, "movimientos", "Registrar gasto", "Descripción", "Gasto persistido E2E")
   await expect(page.getByRole("row").filter({ hasText: "Gasto persistido E2E" })).toContainText("12.50")

@@ -53,6 +53,29 @@ async function entrar(page: Page, user = "demo.admin_a") {
 
 const regla = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true })
 
+test("Fase 4: las reglas de cobro inválidas se explican junto al campo y bloquean el guardado", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("link", { name: "Configuración de la junta", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Configuración de la junta", exact: true, level: 1 })).toBeVisible()
+  const guardar = page.getByRole("button", { name: "Guardar reglas", exact: true })
+  await regla(page, "Meses de mora para suspender *").fill("0")
+  await expect(page.getByRole("alert").filter({ hasText: "entre 1 y 32767" })).toBeVisible()
+  await expect(guardar).toBeDisabled()
+  await regla(page, "Meses de mora para suspender *").fill("3")
+  await regla(page, "Día de vencimiento mensual (1-28) *").fill("29")
+  await expect(page.getByRole("alert").filter({ hasText: "del 1 al 28" })).toBeVisible()
+  await regla(page, "Día de vencimiento mensual (1-28) *").fill("")
+  await expect(page.getByRole("alert").filter({ hasText: "Este dato es obligatorio" })).toBeVisible()
+  await regla(page, "Día de vencimiento mensual (1-28) *").fill("15")
+  await regla(page, "Costo de pegue (L) *").fill("150,5")
+  await expect(page.getByRole("alert").filter({ hasText: "la coma solo separa miles" })).toBeVisible()
+  await expect(guardar).toBeDisabled()
+  // Las letras no se pueden escribir en campos numéricos.
+  await regla(page, "Costo de pegue (L) *").fill("12abc")
+  await expect(regla(page, "Costo de pegue (L) *")).toHaveValue("12")
+  await expect(guardar).toBeEnabled()
+})
+
 test("M-04 administración: la entrada del menú abre la configuración de la junta de la sesión, se edita, persiste y el Dashboard lo refleja", async ({ page }) => {
   await entrar(page)
   await page.getByRole("link", { name: "Configuración de la junta", exact: true }).click()

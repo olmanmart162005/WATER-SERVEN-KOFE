@@ -1,6 +1,6 @@
 # Índice de solicitudes de traspaso
 
-Actualizado: 2026-11-24. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
+Actualizado: 2026-11-25. Generado con `node docs/solicitudes/generar-indice.mjs`. Regla: RULES §5 (trazabilidad de solicitudes). El nombre del archivo no cambia; el estado vive en la línea `Estado:` de cada solicitud. Estados: `pendiente`, `en curso`, `atendida`, `rechazada`.
 
 ## Para DBA
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -37,6 +37,8 @@ Actualizado: 2026-11-24. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `backend/2026-11-22T22-12-00-api-conciliaciones.md` | 2026-11-22 | media | atendida | 2026-11-23 — API (PR #50/#51, SQL 028) y Frontend conectados; implementado localmente, CI y QA pendientes. |
 | `backend/2026-11-23T23-40-00-fixture-vistas-conciliaciones-y-truncate-en-e2e.md` | 2026-11-23 | alta | pendiente | — |
 | `backend/2026-11-24T16-40-54-usuario-al-aceptar-invitacion-y-campo-en-desbordes.md` | 2026-11-24 | media | pendiente | — |
+| `backend/2026-11-25T00-11-16-fecha-de-pago-futura.md` | 2026-11-25 | media | pendiente | — |
+| `backend/2026-11-25T01-05-00-categorias-y-destino-contable-con-finanzas-editar.md` | 2026-11-25 | alta | rechazada | 2026-11-25 — retirada por el solicitante: las categorías son un catálogo global, no por junta; se espera nueva decisión. |
 
 ## Para Frontend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -65,10 +67,10 @@ Sin solicitudes.
 Sin solicitudes.
 
 ## Resumen por estado
-- rechazada: 1
+- rechazada: 2
 - atendida: 31
 - en curso: 2
-- pendiente: 5
+- pendiente: 6
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |

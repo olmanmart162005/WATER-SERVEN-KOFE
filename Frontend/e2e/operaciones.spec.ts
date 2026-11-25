@@ -236,6 +236,29 @@ test("V29/V30/V31: tipo y tarifa inicial se guardan y una nueva tarifa cierra la
   await expect(page.getByRole("row").filter({ hasText: nombre })).toContainText("110.50")
 })
 
+test("Fase 4: los datos inválidos de sectores y tipos de tarifa se explican junto al campo", async ({ page }) => {
+  await signIn(page)
+  await catalogos(page)
+  await page.getByRole("button", { name: "Nuevo sector", exact: true }).first().click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Nombre del sector", { exact: false }).fill("   ")
+  await expect(dialog.getByText("no puede quedar solo con espacios")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Crear sector", exact: true })).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios", exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  await irA(page, "Catálogos", "Tipos de tarifa")
+  await page.getByRole("button", { name: "Nuevo tipo", exact: true }).first().click()
+  await dialog.getByLabel("Nombre", { exact: false }).fill("   ")
+  await expect(dialog.getByText("no puede quedar solo con espacios")).toBeVisible()
+  await dialog.getByLabel("Tarifa mensual").fill("abc")
+  await expect(dialog.getByLabel("Tarifa mensual")).toHaveValue("")
+  await dialog.getByLabel("Tarifa mensual").fill("150,50")
+  await expect(dialog.getByText("punto decimal")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Crear tipo", exact: true })).toBeDisabled()
+})
+
 test("M-08: una tarifa programada se corrige y se cancela con motivo; el 409 del servidor conserva el formulario", async ({ page }) => {
   const nombre = unique()
   const year = new Date().getFullYear()

@@ -180,8 +180,8 @@ test("Dashboard: cobros.ver sin cobros.suspender no ofrece suspender", async ({ 
   await expect(page.getByRole("button", { name: "Suspender", exact: true })).toHaveCount(0)
 })
 
-/** Módulos con video publicado (los 10 del manual de usuario; sectores y calles comparten el suyo). */
-const CON_VIDEO = new Set(["Abonados", "Sectores", "Tarifas", "Bitácora", "Roles y permisos"])
+/** Módulos con video publicado entre los que recorre la prueba (los 23 del manual de usuario; sectores y calles comparten el suyo). Solo «Resumen de la junta» no tiene. */
+const CON_VIDEO = new Set(["Abonados", "Conexiones", "Caja", "Cuentas y fondos", "Cierre de cuentas", "Conciliación", "Sectores", "Tarifas", "Bitácora", "Miembros de la junta", "Roles y permisos"])
 
 test("Tutorial: cada módulo principal tiene un botón «?» junto a su título que abre el modal y devuelve el foco", async ({ page }) => {
   // El reproductor de YouTube no se carga en la prueba: solo se comprueba qué se incrusta.
@@ -226,6 +226,23 @@ test("Tutorial: cada módulo principal tiene un botón «?» junto a su título 
     await expect(modal).toBeHidden()
     await expect(boton).toBeFocused()
   }
+})
+
+test("Tutorial: los 23 videos del manual están publicados con un identificador válido y solo tres módulos siguen sin video", async ({ page }) => {
+  await entrar(page)
+  const { conVideo, sinVideo, invalidos } = await page.evaluate(async () => {
+    const { TUTORIALES, idDeYoutube } = await import("/src/lib/tutoriales.ts")
+    const entradas = Object.entries(TUTORIALES) as [string, { video: string | null }][]
+    return {
+      conVideo: entradas.filter(([, t]) => t.video !== null).map(([k]) => k).sort(),
+      sinVideo: entradas.filter(([, t]) => t.video === null).map(([k]) => k).sort(),
+      invalidos: entradas.filter(([, t]) => t.video !== null && idDeYoutube(t.video) === null).map(([k]) => k),
+    }
+  })
+  expect(invalidos).toEqual([])
+  expect(sinVideo).toEqual(["cuentas-plataforma", "dashboard", "solicitudes-registro"])
+  // 23 filas del manual; sectores y calles comparten un mismo video, así que son 24 módulos con video.
+  expect(conVideo).toHaveLength(24)
 })
 
 test("Tutorial: el enlace de YouTube se reconoce en todos sus formatos y solo se aceptan identificadores válidos", async ({ page }) => {

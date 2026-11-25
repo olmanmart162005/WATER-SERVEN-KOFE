@@ -90,7 +90,8 @@ export function GastoDrawer({ open, onOpenChange, cuentaIdFija }: { open: boolea
       </Field>
       <Field>
         <FieldLabel htmlFor="descripcion-gasto">Descripción</FieldLabel>
-        <Textarea id="descripcion-gasto" maxLength={250} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+        <Textarea id="descripcion-gasto" maxLength={250} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} aria-invalid={descripcion !== "" && descripcion.trim() === ""} />
+        {descripcion !== "" && descripcion.trim() === "" && <FieldDescription role="alert" className="text-destructive">Escribe la descripción del gasto: no puede quedar solo con espacios.</FieldDescription>}
       </Field>
       <Field>
         <FieldLabel htmlFor="comprobante-gasto">Referencia del comprobante (opcional)</FieldLabel>

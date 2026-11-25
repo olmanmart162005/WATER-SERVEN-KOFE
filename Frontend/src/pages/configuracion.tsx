@@ -106,6 +106,7 @@ function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiCo
           <Field>
             <FieldLabel htmlFor="config-meses">Meses de mora para suspender *</FieldLabel>
             <Input id="config-meses" inputMode="numeric" maxLength={5} value={form.mesesSuspension} aria-invalid={invalido(mesesOk, form.mesesSuspension)} onChange={(e) => setForm({ ...form, mesesSuspension: soloDigitos(e.target.value) })} />
+            {!mesesOk && <FieldDescription role="alert" className="text-destructive">{form.mesesSuspension === "" ? "Este dato es obligatorio." : "Escribe un número de meses entre 1 y 32767."}</FieldDescription>}
             <FieldDescription>
               Una conexión con {mesesOk ? form.mesesSuspension : "N"} {form.mesesSuspension === "1" ? "mes adeudado" : "meses adeudados"} pasa a «A suspender» en Abonados y en el Dashboard.
             </FieldDescription>
@@ -113,6 +114,7 @@ function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiCo
           <Field>
             <FieldLabel htmlFor="config-dia">Día de vencimiento mensual (1-28) *</FieldLabel>
             <Input id="config-dia" inputMode="numeric" maxLength={2} value={form.diaVencimientoMes} aria-invalid={invalido(diaOk, form.diaVencimientoMes)} onChange={(e) => setForm({ ...form, diaVencimientoMes: soloDigitos(e.target.value) })} />
+            {!diaOk && <FieldDescription role="alert" className="text-destructive">{form.diaVencimientoMes === "" ? "Este dato es obligatorio." : "Escribe un día del 1 al 28."}</FieldDescription>}
             <FieldDescription>Las mensualidades vencen este día de cada mes; después de esa fecha cuentan como mora.</FieldDescription>
           </Field>
           <Field>
@@ -122,11 +124,13 @@ function ReglasCobro({ inicial, juntaId, editable, alGuardar }: { inicial: ApiCo
           <Field>
             <FieldLabel htmlFor="config-costoReconexion">Costo de reconexión (L) *</FieldLabel>
             <Input id="config-costoReconexion" inputMode="decimal" maxLength={16} value={form.costoReconexion} aria-invalid={invalido(reconexionOk, form.costoReconexion)} onChange={(e) => setForm({ ...form, costoReconexion: soloDinero(e.target.value) })} />
+            {!reconexionOk && <FieldDescription role="alert" className="text-destructive">{form.costoReconexion === "" ? "Este dato es obligatorio." : "Escribe un monto con hasta dos decimales, por ejemplo 150.00 (la coma solo separa miles)."}</FieldDescription>}
             <FieldDescription>Se carga al reconectar una conexión suspendida.</FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="config-costoPegue">Costo de pegue (L) *</FieldLabel>
             <Input id="config-costoPegue" inputMode="decimal" maxLength={16} value={form.costoPegue} aria-invalid={invalido(pegueOk, form.costoPegue)} onChange={(e) => setForm({ ...form, costoPegue: soloDinero(e.target.value) })} />
+            {!pegueOk && <FieldDescription role="alert" className="text-destructive">{form.costoPegue === "" ? "Este dato es obligatorio." : "Escribe un monto con hasta dos decimales, por ejemplo 150.00 (la coma solo separa miles)."}</FieldDescription>}
             <FieldDescription>Cargo por conectar una conexión nueva. Hasta dos decimales.</FieldDescription>
           </Field>
           {editable && <PieDeFormulario ocupado={ocupado} error={error} valido={mesesOk && diaOk && reconexionOk && pegueOk} etiqueta="Guardar reglas" />}

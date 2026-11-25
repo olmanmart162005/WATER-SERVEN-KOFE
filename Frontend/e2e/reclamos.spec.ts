@@ -57,6 +57,10 @@ async function elegir(page: Page, campo: string, opcion: string) {
 test("Reclamos: alta y edición abierta persistidas, respuesta y estado final", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
+  // Fase 7: una descripción de solo espacios se explica junto al campo y bloquea el registro.
+  await page.getByRole("dialog").getByLabel("Descripción", { exact: true }).fill("   ")
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "solo con espacios" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Registrar reclamo", exact: true })).toBeDisabled()
   await page.getByRole("dialog").getByLabel("Descripción", { exact: true }).fill("Fuga persistida")
   await page.getByRole("button", { name: "Registrar reclamo", exact: true }).click()
   await expect(page.getByRole("dialog")).toBeHidden()
@@ -71,6 +75,11 @@ test("Reclamos: alta y edición abierta persistidas, respuesta y estado final", 
   await expect(page.getByRole("dialog")).toBeHidden()
   await page.getByRole("button", { name: "Ver reclamo #1", exact: true }).click()
   await elegir(page, "Estado", "Resuelto")
+  // Resolver exige respuesta: se dice por qué no se puede guardar (vacía o solo espacios).
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "es obligatoria para resolver o rechazar" })).toBeVisible()
+  await page.getByLabel("Respuesta", { exact: true }).fill("   ")
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "solo con espacios" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Guardar respuesta", exact: true })).toBeDisabled()
   await page.getByLabel("Respuesta", { exact: true }).fill("Agua restablecida")
   await page.getByRole("button", { name: "Guardar respuesta", exact: true }).click()
   await expect(page.getByRole("dialog")).toBeHidden()

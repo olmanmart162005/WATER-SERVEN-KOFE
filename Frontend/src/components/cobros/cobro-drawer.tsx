@@ -203,7 +203,8 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                     <FieldDescription>
                       Saldo pendiente <strong className="font-semibold text-foreground tabular-nums">{lempiras(centavosATexto(saldoTotal))}</strong> · {cargos.length} {cargos.length === 1 ? "cargo" : "cargos"}
                     </FieldDescription>
-                    {monto !== "" && !montoTexto && <FieldDescription className="text-destructive">Escribe un importe válido, con hasta dos decimales.</FieldDescription>}
+                    {monto !== "" && !montoTexto && <FieldDescription role="alert" className="text-destructive">Escribe un importe válido, con hasta dos decimales; la coma solo separa miles.</FieldDescription>}
+                    {montoTexto && montoCentavos === 0n && <FieldDescription role="alert" className="text-destructive">El monto debe ser mayor que cero.</FieldDescription>}
                   </Field>
                 </Seccion>
 
@@ -221,6 +222,7 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                     <Field>
                       <FieldLabel htmlFor="efectivo-recibido">Efectivo recibido (opcional)</FieldLabel>
                       <Input id="efectivo-recibido" inputMode="decimal" maxLength={16} placeholder="0.00" autoComplete="off" value={recibido} onChange={(e) => setRecibido(soloDinero(e.target.value))} />
+                      {efectivoRecibido && montoCentavos > 0n && aCentavos(efectivoRecibido) < montoCentavos && <FieldDescription role="status" className="text-warning">El efectivo recibido es menor que el monto a cobrar.</FieldDescription>}
                       {cambio !== null && (
                         <p className="flex items-baseline justify-between border-t pt-2 text-sm">
                           <span className="text-muted-foreground">Cambio a entregar</span>
@@ -231,7 +233,8 @@ export function CobroDrawer({ conexion, open, onOpenChange, onOtraConexion }: {
                   ) : (
                     <Field>
                       <FieldLabel htmlFor="referencia-pago">Referencia del comprobante</FieldLabel>
-                      <Input id="referencia-pago" maxLength={60} autoComplete="off" value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-required="true" />
+                      <Input id="referencia-pago" maxLength={60} autoComplete="off" value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-required="true" aria-invalid={necesitaReferencia} />
+                      {necesitaReferencia && <FieldDescription role="alert" className="text-destructive">{referencia === "" ? "Este método exige la referencia del comprobante." : "Escribe la referencia: no puede quedar solo con espacios."}</FieldDescription>}
                       <FieldDescription>Número de depósito, transferencia o cheque. El pago queda pendiente de verificar.</FieldDescription>
                     </Field>
                   )}

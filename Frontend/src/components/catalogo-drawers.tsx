@@ -1,4 +1,4 @@
-import { soloDinero } from "@/lib/validaciones"
+import { esTextoVacio, soloDinero } from "@/lib/validaciones"
 import { aDinero } from "@/lib/modulos/dinero"
 import { ErrorCampo, ErrorServidor, useErrorServidor } from "@/components/error-campo"
 import { useConfirmarDescarte } from "@/components/descartar-cambios"
@@ -254,6 +254,7 @@ export function SectorDrawer({
         <FieldLabel htmlFor="sector-nombre">Nombre del sector *</FieldLabel>
         <Input id="sector-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "sector-nombre-error" : undefined} />
         {repetido && <FieldError id="sector-nombre-error">Ya existe un sector con ese nombre en la junta</FieldError>}
+        {nombre !== "" && esTextoVacio(nombre) && <FieldError id="sector-nombre-vacio">Escribe un nombre: no puede quedar solo con espacios.</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <CampoEstado id="sector-activo" etiqueta="Sector activo" checked={activo} onChange={setActivo} />
@@ -300,6 +301,7 @@ export function CalleDrawer({
         <FieldLabel htmlFor="calle-nombre">Nombre de la calle *</FieldLabel>
         <Input id="calle-nombre" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "calle-nombre-error" : undefined} />
         {repetido && <FieldError id="calle-nombre-error">Ya existe una calle con ese nombre en este sector</FieldError>}
+        {nombre !== "" && esTextoVacio(nombre) && <FieldError id="calle-nombre-vacio">Escribe un nombre: no puede quedar solo con espacios.</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <Field>
@@ -382,6 +384,7 @@ export function TipoDrawer({
         <FieldLabel htmlFor="tipo-nombre">Nombre *</FieldLabel>
         <Input id="tipo-nombre" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={repetido} aria-describedby={repetido ? "tipo-nombre-error" : undefined} />
         {repetido && <FieldError id="tipo-nombre-error">Ya existe un tipo de tarifa con ese nombre en la junta</FieldError>}
+        {nombre !== "" && esTextoVacio(nombre) && <FieldError id="tipo-nombre-vacio">Escribe un nombre: no puede quedar solo con espacios.</FieldError>}
         <ErrorCampo campo="nombre" />
       </Field>
       <Field>

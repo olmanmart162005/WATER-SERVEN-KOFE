@@ -47,6 +47,7 @@ export function SuspenderDrawer({ open, onOpenChange, moroso }: {
       <Field>
         <FieldLabel htmlFor="motivo-suspension">{forzar ? "Motivo (obligatorio al forzar)" : "Motivo (opcional)"}</FieldLabel>
         <Textarea id="motivo-suspension" value={motivo} maxLength={200} required={forzar} aria-required={forzar} onChange={(e) => setMotivo(e.target.value)} placeholder={forzar ? "Por qué se suspende sin llegar al umbral" : `Por defecto: mora de ${moroso.mesesAdeudados} meses`} />
+        {forzar && motivo !== "" && !motivo.trim() && <FieldDescription role="alert" className="text-destructive">Escribe el motivo: no puede quedar solo con espacios.</FieldDescription>}
         <FieldDescription>{forzar ? "Una suspensión forzada exige explicar el motivo. Queda en la bitácora junto con quién suspendió." : "Queda registrado en la bitácora junto con quién suspendió."}</FieldDescription>
       </Field>
       {!candidata && (

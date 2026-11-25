@@ -47,6 +47,7 @@ export function CancelarTarifaDialog({ open, onOpenChange, descripcion, onConfir
         <Field>
           <FieldLabel htmlFor="tarifa-motivo">Motivo de la cancelación *</FieldLabel>
           <Textarea id="tarifa-motivo" value={motivo} maxLength={MAX_MOTIVO} disabled={ocupado} onChange={(e) => setMotivo(e.target.value)} />
+          {motivo !== "" && limpio === "" && <FieldDescription role="alert" className="text-destructive">Escribe el motivo: no puede quedar solo con espacios.</FieldDescription>}
           <FieldDescription>{motivo.length}/{MAX_MOTIVO}. Queda registrado en el historial de precios.</FieldDescription>
         </Field>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

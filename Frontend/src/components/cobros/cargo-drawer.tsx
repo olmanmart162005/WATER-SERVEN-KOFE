@@ -122,6 +122,7 @@ export function CargoDrawer({ cargoId, open, onOpenChange }: {
                     <Field>
                       <FieldLabel htmlFor="motivo-anulacion">Motivo de la anulación</FieldLabel>
                       <Textarea id="motivo-anulacion" value={motivo} maxLength={200} required disabled={ocupado} onChange={(e) => setMotivo(e.target.value)} />
+                      {motivo !== "" && !motivo.trim() && <FieldDescription role="alert" className="text-destructive">Escribe el motivo: no puede quedar solo con espacios.</FieldDescription>}
                       <FieldDescription>Queda registrado en la bitácora. Un cargo con pagos aplicados no se puede anular: anula primero el pago.</FieldDescription>
                     </Field>
                     {error && <p role="alert" className="text-destructive">{error}</p>}
