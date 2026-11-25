@@ -47,3 +47,7 @@ export const soloDinero = (texto: string, negativo = false) => {
 }
 /** Teléfono: dígitos, «+», espacio y guion. */
 export const soloTelefono = (texto: string) => texto.replace(/[^\d+\s-]/g, "")
+
+/** «Desde» posterior a «hasta» (fechas AAAA-MM-DD; vacío no cuenta): el servidor lo rechaza, así que se avisa junto al filtro. */
+export const rangoInvertido = (desde: string, hasta: string) => desde !== "" && hasta !== "" && desde > hasta
+export const MENSAJE_RANGO = "La fecha «desde» no puede ser posterior a «hasta»."

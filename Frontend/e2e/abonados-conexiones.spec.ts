@@ -103,6 +103,14 @@ test("Fase 3: los datos inválidos del abonado y de la conexión se explican en 
   await expect(dialog.getByRole("button", { name: "Crear conexión", exact: true })).toBeDisabled()
 })
 
+test("Fase 8: el buscador del padrón no admite más de 80 caracteres", async ({ page }) => {
+  await entrar(page)
+  const buscador = page.getByRole("textbox", { name: "Buscar abonado", exact: true })
+  await buscador.fill("x".repeat(120))
+  await expect(buscador).toHaveValue("x".repeat(80))
+  await expect(page.getByRole("alert")).toHaveCount(0)
+})
+
 test("V24/V29 alta con nombres separados y error que conserva el formulario", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Nuevo abonado", exact: true }).click()

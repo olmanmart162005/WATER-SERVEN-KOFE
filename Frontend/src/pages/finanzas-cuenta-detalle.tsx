@@ -118,7 +118,7 @@ export default function FinanzasCuentaDetallePage() {
             <BandaFiltros etiqueta="Filtros de los movimientos de la cuenta">
               <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
                 <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-                <InputGroupInput aria-label="Buscar movimiento" placeholder="Buscar por descripción, comprobante o categoría…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+                <InputGroupInput aria-label="Buscar movimiento" maxLength={100} placeholder="Buscar por descripción, comprobante o categoría…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
               </InputGroup>
               <label htmlFor="tipo-mov" className="text-xs text-muted-foreground">Tipo</label>
               <Select value={tipo} onValueChange={alElegir(setTipo)}>

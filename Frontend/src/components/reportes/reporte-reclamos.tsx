@@ -1,3 +1,4 @@
+import { rangoInvertido, MENSAJE_RANGO } from "@/lib/validaciones"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { DownloadIcon, PrinterIcon, SearchIcon } from "lucide-react"
@@ -181,8 +182,9 @@ export function ReporteReclamos({ open, onOpenChange, inicial }: {
                   <CampoFecha id="reporte-reclamos-desde" value={cfg.desde} onChange={(desde) => cambiar({ desde })} />
                 </Campo>
                 <Campo id="reporte-reclamos-hasta" etiqueta="Hasta">
-                  <CampoFecha id="reporte-reclamos-hasta" value={cfg.hasta} onChange={(hasta) => cambiar({ hasta })} />
+                  <CampoFecha id="reporte-reclamos-hasta" value={cfg.hasta} aria-invalid={rangoInvertido(cfg.desde, cfg.hasta)} onChange={(hasta) => cambiar({ hasta })} />
                 </Campo>
+                {rangoInvertido(cfg.desde, cfg.hasta) && <p role="alert" className="text-sm text-destructive sm:col-span-2">{MENSAJE_RANGO}</p>}
               </div>
             </fieldset>
 

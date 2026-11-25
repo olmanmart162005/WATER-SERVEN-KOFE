@@ -1,3 +1,4 @@
+import { rangoInvertido, MENSAJE_RANGO } from "@/lib/validaciones"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { DownloadIcon, PrinterIcon, SearchIcon } from "lucide-react"
@@ -198,7 +199,8 @@ export function ReporteAbonados({ open, onOpenChange, inicial }: {
                   <legend className="mb-1 text-xs font-medium text-muted-foreground">Registrados entre</legend>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Campo id="reporte-desde" etiqueta="Desde"><CampoFecha id="reporte-desde" value={cfg.desde} max={hoy} onChange={(iso) => cambiar({ desde: iso })} /></Campo>
-                    <Campo id="reporte-hasta" etiqueta="Hasta"><CampoFecha id="reporte-hasta" value={cfg.hasta} max={hoy} onChange={(iso) => cambiar({ hasta: iso })} /></Campo>
+                    <Campo id="reporte-hasta" etiqueta="Hasta"><CampoFecha id="reporte-hasta" value={cfg.hasta} max={hoy} aria-invalid={rangoInvertido(cfg.desde, cfg.hasta)} onChange={(iso) => cambiar({ hasta: iso })} /></Campo>
+                    {rangoInvertido(cfg.desde, cfg.hasta) && <p role="alert" className="text-sm text-destructive sm:col-span-2">{MENSAJE_RANGO}</p>}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <Button type="button" size="sm" variant="outline" onClick={() => cambiar({ desde: `${hoy.slice(0, 8)}01`, hasta: hoy })}>Este mes</Button>

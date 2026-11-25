@@ -76,7 +76,7 @@ export default function CobrosCargosPage() {
       <BandaFiltros etiqueta="Filtros de cargos">
         <InputGroup className="min-w-48 flex-1 bg-background sm:max-w-xs">
           <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput aria-label="Buscar cargo" placeholder="Buscar por conexión, abonado o descripción…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
+          <InputGroupInput aria-label="Buscar cargo" maxLength={100} placeholder="Buscar por conexión, abonado o descripción…" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} />
         </InputGroup>
         <Tabs value={estado} onValueChange={alElegir(setEstado)}>
           <TabsList aria-label="Estado del cargo">

@@ -54,6 +54,17 @@ async function elegir(page: Page, campo: string, opcion: string) {
   await page.getByRole("dialog").getByLabel(campo, { exact: true }).click()
   await page.getByRole("option", { name: opcion, exact: true }).click()
 }
+test("Fase 8: un rango de fechas invertido se avisa junto al filtro y se corrige al ordenarlo", async ({ page }) => {
+  await entrar(page)
+  await page.getByRole("button", { name: /Más filtros/ }).click()
+  await page.getByLabel("Desde", { exact: true }).fill("2026-11-20")
+  await page.getByLabel("Hasta", { exact: true }).fill("2026-11-10")
+  await expect(page.getByRole("alert").filter({ hasText: "«desde» no puede ser posterior a «hasta»" })).toBeVisible()
+  await expect(page.getByLabel("Hasta", { exact: true })).toHaveAttribute("aria-invalid", "true")
+  await page.getByLabel("Hasta", { exact: true }).fill("2026-11-25")
+  await expect(page.getByRole("alert").filter({ hasText: "«desde» no puede ser posterior a «hasta»" })).toHaveCount(0)
+})
+
 test("Reclamos: alta y edición abierta persistidas, respuesta y estado final", async ({ page }) => {
   await entrar(page)
   await page.getByRole("button", { name: "Nuevo reclamo", exact: true }).click()
