@@ -81,7 +81,7 @@ export default function FinanzasCategoriasPage() {
           {esSuperadmin && <Button onClick={() => abrir(null)}><PlusIcon /> Nueva categoría</Button>}
         </div>
       </div>
-      {!esSuperadmin && <p role="note" className="text-sm text-muted-foreground">Solo el superadmin puede crear o cambiar categorías y el destino contable. Tu cuenta puede consultarlos.</p>}
+      {!esSuperadmin && <p role="note" className="text-sm text-muted-foreground">Solo el admin puede crear o cambiar categorías y el destino contable. Tu cuenta puede consultarlos.</p>}
 
       <EstadoModulo origen={categorias.origen} error={categorias.error} nombre="las categorías financieras" onReintentar={categorias.reload}>
         <FranjaResumen
