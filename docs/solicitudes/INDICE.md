@@ -20,6 +20,7 @@ Actualizado: 2026-11-25. Generado con `node docs/solicitudes/generar-indice.mjs`
 | `dba/2026-11-19T13-26-20-bitacora-cambios-antes-y-despues.md` | 2026-11-19 | media | en curso | 2026-11-19 — el DBA respondió (script 025 para pagos, anulación, suspensión y reconexión; sin cambio en fn_registrar_pago; índices: no por ahora, volver a medir hacia 50 000 eventos). 2026-11-22 — comprobado en solo lectura: 025 aplicado en development; QA y production pendientes. Se cierra como atendida cuando esté en las tres ramas. |
 | `dba/2026-11-22T22-10-00-conciliaciones-funcion-estado-y-reportes.md` | 2026-11-22 | media | en curso | 2026-11-23 — núcleo 027 aplicado en development; lo pendiente continúa en dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md. |
 | `dba/2026-11-23T10-41-38-conciliaciones-piezas-pendientes-027.md` | 2026-11-23 | alta | en curso | 2026-11-23 — 028 en development cubre D1–D4, D6 y D7; 2026-11-24 D8 atendido (026–028 en qa y production); pendiente D5 (orden de locks). |
+| `dba/2026-11-26T08-31-42-categorias-financieras-por-junta.md` | 2026-11-26 | baja | pendiente | — (mejora para después) |
 
 ## Para Backend
 | Archivo | Fecha | Urgencia | Estado | Resolución |
@@ -68,9 +69,9 @@ Sin solicitudes.
 
 ## Resumen por estado
 - rechazada: 2
-- atendida: 32
-- en curso: 2
-- pendiente: 5
+- atendida: 33
+- en curso: 4
+- pendiente: 8
 
 ## Mapa de nombres viejos a nuevos
 | Nombre anterior | Ahora |

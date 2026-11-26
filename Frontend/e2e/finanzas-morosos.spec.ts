@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
-import { aviso, demoPassword, reiniciarDatos, vaciarTablas } from "./fixtures"
+import { aviso, demoPassword, irAAdministracion, reiniciarDatos, vaciarTablas } from "./fixtures"
 import { createRequire } from "node:module"
 import { buildApp } from "../../Backend/src/app"
 import { hashPassword } from "../../Backend/src/security/crypto"
@@ -183,13 +183,14 @@ test("Finanzas saldos: corte real, conflicto conserva importe y filtro de fecha"
   await expect(page.getByRole("row").filter({ hasText: "Caja de prueba" })).toContainText("55.25")
 })
 
-// PENDIENTE de decisión: crear categorías y cambiar el destino es solo del superadmin, que ya no entra a Finanzas (bloqueo de superadmin).
-test.fixme("Finanzas destino de los cargos: el superadmin lo cambia en el modal y queda guardado", async ({ page }) => {
+// Categorías y destino contable son globales: el superadmin los edita desde la administración general (no entra a Finanzas de una junta).
+test("Finanzas destino de los cargos: el superadmin lo cambia en el modal y queda guardado", async ({ page }) => {
   const root = (await app.inject({ method: "POST", url: "/auth/login", payload: { login: "demo.root", password: await demoPassword() } })).json().accessToken
   const categoria = await app.inject({ method: "POST", url: "/juntas/1/categorias-financieras", headers: { authorization: `Bearer ${root}` }, payload: { nombre: "Ingreso destino E2E", tipo: "ingreso" } })
   expect(categoria.statusCode).toBe(201)
   await entrar(page, "demo.root")
-  await page.goto("/finanzas/categorias?junta=1")
+  await irAAdministracion(page, "Categorías financieras")
+  await expect(page).toHaveURL(/\/admin\/categorias-financieras/)
   await expect(page.getByRole("heading", { name: "Destino contable de los cargos" })).toHaveCount(0)
   await page.getByRole("button", { name: "Destino de los cargos", exact: true }).click()
   const dialog = page.getByRole("dialog")
@@ -203,9 +204,9 @@ test.fixme("Finanzas destino de los cargos: el superadmin lo cambia en el modal 
   expect(mapeo.find((m: { tipoCargo: string }) => m.tipoCargo === "mensualidad")).toMatchObject({ categoria: "Ingreso destino E2E" })
 })
 
-test.fixme("Finanzas categorías: superadmin crea, conserva conflicto y filtra el catálogo real", async ({ page }) => {
+test("Finanzas categorías: superadmin crea, conserva conflicto y filtra el catálogo real", async ({ page }) => {
   await entrar(page, "demo.root")
-  await page.goto("/finanzas/categorias?junta=1")
+  await irAAdministracion(page, "Categorías financieras")
   await page.getByRole("button", { name: "Nueva categoría", exact: true }).first().click()
   await page.getByLabel("Nombre", { exact: true }).fill("Categoría persistida")
   await errorConserva(page, "categorias-financieras", "Crear categoría", "Nombre", "Categoría persistida")
@@ -377,6 +378,30 @@ for (const [modulo, endpoint, campo, valor] of [
     await expect(dialog.getByLabel(campo, { exact: true })).toHaveValue(valor)
   })
 }
+
+test("Cierre de cuentas: la fecha de corte es un combo con buscador en formato «Mes Año»", async ({ page }) => {
+  await entrar(page)
+  await page.goto("/finanzas/saldos?junta=1")
+  const combo = page.getByRole("combobox", { name: "Fecha de corte", exact: true })
+  await expect(combo).toHaveText(/^(Enero|Febrero|Marzo|Abril|Mayo|Junio|Julio|Agosto|Septiembre|Octubre|Noviembre|Diciembre) \d{4}$/)
+  await combo.click()
+  const opciones = page.getByRole("option")
+  await expect(opciones).toHaveCount(60)
+  // El buscador ignora mayúsculas y acentos y acepta el mes o el año.
+  const buscador = page.getByRole("combobox", { name: "Buscar en fecha de corte", exact: true })
+  await buscador.fill("SEPT")
+  await expect.poll(async () => {
+    const textos = await opciones.allTextContents()
+    return textos.length > 0 && textos.every((t) => /^Septiembre \d{4}$/.test(t))
+  }).toBe(true)
+  await buscador.fill("zzz")
+  await expect(page.getByText("Ningún mes coincide.", { exact: true })).toBeVisible()
+  // Al elegir un mes, la pantalla se actualiza al último día de ese mes.
+  await buscador.fill("septiembre")
+  await opciones.first().click()
+  await expect(combo).toHaveText(/^Septiembre \d{4}$/)
+  await expect(page.getByText(/Cuentas al 30\/09\/\d{4}/)).toBeVisible()
+})
 
 test("Cierre de cuentas: Cancelar en el modal no envía nada y los errores salen junto a su campo", async ({ page }) => {
   await entrar(page)

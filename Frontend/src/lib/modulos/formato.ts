@@ -12,6 +12,14 @@ export const periodoCorto = (iso: string) => {
   return `${MESES[Number(m) - 1]} ${a}`
 }
 
+const MESES_LARGOS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+
+/** «2026-10-31» → «Octubre 2026» (fecha civil: no pasa por Date, no hay conversión a UTC). */
+export const mesAnio = (iso: string) => {
+  const [a, m] = iso.split("-")
+  return `${MESES_LARGOS[Number(m) - 1]} ${a}`
+}
+
 /** Los últimos `n` periodos (primer día del mes), del más reciente al más antiguo, a partir de una fecha civil. */
 export const ultimosPeriodos = (hoy: string, n: number) => {
   const [anio, mes] = hoy.split("-").map(Number)
