@@ -1,4 +1,4 @@
-import { ClipboardCheckIcon, ShieldCheckIcon, UserCogIcon } from "lucide-react"
+import { ClipboardCheckIcon, ShieldCheckIcon, TagsIcon, UserCogIcon } from "lucide-react"
 import { Link, useLocation } from "react-router"
 
 import { useAuth } from "@/components/auth-provider"
@@ -22,6 +22,7 @@ export function MenuAdministracion() {
   const entradas = [
     { title: "Solicitudes de registro", url: "/admin/solicitudes-registro", icon: ClipboardCheckIcon, allowed: registro.state === "available", pendientes },
     { title: "Todos los usuarios de las juntas", url: "/admin/cuentas", icon: UserCogIcon, allowed: true },
+    { title: "Categorías financieras", url: "/admin/categorias-financieras", icon: TagsIcon, allowed: true },
   ].filter((e) => e.allowed)
   return (
     <nav aria-label="Administración general" className="z-20 border-b bg-background/80 px-4 py-2 backdrop-blur-md lg:fixed lg:inset-y-0 lg:top-16 lg:left-0 lg:w-64 lg:border-r lg:border-b-0 lg:px-3 lg:py-6">
