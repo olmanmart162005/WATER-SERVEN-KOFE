@@ -10,24 +10,27 @@ import { SaldoDrawer } from "@/components/finanzas/saldo-categoria-drawers"
 import { EstadoModulo } from "@/components/modulo-estado"
 import { EstadoVacio } from "@/components/estado-vacio"
 import { BandaFiltros } from "@/components/tabla/banda-filtros"
+import { ComboboxFiltro } from "@/components/tabla/combobox-filtro"
 import { TextoConPopover } from "@/components/texto-con-popover"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useCuentas } from "@/hooks/use-finanzas"
 import { useModuloJunta } from "@/hooks/use-modulo"
 import { detalleDeCuenta, nombreDeCuenta } from "@/lib/finanzas-cuentas"
 import { conciliacionRespuestaSchema } from "@/lib/modulos/contratos"
-import { aCentavos, centavosATexto, fechaCorta, finesDeMesCerrados, lempiras, sumarDinero } from "@/lib/modulos/formato"
+import { aCentavos, centavosATexto, fechaCorta, finesDeMesCerrados, lempiras, mesAnio, sumarDinero } from "@/lib/modulos/formato"
 import { hoyLocal } from "@/lib/operaciones-api"
 import { TituloModulo } from "@/components/ayuda-tutorial"
+
+const MESES_DE_CORTES = 60
 
 export default function FinanzasSaldosPage() {
   const auth = useAuth()
   const [hoy] = React.useState(hoyLocal)
-  const cortes = React.useMemo(() => finesDeMesCerrados(hoy, 12), [hoy])
+  // Cortes disponibles: los últimos 5 años de fines de mes cerrados. El combo tiene buscador, así que la lista puede ser larga.
+  const cortes = React.useMemo(() => finesDeMesCerrados(hoy, MESES_DE_CORTES), [hoy])
   const [corte, setCorte] = React.useState(cortes[0] ?? hoy)
   const [drawer, setDrawer] = React.useState<{ clave: number; abierto: boolean; cuentaId?: number }>({ clave: 0, abierto: false })
   const conciliacion = useModuloJunta({
@@ -65,10 +68,8 @@ export default function FinanzasSaldosPage() {
       {/* Banda de filtrado con rayado, igual que en Administración. La fecha queda visible aunque la consulta falle. */}
       <BandaFiltros etiqueta="Fecha de la conciliación">
         <label htmlFor="fecha-corte" className="text-xs text-muted-foreground">Fecha de corte</label>
-        <Select value={corte} onValueChange={setCorte}>
-          <SelectTrigger id="fecha-corte" className="w-52 bg-background"><SelectValue /></SelectTrigger>
-          <SelectContent>{cortes.map((c) => <SelectItem key={c} value={c}>{fechaCorta(c)}</SelectItem>)}</SelectContent>
-        </Select>
+        <ComboboxFiltro id="fecha-corte" etiqueta="Fecha de corte" className="w-52" placeholderBusqueda="Buscar mes o año…" textoVacio="Ningún mes coincide." valor={corte} onChange={setCorte}
+          grupos={[{ opciones: cortes.map((c) => ({ valor: c, etiqueta: mesAnio(c) })) }]} />
       </BandaFiltros>
 
       <EstadoModulo origen={conciliacion.origen} error={conciliacion.error} nombre="la conciliación de saldos" onReintentar={conciliacion.reload}>

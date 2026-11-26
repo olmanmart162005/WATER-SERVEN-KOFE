@@ -133,6 +133,8 @@ export default function App() {
             <Route path="admin/solicitudes-registro" element={<SolicitudesRegistroPage />} />
             <Route path="admin/roles-y-permisos" element={<Navigate to="/roles-y-permisos" replace />} />
             <Route path="admin/cuentas" element={<UsuariosPage />} />
+            {/* Categorías financieras y destino contable son globales (sin junta) y solo el superadministrador los edita. */}
+            <Route path="admin/categorias-financieras" element={<FinanzasCategoriasPage />} />
           </Route>
         </Route>
         <Route path="juntas" element={<JuntasPage />} />

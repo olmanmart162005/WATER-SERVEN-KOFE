@@ -27,16 +27,18 @@ type Props = {
   placeholderBusqueda?: string
   textoVacio?: string
   className?: string
+  /** Para asociar una etiqueta visible (`<label htmlFor>`) con el botón. */
+  id?: string
 }
 
 /** Lista desplegable con buscador dentro: Popover + Command de shadcn. Sustituye al Select cuando la lista es larga. */
-export function ComboboxFiltro({ valor, onChange, grupos, etiqueta, placeholderBusqueda = "Buscar…", textoVacio = "Sin resultados.", className }: Props) {
+export function ComboboxFiltro({ valor, onChange, grupos, etiqueta, placeholderBusqueda = "Buscar…", textoVacio = "Sin resultados.", className, id }: Props) {
   const [abierto, setAbierto] = useState(false)
   const elegida = grupos.flatMap((g) => g.opciones).find((o) => o.valor === valor)
   return (
     <Popover open={abierto} onOpenChange={setAbierto}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" role="combobox" aria-label={etiqueta} aria-expanded={abierto}
+        <Button id={id} type="button" variant="outline" role="combobox" aria-label={etiqueta} aria-expanded={abierto}
           className={cn("justify-between bg-background font-normal", className)}>
           <span className="truncate">{elegida?.etiqueta ?? valor}</span>
           <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 opacity-50" />
