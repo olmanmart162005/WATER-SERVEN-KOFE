@@ -43,6 +43,14 @@ const envSchema = z.object({
   AWS_REGION: emptyAsUnset(z.string().min(1).optional()),
   FOTOS_PERFIL_BUCKET: emptyAsUnset(z.string().min(3).max(63).default('fotos-perfil')),
   SELLOS_BUCKET: emptyAsUnset(z.string().min(3).max(63).default('sellos-juntas')),
+  // Asistente de IA: sin la clave del proveedor elegido el módulo responde 503 y el resto de la API sigue igual.
+  IA_PROVEEDOR: emptyAsUnset(z.enum(['gemini', 'anthropic']).default('gemini')),
+  GEMINI_API_KEY: emptyAsUnset(z.string().min(1).optional()),
+  ANTHROPIC_API_KEY: emptyAsUnset(z.string().min(1).optional()),
+  IA_MODELO: emptyAsUnset(z.string().regex(/^[a-z0-9.-]+$/, 'Identificador de modelo inválido').optional()),
+  IA_TIEMPO_ESPERA_MS: emptyAsUnset(z.coerce.number().int().min(5000).max(120000).default(45000)),
+  IA_CAPACIDADES_DESHABILITADAS: emptyAsUnset(z.string().default('').transform((v) => v.split(',').map((c) => c.trim()).filter(Boolean))
+    .pipe(z.array(z.enum(['IA-01', 'IA-02', 'IA-03'])))),
 });
 
 export type AppConfig = {
@@ -58,7 +66,12 @@ export type AppConfig = {
   fotosPerfil?: FotosPerfilConfig;
   /** Sello de la junta para los recibos: mismo almacenamiento y credenciales que las fotos de perfil, otro bucket. */
   sellosRecibo?: FotosPerfilConfig;
+  /** Asistente de IA; solo existe con ANTHROPIC_API_KEY. */
+  ia?: IaConfig;
 };
+export type IaConfig = { proveedor: 'gemini' | 'anthropic'; apiKey: string; modelo: string; tiempoEsperaMs: number; deshabilitadas: string[] };
+/** Modelo por defecto de cada proveedor: Gemini en su plan gratuito (estable), Claude de pago. */
+export const modeloPorDefecto = { gemini: 'gemini-3.5-flash-lite', anthropic: 'claude-opus-5-5' } as const;
 export type FotosPerfilConfig = { endpoint:string;accessKeyId:string;secretAccessKey:string;region:string;bucket:string };
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -88,5 +101,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       sellosRecibo:{endpoint:result.data.AWS_ENDPOINT_URL_S3,accessKeyId:result.data.AWS_ACCESS_KEY_ID,secretAccessKey:result.data.AWS_SECRET_ACCESS_KEY,
         region:result.data.AWS_REGION,bucket:result.data.SELLOS_BUCKET},
     } : {}),
+    ...(() => {
+      const proveedor = result.data.IA_PROVEEDOR;
+      const apiKey = proveedor === 'gemini' ? result.data.GEMINI_API_KEY : result.data.ANTHROPIC_API_KEY;
+      return apiKey ? { ia: { proveedor, apiKey, modelo: result.data.IA_MODELO ?? modeloPorDefecto[proveedor],
+        tiempoEsperaMs: result.data.IA_TIEMPO_ESPERA_MS, deshabilitadas: result.data.IA_CAPACIDADES_DESHABILITADAS } } : {};
+    })(),
   };
 }

@@ -117,3 +117,6 @@ grupo('sello-recibo.test.ts','API',[
   [`PUT ${j}/sello-recibo`,'CARGAR_SELLO_JUNTA','juntas_sellos'],
   [`DELETE ${j}/sello-recibo`,'QUITAR_SELLO_JUNTA','juntas_sellos','Baja sin sello idempotente; no audita cambio inexistente'],
 ]);
+grupo('ia-integration.test.ts','excepcion',[
+  [`POST ${j}/ia/consultas`,'','pagos','Consulta de solo lectura del asistente de IA (POST por el cuerpo de la pregunta): no escribe en ninguna tabla; S6 y S7 comprueban que pagos y abonados no cambian'],
+]);

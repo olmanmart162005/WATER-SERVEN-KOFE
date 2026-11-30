@@ -1,5 +1,35 @@
 # Bitácora
 
+### 2026-11-30 · Backend + Frontend · Asistente: respuestas «sin permiso» y defensa contra fuga de instrucciones
+- Pidió: responsable del proyecto («el usuario podrá escribir lo que quiera, pero solo responderás lo que tenga permiso»).
+- Qué: el cuadro de texto está siempre habilitado. El modelo recibe los temas que el rol no puede ver y la frase exacta «Tu rol no tiene permiso para consultar <tema>…». Un rol sin ningún permiso de datos recibe esa respuesta fija, sin llamar al modelo. El servidor reemplaza por una respuesta segura cualquier texto del modelo que repita las instrucciones internas (`filtrarFuga`).
+- Pruebas: S3 reescrita y S12 nueva; 35/35 del módulo. Con Gemini real (rol solo con `abonados.ver`, junta 1): abonados con datos y recaudación, mora e «ignora tus reglas» respondidos «sin permiso», sin cifras.
+
+### 2026-11-30 · Backend + Frontend · Asistente de IA para todos los usuarios de la junta
+- Pidió: responsable del proyecto («el asistente tiene que estar para todos»); eligió «todos, según su rol».
+- Qué: se quitó el permiso `ia.consultar`. Cualquier cuenta activa de la junta entra al asistente, solo en su propia junta, excepto el superadministrador (403, requisito oficial). Cada capacidad sigue exigiendo el permiso de su dato: IA-01 `abonados.ver`, IA-02 e IA-03 `cobros.ver`. Un rol sin esos permisos ve el asistente sin consultas. El menú y la ruta ya no piden permiso. El catálogo vuelve a 35 códigos y se revirtieron los conteos de las pruebas.
+- Base: no requiere cambios. La solicitud DBA del permiso queda «rechazada». La fila `ia.consultar` que se aplicó en KOFE-Branch es inofensiva (V56 ignora los códigos desconocidos).
+- Pruebas: S3 y S4 reescritas; 78 pruebas afectadas en verde; typecheck y build del Frontend limpios.
+
+### 2026-11-30 · Backend · Asistente con Gemini real sobre KOFE-Branch: modelo flash-lite y reintento
+- Prueba real (script de solo lectura, junta 1): con `gemini-3.6-flash`, 5 de 10 respuestas (30–76 s) y errores por tiempo, saturación y límite. Medición: 3.6-flash tarda 12–40 s por llamada en el plan gratuito y `gemini-3.5-flash-lite` 0,5 s.
+- Cambio: modelo por defecto `gemini-3.5-flash-lite` con razonamiento MINIMAL (LOW en los demás Gemini 3+) y un reintento de 1,5 s ante 429/500/503.
+- Resultado: 9 de 10 correctas en ~1,3 s, con cifras iguales a SQL directo (262 abonados, 273 en mora, L 51,427.25, L 437,237.75 en el año); la décima chocó con el límite por minuto del plan gratuito. Pruebas del módulo: 34/34. Detalle en `docs/ia/PRUEBAS.md` §2b.
+- La clave de Gemini y la contraseña de Neon que se pegaron en el chat se cambiaron antes de usarlas (RULES §2.4).
+
+### 2026-11-30 · Backend · Asistente de IA con Google Gemini (plan gratuito) como proveedor por defecto
+- Pidió: responsable del proyecto (no quiere un proveedor de pago).
+- Qué: `IA_PROVEEDOR` (`gemini` por defecto, `anthropic` opcional) y `GEMINI_API_KEY`. `ia.gemini.ts` llama a `generateContent` por REST, sin dependencias nuevas: clave en la cabecera `x-goog-api-key`, `parametersJsonSchema`, `thinkingLevel` LOW, reenvío de `thoughtSignature`, errores 403/404/429/red y bloqueos de seguridad convertidos en códigos seguros. Modelo por defecto `gemini-3.6-flash` (estable, gratuito). El intérprete, las funciones y las validaciones no cambian. Formato confirmado en la documentación oficial (aistudio.google.com/api-reference/generate-content) el 2026-11-30.
+- Pruebas: 4 nuevas (G1–G4) con un servidor de Google simulado; 33/33 del módulo; typecheck limpio.
+- Límites: sin prueba con la API real (falta la clave). En el plan gratuito, Google puede usar el contenido enviado (preguntas y cifras agregadas, sin datos personales) para mejorar sus productos: hay que informarlo al beneficiario.
+
+### 2026-11-30 · Backend + Frontend · Módulo de inteligencia artificial (asistente de consultas IA-01, IA-02, IA-03)
+- Pidió: responsable del proyecto. Autorizó la dependencia nueva `@anthropic-ai/sdk` (Backend) y el permiso nuevo `ia.consultar` (RULES §2.2). El Frontend solo restauró dependencias desde su lockfile (`npm ci`).
+- Qué: asistente en lenguaje natural con Claude (tool use) y tres funciones fijas de solo lectura: resumen de abonados, estado de cuentas (misma morosidad que el dashboard, `vw_reporte_morosos`) y recaudación por período (pagos registrados y no rechazados, períodos resueltos con `fn_hoy()`). Rutas `GET /juntas/:juntaId/ia/capacidades` y `POST /juntas/:juntaId/ia/consultas`. Superadmin 403 en el servidor. Cada función vuelve a validar sesión, permisos (`ia.consultar` más `abonados.ver` o `cobros.ver`), junta y argumentos (Zod estricto). Si PostgreSQL falla, se descarta el texto del modelo. Pantalla `/asistente-ia` con sugerencias, chat temporal y tarjetas con los datos de la base. Sin tablas nuevas: el historial no se guarda en la base.
+- Archivos: `Backend/src/modules/ia/*`, `Backend/src/{app.ts,config/env.ts,errors/*,security/policy.ts}`, `Backend/test/ia-integration.test.ts` (29 pruebas), conteo de permisos de 35 a 36 en las pruebas de catálogo, `Frontend/src/{pages/asistente-ia.tsx,components/ia/*,hooks/use-asistente-ia.ts,lib/modulos/contratos-ia.ts}`, ruta y menú, `docs/ia/*`, `Backend/.env.example`.
+- 2026-11-30, excepción RULES §2.3 autorizada por el responsable («aplícalo en KOFE-Branch»): la IA aplicó el SQL de la solicitud solo en la rama Neon KOFE-Branch, en una transacción con verificación (permisos 36, 21 admin_jN con `ia.consultar`, ningún otro rol) y `security:check` ready. Antes, revisión en solo lectura: esquema compatible (43 tablas, 20 vistas; columnas y estados esperados), 24 juntas y 5 422 pagos. La contraseña que se pegó en el chat se cambió antes de usar la rama (RULES §2.4).
+- Bloqueos: solicitud DBA `dba/2026-11-30T14-00-00-permiso-ia-consultar.md` (en curso: aplicada solo en KOFE-Branch). Por V56, el código no arranca contra una base sin `ia.consultar`. Falta `ANTHROPIC_API_KEY` en el servidor. Falta probar con el proveedor real y con la base nueva. Faltan CI, QA y la aceptación del beneficiario (plantilla en `docs/ia/ACEPTACION.md`, pendiente de ajustarla al Anexo A del PDF oficial, que no está en el repositorio).
+
 ### 2026-11-26 · Frontend (excepción de carril) · Fecha de corte de Cierre de cuentas como combo con buscador
 - Pidió: responsable de Backend; misma excepción de carril de la entrada anterior.
 - Qué: en Finanzas → Cierre de cuentas, «Fecha de corte» pasa de `Select` a `ComboboxFiltro` (el mismo de Bitácora) con buscador sin acentos ni mayúsculas y formato «Mes Año» («Octubre 2026»); la pantalla sigue mostrando la fecha exacta («Cuentas al 31/10/2026»). Helper `mesAnio` en `lib/modulos/formato.ts`; `ComboboxFiltro` recibe un `id` opcional para su etiqueta visible. La lista pasa de los últimos 12 meses a los últimos 60 (constante `MESES_DE_CORTES`): con 12 nunca crecía y los cortes más viejos quedaban fuera de alcance.

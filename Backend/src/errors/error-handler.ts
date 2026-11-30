@@ -56,6 +56,9 @@ const defaultMessages: Record<Exclude<ErrorCode, 'VALIDATION_ERROR'>, string> = 
   CUENTA_BANCO_CON_CONCILIACIONES: 'No se puede cambiar el banco de una cuenta con conciliaciones',
   OPERACION_EN_CURSO: 'Hay otra operación en curso; intente de nuevo',
   LECTURA_EN_CONFLICTO: 'Los datos cambiaron durante la consulta; intente de nuevo',
+  IA_NO_CONFIGURADA: 'El asistente de IA no está configurado en el servidor',
+  IA_NO_DISPONIBLE: 'El asistente de IA no está disponible en este momento',
+  IA_TIEMPO_AGOTADO: 'El asistente de IA tardó demasiado en responder',
 };
 
 export function sendError(reply: FastifyReply, code: ErrorCode, message: string, details?: unknown) {

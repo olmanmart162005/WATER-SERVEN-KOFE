@@ -11,11 +11,12 @@ export type ModuloTutorial =
   | "sectores" | "calles" | "tipos-tarifa" | "tarifas" | "bitacora"
   | "abonados" | "conexiones" | "reclamos" | "suspensiones" | "tarifa-conexion"
   | "generar-mensualidades" | "cargos" | "caja" | "pagos-por-verificar"
-  | "cuentas" | "categorias" | "cierre-de-cuentas" | "conciliacion" | "informes"
+  | "cuentas" | "categorias" | "cierre-de-cuentas" | "conciliacion" | "informes" | "asistente-ia"
 
 export const TUTORIALES: Record<ModuloTutorial, { titulo: string; video: string | null }> = {
   "nueva-junta": { titulo: "Nueva junta", video: "https://youtu.be/WoxWifcvzUE" },
   dashboard: { titulo: "Resumen de la junta", video: null },
+  "asistente-ia": { titulo: "Asistente de consultas", video: null },
   miembros: { titulo: "Miembros de la junta", video: "https://youtu.be/QwbD9-upQRc" },
   invitaciones: { titulo: "Invitaciones", video: "https://youtu.be/YwO-o7nhQlY" },
   "cuentas-plataforma": { titulo: "Todas las cuentas", video: null },

@@ -36,6 +36,7 @@ import LandingPage from "@/pages/landing"
 import AcercaPage from "@/pages/acerca"
 import LoginPage from "@/pages/login"
 import DashboardPage from "@/pages/dashboard"
+import AsistenteIaPage from "@/pages/asistente-ia"
 import InvitacionPage from "@/pages/invitacion"
 import MiPerfilPage from "@/pages/mi-perfil"
 import PreferencesPage from "@/pages/preferences"
@@ -63,6 +64,8 @@ export default function App() {
         <Route element={<ScopedAppLayout />}>
           {/* El superadministrador entra a la junta y ve su parte administrativa, pero no el dashboard ni los módulos operativos. */}
           <Route element={<BloquearSuperadmin />}><Route path="dashboard" element={<DashboardPage />} /></Route>
+          {/* Asistente de IA: solo lectura, para todas las cuentas, incluido el superadministrador (cada uno consulta según sus permisos). */}
+          <Route path="asistente-ia" element={<AsistenteIaPage />} />
           <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="abonados.ver" />}>
             <Route path="abonados" element={<AbonadosPage />} />

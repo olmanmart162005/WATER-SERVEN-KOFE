@@ -5,7 +5,7 @@ import {
   ChartColumnIcon, FileCheck2Icon, ChevronRightIcon, ClipboardCheckIcon,
   FilePlus2Icon, HandCoinsIcon, HistoryIcon, LandmarkIcon, ListIcon, ReceiptTextIcon, ScaleIcon,
   ShieldIcon, TagsIcon, UserCogIcon, UsersIcon, MailPlusIcon, WalletIcon, BadgePercentIcon,
-  MapPinIcon, SignpostIcon, TagIcon, CircleDollarSignIcon, UserPlusIcon, PlugIcon, PauseCircleIcon, MessageSquareIcon, SlidersHorizontalIcon, LayoutDashboardIcon,
+  MapPinIcon, SignpostIcon, TagIcon, CircleDollarSignIcon, UserPlusIcon, PlugIcon, PauseCircleIcon, MessageSquareIcon, SlidersHorizontalIcon, LayoutDashboardIcon, SparklesIcon,
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { NavUser } from "@/components/nav-user"
@@ -66,7 +66,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     {
       // El Dashboard es la pantalla de inicio de la junta: se adapta a los permisos de la cuenta, así que siempre se ofrece.
       titulo: "General",
-      entradas: [{ title: "Dashboard", url: "/dashboard", icon: LayoutDashboardIcon, allowed: true }],
+      entradas: [
+        { title: "Dashboard", url: "/dashboard", icon: LayoutDashboardIcon, allowed: true },
+      ],
+    },
+    {
+      // Para todas las cuentas, incluido el superadministrador.
+      titulo: "Asistente",
+      entradas: [
+        { title: "Asistente de IA Water Seven KOFE", url: "/asistente-ia", icon: SparklesIcon, allowed: true },
+      ],
     },
     {
       titulo: "Administración",
@@ -130,9 +139,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     },
   ]
   const visible = (entrada: Hoja | Rama) => (esRama(entrada) ? entrada.hijos.some((h) => h.allowed) : entrada.allowed)
-  // El superadministrador solo ve la parte administrativa de la junta: ni el Dashboard («General») ni los «Módulos» operativos.
+  // El superadministrador ve el Asistente y la parte administrativa de la junta: ni el Dashboard («General») ni los «Módulos» operativos.
   const superadmin = Boolean(auth.session?.user.superadmin)
-  const gruposDelMenu = superadmin ? grupos.filter((grupo) => grupo.titulo === "Administración") : grupos
+  const gruposDelMenu = superadmin ? grupos.filter((grupo) => grupo.titulo === "Asistente" || grupo.titulo === "Administración") : grupos
   const q = normalizarNombre(busqueda)
   const buscando = q !== ""
   const coincide = (texto: string) => normalizarNombre(texto).includes(q)

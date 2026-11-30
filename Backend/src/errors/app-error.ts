@@ -29,6 +29,9 @@ export const errorStatus = {
   CUENTA_BANCO_CON_CONCILIACIONES: 409,
   OPERACION_EN_CURSO: 409,
   LECTURA_EN_CONFLICTO: 409,
+  IA_NO_CONFIGURADA: 503,
+  IA_NO_DISPONIBLE: 503,
+  IA_TIEMPO_AGOTADO: 504,
 } as const satisfies Record<string, number>;
 
 export type ErrorCode = keyof typeof errorStatus;
