@@ -1,4 +1,4 @@
-# Módulo de Inteligencia Artificial: Asistente de consultas
+# Módulo de Inteligencia Artificial: Asistente de IA KOFE
 
 - Fecha: 2026-11-30
 - Estado: **implementado localmente** y probado con Gemini real sobre la rama Neon **KOFE-Branch** (sin cambios de esquema). Faltan: la clave gratuita `GEMINI_API_KEY` en el servidor, la prueba con el proveedor real, el despliegue y la aceptación de QA y del beneficiario.
@@ -17,6 +17,17 @@ Los usuarios autorizados escriben preguntas en lenguaje natural sobre su junta y
 | IA-01 | Resumen de abonados | Total, activos, inactivos, porcentaje de actividad y conexiones por estado |
 | IA-02 | Estado de cuentas | Cuentas al día, en mora, población evaluada, fecha de corte, deuda y cuántas deben suspenderse |
 | IA-03 | Recaudación por período | Total recaudado, período, fechas inicial y final, pagos válidos y desglose por método de pago |
+| IA-04 | Reclamos y solicitudes | Pendientes (abiertos y en proceso) por categoría y tipo, resueltos, rechazados, registrados y atendidos en el período, días promedio de respuesta y antigüedad del pendiente más viejo |
+| IA-05 | Pagos por verificar | Transferencias, depósitos y cheques pendientes: cantidad, monto, desglose por método, días del más antiguo y cuántos llevan más de 7 días |
+| IA-06 | Suspensiones y reconexiones | Suspendidas ahora, sin reconectar, conexiones activas que ya alcanzan el umbral, meses de mora de la junta, y suspensiones y reconexiones del período |
+| IA-07 | Resumen financiero | Saldo de cada cuenta activa y total; ingresos, gastos y resultado del período; gastos e ingresos por categoría |
+| IA-08 | Estado de las conciliaciones | Vigentes, desactualizadas, reemplazadas, con diferencia y datos de la última (origen, período, estado, si cuadró) |
+| IA-09 | Tarifas y reglas de la junta | Tarifas activas con precio vigente y conexiones que las usan, sectores y calles; con `juntas.ver`, día de vencimiento, meses para suspender, costos de reconexión y de conexión nueva y edad de tercera edad |
+| IA-10 | Usuarios y roles | Cuentas activas, inactivas y sin rol, personas por rol; con `invitaciones.ver`, invitaciones por estado |
+| IA-11 | Actividad en la bitácora | Eventos del período, personas distintas, eventos por módulo y por tipo de acción, último evento |
+| IA-12 | Guía de uso del sistema | Pasos para hacer una tarea (menú, botones, permiso que exige y si el rol lo tiene). No consulta datos |
+
+Con esto el asistente cubre los módulos de la Tabla I del informe de QA del 24 de noviembre. Quedan fuera los mismos temas que esa versión: distribución de agua, interrupciones, mantenimientos y asambleas. El asistente tampoco hace registros: para eso explica los pasos con IA-12.
 
 ## 2. Arquitectura
 
@@ -72,7 +83,28 @@ Los dos usan el mismo intérprete, las mismas tres funciones y las mismas valida
 
 Una prueba automática compara IA-02 con el Dashboard y deben dar la misma cifra.
 
-## 4. Catálogo de capacidades (versión 1.0.0)
+## 4. Catálogo de capacidades (versión 2.0.0)
+
+La versión 2.0.0 (2026-11-30) agrega IA-04 a IA-12. IA-01 a IA-03 siguen en 1.0.0, sin cambios. La tabla siguiente detalla las tres primeras; las nuevas:
+
+| Código | Función | Permisos exigidos | Argumentos |
+|---|---|---|---|
+| IA-04 | `obtener_resumen_reclamos` | `reclamos.ver` | período opcional (sin período, el mes actual) |
+| IA-05 | `obtener_pagos_por_verificar` | `cobros.ver` | ninguno |
+| IA-06 | `obtener_resumen_suspensiones` | `cobros.ver` | período opcional |
+| IA-07 | `obtener_resumen_financiero` | `finanzas.ver` | período opcional |
+| IA-08 | `obtener_estado_conciliaciones` | `finanzas.ver` | ninguno |
+| IA-09 | `obtener_tarifas_y_reglas` | `catalogos.ver` (las reglas, además `juntas.ver`) | ninguno |
+| IA-10 | `obtener_resumen_usuarios` | `usuarios.ver` (las invitaciones, además `invitaciones.ver`) | ninguno |
+| IA-11 | `obtener_actividad_bitacora` | `bitacora.ver` | período opcional |
+| IA-12 | `obtener_guia_de_uso` | ninguno (no expone datos) | `tema` de una lista cerrada de 20 tareas (`ia.guia.ts`) |
+
+- **Reglas reutilizadas:** pagos por verificar = `vw_pagos_sin_verificar` (pantalla «Pagos por verificar»); saldos = saldo inicial más movimientos registrados (pantalla «Cuentas»); ingresos y gastos = `vw_movimientos_financieros` («Informes»); conciliaciones = `vw_conciliaciones`; tarifa vigente y efectiva = la de `vw_conexiones_tarifa` y `fn_tarifa_conexion`; invitaciones = `vw_invitaciones`; módulo y tipo de acción de la bitácora = las mismas expresiones SQL de la pantalla Bitácora (`moduleSql`, `categoriaSql`).
+- **Secciones opcionales:** si la cuenta no tiene `juntas.ver` o `invitaciones.ver`, esa parte llega en `null` y el asistente dice que el rol no puede verla.
+- **Sin datos personales:** ninguna función nueva devuelve nombres, correos, DNI, descripciones de reclamos, números de recibo, referencias ni números de cuenta; solo conteos, sumas y nombres de catálogos (tarifas, roles, categorías, alias de cuentas).
+- **Guía (IA-12):** el contenido es fijo en el servidor (`ia.guia.ts`). El modelo solo elige el tema y lo resume, sin inventar pasos. Si cambia una pantalla, se actualiza ese archivo y se sube la versión de IA-12.
+
+### Capacidades 1.0.0
 
 | Código | Función | Permisos exigidos | Argumentos | Ejemplos (hay más en el código) |
 |---|---|---|---|---|
@@ -201,9 +233,9 @@ Pasos para el responsable de despliegue. El agente no despliega ni toca Neon ni 
 
 ## 11. Manual de usuario
 
-**Quién puede usarlo:** todos los usuarios de la junta. Cada uno consulta solo lo que ya ve en el sistema: el resumen de abonados con el permiso «Ver abonados» y el estado de cuentas y la recaudación con «Ver cobros». Esos permisos los asigna el administrador en **Usuarios → Roles y permisos**. Puedes escribir lo que quieras; si preguntas por algo que tu rol no puede ver, el asistente te dirá «Tu rol no tiene permiso para consultar…» y no dará cifras. El superadministrador no tiene acceso.
+**Quién puede usarlo:** todas las cuentas activas de la junta. Cada una consulta solo lo que ya ve en el sistema: abonados con «Ver abonados»; mora, recaudación, pagos por verificar y suspensiones con «Ver cobros»; reclamos con «Ver reclamos»; finanzas y conciliaciones con «Ver finanzas»; tarifas con «Ver catálogos»; usuarios con «Ver usuarios»; bitácora con «Ver bitácora». La guía de uso está disponible para todos. Esos permisos los asigna el administrador en **Usuarios → Roles y permisos**. Puedes escribir lo que quieras; si preguntas por algo que tu rol no puede ver, el asistente te dirá «Tu rol no tiene permiso para consultar…» y no dará cifras. El código vigente también deja entrar al superadministrador, en la junta en la que entró (prueba S2); este punto está pendiente de confirmar con el documento oficial.
 
-1. En el menú lateral, sección **General**, abrir **Asistente IA**.
+1. En el menú lateral, sección **Asistente**, abrir **Asistente de IA KOFE**.
 2. Junto al título aparece el estado: **Disponible** o **No configurado**.
 3. **Preguntas sugeridas:** tocar una tarjeta (*Resumen de abonados*, *Estado de cuentas*, *Recaudación del mes*, *Resumen financiero*) la envía de inmediato.
 4. **Preguntar:** escribir en el cuadro inferior y pulsar **Enter** o el botón de enviar (**Shift+Enter** agrega una línea nueva).
@@ -211,7 +243,8 @@ Pasos para el responsable de despliegue. El agente no despliega ni toca Neon ni 
 6. **Recaudación:** indicar el período («este mes», «ayer», «del 1 al 15 de octubre»). Si no se indica, el asistente lo pregunta.
 7. **Errores:** si aparece un mensaje en rojo, usar **Reintentar**.
 8. **Nueva conversación:** borra la conversación en pantalla. Cambiar de junta también la borra.
-9. **Límites:** el asistente solo consulta. No registra pagos, no edita abonados, no crea usuarios ni muestra datos personales.
+9. **Límites:** el asistente solo consulta. No registra pagos, no edita abonados, no crea usuarios ni muestra datos personales. Si le preguntas «¿cómo hago…?» (cobrar, suspender, invitar, conciliar, sacar un reporte…), te muestra los pasos, dónde está en el menú y si tu rol tiene el permiso.
+10. **Períodos:** en reclamos, suspensiones, finanzas y bitácora, si no dices el período se usa el mes actual. En recaudación el asistente te pregunta el período.
 
 ## 12. Transferencia del módulo
 

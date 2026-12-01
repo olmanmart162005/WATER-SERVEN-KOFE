@@ -74,7 +74,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       // Para todas las cuentas, incluido el superadministrador.
       titulo: "Asistente",
       entradas: [
-        { title: "Asistente de IA Water Seven KOFE", url: "/asistente-ia", icon: SparklesIcon, allowed: true },
+        { title: "Asistente de IA KOFE", url: "/asistente-ia", icon: SparklesIcon, allowed: true },
       ],
     },
     {

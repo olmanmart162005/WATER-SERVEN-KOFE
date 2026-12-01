@@ -9,8 +9,8 @@
 | Campo | Valor |
 |---|---|
 | Proyecto | Water 7: Sistema de gestión de juntas de agua |
-| Cambio | Incorporación del módulo de inteligencia artificial (asistente de consultas) |
-| Versión del catálogo de capacidades | 1.0.0 |
+| Cambio | Incorporación del módulo de inteligencia artificial (Asistente de IA KOFE) |
+| Versión del catálogo de capacidades | 2.0.0 |
 | Beneficiario (junta / organización) | |
 | Representante del beneficiario | |
 | Equipo desarrollador | |
@@ -25,6 +25,15 @@
 | IA-01 | Resumen de abonados | | | |
 | IA-02 | Estado de cuentas | | | |
 | IA-03 | Recaudación por período | | | |
+| IA-04 | Reclamos y solicitudes | | | |
+| IA-05 | Pagos por verificar | | | |
+| IA-06 | Suspensiones y reconexiones | | | |
+| IA-07 | Resumen financiero | | | |
+| IA-08 | Estado de las conciliaciones | | | |
+| IA-09 | Tarifas y reglas de la junta | | | |
+| IA-10 | Usuarios y roles | | | |
+| IA-11 | Actividad en la bitácora | | | |
+| IA-12 | Guía de uso del sistema | | | |
 
 ### Restricciones verificadas en la demostración
 

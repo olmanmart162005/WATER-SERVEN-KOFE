@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { temasGuia } from './ia.guia.js';
 
 /**
  * Catálogo versionado de capacidades del asistente de IA (lista cerrada, solo lectura).
@@ -7,7 +8,7 @@ import { z } from 'zod';
  * funciones con argumentos que se validan aquí con Zod (estrictos: un campo desconocido se rechaza). El modelo
  * nunca escribe SQL ni recibe herramientas de escritura. Cambiar una capacidad o sus argumentos sube la versión.
  */
-export const IA_CATALOGO_VERSION = '1.0.0';
+export const IA_CATALOGO_VERSION = '2.0.0';
 
 /**
  * Acceso: cualquier cuenta activa de la junta, incluido el superadministrador (decisión del responsable, 2026-11-30).
@@ -33,8 +34,36 @@ export const argumentosRecaudacion = z.strictObject({
 });
 export type ArgumentosRecaudacion = z.infer<typeof argumentosRecaudacion>;
 
-export type CodigoCapacidad = 'IA-01' | 'IA-02' | 'IA-03';
-export type FuncionCapacidad = 'obtener_resumen_abonados' | 'obtener_estado_cuentas' | 'obtener_recaudacion_periodo';
+/** Período opcional (IA-04, IA-06, IA-07, IA-11): sin período se usa «este_mes»; con rango, ambas fechas. */
+export const argumentosPeriodoOpcional = z.strictObject({
+  periodo: z.enum(periodosPredefinidos).optional(),
+  desde: fechaCivil.optional(),
+  hasta: fechaCivil.optional(),
+}).superRefine((a, ctx) => {
+  const rango = a.desde !== undefined || a.hasta !== undefined;
+  if (a.periodo !== undefined && rango) ctx.addIssue({ code: 'custom', message: 'Use un período predefinido o un rango desde/hasta, no ambos' });
+  else if (rango && !(a.desde !== undefined && a.hasta !== undefined)) ctx.addIssue({ code: 'custom', message: 'Indique ambas fechas desde y hasta' });
+  else if (a.desde !== undefined && a.hasta !== undefined && a.desde > a.hasta) ctx.addIssue({ code: 'custom', path: ['desde'], message: 'La fecha inicial es posterior a la final' });
+});
+export type ArgumentosPeriodoOpcional = z.infer<typeof argumentosPeriodoOpcional>;
+
+export const argumentosGuia = z.strictObject({ tema: z.enum(temasGuia) });
+export type ArgumentosGuia = z.infer<typeof argumentosGuia>;
+
+const esquemaPeriodo = (sinPeriodo: string) => ({
+  type: 'object', additionalProperties: false,
+  properties: {
+    periodo: { type: 'string', enum: [...periodosPredefinidos], description: `Período relativo a hoy. No lo combine con desde/hasta. ${sinPeriodo}` },
+    desde: { type: 'string', description: 'Fecha inicial AAAA-MM-DD (incluida). Solo junto con hasta.' },
+    hasta: { type: 'string', description: 'Fecha final AAAA-MM-DD (incluida), no futura. Solo junto con desde.' },
+  },
+});
+const sinArgumentosJson = { type: 'object', properties: {}, additionalProperties: false };
+
+export type CodigoCapacidad = 'IA-01' | 'IA-02' | 'IA-03' | 'IA-04' | 'IA-05' | 'IA-06' | 'IA-07' | 'IA-08' | 'IA-09' | 'IA-10' | 'IA-11' | 'IA-12';
+export type FuncionCapacidad = 'obtener_resumen_abonados' | 'obtener_estado_cuentas' | 'obtener_recaudacion_periodo'
+  | 'obtener_resumen_reclamos' | 'obtener_pagos_por_verificar' | 'obtener_resumen_suspensiones' | 'obtener_resumen_financiero'
+  | 'obtener_estado_conciliaciones' | 'obtener_tarifas_y_reglas' | 'obtener_resumen_usuarios' | 'obtener_actividad_bitacora' | 'obtener_guia_de_uso';
 
 export type Capacidad = {
   codigo: CodigoCapacidad;
@@ -43,8 +72,10 @@ export type Capacidad = {
   version: string;
   /** Habilitada por defecto; se apaga con IA_CAPACIDADES_DESHABILITADAS (lista de códigos). */
   habilitadaPorDefecto: boolean;
-  /** Permisos del dato que expone; se exigen todos. */
+  /** Permisos del dato que expone; se exigen todos. Lista vacía: no expone datos (IA-12). */
   permisos: readonly string[];
+  /** Secciones extra que solo se incluyen si la cuenta tiene ese permiso; sin él, la sección va en null. */
+  permisosOpcionales?: Readonly<Record<string, string>>;
   funcion: FuncionCapacidad;
   argumentos: z.ZodType;
   /** Esquema JSON que recibe el modelo; la validación real es la de Zod. */
@@ -97,6 +128,106 @@ export const capacidades: readonly Capacidad[] = [
       '¿Cuánto se recaudó entre el 1 y el 30 de octubre?', 'Dame un resumen de la recaudación de este período.',
       '¿Cuáles fueron los ingresos totales durante las fechas indicadas?', '¿Cuánto cobramos hoy?',
       '¿Cuántos pagos recibimos el mes pasado?', '¿Cuánto entró en caja el año pasado?',
+    ],
+  },
+  {
+    codigo: 'IA-04', nombre: 'Reclamos y solicitudes', version: '1.0.0', habilitadaPorDefecto: true,
+    descripcion: 'Reclamos, solicitudes y consultas de la junta: cuántos están abiertos o en proceso (por categoría y tipo), cuántos se resolvieron o rechazaron, cuántos se registraron y atendieron en el período, días promedio de respuesta y antigüedad del pendiente más viejo. Sin descripciones ni nombres.',
+    permisos: ['reclamos.ver'], funcion: 'obtener_resumen_reclamos', argumentos: argumentosPeriodoOpcional,
+    esquemaJson: esquemaPeriodo('Si la pregunta no nombra período, omítalo: se usa el mes actual para lo registrado y atendido; lo pendiente siempre es a hoy.'),
+    ejemplos: [
+      '¿Cuántos reclamos hay abiertos?', '¿Cuántos reclamos están pendientes de atender?', '¿Cuántas fugas reportaron este mes?',
+      '¿Cuánto tardamos en responder los reclamos?', '¿Cuántos reclamos se resolvieron el mes pasado?', '¿Hay solicitudes sin responder?',
+      '¿Cuál es el reclamo pendiente más antiguo?', 'Dame un resumen de los reclamos.', '¿Cuántas quejas por falta de agua hay?',
+      '¿Cuántas consultas recibimos esta semana?', '¿Qué tipo de reclamo es el más común?',
+    ],
+  },
+  {
+    codigo: 'IA-05', nombre: 'Pagos por verificar', version: '1.0.0', habilitadaPorDefecto: true,
+    descripcion: 'Pagos por transferencia, depósito o cheque que esperan verificación a hoy: cantidad, monto total, desglose por método, días del más antiguo y cuántos llevan más de 7 días. Sin números de recibo ni referencias.',
+    permisos: ['cobros.ver'], funcion: 'obtener_pagos_por_verificar', argumentos: sinArgumentos, esquemaJson: sinArgumentosJson,
+    ejemplos: [
+      '¿Cuántas transferencias faltan por aprobar?', '¿Hay pagos pendientes de verificar?', '¿Cuánto dinero está sin verificar?',
+      '¿Cuántos depósitos tenemos por revisar?', '¿Desde cuándo está esperando el pago más antiguo?', '¿Hay pagos atrasados en la verificación?',
+      'Resumen de verificación de pagos', '¿Cuánto falta por confirmar con el banco?', '¿Cuántos cheques faltan por verificar?',
+      '¿Qué pagos bloquean la conciliación?', '¿Cuántos pagos llevan más de una semana sin verificar?',
+    ],
+  },
+  {
+    codigo: 'IA-06', nombre: 'Suspensiones y reconexiones', version: '1.0.0', habilitadaPorDefecto: true,
+    descripcion: 'Conexiones suspendidas ahora, suspensiones abiertas, cuántas conexiones activas ya alcanzan el umbral de suspensión, meses de mora que fija la junta, y suspensiones y reconexiones hechas en el período.',
+    permisos: ['cobros.ver'], funcion: 'obtener_resumen_suspensiones', argumentos: argumentosPeriodoOpcional,
+    esquemaJson: esquemaPeriodo('Si la pregunta no nombra período, omítalo: se usa el mes actual para las suspensiones y reconexiones hechas; lo actual siempre es a hoy.'),
+    ejemplos: [
+      '¿Cuántas conexiones están suspendidas?', '¿Cuántas suspensiones hicimos este mes?', '¿Cuántos se reconectaron la semana pasada?',
+      '¿Cuántas conexiones toca suspender?', '¿Con cuántos meses de mora se suspende?', 'Resumen de suspensiones y reconexiones',
+      '¿Cuántos cortes de servicio hubo este año?', '¿Cuántos siguen sin reconectar?', '¿Cuántas reconexiones hubo el mes anterior?',
+      '¿A cuántos les cortamos el agua?', '¿Cuántos recuperaron el servicio?',
+    ],
+  },
+  {
+    codigo: 'IA-07', nombre: 'Resumen financiero', version: '1.0.0', habilitadaPorDefecto: true,
+    descripcion: 'Saldo actual de cada cuenta activa (banco o caja) y saldo total; ingresos, gastos y resultado del período según los movimientos registrados; gastos e ingresos por categoría.',
+    permisos: ['finanzas.ver'], funcion: 'obtener_resumen_financiero', argumentos: argumentosPeriodoOpcional,
+    esquemaJson: esquemaPeriodo('Si la pregunta no nombra período, omítalo: se usa el mes actual para ingresos y gastos; los saldos siempre son a hoy.'),
+    ejemplos: [
+      '¿Cuánto dinero hay en caja?', '¿Cuál es el saldo de las cuentas?', '¿Cuánto gastamos este mes?', '¿En qué se gastó más el mes pasado?',
+      '¿Cuáles fueron los ingresos y egresos de este año?', '¿Tuvimos ganancia o pérdida este mes?', 'Dame el resumen financiero del trimestre.',
+      '¿Cuánto tenemos en el banco?', '¿Cuánto se pagó en reparaciones?', '¿Cuál es el resultado neto del mes anterior?', 'Estado de las finanzas',
+    ],
+  },
+  {
+    codigo: 'IA-08', nombre: 'Estado de las conciliaciones', version: '1.0.0', habilitadaPorDefecto: true,
+    descripcion: 'Conciliaciones de la junta: cuántas hay vigentes, desactualizadas (hubo cambios después) o reemplazadas, cuántas tienen diferencia, y los datos de la última generada (origen, período, estado y si cuadró).',
+    permisos: ['finanzas.ver'], funcion: 'obtener_estado_conciliaciones', argumentos: sinArgumentos, esquemaJson: sinArgumentosJson,
+    ejemplos: [
+      '¿Cuándo fue la última conciliación?', '¿Cuadró la última conciliación?', '¿Hay conciliaciones desactualizadas?',
+      '¿Cuántas conciliaciones tienen diferencia?', '¿Está al día la conciliación del banco?', 'Estado de las conciliaciones',
+      '¿Qué período cubre la última conciliación?', '¿Hay que rehacer alguna conciliación?', '¿Cuántas conciliaciones se han hecho?',
+      '¿La caja está conciliada?', '¿Hubo diferencias en la conciliación?',
+    ],
+  },
+  {
+    codigo: 'IA-09', nombre: 'Tarifas y reglas de la junta', version: '1.0.0', habilitadaPorDefecto: true,
+    descripcion: 'Tipos de tarifa activos con su precio mensual vigente y cuántas conexiones activas o suspendidas la usan; cantidad de sectores y calles activos; y, si el rol puede ver la configuración, las reglas: día de vencimiento, meses de mora para suspender, costo de reconexión, costo de conexión nueva y edad de tercera edad.',
+    permisos: ['catalogos.ver'], permisosOpcionales: { reglas: 'juntas.ver' }, funcion: 'obtener_tarifas_y_reglas', argumentos: sinArgumentos, esquemaJson: sinArgumentosJson,
+    ejemplos: [
+      '¿Cuánto cuesta la mensualidad?', '¿Qué tarifas tenemos?', '¿Cuánto cuesta reconectar?', '¿Qué día vence el pago?',
+      '¿Con cuántos meses de mora se suspende el servicio?', '¿Cuánto cuesta una conexión nueva?', '¿Cuántas conexiones pagan tarifa de tercera edad?',
+      '¿Cuántos sectores y calles tenemos?', '¿Cuál es la tarifa con cisterna?', '¿Cuáles son las reglas de cobro de la junta?', '¿A partir de qué edad es tercera edad?',
+    ],
+  },
+  {
+    codigo: 'IA-10', nombre: 'Usuarios y roles', version: '1.0.0', habilitadaPorDefecto: true,
+    descripcion: 'Cuentas de la junta (activas e inactivas), cuántas personas hay en cada rol activo y cuántas no tienen rol; y, si el rol puede ver invitaciones, cuántas están pendientes, vencidas, aceptadas o revocadas. Solo conteos, sin nombres ni correos.',
+    permisos: ['usuarios.ver'], permisosOpcionales: { invitaciones: 'invitaciones.ver' }, funcion: 'obtener_resumen_usuarios', argumentos: sinArgumentos, esquemaJson: sinArgumentosJson,
+    ejemplos: [
+      '¿Cuántos usuarios tiene la junta?', '¿Cuántos tesoreros hay?', '¿Cuántas personas hay en cada rol?', '¿Hay cuentas inactivas?',
+      '¿Cuántas invitaciones están pendientes?', '¿Cuántas invitaciones vencieron?', '¿Hay usuarios sin rol?', 'Resumen de usuarios y roles',
+      '¿Cuántos miembros tiene la directiva en el sistema?', '¿Cuántas invitaciones se aceptaron?', '¿Cuántos administradores hay?',
+    ],
+  },
+  {
+    codigo: 'IA-11', nombre: 'Actividad registrada en la bitácora', version: '1.0.0', habilitadaPorDefecto: true,
+    descripcion: 'Actividad de la junta en la bitácora durante el período: total de eventos, cuántas personas distintas actuaron, eventos por módulo y por tipo de acción (sesión, creación, edición, anulación) y fecha del último evento. Sin nombres; el detalle de quién hizo qué está en la pantalla Bitácora.',
+    permisos: ['bitacora.ver'], funcion: 'obtener_actividad_bitacora', argumentos: argumentosPeriodoOpcional,
+    esquemaJson: esquemaPeriodo('Si la pregunta no nombra período, omítalo: se usa el mes actual.'),
+    ejemplos: [
+      '¿Cuánta actividad hubo hoy en el sistema?', '¿Cuántas anulaciones se hicieron este mes?', '¿En qué módulo se trabajó más esta semana?',
+      '¿Cuántas personas usaron el sistema este mes?', '¿Cuándo fue el último movimiento registrado?', 'Resumen de la bitácora',
+      '¿Cuántos cambios se hicieron en cobros el mes pasado?', '¿Cuántos inicios de sesión hubo ayer?', '¿Hubo ediciones en finanzas esta semana?',
+      '¿Cuántos registros nuevos se crearon este año?', '¿Qué tanto se ha usado el sistema?',
+    ],
+  },
+  {
+    codigo: 'IA-12', nombre: 'Guía de uso del sistema', version: '1.1.0', habilitadaPorDefecto: true,
+    descripcion: 'Pasos para hacer una tarea en el sistema (dónde está en el menú, qué botón usar, qué permiso exige y si la cuenta lo tiene). No consulta datos de la junta. Úsala SIEMPRE que el usuario pregunte cómo o dónde hacer algo, y también cuando ordene hacer o cambiar algo (anular, cobrar, registrar, suspender, reconectar, invitar, generar…): el asistente no ejecuta acciones, así que responde con estos pasos. Es la única fuente válida de menús y botones.',
+    permisos: [], funcion: 'obtener_guia_de_uso', argumentos: argumentosGuia,
+    esquemaJson: { type: 'object', additionalProperties: false, required: ['tema'], properties: { tema: { type: 'string', enum: [...temasGuia], description: 'Tarea sobre la que pregunta el usuario.' } } },
+    ejemplos: [
+      '¿Cómo registro un pago?', 'Anula el último pago', 'Suspende la conexión A-12', '¿Cómo apruebo una transferencia?',
+      '¿Cómo genero las mensualidades?', '¿Cómo cobro en la caja?', '¿Cómo suspendo una conexión?', '¿Cómo reconecto a un abonado?', '¿Cómo registro un reclamo?', '¿Cómo invito a alguien a la junta?',
+      '¿Cómo cambio la tarifa?', '¿Cómo hago una conciliación?', '¿Cómo saco un reporte?', '¿Cómo recupero mi contraseña?', '¿Cómo registro un gasto?',
     ],
   },
 ];

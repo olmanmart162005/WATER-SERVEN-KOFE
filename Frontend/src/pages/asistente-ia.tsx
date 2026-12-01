@@ -9,7 +9,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { useAsistenteIa } from "@/hooks/use-asistente-ia"
 
 /**
- * Asistente de IA: preguntas en lenguaje natural sobre abonados (IA-01), estado de cuentas (IA-02) y recaudación (IA-03).
+ * Asistente de IA: preguntas en lenguaje natural sobre los datos de la junta (IA-01 a IA-11) y guía de uso del sistema (IA-12).
  * Solo lectura, para todos los usuarios de la junta: cada capacidad exige el permiso de su dato (abonados.ver o cobros.ver).
  * El servidor valida sesión, junta y cada función; el superadministrador no entra.
  */
@@ -22,7 +22,7 @@ export default function AsistenteIaPage() {
       <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <TituloModulo modulo="asistente-ia">Asistente de consultas</TituloModulo>
+            <TituloModulo modulo="asistente-ia">Asistente de IA KOFE</TituloModulo>
             {ia.capacidades && (
               <Badge variant={listo ? "secondary" : "destructive"} className="gap-1.5">
                 <span aria-hidden="true" className={`size-2 rounded-full ${listo ? "bg-primary motion-safe:animate-pulse" : "bg-destructive-foreground"}`} />
@@ -30,7 +30,7 @@ export default function AsistenteIaPage() {
               </Badge>
             )}
           </div>
-          <p className="max-w-3xl text-sm text-muted-foreground">Pregunta por abonados, cuentas al día o en mora y recaudación por período. Las cifras salen de la base de datos de tu junta.</p>
+          <p className="max-w-3xl text-sm text-muted-foreground">Pregunta por abonados, mora, cobros, reclamos, finanzas, conciliaciones, tarifas, usuarios o actividad, o cómo hacer algo en el sistema. Las cifras salen de la base de datos de tu junta y cada una respeta los permisos de tu rol.</p>
         </div>
         <Button variant="outline" onClick={ia.nueva} disabled={ia.enviando || ia.mensajes.length === 0}><MessageSquarePlusIcon />Nueva conversación</Button>
       </div>

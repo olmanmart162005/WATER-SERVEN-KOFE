@@ -9,9 +9,12 @@ import { errorResponseSchema } from '../../errors/error-schema.js';
 import type { SecurityTx, User } from '../../security/repository.js';
 import type { SecurityRuntime } from '../../security/routes.js';
 import { resourceId } from '../juntas/juntas.schema.js';
-import { capacidades, capacidadHabilitada, IA_CATALOGO_VERSION, type ArgumentosRecaudacion, type Capacidad } from './ia.catalogo.js';
+import { knownPermissions } from '../../security/policy.js';
+import {
+  capacidades, capacidadHabilitada, IA_CATALOGO_VERSION, type ArgumentosGuia, type ArgumentosPeriodoOpcional, type ArgumentosRecaudacion, type Capacidad,
+} from './ia.catalogo.js';
 import { interpretar, temasSinPermiso, type ClienteMensajes, type ResultadoHerramienta } from './ia.interprete.js';
-import { PostgresIaRepository } from './ia.repository.js';
+import { guiaDeUso, PostgresIaRepository } from './ia.repository.js';
 import { ClienteGemini } from './ia.gemini.js';
 import { capacidadesResponse, consultaInput, consultaResponse, type ConsultaResponse } from './ia.schema.js';
 
@@ -29,10 +32,20 @@ async function verificarAcceso(tx: SecurityTx, actor: User, juntaId: number) {
   if (!junta?.activa || (!actor.superadmin && actor.juntaId !== juntaId)) throw new AppError('FORBIDDEN', 'Junta no disponible o acceso no autorizado');
 }
 
-/** Capacidades que esta cuenta puede usar ahora: habilitadas y con todos sus permisos en la junta (leídos de la BD; el superadministrador los tiene todos). */
+/** Permisos de la cuenta en su junta, leídos de la BD en cada petición (V23); el superadministrador los tiene todos. */
+async function permisosDe(tx: SecurityTx, actor: User): Promise<Set<string>> {
+  return new Set<string>(actor.superadmin ? knownPermissions : (await tx.memberships(actor.id))[0]?.permissions ?? []);
+}
+
+/** Capacidades que esta cuenta puede usar ahora: habilitadas y con todos sus permisos en la junta. */
 async function disponiblesPara(tx: SecurityTx, actor: User, deshabilitadas: readonly string[]): Promise<Capacidad[]> {
-  const permisos: readonly string[] = actor.superadmin ? capacidades.flatMap((c) => c.permisos) : (await tx.memberships(actor.id))[0]?.permissions ?? [];
-  return capacidades.filter((c) => capacidadHabilitada(c, deshabilitadas) && c.permisos.every((p) => permisos.includes(p)));
+  const permisos = await permisosDe(tx, actor);
+  return capacidades.filter((c) => capacidadHabilitada(c, deshabilitadas) && c.permisos.every((p) => permisos.has(p)));
+}
+
+/** Capacidades con datos que el rol no puede ver (las que no exigen permiso, como la guía, nunca cuentan como vedadas). */
+function vedadas(disponibles: readonly Capacidad[], deshabilitadas: readonly string[]): Capacidad[] {
+  return capacidades.filter((c) => c.permisos.length > 0 && capacidadHabilitada(c, deshabilitadas) && !disponibles.some((d) => d.codigo === c.codigo));
 }
 
 export type IaOpciones = { cliente?: ClienteMensajes };
@@ -78,7 +91,7 @@ export async function registerIa(app: FastifyInstance, runtime: SecurityRuntime 
       bodyLimit: 32 * 1024,
       // 20 consultas por minuto por IP (las pruebas lo amplían con rateLimitMax, igual que el login).
       config: { rateLimit: { max: runtime.rateLimitMax ?? 20, timeWindow: 60_000 } },
-      schema: { tags: [TAG], summary: 'Pregunta en lenguaje natural sobre abonados, estado de cuentas o recaudación de la junta (solo lectura)',
+      schema: { tags: [TAG], summary: 'Pregunta en lenguaje natural sobre la junta (abonados, cobros, mora, reclamos, finanzas, conciliación, tarifas, usuarios, bitácora) o sobre cómo usar el sistema (solo lectura)',
         security: [{ bearerAuth: [] }], params, querystring: z.strictObject({}), body: consultaInput, response: { 200: consultaResponse, ...errors } },
     }, async (request): Promise<ConsultaResponse> => {
       const { juntaId } = params.parse(request.params);
@@ -92,12 +105,12 @@ export async function registerIa(app: FastifyInstance, runtime: SecurityRuntime 
         return { disponibles, nombreJunta: junta.nombre, hoy: await new PostgresIaRepository(tx.connection).hoy() };
       });
       // El usuario puede escribir lo que quiera; lo que su rol no puede ver se responde «sin permiso», nunca con datos.
-      const sinPermiso = capacidades.filter((c) => capacidadHabilitada(c, deshabilitadas) && !contexto.disponibles.some((d) => d.codigo === c.codigo));
+      const sinPermiso = vedadas(contexto.disponibles, deshabilitadas);
       if (contexto.disponibles.length === 0) {
-        // Sin ninguna consulta permitida no se llama al modelo: respuesta fija, sin costo ni datos.
+        // Sin ninguna consulta permitida (ni la guía) no se llama al modelo: respuesta fija, sin costo ni datos.
         return { consultaId: randomUUID(), pregunta: body.pregunta, estado: 'sin_datos', capacidades: [], generadaEn: new Date().toISOString(), modelo, catalogoVersion: IA_CATALOGO_VERSION,
           respuesta: sinPermiso.length > 0
-            ? `Tu rol no tiene permiso para consultar ${temasSinPermiso(sinPermiso)}, así que no puedo responder con datos. Si lo necesitas, pide al administrador de tu junta que te asigne los permisos «Ver abonados» o «Ver cobros».`
+            ? `Tu rol no tiene permiso para consultar ${temasSinPermiso(sinPermiso)}, así que no puedo responder con datos. Si lo necesitas, pide al administrador de tu junta que te asigne los permisos de ver de esos módulos.`
             : 'En este momento no hay consultas habilitadas en el asistente.' };
       }
       if (!cliente) throw new AppError('IA_NO_CONFIGURADA', 'El asistente de IA no está configurado en el servidor (falta GEMINI_API_KEY)');
@@ -112,10 +125,23 @@ export async function registerIa(app: FastifyInstance, runtime: SecurityRuntime 
             if (!capacidadHabilitada(capacidad, deshabilitadas)) throw new AppError('FORBIDDEN', 'Capacidad deshabilitada');
             for (const permiso of capacidad.permisos) await tx.authorize(actor, juntaId, permiso);
             const repo = new PostgresIaRepository(tx.connection);
+            // Secciones opcionales (reglas de la junta, invitaciones): solo con su propio permiso, leído otra vez aquí.
+            const permisos = await permisosDe(tx, actor);
+            const puede = (seccion: string) => { const p = capacidad.permisosOpcionales?.[seccion]; return p !== undefined && permisos.has(p); };
+            const periodo = args.data as ArgumentosPeriodoOpcional;
             switch (capacidad.funcion) {
               case 'obtener_resumen_abonados': return repo.resumenAbonados(juntaId);
               case 'obtener_estado_cuentas': return repo.estadoCuentas(juntaId);
               case 'obtener_recaudacion_periodo': return repo.recaudacion(juntaId, args.data as ArgumentosRecaudacion);
+              case 'obtener_resumen_reclamos': return repo.reclamos(juntaId, periodo);
+              case 'obtener_pagos_por_verificar': return repo.pagosPorVerificar(juntaId);
+              case 'obtener_resumen_suspensiones': return repo.suspensiones(juntaId, periodo);
+              case 'obtener_resumen_financiero': return repo.finanzas(juntaId, periodo);
+              case 'obtener_estado_conciliaciones': return repo.conciliaciones(juntaId);
+              case 'obtener_tarifas_y_reglas': return repo.tarifasYReglas(juntaId, puede('reglas'));
+              case 'obtener_resumen_usuarios': return repo.usuarios(juntaId, puede('invitaciones'));
+              case 'obtener_actividad_bitacora': return repo.bitacora(juntaId, periodo);
+              case 'obtener_guia_de_uso': return guiaDeUso(args.data as ArgumentosGuia, permisos);
             }
           });
           return { ok: true, datos, argumentos: args.data as Record<string, unknown> };
@@ -131,7 +157,8 @@ export async function registerIa(app: FastifyInstance, runtime: SecurityRuntime 
       const resultado = await interpretar({ cliente, modelo, hoy: contexto.hoy, nombreJunta: contexto.nombreJunta,
         disponibles: contexto.disponibles, sinPermiso, historial: body.historial ?? [], pregunta: body.pregunta, ejecutar });
       // Registro técnico sin el texto de la pregunta ni cifras.
-      request.log.info({ junta: juntaId, capacidades: resultado.capacidadesUsadas.map((c) => c.codigo), falloDatos: resultado.falloDatos }, 'Consulta al asistente de IA');
+      request.log.info({ junta: juntaId, capacidades: resultado.capacidadesUsadas.map((c) => c.codigo), falloDatos: resultado.falloDatos,
+        cifrasDescartadas: resultado.cifrasDescartadas ?? 0 }, 'Consulta al asistente de IA');
       const error = resultado.falloDatos;
       return {
         consultaId: randomUUID(), pregunta: body.pregunta,

@@ -2,7 +2,7 @@ import type { SqlConnection } from '../../security/repository.js';
 import type { AuditQuery } from './bitacora.schema.js';
 
 // Historical DBA events may lack module. Fixed SQL only; never interpolate filter values.
-const moduleSql = `COALESCE(CASE WHEN jsonb_typeof(b.detalle->'module')='string' THEN NULLIF(btrim(b.detalle->>'module'),'') END,
+export const moduleSql = `COALESCE(CASE WHEN jsonb_typeof(b.detalle->'module')='string' THEN NULLIF(btrim(b.detalle->>'module'),'') END,
   CASE
     WHEN b.tabla IN ('pagos','pago_detalle','cargos','suspensiones','reconexiones') THEN 'cobros'
     WHEN b.tabla IN ('cuentas_bancarias','movimientos','saldos_bancarios','categorias_financieras','mapeo_cargo_categoria') THEN 'finanzas'
@@ -19,7 +19,7 @@ const moduleSql = `COALESCE(CASE WHEN jsonb_typeof(b.detalle->'module')='string'
     ELSE 'sin_clasificar' END)`;
 
 // Categoría de la acción, para el color y el filtro: una sola expresión, como el módulo. Lo que no se lista es edición.
-const categoriaSql = `CASE
+export const categoriaSql = `CASE
   WHEN b.accion IN ('LOGIN','LOGOUT','REFRESH','REFRESH_REUTILIZADO','CAMBIO_PASSWORD','SOLICITUD_RECUPERACION','RESET_PASSWORD') THEN 'sesion'
   WHEN b.accion ~ '^(ANULAR|CANCELAR|QUITAR|ELIMINAR|REVOCAR|RECHAZAR)_' OR b.accion ~ '_(ELIMINAR|ANULADO|RECHAZADO|SUSPENDIDA)$' THEN 'anulacion'
   WHEN b.accion ~ '^(CREAR|REGISTRAR|APROBAR|ACEPTAR|ACTIVAR|GENERAR|CARGAR|SUBIR|IMPORTACION)_' OR b.accion IN ('PAGO_REGISTRADO','INFRACCION_REGISTRADA') THEN 'creacion'

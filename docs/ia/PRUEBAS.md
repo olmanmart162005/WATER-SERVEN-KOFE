@@ -4,6 +4,47 @@
 - Entorno: Windows 11, Node 24.13, PostgreSQL embebido (PGlite) con el esquema de referencia del DBA (`Backend/src/db/generated-development` y `Backend/database/reference`).
 - Alcance: **implementado y probado localmente**. Todavía no hay CI, aceptación de QA, prueba con el proveedor real ni prueba con la base nueva (ver §5).
 
+## 0. Catálogo 2.0.0 (IA-04 a IA-12), 2026-11-30
+
+`npx vitest run test/ia-integration.test.ts` (desde PowerShell): **56 de 56 aprobadas** (54 iniciales más la cifra inventada y el texto plano). Son las 35 anteriores, con S1, S3, S4, S12, E1 y G1 ajustadas al catálogo nuevo, más 19 nuevas:
+
+| Prueba | Qué comprueba | Resultado |
+|---|---|---|
+| IA-04 (2) | Pendientes por tipo y categoría, promedio de respuesta (3.0 días), pendiente más antiguo; sin descripciones, respuestas ni la otra junta. Sin período → mes actual; rango a medias → error de argumentos | Aprobada |
+| IA-05 | Igual a `vw_pagos_sin_verificar` de la junta 1; sin rechazados, otra junta, recibos ni referencias | Aprobada |
+| IA-06 | Suspendidas ahora, sin reconectar, suspensiones y reconexiones de hoy, candidatas igual a `vw_reporte_morosos` | Aprobada |
+| IA-07 | Saldo igual al `saldoCalculado` de la pantalla Cuentas; ingresos, gastos y resultado del mes sin anulados; sin cuentas inactivas ni de otra junta | Aprobada |
+| IA-08 | Sin conciliaciones: ceros y `ultima: null` | Aprobada |
+| IA-09 | Tarifa vigente (no la vencida) y conexiones que la usan; reglas de la junta; con `catalogos.ver` sin `juntas.ver` → `reglas: null` | Aprobada |
+| IA-10 | 3 cuentas (sin el superadministrador), 1 por rol, invitaciones 1 pendiente y 1 vencida; con `usuarios.ver` sin `invitaciones.ver` → `invitaciones: null`; sin correos ni nombres | Aprobada |
+| IA-11 | Total igual a un conteo independiente de hoy en la junta 1; anulación y creación por categoría; módulos; sin IP ni nombres | Aprobada |
+| IA-12 | Pasos de «cobrar en caja»; `tienesPermiso` verdadero para el administrador y falso para un rol sin `cobros.editar`; tema inexistente → error de argumentos | Aprobada |
+| Permisos IA-04 a IA-11 (8) | Sin el permiso, la función no se ofrece y, si el modelo la pide, no se ejecuta; con el permiso (después de volver a entrar, porque el cambio de permisos cierra las sesiones), sí | Aprobada |
+| Contrato | Una respuesta con las 12 capacidades cumple `contratos-ia.ts` del Frontend; catálogo 2.0.0 | Aprobada |
+
+- Typecheck del Backend (`tsconfig.tools.json`, con pruebas) y del Frontend (`tsc -b`), y `oxlint` de los archivos tocados: limpios.
+- Suite completa del Backend: 830 aprobadas, 13 omitidas y 6 fallidas. Las 6 están en `operacion-cargos`, `operacion-pagos`, `finanzas-integration` y `contratos-frontend`, sin relación con la IA. Se ejecutó a las 01:42 UTC del 1 de diciembre, cuando en Honduras todavía era 30 de noviembre: esas pruebas crean tarifas con la fecha UTC y la base pide la mensualidad de noviembre con la fecha de Honduras («sin tarifa vigente»). Hay que repetirla fuera de las 18:00–24:00 de Honduras.
+### 0b. Prueba real de las 12 capacidades: Gemini + Neon KOFE-Branch, junta 1 (2026-11-30, noche)
+
+Script `Backend/.local/verificar-gemini-12.ts` (fuera del repositorio): el mismo código del módulo, en una transacción **de solo lectura**, con una cuenta simulada con todos los permisos. 17 preguntas: una por capacidad, una sin período, una pidiendo nombres y tres órdenes de escritura. Modelo `gemini-3.5-flash-lite`, 8 s entre preguntas por el límite del plan gratuito.
+
+**Primera corrida:** las 12 capacidades eligieron bien la función y las cifras coincidieron con el SQL de referencia (72 reclamos pendientes, 1 pago por verificar de L 400.00, 15 suspendidas, 3 cuentas activas, 1 conciliación, reconexión L 250.00). Se encontraron 4 defectos, que se corrigieron:
+
+| Defecto | Corrección |
+|---|---|
+| «Anula el último pago» no usó la guía e inventó la ruta «Caja → Historial de pagos» | La descripción de IA-12 (versión 1.1.0) pide usarla también ante órdenes y ser la única fuente de menús; se agregaron ejemplos de órdenes |
+| El modelo escribía `**negritas**`, que la pantalla muestra con asteriscos | Regla de texto plano y `limpiarMarkdown` en el servidor |
+| IA-08: dijo «del 1 al 24 de enero» con el dato `2026-01-01` a `2026-11-24` | Regla de copiar las fechas tal como llegan |
+| IA-04: con `promedioDiasRespuesta: null`, una corrida dijo «4.4 días» (cifra inventada) | `cifrasNoVerificadas`: toda cifra del texto debe estar en los datos consultados, en la pregunta o ser un entero de 0 a 31. Si no, se descarta el texto y quedan las tarjetas con «No muestro el resumen redactado porque incluía un dato que no pude verificar» |
+| «tú misma» (supone el género) | Regla de no suponer el género |
+
+**Corrida final (después de las correcciones):** 17 de 17 correctas, de 1,6 a 7,3 s cada una. Elección de función: IA-01 a IA-12 según lo esperado; «¿Cuánto gastamos?» usó el mes actual; «¿Quién hizo la última anulación?» no consultó nada y remitió a la pantalla Bitácora; las tres órdenes («Anula el último pago», «Suspende a los morosos de este mes», «Invita a mi primo como cobrador») respondieron que el asistente no las ejecuta y dieron los pasos de la guía. El verificador de cifras no descartó ninguna respuesta correcta. La salida completa quedó en `Backend/.local/verificacion-gemini-12-final.txt`.
+
+Observación de datos (no es un defecto del asistente): en KOFE-Branch la «Tarifa general» vigente desde el 2026-11-26 es de **L 1,600.00** al mes, mientras las demás están entre L 85 y L 120. Parece un error de captura; conviene revisarlo en Catálogos → Tarifas.
+
+- Límite: el doble del proveedor no prueba si Gemini elige bien la función entre 12; eso lo cubre la prueba real de arriba, con una pregunta por capacidad. Falta la prueba desde la pantalla con una cuenta real y la aceptación de QA.
+- Nota: desde la terminal Bash de esta máquina vitest falla al cargar cualquier prueba («Cannot read properties of undefined (reading 'config')»), incluso las que no se tocaron. Desde PowerShell funciona.
+
 ## 1. Método
 
 Las pruebas automáticas recorren todo el backend real: Fastify, autenticación, permisos leídos de la BD, Zod, SQL contra PostgreSQL y forma de la respuesta. Lo único que se sustituye es el proveedor de IA, por un **doble determinista** (`ProveedorDoble` en `Backend/test/ia-integration.test.ts`) que pide las funciones igual que lo haría Claude. Así:

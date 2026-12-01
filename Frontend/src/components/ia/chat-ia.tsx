@@ -1,5 +1,8 @@
 import * as React from "react"
-import { BotIcon, ChartPieIcon, CircleAlertIcon, LandmarkIcon, Loader2Icon, RotateCcwIcon, SendIcon, SparklesIcon, UserIcon, UsersIcon, WalletIcon } from "lucide-react"
+import {
+  BookOpenIcon, BotIcon, ChartPieIcon, CircleAlertIcon, ClipboardCheckIcon, FileCheck2Icon, HistoryIcon, LandmarkIcon, Loader2Icon, MessageSquareIcon,
+  PauseCircleIcon, RotateCcwIcon, SendIcon, SparklesIcon, TagIcon, UserCogIcon, UserIcon, UsersIcon, WalletIcon,
+} from "lucide-react"
 import { motion, AnimatePresence } from "motion/react"
 
 import { DatosIa } from "@/components/ia/datos-ia"
@@ -17,7 +20,15 @@ const SUGERENCIAS = [
   { titulo: "Resumen de abonados", pregunta: "Dame un resumen de los abonados.", icono: UsersIcon, requiere: ["IA-01"] },
   { titulo: "Estado de cuentas", pregunta: "¿Cuál es el estado general de las cuentas?", icono: ChartPieIcon, requiere: ["IA-02"] },
   { titulo: "Recaudación del mes", pregunta: "¿Cuánto hemos recaudado este mes?", icono: WalletIcon, requiere: ["IA-03"] },
-  { titulo: "Resumen financiero", pregunta: "Dame un resumen financiero: estado de las cuentas y recaudación de este mes.", icono: LandmarkIcon, requiere: ["IA-02", "IA-03"] },
+  { titulo: "Pagos por verificar", pregunta: "¿Cuántas transferencias y depósitos faltan por verificar?", icono: ClipboardCheckIcon, requiere: ["IA-05"] },
+  { titulo: "Reclamos pendientes", pregunta: "¿Cuántos reclamos hay pendientes y cuánto tardamos en responder?", icono: MessageSquareIcon, requiere: ["IA-04"] },
+  { titulo: "Suspensiones", pregunta: "¿Cuántas conexiones están suspendidas y cuántas toca suspender?", icono: PauseCircleIcon, requiere: ["IA-06"] },
+  { titulo: "Resumen financiero", pregunta: "¿Cuánto dinero hay en las cuentas y cuánto entró y salió este mes?", icono: LandmarkIcon, requiere: ["IA-07"] },
+  { titulo: "Conciliaciones", pregunta: "¿Cuadró la última conciliación?", icono: FileCheck2Icon, requiere: ["IA-08"] },
+  { titulo: "Tarifas y reglas", pregunta: "¿Cuánto cuesta la mensualidad y cuáles son las reglas de cobro?", icono: TagIcon, requiere: ["IA-09"] },
+  { titulo: "Usuarios y roles", pregunta: "¿Cuántas personas hay en cada rol y cuántas invitaciones están pendientes?", icono: UserCogIcon, requiere: ["IA-10"] },
+  { titulo: "Actividad del mes", pregunta: "¿Cuánta actividad hubo este mes en el sistema?", icono: HistoryIcon, requiere: ["IA-11"] },
+  { titulo: "¿Cómo cobro un pago?", pregunta: "¿Cómo cobro un pago en la caja?", icono: BookOpenIcon, requiere: ["IA-12"] },
 ] as const
 
 export function SugerenciasIa({ capacidades, deshabilitado, onElegir }: { capacidades: CapacidadesIa | null; deshabilitado: boolean; onElegir: (p: string) => void }) {
@@ -25,7 +36,7 @@ export function SugerenciasIa({ capacidades, deshabilitado, onElegir }: { capaci
   const visibles = SUGERENCIAS.filter((s) => s.requiere.every((c) => disponibles.has(c)))
   if (visibles.length === 0) return null
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {visibles.map((s, i) => (
         <motion.div key={s.titulo} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: i * 0.04 }}>
           <Button variant="outline" disabled={deshabilitado} onClick={() => onElegir(s.pregunta)}
@@ -90,7 +101,7 @@ export function EntradaIa({ enviando, deshabilitado, onEnviar }: { enviando: boo
     <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); enviar() }}>
       <label htmlFor="pregunta-ia" className="sr-only">Escribe tu pregunta</label>
       <Textarea id="pregunta-ia" value={texto} maxLength={500} rows={1} disabled={deshabilitado}
-        placeholder="Pregunta sobre abonados, estado de cuentas o recaudación…" className="max-h-40 min-h-11 resize-none"
+        placeholder="Pregunta sobre tu junta o cómo hacer algo en el sistema…" className="max-h-40 min-h-11 resize-none"
         onChange={(e) => setTexto(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar() } }} />
       <Button type="submit" size="icon" className="size-11 shrink-0" disabled={deshabilitado || enviando || texto.trim().length < 2} aria-label="Enviar pregunta">

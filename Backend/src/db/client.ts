@@ -10,6 +10,8 @@ export function createDatabase(connectionString: string) {
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
   });
+  // Sin este manejador, el corte de una conexión inactiva por parte del servidor (p. ej. Neon) tumba el proceso.
+  pool.on('error', () => { console.error('Se perdió una conexión inactiva de la base de datos; se abrirá otra cuando sea necesaria.'); });
 
   const db = drizzle(pool, { schema: { ...schema, ...relations } });
   return { db, pool };
