@@ -45,7 +45,8 @@ export async function createSecurityRuntime(env: NodeJS.ProcessEnv, allowedOrigi
     throw new Error('Producción requiere SMTP_HOST y SMTP_FROM válido para recuperación');
   }
   if (Boolean(config.SMTP_USER) !== Boolean(config.SMTP_PASSWORD)) throw new Error('SMTP_USER y SMTP_PASSWORD deben configurarse juntos');
-  const pool = new Pool({ connectionString: config.DATABASE_URL, max: 5, connectionTimeoutMillis: 10000 });
+  // Conexiones inactivas abiertas 5 min (por defecto pg las cierra a los 10 s): abrir una nueva hacia Neon cuesta ~0,8 s.
+  const pool = new Pool({ connectionString: config.DATABASE_URL, max: 5, connectionTimeoutMillis: 10000, idleTimeoutMillis: 300_000 });
   pool.on('error', () => { console.error('Se perdió una conexión inactiva de seguridad; se abrirá otra cuando sea necesaria.'); });
   try {
     const readiness = await inspectSecuritySchema(pool);

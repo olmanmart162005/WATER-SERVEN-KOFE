@@ -45,11 +45,17 @@ export class SecurityService {
     return this.repository.transaction(async (tx) => {
       const now = this.now();
       tx.auditIp = identity.ip ?? null;
-      const user = await tx.user(identity.userId, true);
-      const session = await tx.session(identity.sessionId);
+      // FOR SHARE: una revocación o un cambio de la cuenta espera a que termine este pedido (lo validado sigue vigente
+      // hasta el commit), pero los pedidos en paralelo de la misma sesión ya no se atienden de a uno.
+      const user = await tx.user(identity.userId, 'share');
+      const session = await tx.session(identity.sessionId, 'share');
       this.validSession(user, session, now);
       if (user.mustChangePassword && !allowPasswordChange) throw new AppError('FORBIDDEN', 'Debe cambiar su contraseña antes de continuar');
-      await tx.rows('UPDATE public.auth_sesiones SET ultimo_uso=$2 WHERE sesion_id=$1', [identity.sessionId, now]);
+      // Último uso: como mucho una vez por minuto (el límite de inactividad se mide en horas) y sin esperar: si otro pedido de
+      // la misma sesión tiene la fila, se omite (SKIP LOCKED). Así no hay fila de espera ni bloqueo mutuo entre pedidos.
+      await tx.rows(`UPDATE public.auth_sesiones SET ultimo_uso=$2 WHERE sesion_id IN (
+        SELECT sesion_id FROM public.auth_sesiones WHERE sesion_id=$1 AND ultimo_uso < $2::timestamptz - interval '60 seconds'
+        FOR UPDATE SKIP LOCKED)`, [identity.sessionId, now]);
       return work(tx, user);
     }, { ...opciones, detalleDuplicado: true });
   }

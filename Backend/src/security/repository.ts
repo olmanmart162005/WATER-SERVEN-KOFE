@@ -41,18 +41,24 @@ export class SecurityTx {
   async rows<T extends QueryResultRow = QueryResultRow>(query: string, args: unknown[] = []): Promise<T[]> {
     return (await this.connection.query<T>(query, args)).rows;
   }
-  async user(id: number, lock = false): Promise<User | undefined> {
-    return (await this.rows<User>(`SELECT ${userColumns} FROM public.usuarios u JOIN public.juntas j USING(junta_id) WHERE u.usuario_id=$1 ${lock ? 'FOR UPDATE OF u' : ''}`, [id]))[0];
+  /**
+   * `lock`: true bloquea la fila para cambiarla (FOR UPDATE); 'share' la protege de cambios hasta el commit sin poner en fila
+   * a otras lecturas de la misma cuenta (FOR SHARE, lo usa withActor: los pedidos en paralelo de una persona no se esperan).
+   */
+  async user(id: number, lock: boolean | 'share' = false): Promise<User | undefined> {
+    const bloqueo = lock === 'share' ? 'FOR SHARE OF u' : lock ? 'FOR UPDATE OF u' : '';
+    return (await this.rows<User>(`SELECT ${userColumns} FROM public.usuarios u JOIN public.juntas j USING(junta_id) WHERE u.usuario_id=$1 ${bloqueo}`, [id]))[0];
   }
   async loginUser(login: string): Promise<User | undefined> {
     // Dos identidades podrían cruzar nombre_usuario y correo: el login con @ se interpreta como correo.
     const column = login.includes('@') ? 'correo' : 'usuario';
     return (await this.rows<User>(`SELECT ${userColumns} FROM public.usuarios u JOIN public.juntas j USING(junta_id) WHERE lower(btrim(u.${column}))=lower(btrim($1)) FOR UPDATE OF u`, [login]))[0];
   }
-  async session(id: string): Promise<Session | undefined> {
+  /** `lock`: 'update' para rotar o revocar; 'share' para validar en withActor sin poner en fila los pedidos de la misma sesión. */
+  async session(id: string, lock: 'update' | 'share' = 'update'): Promise<Session | undefined> {
     return (await this.rows<Session>(`SELECT sesion_id AS id, usuario_id AS "userId", auth_version AS version,
       expira_en AS "expiresAt", ultimo_uso AS "lastUsed", revocada_en AS "revokedAt"
-      FROM public.auth_sesiones WHERE sesion_id=$1 FOR UPDATE`, [id]))[0];
+      FROM public.auth_sesiones WHERE sesion_id=$1 ${lock === 'share' ? 'FOR SHARE' : 'FOR UPDATE'}`, [id]))[0];
   }
   /** `recordId` en texto: bigint positivo en decimal (p. ej. conciliaciones); nunca se convierte a Number. */
   async audit(userId: number, juntaId: number | null, action: string, table: string, recordId: number | string | null = null,

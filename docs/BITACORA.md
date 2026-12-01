@@ -1,5 +1,13 @@
 # Bitácora
 
+### 2026-11-30 · Backend · Velocidad: los pedidos de una misma sesión ya no se atienden de a uno
+- Pidió: responsable del proyecto (entrar al asistente tardaba casi un minuto con la pantalla en negro); eligió «la manera más conveniente» y subirlo a GitHub.
+- Causa medida: Neon (us-east-2) tarda ~130 ms por consulta y ~830 ms en abrir una conexión. `withActor` leía la cuenta y la sesión con `FOR UPDATE` y actualizaba `ultimo_uso` en cada pedido, así que todos los pedidos de una sesión hacían fila. La pantalla anterior pidió ~25 fotos de perfil (503 en local, sin almacenamiento) y el pedido del asistente esperó detrás de todas (~25 × 1,5 s).
+- Qué: en `withActor`, cuenta y sesión con `FOR SHARE` (una revocación o un cambio de la cuenta sigue esperando a que termine el pedido); `ultimo_uso` como mucho una vez por minuto y con `FOR UPDATE SKIP LOCKED`, sin esperas ni bloqueo mutuo; pool con conexiones inactivas abiertas 5 min (`idleTimeoutMillis`); la foto de perfil responde 503 sin abrir transacción si no hay almacenamiento. Login, refresh, logout y los cambios de cuenta conservan `FOR UPDATE`.
+- Archivos: `Backend/src/security/{repository,service,runtime}.ts`, `Backend/src/modules/foto-perfil/foto-perfil.service.ts`.
+- Pruebas: typecheck limpio; suite completa 832 aprobadas y las mismas 6 fallas por la hora UTC (cargos, pagos, finanzas y contratos), sin relación con este cambio. PGlite usa una sola conexión, así que la mejora del paralelismo no se puede medir en las pruebas: hay que comprobarla contra Neon.
+- Riesgo aceptado: dos cambios simultáneos sobre la misma cuenta (por ejemplo, dos cambios de contraseña a la vez) pueden chocar y uno falla con error de bloqueo mutuo; se reintenta.
+
 ### 2026-11-30 · Backend · Asistente de IA KOFE: prueba real de las 12 capacidades y defensa contra cifras inventadas
 - Pidió: responsable del proyecto («probalo vos con Gemini real las 12 capacidades»).
 - Prueba: script de solo lectura sobre KOFE-Branch, junta 1, 17 preguntas. Las 12 capacidades eligieron bien la función, con cifras iguales al SQL de referencia.

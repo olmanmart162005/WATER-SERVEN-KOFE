@@ -37,6 +37,8 @@ export class FotoPerfilService {
     catch(error){if(error instanceof AppError)throw error;throw unavailable();}
   }
   async get(identity:Identity,target?:number) {
+    // Sin almacenamiento configurado (p. ej. en local) se responde 503 al instante, sin abrir una transacción por cada foto.
+    this.configured();
     const foto=await this.security.withActor(identity,async(tx,actor)=>{
       const {id}=await this.scope(tx,actor,target);this.configured();
       const foto=await this.find(tx,id);if(!foto)throw new AppError('NOT_FOUND','Foto no encontrada');return foto;
