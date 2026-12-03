@@ -256,14 +256,16 @@ describe('seguridad', () => {
     expect(doble.peticiones[0]!.system).toContain('Demo Junta A');
   });
 
-  it('S2: el superadministrador también tiene acceso, con todas las capacidades', async () => {
+  it('S2: el superadministrador recibe 403 en ambos endpoints, sin que se llame al modelo, aunque tenga todos los permisos', async () => {
     const root = await token('demo.root');
     const cap = await app.inject({ method: 'GET', url: '/juntas/1/ia/capacidades', headers: { authorization: `Bearer ${root}` } });
-    expect(cap.statusCode).toBe(200);
-    expect((cap.json() as { capacidades: { disponible: boolean }[] }).capacidades.every((c) => c.disponible)).toBe(true);
+    expect(cap.statusCode).toBe(403);
+    expect(cap.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
     doble.pasos = [texto('Hola.')];
-    await preguntar(root, 'Hola');
-    expect(doble.peticiones).toHaveLength(1);
+    const consulta = await app.inject({ method: 'POST', url: '/juntas/1/ia/consultas', headers: { authorization: `Bearer ${root}` }, payload: { pregunta: 'Hola' } });
+    expect(consulta.statusCode).toBe(403);
+    expect(JSON.stringify(consulta.json())).not.toMatch(/abonados|recaud/i);
+    expect(doble.peticiones).toHaveLength(0);
   });
 
   it('S3: todo usuario de la junta entra; un rol sin permisos de datos solo tiene la guía (IA-12) y nunca recibe datos', async () => {

@@ -64,8 +64,8 @@ export default function App() {
         <Route element={<ScopedAppLayout />}>
           {/* El superadministrador entra a la junta y ve su parte administrativa, pero no el dashboard ni los módulos operativos. */}
           <Route element={<BloquearSuperadmin />}><Route path="dashboard" element={<DashboardPage />} /></Route>
-          {/* Asistente de IA: solo lectura, para todas las cuentas, incluido el superadministrador (cada uno consulta según sus permisos). */}
-          <Route path="asistente-ia" element={<AsistenteIaPage />} />
+          {/* Asistente de IA: solo lectura, para las cuentas de la junta según sus permisos; el superadministrador no entra (el servidor responde 403). */}
+          <Route element={<BloquearSuperadmin />}><Route path="asistente-ia" element={<AsistenteIaPage />} /></Route>
           <Route element={<BloquearSuperadmin />}>
           <Route element={<RequireAuth permission="abonados.ver" />}>
             <Route path="abonados" element={<AbonadosPage />} />

@@ -11,7 +11,7 @@ import { temasGuia } from './ia.guia.js';
 export const IA_CATALOGO_VERSION = '2.0.0';
 
 /**
- * Acceso: cualquier cuenta activa de la junta, incluido el superadministrador (decisión del responsable, 2026-11-30).
+ * Acceso: cualquier cuenta activa de la junta, sin el superadministrador (decisión del responsable, 2026-12-03).
  * Cada capacidad exige el permiso del dato que expone: nadie ve por la IA lo que no ve en su pantalla.
  */
 

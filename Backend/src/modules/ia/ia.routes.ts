@@ -9,7 +9,6 @@ import { errorResponseSchema } from '../../errors/error-schema.js';
 import type { SecurityTx, User } from '../../security/repository.js';
 import type { SecurityRuntime } from '../../security/routes.js';
 import { resourceId } from '../juntas/juntas.schema.js';
-import { knownPermissions } from '../../security/policy.js';
 import {
   capacidades, capacidadHabilitada, IA_CATALOGO_VERSION, type ArgumentosGuia, type ArgumentosPeriodoOpcional, type ArgumentosRecaudacion, type Capacidad,
 } from './ia.catalogo.js';
@@ -23,18 +22,19 @@ const errors = Object.fromEntries([400, 401, 403, 404, 429, 500, 503, 504].map((
 const params = z.strictObject({ juntaId: resourceId });
 
 /**
- * Acceso al módulo: todas las cuentas activas (decisión del responsable, 2026-11-30: también el superadministrador).
- * La junta debe estar activa; una cuenta normal solo consulta su propia junta y el superadministrador, la junta en la que
- * entró (la sesión y la cuenta ya las validó withActor). Los datos se autorizan después, por capacidad.
+ * Acceso al módulo: las cuentas activas de la junta, cada una solo en su propia junta activa (la sesión y la cuenta ya las
+ * validó withActor). El superadministrador no entra (decisión del responsable, 2026-12-03, que revierte la del 2026-11-30):
+ * se rechaza antes que nada, aunque tenga todos los permisos. Los datos se autorizan después, por capacidad.
  */
 async function verificarAcceso(tx: SecurityTx, actor: User, juntaId: number) {
+  if (actor.superadmin) throw new AppError('FORBIDDEN', 'El asistente de IA no está disponible para el superadministrador');
   const junta = (await tx.connection.query<{ activa: boolean }>("SELECT estado='activo' AS activa FROM public.juntas WHERE junta_id=$1", [juntaId])).rows[0];
-  if (!junta?.activa || (!actor.superadmin && actor.juntaId !== juntaId)) throw new AppError('FORBIDDEN', 'Junta no disponible o acceso no autorizado');
+  if (!junta?.activa || actor.juntaId !== juntaId) throw new AppError('FORBIDDEN', 'Junta no disponible o acceso no autorizado');
 }
 
-/** Permisos de la cuenta en su junta, leídos de la BD en cada petición (V23); el superadministrador los tiene todos. */
+/** Permisos de la cuenta en su junta, leídos de la BD en cada petición (V23): los que su rol tiene asignados, nada más. */
 async function permisosDe(tx: SecurityTx, actor: User): Promise<Set<string>> {
-  return new Set<string>(actor.superadmin ? knownPermissions : (await tx.memberships(actor.id))[0]?.permissions ?? []);
+  return new Set<string>((await tx.memberships(actor.id))[0]?.permissions ?? []);
 }
 
 /** Capacidades que esta cuenta puede usar ahora: habilitadas y con todos sus permisos en la junta. */

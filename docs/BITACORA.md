@@ -1,5 +1,12 @@
 # Bitácora
 
+### 2026-12-03 · Backend + Frontend · Asistente de IA KOFE: sin acceso para el superadministrador
+- Pidió: responsable del proyecto («limitar la vista del agente de IA del super admin»; los demás roles consultan según los permisos de sus módulos). Revierte la decisión del 2026-11-30 que le daba acceso con todos los permisos; resuelve el pendiente de esa entrada.
+- Qué: `verificarAcceso` rechaza al superadministrador con 403 antes que cualquier otra comprobación, en `/ia/capacidades` y `/ia/consultas`, sin llamar al modelo. `permisosDe` ya no le da todos los permisos: cada cuenta usa solo los de su rol en su junta (V23). Frontend: la ruta `/asistente-ia` queda en `BloquearSuperadmin` y el menú no le muestra el grupo «Asistente». Las demás cuentas no cambian: cada capacidad sigue exigiendo el permiso de ver de su módulo.
+- Archivos: `Backend/src/modules/ia/{ia.routes,ia.catalogo}.ts`, `Backend/test/ia-integration.test.ts` (S2 pasa a negativa: 403 en ambos endpoints y cero llamadas al modelo), `Frontend/src/App.tsx`, `Frontend/src/components/app-sidebar.tsx`, `docs/ia/README.md`.
+- Pruebas: módulo IA 56/56; `npm run check` verde (typecheck, suite Backend 838 aprobadas y 13 omitidas, build, lint y build de Frontend sin errores; solo avisos previos de oxlint). Pendiente: CI y aceptación QA.
+- Nota: tesorero, secretario, fontanero y cobrador nacen sin permisos (`sp_crear_roles_junta`); el administrador de la junta se los asigna en Usuarios → Roles y permisos para que el asistente les responda con datos.
+
 ### 2026-11-30 · Backend · Velocidad: los pedidos de una misma sesión ya no se atienden de a uno
 - Pidió: responsable del proyecto (entrar al asistente tardaba casi un minuto con la pantalla en negro); eligió «la manera más conveniente» y subirlo a GitHub.
 - Causa medida: Neon (us-east-2) tarda ~130 ms por consulta y ~830 ms en abrir una conexión. `withActor` leía la cuenta y la sesión con `FOR UPDATE` y actualizaba `ultimo_uso` en cada pedido, así que todos los pedidos de una sesión hacían fila. La pantalla anterior pidió ~25 fotos de perfil (503 en local, sin almacenamiento) y el pedido del asistente esperó detrás de todas (~25 × 1,5 s).

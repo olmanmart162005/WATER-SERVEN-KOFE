@@ -71,7 +71,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       ],
     },
     {
-      // Para todas las cuentas, incluido el superadministrador.
+      // Para las cuentas de la junta; el superadministrador no lo ve.
       titulo: "Asistente",
       entradas: [
         { title: "Asistente de IA KOFE", url: "/asistente-ia", icon: SparklesIcon, allowed: true },
@@ -139,9 +139,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     },
   ]
   const visible = (entrada: Hoja | Rama) => (esRama(entrada) ? entrada.hijos.some((h) => h.allowed) : entrada.allowed)
-  // El superadministrador ve el Asistente y la parte administrativa de la junta: ni el Dashboard («General») ni los «Módulos» operativos.
+  // El superadministrador solo ve la parte administrativa de la junta: ni el Dashboard («General»), ni el Asistente de IA, ni los «Módulos» operativos.
   const superadmin = Boolean(auth.session?.user.superadmin)
-  const gruposDelMenu = superadmin ? grupos.filter((grupo) => grupo.titulo === "Asistente" || grupo.titulo === "Administración") : grupos
+  const gruposDelMenu = superadmin ? grupos.filter((grupo) => grupo.titulo === "Administración") : grupos
   const q = normalizarNombre(busqueda)
   const buscando = q !== ""
   const coincide = (texto: string) => normalizarNombre(texto).includes(q)
